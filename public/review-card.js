@@ -243,6 +243,21 @@
     });
   }
 
+  /* 复盘正文可能是 Markdown：转成纯文本再显示，不把 ## / - / ** 露给用户（仍用 textContent，无注入面） */
+  function plainReportText(text) {
+    return String(text || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+      .replace(/^\s*[-*+]\s+/gm, '• ')
+      .replace(/^\s*>\s?/gm, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
   function renderReport(report) {
     if (!nodes) return;
     if (!report || !report.text) {
@@ -250,7 +265,7 @@
       nodes.reportNote.textContent = '正在根据你的数据写复盘…';
       return;
     }
-    nodes.reportBody.textContent = report.text;
+    nodes.reportBody.textContent = plainReportText(report.text);
     var via = report.source === 'model' ? '模型生成' : '规则生成';
     nodes.reportNote.textContent = via + (report.generatedAt ? ' · ' + String(report.generatedAt).slice(0, 16).replace('T', ' ') : '')
       + (report.stale ? ' · 数据已更新，正在重写' : '');

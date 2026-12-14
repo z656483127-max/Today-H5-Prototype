@@ -1596,13 +1596,34 @@ function setSubmitting(on, btn) {
 function onLoginSuccess(result) {
   /* 账号隔离：记住本次登录的 ownerId，产品页据此使用独立的本机缓存 key（tomorrow.v1.<ownerId>） */
   try {
-    if (result && result.ownerId) localStorage.setItem("tm-owner", result.ownerId);
+    if (result && result.ownerId) {
+      var prevOwner = localStorage.getItem("tm-owner");
+      if (prevOwner && prevOwner !== result.ownerId) {
+        ["tomorrow.v1." + prevOwner, "tm-onboarded." + prevOwner,
+         "tm-layout-adopted." + prevOwner, "tm-brief-len." + prevOwner].forEach(function (k) { localStorage.removeItem(k); });
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var key = localStorage.key(i);
+          if (key && (key.indexOf("tck.autogen." + prevOwner + ".") === 0 || key.indexOf("tomorrow.owner." + prevOwner + ".") === 0)) localStorage.removeItem(key);
+        }
+      }
+      ["tm-layout-adopted", "tm-brief-len", "tm-push-guide", "tm-task-view", "tm-nomem", "tm-tips-seen", "tm-tf-done"]
+        .forEach(function (k) { localStorage.removeItem(k); });
+      localStorage.setItem("tm-owner", result.ownerId);
+    }
   } catch (e) {}
   /* 跳转不依赖庆祝动画（reduced-motion 下也能走）：默认产品 H5，带安全 next 时跳 next */
   (function () {
     var qs = new URLSearchParams(location.search);
     var nextTarget = qs.get('next');
-    if (!nextTarget || nextTarget.charAt(0) !== '/' || nextTarget.charAt(1) === '/') nextTarget = '/tomorrow.html';
+    /* 只允许同源站内路径：拒绝 //、/\、反斜杠与控制字符，避免登录后被带到外站。 */
+    if (!nextTarget || nextTarget.charAt(0) !== '/' || nextTarget.charAt(1) === '/' || nextTarget.charAt(1) === '\\' || /[\u0000-\u0020\\]/.test(nextTarget)) {
+      nextTarget = '/tomorrow.html';
+    } else {
+      try {
+        var nextUrl = new URL(nextTarget, location.origin);
+        nextTarget = nextUrl.origin === location.origin ? nextUrl.pathname + nextUrl.search + nextUrl.hash : '/tomorrow.html';
+      } catch (e) { nextTarget = '/tomorrow.html'; }
+    }
     setTimeout(function () { location.href = nextTarget; }, 1100);
   })();
   state.failCount = 0;

@@ -149,7 +149,7 @@
       silence:[],
       people:[],
       insights:[],
-      layout:{ form:"card", len:"m" },
+      layout:{ form:"card", len:"m" }, layoutChosen:false,
       apiBase:"",
       atlas:{ updated:"", layers:[] },
       patterns:[],
@@ -177,7 +177,7 @@
     if(cleanStore.prefs.quietNight && cleanStore.prefs.defer9 && cleanStore.prefs.brief3 && cleanStore.prefs.askFirst){
       cleanStore.prefs.quietNight = false; cleanStore.prefs.defer9 = false; cleanStore.prefs.brief3 = false; cleanStore.prefs.askFirst = false;
     }
-    if(S.layout && S.layout.form && S.layout.len){ cleanStore.layout = S.layout; }
+    if(S.layout && S.layout.form && S.layout.len){ cleanStore.layout = S.layout; cleanStore.layoutChosen = !!S.layoutChosen || S.layout.form !== "card" || S.layout.len !== "m"; }
     cleanStore.apiBase = typeof S.apiBase === "string" ? S.apiBase : "";
     cleanStore.mode34 = S.mode34 === "td" ? "td" : "tm";
     cleanStore.appearanceMode = (S.appearanceMode === "light" || S.appearanceMode === "dark") ? S.appearanceMode : "system";
@@ -215,6 +215,7 @@
      N1 鉴权：apiSessionToken()——POST /api/tomorrow/session 拿 token 缓存；失败返回 null 不阻塞（调用方回落本地）。 */
   if (typeof window !== "undefined" && window.TOMORROW_API_BASE === undefined && !S.apiBase) { S.apiBase = ""; }
   var __apiSessionToken = null, __apiSessionPromise = null, __apiSessionDisabled = false;
+  var __apiDisabledPaths = {}; /* 本会话已确认未启用的 GET 路径（见 TomorrowAPI.get） */
   window.__tmSessionToken = function(){ return apiSessionToken(); }; /* 12-10：各外置脚本共用这一份会话令牌，不再各自请求 */
   function apiSessionToken(){
     if(__apiSessionToken){ return Promise.resolve(__apiSessionToken); }
@@ -258,6 +259,10 @@
     get: function(path){
       var b = this.base();
       if(b === null || typeof fetch !== "function"){ return Promise.resolve(null); }
+      /* 功能未启用（404/503 + *.disabled/*.unconfigured/feature_disabled）：本会话记住，不再重复请求刷噪音；
+         刷新页面后会重新探测，开通后不用改前端。只认明确的未启用错误码，普通 404/503 照常重试。 */
+      var disabledKey = String(path).split("?")[0];
+      if(__apiDisabledPaths[disabledKey]){ return Promise.resolve(null); }
       return apiSessionToken().then(function(token){
         var ctl = null, timer = null;
         try {
@@ -265,7 +270,18 @@
           var opts = ctl ? { signal: ctl.signal } : {};
           opts.headers = apiSessionHeader(token);
           return fetch(b + path, opts)
-            .then(function(r){ if(timer){ clearTimeout(timer); } return r && r.ok ? r.json() : null; })
+            .then(function(r){
+              if(timer){ clearTimeout(timer); }
+              if(r && r.ok){ return r.json(); }
+              if(r && (r.status === 404 || r.status === 503)){
+                return r.json().then(function(d){
+                  var code = (d && d.code) || "";
+                  if(/(^|\.)(feature_disabled|disabled|unconfigured)$/.test(code)){ __apiDisabledPaths[disabledKey] = true; }
+                  return null;
+                }, function(){ return null; });
+              }
+              return null;
+            })
             .catch(function(){ if(timer){ clearTimeout(timer); } return null; });
         } catch(e){ return Promise.resolve(null); }
       });
@@ -453,6 +469,12 @@
     var snap = { text:(data.text || "").trim().slice(0, 200), decision:data.decision || null, outcome:data.outcome || null };
     /* 批次3 ①：三轴随记录一起存（只在用户选了轴时存；空对象表示这次没选，flushFeedback 不传） */
     var axes = data.axes && typeof data.axes === "object" ? data.axes : {};
+    if(ex && (ex.synced || ex.sendAttempted)){
+      /* 已同步（或可能已到服务端）的记录改评不能复用 id：服务端同 id 不同载荷回 409，永远同步不上。
+         旧记录进撤回队列（DELETE 成功才真删），新评价另起新 id；上报等撤回落定后再发（flushFeedback 里守卫）。 */
+      ex.pendingDelete = true;
+      ex = null;
+    }
     if(ex){
       ex.rating = data.rating; ex.reasons = data.reasons; ex.comment = data.comment;
       ex.snapshot = snap; ex.synced = false; ex.createdAt = new Date().toISOString();
@@ -495,7 +517,7 @@
     pending.forEach(function(rec){
       chain = chain.then(function(){
         var deletion = withdrawFeedback(rec.id).then(function(r){
-          return r.ok || (rec.kind === "reaction" && !rec.synced && r.status === 404);
+          return r.ok || (!rec.synced && r.status === 404); /* 没同步过的记录服务端本就没有，404 即已达成撤回 */
         });
         return deletion.then(function(ok){
           if(ok){
@@ -596,8 +618,13 @@
           var waiting = S.msgFeedback.some(function(other){ return other.pendingDelete && other.kind === "reaction"
             && other.msgId === rec.msgId && other.by === rec.by && (other.conversationId || "main") === (rec.conversationId || "main"); });
           if(waiting){ return; }
-          rec.sendAttempted = true; sendingReactions.add(rec.id); save();
+          sendingReactions.add(rec.id);
+        } else {
+          /* 改评的新记录等旧记录撤回落定再上报，避免服务端同时留两条；撤回成功后 flushFeedbackDeletes 会再触发上报 */
+          var waitingRating = S.msgFeedback.some(function(other){ return other !== rec && other.pendingDelete && other.kind !== "reaction" && other.msgId === rec.msgId; });
+          if(waitingRating){ return; }
         }
+        rec.sendAttempted = true; save();
         var body = { id:rec.id, kind:rec.kind || "rating", msgId:rec.msgId, target:rec.target, by:rec.by || "user",
           snapshot:rec.snapshot, createdAt:rec.createdAt };
         if(rec.kind === "reaction"){ body.emoji = rec.emoji; body.reactionCode = rec.reactionCode; body.conversationId = rec.conversationId || "main"; }
@@ -916,7 +943,7 @@
     /* 先用已取到的缓存渲染，再拉新；避免「数据已在内存、页面还是初始空状态」的一瞬假空 */
     if(name === "tasks"){ renderTasks(); mainChainOnOpen("page-tasks", "page-tasks"); }
     if(name === "mine" && typeof window.__tmRenderHabitGoals === "function"){ window.__tmRenderHabitGoals("mine"); }
-    if(name === "memory"){ renderFacts(); renderTaboos(); mainChainOnOpen("page-memory", "page-memory"); /* 候选列表每次进页都刷新：加载期失败/新候选到达都能补上 */ document.dispatchEvent(new Event("tomorrow:memory-candidates-changed")); }
+    if(name === "memory"){ renderFacts(); renderTaboos(); mainChainOnOpen("page-memory", "page-memory"); }
     if(name !== "tasks"){
       detailActions.classList.remove("show");
       var dv = $("#taskDetailView"), lv = $("#taskListView");
@@ -973,13 +1000,20 @@
     window.scrollTo(0,0);
   }
   function closeSubs(){
-    ["page-insight","page-relations","page-system","page-rel-detail","page-search","page-activity","page-ideas","page-library","page-viz","page-guardian","page-usage","page-account-security"].forEach(function(id){ var el = document.getElementById(id); if(el){ el.hidden = true; } });
+    ["page-insight","page-relations","page-system","page-rel-detail","page-search","page-activity","page-ideas","page-library","page-viz","page-guardian","page-usage","page-profile","page-account-security"].forEach(function(id){ var el = document.getElementById(id); if(el){ el.hidden = true; } });
   }
   document.addEventListener("click", function(e){
     var sub = e.target && e.target.closest ? e.target.closest("[data-sub]") : null;
     if(sub){ openSub(sub.getAttribute("data-sub")); return; }
     var back = e.target && e.target.closest ? e.target.closest("[data-sub-back]") : null;
     if(back){ closeSubs(); }
+  });
+  /* 开关整行可点：点行内文字/空白也切换（开关本身、按钮、链接、输入框除外，避免重复触发） */
+  document.addEventListener("click", function(e){
+    var row = e.target && e.target.closest ? e.target.closest(".pref-row") : null;
+    if(!row || e.target.closest("button,a,input,select,textarea,label")){ return; }
+    var sw = row.querySelector(".switch:not(:disabled)");
+    if(sw){ sw.click(); }
   });
   $$(".tab").forEach(function(t){ t.addEventListener("click", function(){ goTab(t.getAttribute("data-tab")); }); });
   $$("[data-nav]").forEach(function(t){ t.addEventListener("click", function(){ goTab(t.getAttribute("data-nav")); }); });

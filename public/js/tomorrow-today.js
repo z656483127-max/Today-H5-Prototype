@@ -11,11 +11,16 @@
   }
   /* ---------- 布局建议区（消费 /api/tomorrow/layout 的 modelSuggestions；失败/为空不显示，不打扰） ---------- */
   var layoutSuggestionsDone = false;
+  function layoutAdoptedKey(){
+    var owner = "";
+    try { owner = document.documentElement.dataset.authOwner || (typeof TM_OWNER !== "undefined" ? TM_OWNER : "") || localStorage.getItem("tm-owner") || "local"; } catch(e){ owner = "local"; }
+    return "tm-layout-adopted." + owner;
+  }
   function renderLayoutSuggestions(){
     if(layoutSuggestionsDone || !apiOn()){ return; }
     layoutSuggestionsDone = true;
     if($("#layoutSuggestionCard")){ return; }
-    try { if(localStorage.getItem("tm-layout-adopted")){ return; } } catch(e){}
+    try { if(localStorage.getItem(layoutAdoptedKey())){ return; } } catch(e){}
     TomorrowAPI.get("/api/tomorrow/layout").then(function(d){
       if(!d || !Array.isArray(d.modelSuggestions) || !d.modelSuggestions.length){ return; }
       var page = $("#page-today"); if(!page){ return; }
@@ -33,14 +38,14 @@
       card.innerHTML = '<div class="top" style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px">' +
         '<span class="tag tag-brief">模型建议</span><span class="time">布局</span></div>' +
         '<h3 style="font-size:var(--text-lg)">布局建议</h3>' + rows +
-        '<div class="card-actions" style="margin-top:8px"><button class="btn btn-primary" type="button" id="layoutAdoptBtn">采纳</button></div>';
+        '<div class="card-actions" style="margin-top:8px"><button class="btn btn-primary" type="button" id="layoutAdoptBtn">知道了，不再提示</button></div>';
       var hero = page.querySelector(".hero");
       if(hero && hero.nextSibling){ page.insertBefore(card, hero.nextSibling); }
       else { page.insertBefore(card, page.firstChild); }
       var btn = $("#layoutAdoptBtn");
       if(btn){ btn.addEventListener("click", function(){
-        try { localStorage.setItem("tm-layout-adopted", JSON.stringify(d.modelSuggestions)); } catch(e){}
-        showToast("已采纳（本机）");
+        try { localStorage.setItem(layoutAdoptedKey(), JSON.stringify(d.modelSuggestions)); } catch(e){}
+        showToast("好，这条建议不再提示了");
         card.hidden = true;
       }); }
     });
@@ -81,6 +86,18 @@
      在明天页顶部显示「我注意到…」。不依赖系统推送，纯 App 内。
      一次只说一件（B1 克制）：最多显示 1 条，其余留队列。 */
   var proactiveBusy = false;
+  /* 后端只有「整队标记已读」（GET 不带 peek 会标掉最近 5 条），没有单条 ack：
+     关闭只在本机记下这条 id，下次 peek 时跳过它、显示下一条，不误标没看过的。
+     后端若补单条 ack 接口，这里应改走接口并去掉本机名单。 */
+  function proactiveDismissedIds(){
+    try { var v = JSON.parse(localStorage.getItem("tm-proactive-dismissed") || "[]"); return Array.isArray(v) ? v : []; } catch(e){ return []; }
+  }
+  function proactiveMarkDismissed(id){
+    if(!id){ return; }
+    var ids = proactiveDismissedIds().filter(function(x){ return x !== id; });
+    ids.push(id);
+    try { localStorage.setItem("tm-proactive-dismissed", JSON.stringify(ids.slice(-50))); } catch(e){}
+  }
   function loadProactiveInbox(){
     if(proactiveBusy){ return; }
     proactiveBusy = true;
@@ -89,7 +106,14 @@
     }).then(function(r){
       proactiveBusy = false;
       if(!r || !r.ok || !Array.isArray(r.data.items) || !r.data.items.length){ return; }
-      renderProactiveCard(r.data.items[0]);
+      var dismissed = proactiveDismissedIds();
+      var next = null;
+      for(var i = 0; i < r.data.items.length; i++){
+        var it = r.data.items[i];
+        var key = String(it.id || it.inboxId || it.key || "");
+        if(!key || dismissed.indexOf(key) < 0){ next = it; break; }
+      }
+      if(next){ renderProactiveCard(next); }
     }).catch(function(){ proactiveBusy = false; });
   }
   function renderProactiveCard(item){
@@ -123,6 +147,7 @@
   }
   function dismissProactive(el, keepFocus){
     if(!el){ return; }
+    proactiveMarkDismissed(el.dataset.pid || "");
     var hadFocus = el.contains(document.activeElement);
     el.style.transition = "opacity .18s, transform .18s";
     el.style.opacity = "0"; el.style.transform = "translateY(-6px)";
@@ -528,7 +553,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     todayBatchesDecorateCard(slot, view, item);
   }
   /* ---------- A-K2/A-K3：批次卡收口（宿主后处理，渲染器不动） ----------
-     四态分清：加载（骨架）/ 空数据（todayBatchesEmpty）/ 失败（todayBatchesError + 重试）/ 未启用（feed_batches.disabled → 旧卡片流）。
+     四态分清：加载（骨架）/ 空数据（todayBatchesEmpty）/ 失败（todayBatchesError + 重试）/ 未启用（demo.feature_disabled → 旧卡片流）。
      卡片七要素补最缺的：副标题 / 右上 ⋯ 菜单 / 左侧竖条——全部只用真实数据，缺的字段不占位不编。
      「问问 明天」绑定真实卡片对象：真实任务 id + 标题带进对话输入框（与 performCardAction 的 reply 同一口径）。
      证据空块清理：渲染器边界（依据条目无文字 / 来源无文字 / 空结论段）在这里补一刀，不显示空「依据」。 */
@@ -789,9 +814,17 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
       }
     });
   }
+  var todayBatchesDisabled = false; /* 本会话已确认未启用：不再重复请求，显式刷新（force）才重试 */
   function todayBatchesFetch(cursor){
     var q = '?limit=5' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
-    return fetch('/api/tomorrow/feed/batches' + q, { credentials:'include', headers:{ 'X-Requested-With':'fetch' } }).then(function(r){
+    var base = (window.TomorrowAPI && typeof TomorrowAPI.base === 'function') ? TomorrowAPI.base() : '';
+    if(base === null){ return Promise.resolve({ status:0, ok:false, data:null }); }
+    var tokenP = (typeof window.__tmSessionToken === 'function') ? window.__tmSessionToken() : Promise.resolve(null);
+    return tokenP.then(function(token){
+      var headers = { 'X-Requested-With':'fetch' };
+      if(token){ headers['x-p5-session'] = token; }
+      return fetch(base + '/api/tomorrow/feed/batches' + q, { credentials:'include', headers:headers });
+    }).then(function(r){
       return r.json().catch(function(){ return null; }).then(function(d){
         return { status:r.status, ok:r.ok, data:d };
       });
@@ -802,7 +835,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     var code = data.code || '';
     if(result.status === 409 || code === 'feed_batches.snapshot_changed'){ return 'conflict'; }
     if(result.status === 410 || code === 'feed_batches.cursor_expired' || code === 'feed_batches.invalid_cursor'){ return 'conflict'; }
-    if(result.status === 404 && code === 'feed_batches.disabled'){ return 'disabled'; }
+    if(result.status === 404 && (code === 'feed_batches.disabled' || code === 'demo.feature_disabled')){ return 'disabled'; }
     return 'failure';
   }
   function todayBatchesFailText(result){
@@ -821,7 +854,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     if(meta){ meta.textContent = '批次流暂时打不开'; }
   }
   function todayBatchesFallback(){
-    /* 批次流未启用（feed_batches.disabled 或本地未连服务）：静默回落到旧 #todayCards。这是「未启用」态，与「失败」态分开显示。 */
+    /* 批次流未启用（demo.feature_disabled 或本地未连服务）：静默回落到旧 #todayCards。这是「未启用」态，与「失败」态分开显示。 */
     todayBatchesShow('todayBatches', false);
     var box = document.getElementById('todayCards');
     if(box){ box.hidden = false; }
@@ -837,6 +870,8 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     if(meta){ meta.textContent = '内容有更新，请刷新后查看最新批次。'; }
   }
   function todayBatchesLoadFirst(force){
+    if(todayBatchesDisabled && !force){ todayBatchesFallback(); return Promise.resolve(false); }
+    if(force){ todayBatchesDisabled = false; }
     if(todayBatchesLoading){ return Promise.resolve(false); }
     if(todayBatchesLoaded && !force){ todayBatchesShowContent(); return Promise.resolve(true); }
     var section = document.getElementById('todayBatches');
@@ -873,7 +908,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
         return true;
       }
       if(todayBatchesErrorKind(result) === 'conflict'){ todayBatchesShowConflict(); return false; }
-      if(todayBatchesErrorKind(result) === 'disabled'){ todayBatchesFallback(); return false; }
+      if(todayBatchesErrorKind(result) === 'disabled'){ todayBatchesDisabled = true; todayBatchesFallback(); return false; }
       todayBatchesShowError(todayBatchesFailText(result));
       return false;
     }
@@ -1399,7 +1434,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
       .then(function(d){
         schedState.busy = false;
         if(!d || d.object !== "schedule"){
-          schedState.error = "日历暂时读不到。确认后端已连接且 TOMORROW_CALENDAR_EVENTS 未关闭。";
+          schedState.error = "日历暂时读不到，稍后再试；你记下的日程不会丢。";
           schedState.events = []; schedState.conflicts = []; schedState.reminders = [];
           renderSched();
           return;

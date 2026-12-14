@@ -1,5 +1,5 @@
 /* ============================================================================
-   Tomorrow H5 · tomorrow-chat —— 对话主链：能力入口、对话框与流式、结构化渲染、Tomorrow 脑、RealBrain、Model Adapter、键盘、确认卡、形象实时态、语音、引导、外观、抽屉、手势、多对话、搜索/动态/点子/资源库、情境可视化、C1 接线、计划 SSE、写路径、ASR/TTS、页面启动序列，末尾附 N6 画像页 IIFE
+   Tomorrow H5 · tomorrow-chat —— 对话主链：能力入口、对话框与流式、结构化渲染、Tomorrow 脑、RealBrain、Model Adapter、键盘、形象实时态、语音、引导、外观、抽屉、手势、多对话、搜索/动态/点子/资源库、情境可视化、C1 接线、计划 SSE、写路径、ASR/TTS、页面启动序列，末尾附 N6 画像页 IIFE
    由 public/tomorrow.html 的原内联主脚本按顶层语句边界切出（源行 5486-10681，行序与词法保持原样）。
    最后加载；含页面启动序列，必须等前面全部定义就绪。
    ============================================================================ */
@@ -72,13 +72,15 @@
         var changed = false;
         S.tasks.forEach(function(t){
           if(t.exec.key === "running" && !t.remote){
-            t.exec = {cls:"tag-ok", label:"已完成", key:"succeeded"};
-            t.steps.forEach(function(st){ if(st.s === "wait"){ st.s = "ok"; st.d = "已完成"; } });
-            t.conclusion = "已处理完，结果在任务详情里。";
+            /* 本机任务没有完成回执：超时只能标待核对，不能假装处理完。 */
+            t.exec = {cls:"tag-fail", label:"结果待核对", key:"failed"};
+            t.steps.forEach(function(st){ if(st.s === "wait"){ st.s = "fail"; st.d = "还没拿到完成确认"; } });
+            t.conclusion = "还没拿到完成确认，结果待你核对。";
+            t.uncertain = "没有收到完成回执，不能确认已经处理完。";
             changed = true;
           }
         });
-        if(changed){ save(); renderTasks(); showToast("手头的事处理完了"); }
+        if(changed){ save(); renderTasks(); showToast("手头的事还没拿到完成确认，已标成待核对"); }
       }, 20000);
     }
     var doneSteps = running.steps.filter(function(x){ return x.s === "ok"; }).length;
@@ -92,7 +94,7 @@
         return '<button class="wtask ' + cls + '" type="button" aria-expanded="false" data-step><span class="st">' + mark + '</span><span class="wt">' + esc(st.t) + (st.s === "wait" && i === doneSteps ? " · 进行中" : "") + '</span>' +
           '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
           '<div class="audit" hidden>' + esc(st.d) + '</div>';
-      }).join("") + '<p class="small" style="margin-top:4px">做完后，这里和任务页会一起更新。</p>';
+      }).join("") + '<p class="small" style="margin-top:4px">拿到完成确认后，这里和任务页会一起更新；没确认不会报完成。</p>';
       $$("[data-step]", layers).forEach(function(b){
         b.addEventListener("click", function(){
           var audit = b.nextElementSibling;
@@ -258,12 +260,14 @@
   /* 内部 debug 开关：?debug=1 显示判断依据（对外默认黑盒，同 today） */
   /* 展开全文（简版卡片正文） */
   document.addEventListener('click', function(ev){
-    var btn = ev.target.closest && ev.target.closest('[data-more]');
+    var btn = ev.target.closest && ev.target.closest('.txt-more[data-more]');
     if(!btn){ return; }
     var p = btn.closest('.conclusion');
     if(!p){ return; }
     p.classList.remove('brief');
-    p.innerHTML = p.getAttribute('data-full') + '';
+    /* 全文只按纯文本展开：属性解码后的原文绝不能再进 innerHTML。 */
+    p.textContent = p.getAttribute('data-full') || '';
+    p.removeAttribute('data-full');
     ev.preventDefault();
   });
   if(/[?&]debug=1/.test(location.search)){ document.body.classList.add('debug'); }
@@ -774,8 +778,17 @@
     refreshSend();
   }
   composerInput.addEventListener("input", autoGrow);
+  /* 中文输入法选词回车不能误发：兼容 isComposing、keyCode 229，以及 Safari 在 compositionend 后立刻派发 Enter 的时序。 */
+  var imeEndedAt = 0;
+  document.addEventListener("compositionend", function(){ imeEndedAt = Date.now(); }, true);
+  function isImeEnter(e){
+    return e.key === "Enter" && (e.isComposing || e.keyCode === 229 || e.which === 229 || Date.now() - imeEndedAt < 80);
+  }
+  document.addEventListener("keydown", function(e){
+    if(isImeEnter(e)){ e.preventDefault(); e.stopPropagation(); }
+  }, true);
   composerInput.addEventListener("keydown", function(e){
-    if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("#composer").requestSubmit(); }
+    if(e.key === "Enter" && !e.shiftKey && !isImeEnter(e)){ e.preventDefault(); $("#composer").requestSubmit(); }
   });
   $("#composer").addEventListener("submit", function(e){
     e.preventDefault();
@@ -895,20 +908,25 @@
     recog.start();
   }
   /* C1：听写优先走后端 ASR（DashScope，16k PCM）；后端未开启（503）时才明示改用浏览器识别 */
-  var micRec = null, micUseBrowser = false;
+  var micRec = null, micPending = false, micUseBrowser = false;
   micBtn.addEventListener("click", function(){
     ensureAudioUnlocked(); /* iOS：手势栈内解锁音频，TTS 才能出声 */
     if(!apiOn() || micUseBrowser){ browserDictate(); return; }
-    if(micRec){ micStop(); return; }
+    if(micRec){
+      if(micPending){ var pendingRec = micRec; micRec = null; micPending = false; pendingRec.stop(); composerInput.placeholder = "发消息给 Tomorrow"; return; }
+      micStop(); return;
+    }
     var rec = pcmRecorder({ silenceMs: 1500, onAuto: function(){ if(micRec === rec){ micStop(); } } });
-    micRec = rec;
+    micRec = rec; micPending = true;
     rec.start().then(function(){
+      if(micRec !== rec){ return; } /* 授权期间已取消：迟到结果不改界面、不上传 */
+      micPending = false;
       micBtn.classList.add("listening");
       composerInput.placeholder = "正在聆听…说完停一下，或再点一次麦克风";
-    }, function(err){ micRec = null; showToast("没拿到麦克风：" + ((err && err.message) || err)); });
+    }, function(err){ if(micRec !== rec){ return; } micRec = null; micPending = false; showToast("没拿到麦克风：" + ((err && err.message) || err)); });
   });
   function micStop(){
-    var rec = micRec; micRec = null;
+    var rec = micRec; micRec = null; micPending = false;
     micBtn.classList.remove("listening");
     composerInput.placeholder = "正在识别…";
     rec.stop().then(asrSend).then(function(res){
@@ -936,9 +954,9 @@
     });
   });
 
-  /* ---------- 发送前确认卡（FE1：版本 + 补答 + 确认闸 + 409 过期 + 读回） ----------
+  /* ---------- 草稿确认卡（FE1：版本 + 补答 + 确认闸 + 409 过期 + 读回） ----------
      草案带版本号；新草案生成时，旧卡变“过期版本”黄条并给读回入口（409 语义）。
-     发送是处理中状态：按钮禁点 + loading，防重复提交；发送结果落成任务可查。 */
+     当前没有接通对外发送通道：你确认后也只把草稿留在这台设备，并如实标未发送。 */
   if(!S.draftState){ S.draftState = { status:"none", scope:"仅这一次" }; }
   var openDraftWrap = null;
   function markDraftStale(wrap, oldVer){
@@ -978,7 +996,7 @@
     wrap.innerHTML =
       '<div class="who"><span class="tav" aria-hidden="true">' + tavInner() + '</span><span class="meta">Tomorrow · 刚刚</span></div>' +
       '<div class="draft-card">' +
-        '<p class="t">发送前确认 · 代拟回复 <span class="draft-ver">草稿</span></p>' +
+        '<p class="t">草稿确认 · 代拟回复 <span class="draft-ver">草稿</span></p>' +
         judgeHtml +
         '<p class="small">收件人：' + esc(draft.to) + '</p>' +
         '<textarea class="mini-input draft-text" rows="3" aria-label="草稿内容，可改">' + esc(draft.text) + '</textarea>' +
@@ -986,7 +1004,7 @@
           '<span><label for="dsTime' + ver + '">补答 · 时间</label><input class="mini-input" id="dsTime' + ver + '" type="text" placeholder="比如：今天内发出"></span>' +
           '<span><label for="dsNote' + ver + '">补答 · 说明</label><input class="mini-input" id="dsNote' + ver + '" type="text" placeholder="比如：附上文件"></span>' +
         '</div>' +
-        '<p class="gate-note" style="margin-top:10px">先问再发：没确认不会发送。选一个允许范围，或拒绝：</p>' +
+        '<p class="gate-note" style="margin-top:10px">先问再发：发送通道还没接通，你确认后也只会把草稿留在这台设备，不会真的发出去。选一个允许范围，或拒绝：</p>' +
         '<div class="scopes" role="radiogroup" aria-label="允许范围">' +
           '<button class="scope on" type="button" role="radio" aria-checked="true" data-scope="仅这一次">仅这一次</button>' +
           '<button class="scope" type="button" role="radio" aria-checked="false" data-scope="这个任务内">这个任务内</button>' +
@@ -995,11 +1013,11 @@
         '<div class="row">' +
           '<button class="btn btn-quiet draft-deny" type="button">拒绝</button>' +
           '<button class="btn btn-ghost draft-copy" type="button">复制</button>' +
-          '<button class="btn btn-primary draft-send" type="button">发送</button>' +
+          '<button class="btn btn-primary draft-send" type="button">确认保存</button>' +
         '</div>' +
         '<p class="small draft-status" style="margin-top:8px">还没发，等你确认</p>' +
         '<button class="detail-link draft-detail" type="button" aria-expanded="false">查看任务详情</button>' +
-        '<div class="audit draft-audit" hidden style="margin-left:0">确认后会把上面这条消息发给' + esc(draft.to) + '，并在任务页留一条执行记录。<br>拒绝不会发送，草稿留在对话里。</div>' +
+        '<div class="audit draft-audit" hidden style="margin-left:0">你确认后，草稿只留在这台设备，并在任务页留一条未发送记录；发送通道还没接通，不会发给' + esc(draft.to) + '。<br>拒绝也不会发送，草稿留在对话里。</div>' +
       '</div>' +
       '<span class="meta">Tomorrow · 草稿不会自动发送</span>';
     chatBody.appendChild(wrap);
@@ -1040,36 +1058,33 @@
     });
     $(".draft-send", wrap).addEventListener("click", function(){
       if(done || sending){ return; }
-      sending = true;
+      done = true; sending = false;
       var sendBtn = this;
       sendBtn.disabled = true;
-      sendBtn.innerHTML = '<span class="spin"></span> 发送中…';
       $(".draft-deny", wrap).disabled = true;
       var text = $(".draft-text", wrap).value;
       var time = $("#dsTime" + ver, wrap).value.trim(), note = $("#dsNote" + ver, wrap).value.trim();
-      setTimeout(function(){
-        done = true; sending = false;
-        S.draftState.status = "sent"; save();
-        sendBtn.textContent = "已发送";
-        $(".draft-status", wrap).textContent = "已按「" + scopeLabel + "」发送" + (time ? " · 时间：" + time : "") + (note ? " · 说明：" + note : "") + "。执行记录在任务页可查。";
-        var task = {
-          id: genTaskId(), title:"发送消息给" + draft.to, time:"刚刚",
-          exec:{cls:"tag-ok", label:"已完成", key:"succeeded"},
-          disp:{cls:"tag-now", label:"待处置", key:"pending"},
-          conclusion:"消息已发出：「" + text + "」",
-          basis:"对话里的草稿，你选的范围：" + scopeLabel + (time ? "；补答时间：" + time : "") + (note ? "；补答说明：" + note : ""),
-          uncertain:"发送结果暂时看不到，没法确认。",
-          sources:["对话里的草稿 · 刚刚"],
-          backend:"推送", why:"你确认后才发的，范围：" + scopeLabel + "。",
-          decision:"now",
-          inputs:(function(){ var m = brainMatch(draft.to + " " + text); return {capacity:"够", context:m.context, relation:m.relation, timing:"合适"}; })(),
-          steps:[ {t:"拟好草稿", d:"带确认闸", s:"ok"}, {t:"你确认发送", d:"范围：" + scopeLabel, s:"ok"}, {t:"发送", d:"已记录执行", s:"ok"} ]
-        };
-        S.tasks.unshift(task);
-        save(); renderTasks();
-        if(openDraftWrap === wrap){ openDraftWrap = null; }
-        showToast("已发送 · 范围：" + scopeLabel);
-      }, reduced ? 60 : 700);
+      /* 没有对外发送通道：确认只保存草稿，状态与任务都必须明说未发送。 */
+      S.draftState.status = "confirmed_unsent"; save();
+      sendBtn.textContent = "未发送";
+      $(".draft-status", wrap).textContent = "你已确认，但还没发出去：发送通道还没接通，草稿只留在这台设备" + (time ? " · 时间：" + time : "") + (note ? " · 说明：" + note : "") + "。你可以复制后自己发。";
+      var task = {
+        id: genTaskId(), title:"给" + draft.to + "的草稿（未发送）", time:"刚刚",
+        exec:{cls:"tag-fail", label:"结果待核对", key:"failed"},
+        disp:{cls:"tag-now", label:"待处置", key:"pending"},
+        conclusion:"还没发出去：发送通道还没接通，草稿只留在这台设备。草稿是：「" + text + "」",
+        basis:"对话里的草稿，你选的范围：" + scopeLabel + (time ? "；补答时间：" + time : "") + (note ? "；补答说明：" + note : ""),
+        uncertain:"没有发送通道，不能确认对方收到；实际上还没有发送。",
+        sources:["对话里的草稿 · 刚刚"],
+        backend:"未接通", why:"你确认保存草稿，范围：" + scopeLabel + "；没有真的发送。",
+        decision:"now",
+        inputs:(function(){ var m = brainMatch(draft.to + " " + text); return {capacity:"够", context:m.context, relation:m.relation, timing:"合适"}; })(),
+        steps:[ {t:"拟好草稿", d:"带确认闸", s:"ok"}, {t:"你确认保存", d:"范围：" + scopeLabel, s:"ok"}, {t:"发送", d:"发送通道还没接通，未发送", s:"fail"} ]
+      };
+      S.tasks.unshift(task);
+      save(); renderTasks();
+      if(openDraftWrap === wrap){ openDraftWrap = null; }
+      showToast("还没发出去，草稿已留在这台设备");
     });
   }
 
@@ -1236,7 +1251,8 @@
      下行二进制：8 字节大端头（generation+sequence）+ int16/24k PCM → AudioContext 流式播放
      打断：你说话（asr.speech_started）或按 vsTalk → tts.cancel + 停播放
      回落：WS 连不上 → 保持原 HTTP 一轮模式（asrSend/speakText），不报错 */
-  var vsWs = null, vsWsReady = false, vsWsStream = null, vsWsMicCtx = null;
+  var vsWs = null, vsWsReady = false, vsWsStream = null, vsWsMicCtx = null, vsWsMicSrc = null, vsWsMicProc = null;
+  var vsMicGen = 0, vsMicPending = null; /* 麦克风授权代次：暂停/静音/关闭后，迟到的授权一律作废 */
   var vsPlay = null; /* { gen, nextTime, srcs[] } */
   var voiceConversation = null, voiceTurn = null;
   function routeVoiceFinal(ws, msg){
@@ -1450,16 +1466,30 @@
   }
   function voiceWsStartListening(){
     if(vsWsStream){ vsSetState("listening", "麦克风已开启", "直接说话，停顿约一秒后回答"); return; }
+    if(vsMicPending){ return vsMicPending; }
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ vsSetState("idle", "麦克风不可用", ""); return; }
-    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).then(function(stream){
-      if(!vsWs || vsWs.readyState !== 1){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+    var gen = ++vsMicGen, ws = vsWs;
+    var pending = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).then(function(stream){
+      if(vsMicPending === pending){ vsMicPending = null; }
+      /* 授权回来时必须仍是同一代、同一连接，且你没有暂停/静音/退出；否则立刻关轨，绝不上传。 */
+      if(gen !== vsMicGen || !vsOpen || !vsContinuous || vsMuted || vsWs !== ws || !ws || ws.readyState !== 1 || vsWsStream){
+        stream.getTracks().forEach(function(t){ t.stop(); });
+        return;
+      }
       vsWsStream = stream;
       var AC = window.AudioContext || window.webkitAudioContext;
-      vsWsMicCtx = new AC();
+      try {
+        vsWsMicCtx = new AC();
+      } catch(e) {
+        stream.getTracks().forEach(function(t){ t.stop(); });
+        if(vsWsStream === stream){ vsWsStream = null; }
+        throw e;
+      }
       var srcNode = vsWsMicCtx.createMediaStreamSource(stream);
       var proc = vsWsMicCtx.createScriptProcessor(4096, 1, 1);
+      vsWsMicSrc = srcNode; vsWsMicProc = proc;
       proc.onaudioprocess = function(e){
-        if(vsMuted || !vsWs || vsWs.readyState !== 1){ return; }
+        if(gen !== vsMicGen || vsWsStream !== stream || vsWsMicProc !== proc || !vsOpen || !vsContinuous || vsMuted || vsWs !== ws || !ws || ws.readyState !== 1){ return; }
         var inData = e.inputBuffer.getChannelData(0);
         var sr = e.inputBuffer.sampleRate;
         var ratio = sr / 16000;
@@ -1471,17 +1501,25 @@
           var v = Math.max(-1, Math.min(1, k ? acc2 / k : 0));
           pcm16[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
         }
-        try { vsWs.send(pcm16.buffer); } catch(e2){}
+        try { ws.send(pcm16.buffer); } catch(e2){}
       };
       srcNode.connect(proc); proc.connect(vsWsMicCtx.destination);
       vsSetState("listening", "在听 · 你说话就行", "连续模式：说完它回你，继续说话就行");
       vsBumpIdle();
     }).catch(function(err){
+      if(vsMicPending === pending){ vsMicPending = null; }
+      if(gen !== vsMicGen){ return; } /* 已暂停/关闭后的迟到失败不改当前状态 */
       vsContinuous = false; vsTalkReset();
       vsSetState("idle", "没拿到麦克风", String((err && err.message) || err));
     });
+    vsMicPending = pending;
+    return pending;
   }
   function voiceWsStopMic(){
+    vsMicGen++; /* 先作废尚未返回的授权，再停已开的流 */
+    vsMicPending = null;
+    if(vsWsMicProc){ vsWsMicProc.onaudioprocess = null; try { vsWsMicProc.disconnect(); } catch(e){} vsWsMicProc = null; }
+    if(vsWsMicSrc){ try { vsWsMicSrc.disconnect(); } catch(e){} vsWsMicSrc = null; }
     if(vsWsStream){ vsWsStream.getTracks().forEach(function(t){ t.stop(); }); vsWsStream = null; }
     if(vsWsMicCtx){ try { vsWsMicCtx.close(); } catch(e){} vsWsMicCtx = null; }
   }
@@ -1558,7 +1596,8 @@
     vsMute.setAttribute("aria-pressed", vsMuted ? "true" : "false");
     if(vsMuted){
       vsClearTimers(); vsBusy = false; vsTalkReset();
-      if(vsContinuous){ vsContinuous = false; voiceWsStopMic(); } /* 静音 = 退出连续模式 */
+      vsContinuous = false; voiceWsStopMic(); /* 静音 = 退出连续模式，并作废待授权麦克风 */
+      if(vsRec){ var mutedRec = vsRec; vsRec = null; vsTurnSeq++; mutedRec.stop(); }
       vsSetState("idle", "已静音", "我听不见你，点麦克风继续");
     } else {
       vsSetState("listening", "在听 · 点「说话」继续", "");
@@ -1595,8 +1634,9 @@
     }
     /* HTTP 回落路径也做连续模式（2026-12-03）：点一次 = 一直聊；空闲时再点 = 暂停连续。
        桥不可用时（WS 没就绪）用户体验同样"点一次连续对话"。 */
-    if(vsContinuous && !vsRec){
+    if(vsContinuous){
       vsContinuous = false; vsTalkReset();
+      if(vsRec){ var pausedRec = vsRec; vsRec = null; vsTurnSeq++; pausedRec.stop(); }
       vsSetState("idle", "已暂停连续对话", "点「说话」继续，或点挂断结束");
       showToast("已暂停连续对话");
       return;
@@ -1608,6 +1648,7 @@
     var rec = pcmRecorder({ silenceMs: 1100, onAuto: function(){ if(vsRec === rec){ vsFinishListen(); } } });
     vsRec = rec;
     rec.start().catch(function(err){
+      if(vsRec !== rec){ return; } /* 暂停/静音/关闭后的迟到失败不改当前状态 */
       vsRec = null; vsBusy = false; vsTalkReset();
       vsSetState("idle", "没拿到麦克风", String((err && err.message) || err));
     });
@@ -1823,7 +1864,7 @@
     if(demoEl){ demoEl.addEventListener("click", obFinishDemoNow); }
     var trySend = $("#obTrySend"), tryInput = $("#obTryInput");
     if(trySend){ trySend.addEventListener("click", obSendTry); }
-    if(tryInput){ tryInput.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); obSendTry(); } }); }
+    if(tryInput){ tryInput.addEventListener("keydown", function(e){ if(e.key === "Enter" && !isImeEnter(e)){ e.preventDefault(); obSendTry(); } }); }
     if(reduced){
       OB_DEMO.forEach(function(d){ obPileHit(d.pile); });
       return;
@@ -1860,7 +1901,7 @@
     var nameInput = $("#obNameInput");
     if(nameInput){
       nameInput.addEventListener("input", function(){ obName = nameInput.value.trim(); });
-      nameInput.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); obBoing(); obAskFocus(); } });
+      nameInput.addEventListener("keydown", function(e){ if(e.key === "Enter" && !isImeEnter(e)){ e.preventDefault(); obBoing(); obAskFocus(); } });
     }
     $$("[data-obid]", obBody).forEach(function(b){
       b.addEventListener("click", function(){
@@ -2241,9 +2282,9 @@
   /* 版本标记（内测排查用）：页面显示构建标识，便于确认手机拿到的是新版 */
   (function(){
     var tag = document.getElementById("buildTag"), tm = document.getElementById("buildTime");
-    var sha = (typeof __BUILD_SHA !== "undefined" && __BUILD_SHA) ? __BUILD_SHA : "2026-12-03-latest";
-    if(tag){ tag.textContent = sha; }
-    if(tm){ tm.textContent = new Date().toLocaleDateString("zh-CN"); }
+    var sha = (typeof __BUILD_SHA !== "undefined" && __BUILD_SHA) ? String(__BUILD_SHA) : "";
+    if(tag){ tag.textContent = sha ? " · v" + sha : ""; }
+    if(tm){ tm.textContent = ""; }
   })();
   var logoutRow = $("#logoutRow");
     if(!logoutRow){ return; }
@@ -2251,7 +2292,17 @@
       if(logoutRow.disabled){ return; }
       logoutRow.disabled = true;
       var done = function(){
-        try { var o = localStorage.getItem("tm-owner"); if (o) { localStorage.removeItem("tomorrow.v1." + o); localStorage.removeItem("tm-onboarded." + o); } localStorage.removeItem("tm-owner"); localStorage.removeItem("tm-onboarded._"); } catch(e){}
+        try {
+          var o = localStorage.getItem("tm-owner") || "";
+          ["tomorrow.v1." + o, "tm-onboarded." + o, "tm-layout-adopted", "tm-layout-adopted." + o,
+           "tm-brief-len", "tm-brief-len." + o, "tm-push-guide", "tm-task-view", "tm-nomem",
+           "tm-tips-seen", "tm-tf-done", "tm-onboarded._"].forEach(function(k){ localStorage.removeItem(k); });
+          for (var i = localStorage.length - 1; i >= 0; i--) {
+            var key = localStorage.key(i);
+            if (key && (key.indexOf("tck.autogen.") === 0 || (o && key.indexOf("tomorrow.owner." + o + ".") === 0))) localStorage.removeItem(key);
+          }
+          localStorage.removeItem("tm-owner");
+        } catch(e){}
         location.href = "/user-login.html";
       };
       var fail = function(message){ logoutRow.disabled = false; showToast(message || "退出没成功：会话还在，请重试"); };
@@ -2854,6 +2905,26 @@
       return d;
     });
   }
+  /* RSS 描述常带 HTML（<a href=...>查看全文</a>）甚至实体编码过的标签：先解实体、剥标签，再当纯文本渲染，
+     不让用户看到 &lt;a href=...&gt; 这种代码。只做文本清洗，渲染仍走 textContent，不引入 XSS 面。 */
+  function feedCleanText(value){
+    var text = String(value == null ? "" : value);
+    for(var i = 0; i < 2; i++){
+      var decoded = text.replace(/&#(\d+);/g, function(m, n){ return String.fromCharCode(+n); })
+        .replace(/&#x([0-9a-fA-F]+);/g, function(m, n){ return String.fromCharCode(parseInt(n, 16)); })
+        .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#39;/g, "'")
+        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+        .replace(/&amp;/g, "&");
+      if(decoded === text){ break; }
+      text = decoded;
+    }
+    text = text.replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<br\s*\/?>/gi, " ")
+      .replace(/<\/(p|div|li)>/gi, " ")
+      .replace(/<[^>]*>/g, " ");
+    return text.replace(/\s+/g, " ").trim();
+  }
   function feedRelTime(ts){
     if(!ts){ return ""; }
     var d = Date.now() - ts;
@@ -2895,9 +2966,9 @@
         var mid = document.createElement("div");
         mid.style.cssText = "flex:1;min-width:0";
         var h = document.createElement("h3");
-        h.textContent = p.title || ""; h.style.cssText = "font-size:15px;margin:0 0 4px";
+        h.textContent = feedCleanText(p.title); h.style.cssText = "font-size:15px;margin:0 0 4px";
         var sub = document.createElement("p");
-        sub.textContent = p.desc || ""; sub.style.cssText = "font-size:13px;color:var(--color-ink-2);margin:0 0 6px;line-height:1.5";
+        sub.textContent = feedCleanText(p.desc); sub.style.cssText = "font-size:13px;color:var(--color-ink-2);margin:0 0 6px;line-height:1.5";
         var meta = document.createElement("p");
         meta.textContent = (p.source || "") + " · " + feedRelTime(p.publishedAt);
         meta.style.cssText = "font-size:11px;color:var(--color-ink-3);margin:0";
@@ -2917,7 +2988,8 @@
         like.type = "button"; like.className = "btn btn-quiet"; like.textContent = "♡ 收藏";
         like.style.cssText = "font-size:12px;padding:2px 8px";
         like.addEventListener("click", function(){
-          addToLibrary("news", (p.title || "") + (p.desc ? " —— " + p.desc : ""));
+          var cleanDesc = feedCleanText(p.desc);
+          addToLibrary("news", feedCleanText(p.title) + (cleanDesc ? " —— " + cleanDesc : ""));
           showToast("收进资源库了");
         });
         var open = document.createElement("button");
@@ -2976,7 +3048,7 @@
     });
   }
 
-  /* ---------- 云端守护（24 小时电脑 · 后端 B4 的状态面：状态只读真实来源，没接云端就如实未连接；
+  /* ---------- 云端守护（24 小时电脑 · 云端守护状态面：状态只读真实来源，没接云端就如实未连接；
      后台记录与动态共用 S.activity 同一条事件流，不另编一份云端活动） ---------- */
   function guardianStatusUrl(){
     var b = TomorrowAPI.base();
@@ -4456,11 +4528,7 @@
         else if(ev === "memory.admission"){
           if(data.turnId !== tid || S.activeConv !== convId || ctl.signal.aborted) return;
           if(data.ok === false){ showToast("记忆未抽成，可重发"); }
-          else if(data.added > 0 && !b.wrap.querySelector('[data-mem-tag]')){
-            var mt = document.createElement("span"); mt.className = "pro-tag"; mt.textContent = "有记忆候选待确认"; mt.setAttribute("data-mem-tag", "1");
-            var mw = $(".who", b.wrap); if(mw){ mw.appendChild(mt); }
-            document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
-          }
+          /* 自动记忆由后端落库；前端不再挂待确认标签或红点。直写回执走 memory.updated。 */
         }
         else if(ev === "memory.updated"){
           /* D3b：明说「记住 X」→ 后端当场写入并发回执；在该轮气泡下补一行（op=create 新建 / duplicate 早就有）。 */
@@ -4481,29 +4549,6 @@
       b.wrap.removeAttribute("data-chat-pending");
       b.wrap.removeAttribute("data-turn-text"); b.wrap.removeAttribute("data-turn-id");
       if(model?.requestMode === "rule"){ b.tag("任务澄清"); } else if(!model || model.requestMode !== "real"){ b.tag("演示回复 · 真实模型未启用"); }
-      /* 记忆抽取回执【兜底·真实回退】（2026-12-03）：旧版管线后台抽取、SSE 没有 memory.admission 事件，回复完成后延迟轮询待确认候选数，比本轮开始时多就在这轮气泡上补「有记忆候选待确认」；新版管线走 SSE 回执时气泡已带 data-mem-tag，轮询不再重复打标。 */
-      if(model && model.requestMode === "real"){
-        var beforeExtract = S.extractCount;
-        [4000, 8000].forEach(function(ms, idx){
-          setTimeout(function(){
-            if(!b.wrap.isConnected || b.wrap.querySelector('[data-mem-tag]')){ return; }
-            apiSend("GET", "/api/tomorrow/extract").then(function(res){
-              var items = res && res.ok && res.data && res.data.items;
-              if(!items || !b.wrap.isConnected || b.wrap.querySelector('[data-mem-tag]')){ return; }
-              if(typeof beforeExtract !== "number"){
-                if(idx === 0){ beforeExtract = items.length; S.extractCount = items.length; return; } /* 首轮只建基线 */
-                beforeExtract = 0; /* 基线仍未知（首轮也失败）：有候选就打标 */
-              }
-              if(typeof S.extractCount === "number"){ S.extractCount = items.length; paintMemTabBadge(S.extractCount); }
-              if(items.length > beforeExtract){
-                var mt = document.createElement("span"); mt.className = "pro-tag"; mt.textContent = "有记忆候选待确认"; mt.setAttribute("data-mem-tag", "1");
-                var mw = $(".who", b.wrap); if(mw){ mw.appendChild(mt); }
-                document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
-              }
-            });
-          }, ms);
-        });
-      }
       if(streamWrap === b.wrap){
         finishStream();
         if(S.activeConv === convId){ persistConv(convById(convId)); save(); }
@@ -4885,185 +4930,13 @@
       });
     });
   }
-  var extractReadVersion = 0;
-  var savedExtractIds = new Set();
-  var busyExtractIds = new Set();
-  /* P1 消费面 A1（2026-12-05）：批量记忆确认。默认不全选；一次 PATCH 批量请求，逐项回执驱动结果。 */
-  var extractSelected = new Set();
-  var extractBatchBusy = false;
-  function extractBatchState(){
-    var cards = document.querySelectorAll('#extractList [data-ex]');
-    var total = cards.length, sel = 0;
-    cards.forEach(function(card){
-      var cb = card.querySelector('[data-ex-select]');
-      if(!cb){ return; }
-      cb.checked = extractSelected.has(card.getAttribute('data-ex'));
-      cb.disabled = extractBatchBusy;
-      if(cb.checked){ sel++; }
-    });
-    var all = document.getElementById('extractSelectAll');
-    if(all){ all.checked = total > 0 && sel === total; all.disabled = extractBatchBusy || total === 0; }
-    var count = document.getElementById('extractBatchCount');
-    if(count){ count.textContent = '已选 ' + sel + ' / ' + total + ' 条'; }
-    document.querySelectorAll('[data-ex-batch]').forEach(function(btn){ btn.disabled = extractBatchBusy || sel === 0; });
-  }
-  function syncExtractButtons(id){
-    document.querySelectorAll("#extractList [data-ex]").forEach(function(card){
-      if(card.getAttribute("data-ex") !== id){ return; }
-      card.querySelectorAll("button").forEach(function(btn){ btn.disabled = busyExtractIds.has(id); });
-    });
-  }
-  /* ⑤ 记忆标签红点（DSH 2026-12-06）：待确认候选数 = GET /api/tomorrow/extract 的 items 长度；0/读失败隐藏，不误清零。候选列表每条显示 text 摘要+类别+来源，完整原文放 data-ex-text 供确认回写 */
-  var memBadgeRevision = 0;
-  function paintMemTabBadge(n){ $$("[data-mem-badge]").forEach(function(b){ b.hidden = !(n > 0); b.textContent = n > 0 ? (n > 99 ? "99+" : String(n)) : ""; b.title = n > 0 ? (n + " 条记忆候选待确认，点开记忆页看具体内容") : ""; b.setAttribute("aria-label", n > 0 ? (n + " 条记忆候选待确认") : "记忆"); }); }
-  function refreshMemTabBadge(){ if(!apiOn()){ return; } var v = ++memBadgeRevision; apiSend("GET", "/api/tomorrow/extract?limit=100").then(function(res){ if(v !== memBadgeRevision){ return; } var items = res && res.ok && res.data && Array.isArray(res.data.items) ? res.data.items : null; if(!items){ return; } S.extractCount = items.length; paintMemTabBadge(items.length); }).catch(function(){}); }
-  function exSummary(t){ t = String(t == null ? '' : t).replace(/用户的/g, '你的').replace(/用户/g, '你'); return t.length > 60 ? t.slice(0, 60) + '…' : t; } function exCategory(c){ var t = c && c.type === 'taboo' ? '禁忌' : '事实'; var d = c && c.domain ? ({work:'工作',life:'生活',health:'健康',projects:'项目',people:'人物',tools:'工具'}[c.domain] || String(c.domain)) : ''; return d ? t + ' · ' + d : t; }
-  function renderExtract() {
-    var box = document.getElementById('extractList'), empty = document.getElementById('extractEmpty');
-    if (!box) return;
-    var version = ++extractReadVersion;
-    apiSend('GET', '/api/tomorrow/extract?limit=100').then(function (result) {
-      if (version !== extractReadVersion || !box.isConnected) return;
-      var d = result.data;
-      if (!result.ok || !d || !Array.isArray(d.items)) {
-        box.textContent = "暂时读不到待确认记忆，重新打开记忆页可重试。";
-        if (empty) empty.hidden = true;
-        return;
-      }
-      S.extractCount = d.items.length; paintMemTabBadge(S.extractCount); /* 打标兜底的基线：记忆页/回执轮询都按候选数变化判断 */
-      /* 重绘时把选择集修剪到仍存在的候选（失败项保留选中，重试只针对它们） */
-      var known = new Set(d.items.map(function (c) { return c.id; }));
-      extractSelected = new Set(Array.from(extractSelected).filter(function (id) { return known.has(id); }));
-      var bar = '<div class="ex-batch-bar" id="extractBatchBar">' +
-        '<label class="ex-check"><input type="checkbox" id="extractSelectAll" aria-label="全选候选">全选</label>' +
-        '<button class="btn btn-primary" type="button" data-ex-batch="ack">批量确认</button>' +
-        '<button class="btn btn-quiet" type="button" data-ex-batch="reject">批量不对</button>' +
-        '<span class="ex-batch-count" id="extractBatchCount"></span></div>';
-      box.innerHTML = (d.items.length ? bar : '') + d.items.map(function (c) {
-        return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '" data-ex-text="' + esc(c.text) + '"' + (c.at ? ' data-ex-at="' + esc(c.at) + '"' : '') + '>' +
-          '<label class="ex-check"><input type="checkbox" data-ex-select="' + esc(c.id) + '" aria-label="选择这条候选">' +
-          '<span class="ex-txt"><span class="txt" title="' + esc(c.text) + '">' + esc(exSummary(c.text)) + '</span><span class="cat">类别：' + esc(exCategory(c)) + '</span><span class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</span></span></label>' +
-          '<div class="row"><button class="btn btn-primary" type="button" data-ex-confirm="' + esc(c.id) + '">对，记下</button><button class="btn btn-quiet" type="button" data-ex-dismiss="' + esc(c.id) + '">不对</button></div></div>';
-      }).join('');
-      extractBatchState();
-      busyExtractIds.forEach(syncExtractButtons);
-      if (empty) empty.hidden = d.items.length > 0;
-    });
-  }
-  document.addEventListener("tomorrow:memory-candidates-changed", renderExtract); document.addEventListener("tomorrow:memory-candidates-changed", refreshMemTabBadge);
   /* PF-01/PF-06（呈现→反馈审计 2026-12-08）：页面可见时轻量轮询 + 窗口聚焦/回前台立即重拉——外部设备改了任务/卡片，
-     当前页不用手动刷新也能跟上；只拉当前页对应主链端点，隐藏态一律不发。红点同通道刷新，读失败保留旧值。 */
+     当前页不用手动刷新也能跟上；只拉当前页对应主链端点，隐藏态一律不发。 */
   var mainPollPage = function(){ var t = document.documentElement.getAttribute("data-tab"); return t === "today" ? "page-today" : (t === "tasks" ? "page-tasks" : (t === "memory" ? "page-memory" : null)); };
-  function mainPollTick(){ if(document.visibilityState === "hidden" || !apiOn()){ return; } var p = mainPollPage(); if(p){ fetchMainChain([p]); } refreshMemTabBadge(); }
+  function mainPollTick(){ if(document.visibilityState === "hidden" || !apiOn()){ return; } var p = mainPollPage(); if(p){ fetchMainChain([p]); } }
   setInterval(mainPollTick, 30000);
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState !== "hidden"){ mainPollTick(); } });
   window.addEventListener("focus", mainPollTick);
-  /* G1 修复（2026-11-30）：抽取卡「确认，进记忆 / 不对」按钮此前没有绑定事件（点了没反应）。
-     页面只挂一次委托。候选请求和已保存状态按候选 ID 保留，列表重绘不会重置。 */
-  (function(){
-    document.addEventListener('click', function(e){
-      var t = e.target && e.target.closest ? e.target.closest('#extractList [data-ex-confirm],#extractList [data-ex-dismiss]') : null;
-      if(!t || t.disabled){ return; }
-      var id = t.getAttribute('data-ex-confirm') || t.getAttribute('data-ex-dismiss');
-      var card = t.closest('[data-ex]');
-      var text = card ? (card.getAttribute('data-ex-text') || (card.querySelector('.txt') ? card.querySelector('.txt').textContent : '')) : '';
-      if(!id || !text || busyExtractIds.has(id)){ return; }
-      function setPending(pending){
-        if(pending){ busyExtractIds.add(id); } else { busyExtractIds.delete(id); }
-        syncExtractButtons(id);
-      }
-      setPending(true);
-      if(t.hasAttribute('data-ex-confirm')){
-        var subj = card.getAttribute('data-ex-subject') || 'self';
-        /* 用户确认 → certainty='confirmed'（宪法：inferred 升 confirmed 是唯一升级路径） */
-        /* 10：确认是两步（写记忆 → 移出候选）。第 1 步成功后卡片记住，再点「确认」只补第 2 步，不重复记。 */
-        var step1 = savedExtractIds.has(id)
-          ? Promise.resolve({ ok:true })
-          : apiSend('POST', '/api/tomorrow/memory', { text: text, scope:"global", subject: subj, certainty:"confirmed", source:"对话抽取 · 你确认的" });
-        step1.then(function(r){
-          if(!r || !r.ok){ setPending(false); showToast("确认失败：" + apiErr(r) + "，候选还在，可以重试"); return; }
-          if(!savedExtractIds.has(id)){
-            savedExtractIds.add(id);
-            logActivity("记忆 · 确认一条抽取候选"); refreshMain(["page-memory"]);
-          }
-          return apiSend('PATCH', '/api/tomorrow/extract', { id: id }).then(function(pr){
-            if(pr && pr.ok){ savedExtractIds.delete(id); setPending(false); showToast("已记进记忆，候选已移出"); document.dispatchEvent(new Event("tomorrow:memory-candidates-changed")); return; }
-            setPending(false);
-            showToast("第 1 步已记进记忆；第 2 步移出候选失败：" + apiErr(pr) + "，候选还在列表里；再点「确认」只补移出，不会重复记");
-          });
-        });
-      } else {
-        /* 10：忽略必须按真实响应反馈：失败 → 保留候选并允许重试，不再假报已忽略。PF-03：显式带 decision=reject，服务端落负反馈指纹，同句不再重现 */
-        apiSend('PATCH', '/api/tomorrow/extract', { id: id, decision: 'reject' }).then(function(r){
-          if(!r || !r.ok){ setPending(false); showToast("忽略失败：" + apiErr(r) + "，这条候选还在，可以重试"); return; }
-          savedExtractIds.delete(id); setPending(false); showToast("已忽略这条候选"); document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
-        });
-      }
-    });
-  })();
-  /* P1 消费面 A1（2026-12-05）：批量确认/批量不对。
-     一次 PATCH 批量请求（candidateIds+每项 decision），按逐项回执渲染结果——
-     部分失败时失败项保留并继续选中，不在浏览器循环单条请求后谎报"全部成功"。 */
-  (function(){
-    document.addEventListener('change', function(e){
-      var t = e.target;
-      if(!t || !t.matches){ return; }
-      if(t.id === 'extractSelectAll'){
-        document.querySelectorAll('#extractList [data-ex-select]').forEach(function(cb){
-          var id = cb.getAttribute('data-ex-select');
-          if(t.checked){ extractSelected.add(id); } else { extractSelected.delete(id); }
-        });
-        extractBatchState();
-        return;
-      }
-      if(t.matches('#extractList [data-ex-select]')){
-        var id = t.getAttribute('data-ex-select');
-        if(t.checked){ extractSelected.add(id); } else { extractSelected.delete(id); }
-        extractBatchState();
-      }
-    });
-    document.addEventListener('click', function(e){
-      var t = e.target && e.target.closest ? e.target.closest('[data-ex-batch]') : null;
-      if(!t || t.disabled || extractBatchBusy){ return; }
-      var decision = t.getAttribute('data-ex-batch');
-      var items = [];
-      document.querySelectorAll('#extractList [data-ex]').forEach(function(card){
-        var id = card.getAttribute('data-ex');
-        if(!extractSelected.has(id)){ return; }
-        var item = { id: id, decision: decision };
-        var at = card.getAttribute('data-ex-at');
-        if(at){ item.at = at; }
-        items.push(item);
-      });
-      if(!items.length){ return; }
-      extractBatchBusy = true;
-      extractBatchState();
-      apiSend('PATCH', '/api/tomorrow/extract', { batch: items }).then(function(res){
-        extractBatchBusy = false;
-        var d = (res && res.data) || {};
-        var results = Array.isArray(d.results) ? d.results : [];
-        if(!res || !res.ok || !results.length){
-          showToast("批量处理失败：" + apiErr(res) + "，候选原样保留");
-          extractBatchState();
-          return;
-        }
-        var okRows = results.filter(function(r){ return r.ok; });
-        var badRows = results.filter(function(r){ return !r.ok; });
-        /* 失败项保留：继续选中，重试只针对失败项 */
-        extractSelected = new Set(badRows.map(function(r){ return r.id; }).filter(Boolean));
-        if(badRows.length){
-          var first = badRows[0];
-          var why = first && first.error ? ("首条：" + first.error) : "";
-          showToast("批量处理完成：" + okRows.length + " 条成功，" + badRows.length + " 条失败。" + why + "；失败项仍在列表里并保持选中");
-        } else {
-          showToast("批量处理完成：" + okRows.length + " 条" + (decision === "ack" ? "已进记忆" : "已移除"));
-        }
-        logActivity("记忆 · 批量" + (decision === "ack" ? "确认" : "不对") + " " + okRows.length + " 条抽取候选");
-        refreshMain(["page-memory"]);
-        document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
-      });
-    });
-  })();
   /* 偏好：四个开关 ↔ 后端显式偏好（文本）。规则版 feed 目前只用到含「简洁」的那条，其余如实说明 */
   var PREF_TEXT = { quietNight:"晚上 10 点后不推新卡（急事除外）", defer9:"明天的事明天 9 点再推", brief3:"简报简洁：不超过 3 句", askFirst:"没把握的事先问我再发" };
   function syncPrefsFromServer(){
@@ -5095,14 +4968,25 @@
     return m[role] || fallback;
   }
   function remoteRelEdit(p, nm, role, tier, label, sec){
-    /* KG-04：保存时带上关系叫法（POST → 新边 origin=manual，旧边 DELETE）；没改叫法/没改层级时不重复写。 */
+    /* 身份键是 from/to/kind/depth。只改叫法/强度时 POST 更新同一条边，绝不能再 DELETE，
+       否则删掉的正是刚保存的新边；身份键变了才在新边保存成功后删旧边。 */
     var old = p.edge || { from: "我", to: p.name, kind: "fact", depth: TIER_DEPTH[tier] || "core" };
     var next = { from: old.from, to: nm, kind: relKind(role, old.kind), depth: TIER_DEPTH[tier] || old.depth, strength: old.strength || 1, label: label || "" };
-    if(next.to === old.to && next.kind === old.kind && next.depth === old.depth && (next.label || "") === (old.label || "")){ showToast("没有改动"); return; }
-    apiSend("POST", "/api/tomorrow/relations", next).then(function(r){
+    var sameEdge = next.from === old.from && next.to === old.to && next.kind === old.kind && next.depth === old.depth;
+    if(sameEdge && (next.label || "") === (old.label || "") && next.strength === (old.strength || 1)){ showToast("没有改动"); return; }
+    return apiSend("POST", "/api/tomorrow/relations", next).then(function(r){
       if(!r.ok){ afterWrite(r); return; }
+      if(sameEdge){
+        if(afterWrite(r, "已保存，关系同步到后端了", ["page-relations"]) && sec){ sec.hidden = true; }
+        return;
+      }
       return apiSend("DELETE", "/api/tomorrow/relations", { from: old.from, to: old.to, kind: old.kind, depth: old.depth }).then(function(d){
-        afterWrite(d, "已保存，关系同步到后端了", ["page-relations"]); if(sec){ sec.hidden = true; }
+        if(!d.ok){
+          refreshMain(["page-relations"]);
+          showToast("新关系已保存，但旧关系没删掉：" + apiErr(d) + "。编辑区先留着，你可以再保存一次。");
+          return;
+        }
+        if(afterWrite(d, "已保存，关系同步到后端了", ["page-relations"]) && sec){ sec.hidden = true; }
       });
     });
   }
@@ -5123,18 +5007,28 @@
   function pcmRecorder(opts){
     opts = opts || {};
     var stream = null, ctx = null, src = null, proc = null, chunks = [], rate = 48000, heard = false, silentMs = 0, startedAt = 0, stopped = false;
+    var gen = 0, startPending = null;
     return {
       start: function(){
+        if(stopped){ return Promise.reject(new Error("录音已停止")); }
+        if(startPending){ return startPending; }
         if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ return Promise.reject(new Error("这台设备的浏览器不支持录音")); }
-        return navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true } }).then(function(s){
-          if(stopped){ s.getTracks().forEach(function(t){ t.stop(); }); return; }
+        var myGen = ++gen;
+        startPending = navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true } }).then(function(s){
+          if(stopped || myGen !== gen){ s.getTracks().forEach(function(t){ t.stop(); }); return; }
           stream = s;
           var AC = window.AudioContext || window.webkitAudioContext;
-          ctx = new AC(); rate = ctx.sampleRate;
-          src = ctx.createMediaStreamSource(s); proc = ctx.createScriptProcessor(4096, 1, 1);
+          try {
+            ctx = new AC(); rate = ctx.sampleRate;
+            src = ctx.createMediaStreamSource(s); proc = ctx.createScriptProcessor(4096, 1, 1);
+          } catch(e) {
+            s.getTracks().forEach(function(t){ t.stop(); });
+            stream = null; ctx = null; src = null; proc = null;
+            throw e;
+          }
           startedAt = Date.now();
           proc.onaudioprocess = function(e){
-            if(stopped){ return; }
+            if(stopped || myGen !== gen || stream !== s){ return; }
             var d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
             var sum = 0, n = 0; for(var i = 0; i < d.length; i += 4){ sum += d[i] * d[i]; n++; }
             var rms = Math.sqrt(sum / n), ms = d.length / rate * 1000;
@@ -5142,13 +5036,18 @@
             if(opts.onAuto && ((heard && silentMs >= (opts.silenceMs || 650)) || Date.now() - startedAt >= 29000)){ var f = opts.onAuto; opts.onAuto = null; setTimeout(f, 0); }
           };
           src.connect(proc); proc.connect(ctx.destination);
+        }).catch(function(err){
+          if(myGen === gen){ startPending = null; }
+          throw err;
         });
+        return startPending;
       },
       stop: function(){
-        stopped = true;
-        try { if(proc){ proc.disconnect(); } if(src){ src.disconnect(); } } catch(e){}
-        if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); }
+        stopped = true; gen++; startPending = null;
+        try { if(proc){ proc.onaudioprocess = null; proc.disconnect(); } if(src){ src.disconnect(); } } catch(e){}
+        if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
         var p = ctx ? ctx.close().catch(function(){}) : Promise.resolve();
+        ctx = null; src = null; proc = null;
         return p.then(function(){ return toPcm16k(chunks, rate); });
       }
     };
@@ -5368,13 +5267,18 @@
     });
   }
   var BRIEF = null;
+  function briefLenKey() {
+    var owner = '';
+    try { owner = document.documentElement.dataset.authOwner || (typeof TM_OWNER !== 'undefined' ? TM_OWNER : '') || localStorage.getItem('tm-owner') || 'local'; } catch (e) { owner = 'local'; }
+    return 'tm-brief-len.' + owner;
+  }
   function renderBrief() {
     var text = document.getElementById('briefText');
     if (!text) return;
     apiGet('/api/tomorrow/brief-ladder').then(function (d) {
       if (!d || !d.muse || typeof d.muse.grades !== 'object') { text.innerHTML = '<span style="color:var(--color-ink-3);font-size:13px">' + MISS + '</span>'; return; }
       BRIEF = d.muse;
-      var grade = (function () { try { return localStorage.getItem('tm-brief-len') || null; } catch (e) { return null; } })() || BRIEF.grade || 'm';
+      var grade = (function () { try { return localStorage.getItem(briefLenKey()) || null; } catch (e) { return null; } })() || BRIEF.grade || 'm';
       text.textContent = BRIEF.grades[grade] || BRIEF.text || '';
       var chips = document.getElementById('briefLenChips');
       if (chips) { var all = chips.querySelectorAll('.av-chip'); for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i].getAttribute('data-brief-len') === grade); }
@@ -5492,14 +5396,6 @@
 
   /* ---- 锚点落位 + 入口 ---- */
   function mountAll() {
-    /* 2026-12-14 用户拍板：记忆自动落库，不再让用户逐条点「对」；确认卡默认关闭。
-       需要人工核对时可临时设 window.__EXTRACT_CONFIRM_UI = true。 */
-    if (window.__EXTRACT_CONFIRM_UI === true && !document.getElementById('extractList')) {
-      var ex = document.createElement('div');
-      ex.innerHTML = '<div class="card" style="margin-bottom:14px"><h3 style="font-size:var(--text-base);margin-bottom:4px">我猜的，对吗？</h3><div id="extractList"></div><p class="small" id="extractEmpty" hidden style="margin-top:10px">还没有需要确认的记忆。聊着聊着，我会把值得记住的挑出来放这里，你点一下确认才进记忆；不对就点「不对」，不进记忆。</p></div>';
-      var fAnchor = document.getElementById('factList');
-      if (fAnchor) { var fc = fAnchor.closest('.card'); if (fc) fc.parentNode.insertBefore(ex.firstChild, fc); }
-    }
     var existingBrief = document.querySelector('#page-today .brief-card');
     if (existingBrief && !document.getElementById('briefLenChips')) {
       existingBrief.id = 'briefCard';
@@ -5528,7 +5424,7 @@
       var entryAnchor = document.querySelector('.mine-row[data-sub]');
       if (entryAnchor && entryAnchor.parentNode) entryAnchor.parentNode.insertBefore(mineEntry, entryAnchor);
     }
-    renderSignals(); document.dispatchEvent(new Event("tomorrow:memory-candidates-changed")); renderBrief(); renderFourSelf(); renderPower(); renderGrowth(); renderProfile();
+    renderSignals(); renderBrief(); renderFourSelf(); renderPower(); renderGrowth(); renderProfile();
     setTimeout(attachRefreshButtons, 800); /* 主 IIFE 启动渲染已就绪的事实行直接补按钮 */
   }
   function openProfile() {
@@ -5545,7 +5441,7 @@
     var bp = t.closest ? t.closest('#briefLenChips [data-brief-len]') : null;
     if (bp && BRIEF) {
       var g = bp.getAttribute('data-brief-len');
-      try { localStorage.setItem('tm-brief-len', g); } catch (e2) {}
+      try { localStorage.setItem(briefLenKey(), g); } catch (e2) {}
       var tx = document.getElementById('briefText');
       if (tx) tx.textContent = BRIEF.grades[g] || '';
       var chips = document.getElementById('briefLenChips');

@@ -222,7 +222,7 @@
     }, function(){ showToast("任务详情暂时读不到"); });
   }
   function moveBoardTask(taskId, status){
-    if(!window.TomorrowAPI || !TomorrowAPI.patch){ showToast("看板未连接后端"); return; }
+    if(!window.TomorrowAPI || !TomorrowAPI.patch){ showToast("看板还没接上，先在列表里操作"); return; }
     TomorrowAPI.patch("/api/tomorrow/tasks/" + encodeURIComponent(taskId), { boardStatus: status }).then(function(r){
       if(!r || r.object !== "task"){
         showToast("移动失败，请重试");
@@ -345,7 +345,7 @@
     if(mutedNote && mutedNote.parentNode){ mutedNote.parentNode.hidden = true; }
     renderTaskProjectFilter();
     if(!window.TomorrowAPI || !TomorrowAPI.get){
-      taskBoardView.innerHTML = '<p class="empty-note">看板需要连接后端（当前为本地模式）。</p>';
+      taskBoardView.innerHTML = '<p class="empty-note">看板还没接上，你的任务在列表里都能看。</p>';
       return;
     }
     var seq = ++TASK_BOARD_SEQ;
@@ -354,7 +354,7 @@
     TomorrowAPI.get("/api/tomorrow/tasks/board" + query).then(function(board){
       if(seq !== TASK_BOARD_SEQ){ return; }
       if(!board || board.object !== "board"){
-        taskBoardView.innerHTML = '<p class="empty-note">看板暂时读不到。确认后端已连接且 TOMORROW_TASK_BOARD 未关闭。</p>';
+        taskBoardView.innerHTML = '<p class="empty-note">看板暂时读不到，你的任务在列表里都能看，稍后再试。</p>';
         return;
       }
       paintTaskBoard(board);

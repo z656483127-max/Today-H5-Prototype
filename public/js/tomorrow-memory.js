@@ -23,8 +23,22 @@
   /* 记忆页【关于我】= 它替你办成的事（GET /api/tomorrow/memory/about-me）＋ 画像入口。
      2026-12-13 交叉验证：这个 Tab 之前只写“去画像页看”，后端 about-me 读口没有前端入口。 */
   var ABOUT_ME_CACHE = null, ABOUT_ME_LOADING = false;
+  /* TomorrowAPI.get 失败/未连接时 resolve null（不 reject）：读口必须把 null/形状不对当失败，
+     不能冒充「还没有」。失败态统一给第二人称说明 + 重试按钮。 */
+  function memLoadError(box, filterName, message, retry){
+    if(memSourceFilter !== filterName){ return; }
+    box.innerHTML = "";
+    var note = document.createElement("p");
+    note.className = "empty-note"; note.setAttribute("role", "status");
+    note.textContent = message;
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn btn-ghost mem-retry"; btn.textContent = "再试一次";
+    btn.addEventListener("click", retry);
+    box.appendChild(note); box.appendChild(btn);
+  }
+  function memItemsOrNull(d){ return d && Array.isArray(d.items) ? d.items : null; }
   var ABOUT_ME_KIND = { task_done: "任务完成", file_created: "文件生成", reminder_delivered: "提醒送达" };
-  function renderAboutMe(){
+  function renderAboutMe(force){
     var box = document.getElementById("aboutMeList"); if(!box){ return; }
     var paint = function(items){
       if(memSourceFilter !== "关于我"){ return; }
@@ -39,21 +53,34 @@
           '<p class="src">' + (kind ? esc(kind) + ' · ' : '') + esc(at) + '</p></div>';
       }).join("");
     };
-    if(ABOUT_ME_CACHE){ paint(ABOUT_ME_CACHE); return; }
+    if(ABOUT_ME_CACHE && !force){ paint(ABOUT_ME_CACHE); return; }
     if(ABOUT_ME_LOADING){ return; }
     ABOUT_ME_LOADING = true;
     box.innerHTML = '<p class="empty-note">正在读…</p>';
-    if(!window.TomorrowAPI || !TomorrowAPI.get){ ABOUT_ME_LOADING = false; paint([]); return; }
+    if(!window.TomorrowAPI || !TomorrowAPI.get){
+      ABOUT_ME_LOADING = false;
+      memLoadError(box, "关于我", "我替你办成的事暂时读不到，不代表还没有。", function(){ renderAboutMe(true); });
+      return;
+    }
     TomorrowAPI.get('/api/tomorrow/memory/about-me').then(function(d){
       ABOUT_ME_LOADING = false;
-      ABOUT_ME_CACHE = d && Array.isArray(d.items) ? d.items : [];
+      var items = memItemsOrNull(d);
+      if(!items){
+        /* 失败不写缓存：下次进来/点重试会重新读，不会终身停在假空状态 */
+        memLoadError(box, "关于我", "我替你办成的事暂时读不到，不代表还没有。", function(){ renderAboutMe(true); });
+        return;
+      }
+      ABOUT_ME_CACHE = items;
       paint(ABOUT_ME_CACHE);
-    }, function(){ ABOUT_ME_LOADING = false; paint([]); });
+    }, function(){
+      ABOUT_ME_LOADING = false;
+      memLoadError(box, "关于我", "我替你办成的事暂时读不到，不代表还没有。", function(){ renderAboutMe(true); });
+    });
   }
   function memSourceOf(f){
     var s = String((f && f.source) || "");
     if(/语音/.test(s)) return "语音";
-    if(/文档/.test(s)) return "文档";
+    if(/文档/.test(s) || /^\s*文件\s*(·|:|：|-)/.test(s)) return "文档"; /* 后端文件记忆 source 前缀是「文件 · 」 */
     return "对话";
   }
   /* ---------- P0：记忆「最近变了 / 已过时」（后端 memory/changelog 与 memory/stale 的入口） ---------- */
@@ -63,7 +90,11 @@
     list.innerHTML = '<p class="empty-note">正在读这次对话记忆的变动…</p>';
     TomorrowAPI.get("/api/tomorrow/memory/changelog?limit=50").then(function(d){
       if(memSourceFilter !== "最近变了"){ return; }
-      var raw = (d && d.items) || [];
+      var raw = memItemsOrNull(d);
+      if(!raw){
+        memLoadError(list, "最近变了", "你记忆的变更记录暂时读不到，不代表没有变动。", function(){ renderChangeLog(list); });
+        return;
+      }
       /* 2026-12-14 回归修复：删掉的记忆在变更记录里只剩「（已删除）删除」，一屏全是废行；
          这里只保留"还活着"的变动（新建/更正/取代/合并/归类/任务带走/恢复），删除类不入展示。 */
       var items = raw.filter(function(it){ return it && it.kind !== "deleted" && it.text; });
@@ -85,13 +116,30 @@
           (replaced ? '<p class="src">现在是：' + esc(youText(it.current)) + '</p>' : '');
         list.appendChild(row);
       });
-    }).catch(function(){ if(memSourceFilter === "最近变了"){ list.innerHTML = '<p class="empty-note">变更记录暂时读不到，稍后再试。</p>'; } });
+    }).catch(function(){ memLoadError(list, "最近变了", "你记忆的变更记录暂时读不到，不代表没有变动。", function(){ renderChangeLog(list); }); });
+  }
+  var STALE_REASON = {
+    date_passed: "你说的日子已经过了",
+    old_plan: "你之前说的计划，可能已经变了"
+  };
+  function staleReasonText(s){
+    var reason = String((s && s.reason) || "");
+    if(STALE_REASON[reason]){
+      return STALE_REASON[reason] + (s && s.weeks ? "（" + s.weeks + " 周前说的）" : "");
+    }
+    if(reason && !/^[a-z][a-z0-9_]*$/i.test(reason)){ return youText(reason); }
+    if(s && s.mark){ return youText(String(s.mark).replace(/^[（(]|[）)]$/g, "")); }
+    return "这条放了一段时间，可能已经变了";
   }
   function renderStaleList(list){
     list.innerHTML = '<p class="empty-note">正在看有没有说过太久的事…</p>';
     TomorrowAPI.get("/api/tomorrow/memory/stale").then(function(d){
       if(memSourceFilter !== "已过时"){ return; }
-      var items = (d && d.items) || [];
+      var items = memItemsOrNull(d);
+      if(!items){
+        memLoadError(list, "已过时", "可能过时的记忆暂时读不到，不代表没有。", function(){ renderStaleList(list); });
+        return;
+      }
       list.innerHTML = "";
       if(!items.length){
         list.innerHTML = '<p class="empty-note">没有已经过时的记忆。说过的事放太久、或者日子已经过了，会在这里问你一句。</p>';
@@ -100,14 +148,14 @@
       items.forEach(function(s){
         var row = document.createElement("div"); row.className = "mem-item";
         row.innerHTML = '<p class="txt">' + esc(youText(s.text || "")) + '<span class="tag tag-brief">' + esc(s.mark || "可能过时") + '</span></p>' +
-          '<p class="cap">' + esc(s.reason || "") + '</p>' +
+          '<p class="cap">' + esc(staleReasonText(s)) + '</p>' +
           '<div class="row"><button class="btn btn-quiet" type="button" data-still>还在</button>' +
           '<button class="btn btn-ghost" type="button" data-notdo>不做了</button></div>';
         $("[data-still]", row).addEventListener("click", function(){ answerStale(s.factId, true, row); });
         $("[data-notdo]", row).addEventListener("click", function(){ answerStale(s.factId, false, row); });
         list.appendChild(row);
       });
-    }).catch(function(){ list.innerHTML = '<p class="empty-note">暂时读不到，稍后再试。</p>'; });
+    }).catch(function(){ memLoadError(list, "已过时", "可能过时的记忆暂时读不到，不代表没有。", function(){ renderStaleList(list); }); });
   }
   function answerStale(factId, still, row){
     TomorrowAPI.post("/api/tomorrow/memory/stale", { factId: factId, still: still }).then(function(d){
@@ -131,7 +179,12 @@
       TomorrowAPI.get("/api/tomorrow/tasks")
     ]).then(function(res){
       if(memSourceFilter !== "不再提"){ return; }
-      var st = res[0] || {}, tasks = (res[1] && res[1].items) || [];
+      var stateItems = memItemsOrNull(res[0]), tasks = memItemsOrNull(res[1]);
+      if(!stateItems || !tasks){
+        memLoadError(list, "不再提", "你让我别再提的事暂时读不到，不代表没有。", function(){ renderMutedTasks(list); });
+        return;
+      }
+      var st = { items: stateItems };
       var nameOf = {};
       tasks.forEach(function(t){ if(t && t.id){ nameOf[t.id] = t.name; } });
       var rows = (st.items || []).filter(function(x){ return x && (x.state === "muted" || x.state === "deferred"); });
@@ -149,7 +202,7 @@
         $("[data-restore]", row).addEventListener("click", function(){ restoreTaskState(x.taskId, row); });
         list.appendChild(row);
       });
-    }).catch(function(){ list.innerHTML = '<p class="empty-note">暂时读不到，稍后再试。</p>'; });
+    }).catch(function(){ memLoadError(list, "不再提", "你让我别再提的事暂时读不到，不代表没有。", function(){ renderMutedTasks(list); }); });
   }
   function restoreTaskState(taskId, row){
     TomorrowAPI.post("/api/tomorrow/tasks/" + encodeURIComponent(taskId) + "/state", { state: "pending" }).then(function(d){
@@ -373,7 +426,7 @@
       /* B2：语音笔记（服务端显式保存的转写；独立域，不进每轮对话注入） */
       renderVoiceNoteSection(list);
     }
-    if(countEl){ countEl.textContent = shown.length + " 条"; }
+    if(countEl){ countEl.textContent = shown.length + " 条"; countEl.setAttribute("data-base-count", String(shown.length)); }
     if(!shown.length && memSourceFilter !== "语音"){
       list.innerHTML = '<p class="empty-note">' + (memSourceFilter === "全部" ? '还没有。平时随口说说你的事，或者说“记住：……”，我就记在这里。' : ('还没有从「' + memSourceFilter + '」来源记下的记忆。')) + '</p>';
     }
@@ -862,7 +915,7 @@
       row.innerHTML = '<span class="tx"><b>' + def.label + (dm.source ? '<span class="dim-src' + (infer ? " infer" : "") + '">' + esc(dm.source) + '</span>' : '') + '</b>' +
         '<span class="val">' + (dm.value ? esc(dm.value) : "未设置") + '</span><span class="dim-opts" hidden></span></span>';
       var btn = document.createElement("button");
-      btn.className = "dim-edit"; btn.type = "button"; btn.textContent = "改";
+      btn.className = "dim-edit"; btn.type = "button"; btn.textContent = "改"; btn.setAttribute("aria-label", "修改" + def.label);
       btn.addEventListener("click", function(){
         var opts = $(".dim-opts", row);
         var open = opts.hidden;

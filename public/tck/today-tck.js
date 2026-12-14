@@ -4,7 +4,7 @@
 // 十三节（cc 后端已上线，前端 7 件在此）：① 反馈按钮（不想看/已处理/有用/每天给我看这个；
 // ⑩「还要吗」卡按任务 phase=confirm 文案换 不要了/办了，动作不变）② composer.fill
 // 派发前异步发 opened（隐式正反馈，失败静默）③ 已隐藏 N 张折叠行 + 恢复 ④ 更新于 HH:MM + 手动刷新（429 提示）
-// ⑤ 早晚两批自动生成（{auto:true} + tck.autogen.<dayKey>.<slot> 键）⑥ 简报暂停行（paused / auto 423，恢复=手动生成）
+// ⑤ 早晚两批自动生成（{auto:true} + tck.autogen.<ownerId>.<dayKey>.<slot> 键，成功才落键）⑥ 简报暂停行（paused / auto 423，恢复=手动生成）
 // ⑦ IntersectionObserver ≥50% 曝光批量 /seen + 常驻主题 pin/unpin。
 // 所有新请求带 sessionHeaders()；不新增全局事件（仅复用 card-v2:composer-fill）、不碰页面内部动作函数（走 __tmCardAction 桥）。
 // 纯逻辑（routeAction / 渲染 / 降级判断）以 env 注入依赖，可被静态测试直接抽取验证（第八节第 10 条、十三节 13.3）。
@@ -25,6 +25,7 @@ const PIN_LIMIT_TEXT = '常驻主题最多 3 个';
 const PAUSED_TEXT = '好几天没看了，卡片已暂停';
 const USEFUL_TEXT = '谢谢反馈，之后会少打扰这类';
 const mountedThemes = [];
+const autogenInFlight = new Set();
 let lastTodayKey = null; // 今天页这批的 dayKey（往期标签算「昨天/前天」用；没读到就按本机日期）
 const MAX_TODAY_CARDS = 3; // Today 一批简报 3 张；更早的在下面「往期简报」
 
@@ -387,9 +388,12 @@ function sessionHeaders() {
   });
 }
 
+let tckDisabled = false; /* 本会话已确认开关关（404）：不再重复请求，刷新页面重新探测 */
 async function fetchTodayCards() {
+  if (tckDisabled) return null;
   const headers = await sessionHeaders();
   const res = await fetch(TODAY_ENDPOINT, { credentials: 'same-origin', headers });
+  if (res && res.status === 404) { tckDisabled = true; return null; }
   if (!res || !res.ok) return null;
   try { return await res.json(); } catch (err) { return null; }
 }
@@ -456,15 +460,31 @@ function observeSeen(container, hashes) {
   } catch (err) {}
 }
 
-/* 十三节第 5 条：早晚两批自动生成。键 tck.autogen.<dayKey>.<currentSlot>（每浏览器每天每批最多一次），
-   请求体 {auto:true}（暂停中 423 tck.paused 不计次）。返回 {status, data}：status 0 = 该批已生成过。 */
+/* 十三节第 5 条：早晚两批自动生成。键 tck.autogen.<ownerId>.<dayKey>.<currentSlot>
+   （每账号每天每批最多一次；无账号模式用 local）。只有服务端确认生成成功（200）才落键，
+   423 暂停 / 409 正在生成 / 429 次数满 / 5xx / 断网都不算已生成，下次进页还能重试。
+   请求体 {auto:true}。返回 {status, data}：status 0 = 该批已生成过或正在生成。 */
+function autogenOwner() {
+  try {
+    return document.documentElement.dataset.authOwner || localStorage.getItem('tm-owner') || 'local';
+  } catch (err) { return 'local'; }
+}
 async function requestGenerate(dayKey, currentSlot) {
-  const key = 'tck.autogen.' + (dayKey || '') + '.' + (currentSlot || '');
+  const key = 'tck.autogen.' + autogenOwner() + '.' + (dayKey || '') + '.' + (currentSlot || '');
   try {
     if (localStorage.getItem(key)) return { status: 0, data: null };
-    localStorage.setItem(key, '1');
   } catch (err) {}
-  return apiPost(GENERATE_ENDPOINT, { auto: true });
+  if (autogenInFlight.has(key)) return { status: 0, data: null };
+  autogenInFlight.add(key);
+  try {
+    const result = await apiPost(GENERATE_ENDPOINT, { auto: true });
+    if (result && result.status === 200) {
+      try { localStorage.setItem(key, '1'); } catch (err) {}
+    }
+    return result;
+  } finally {
+    autogenInFlight.delete(key);
+  }
 }
 
 /* 手动生成（空体）：用户主动 → 同时恢复暂停；429 由调用方提示「今天次数用完了」。 */
@@ -591,9 +611,11 @@ function historyLabel(batch, todayKey) {
 function localDayKey() { const d = new Date(); const p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
 const BATCHES_ENDPOINT = '/api/tomorrow/tck/batches';
 async function fetchBatches(limit, cursor) {
+  if (tckDisabled) return null;
   const headers = await sessionHeaders();
   const url = BATCHES_ENDPOINT + '?limit=' + limit + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
   const res = await fetch(url, { credentials: 'same-origin', headers });
+  if (res && res.status === 404) { tckDisabled = true; return null; }
   if (!res || !res.ok) return null;
   try { const j = await res.json(); return j && j.object === 'tckBatches' ? j : null; } catch (err) { return null; }
 }

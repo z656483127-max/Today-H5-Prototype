@@ -149,7 +149,7 @@
       </button>
       <button class="sb-item" type="button" data-nav="memory">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.2L6 20V5a1 1 0 0 1 1-1z"/></svg>
-        <span>记忆<em class="mem-badge" data-mem-badge hidden></em></span>
+        <span>记忆</span>
       </button>
       <button class="sb-item" type="button" data-nav="ideas">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21.5h4"/><path d="M12 2.8a6.2 6.2 0 0 0-3.7 11.2c.7.55 1.1 1.25 1.3 2.2h4.8c.2-.95.6-1.65 1.3-2.2A6.2 6.2 0 0 0 12 2.8Z"/></svg>
@@ -262,7 +262,7 @@
         <div class="lw-head">
           <span class="lw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V6.5M4 20h16"/><path d="M8.5 16.5v-4M13 16.5V8.5M17.5 16.5v-6.5"/></svg></span>
           <span class="lw-title">今日进展</span>
-          <button class="lw-more" type="button" data-goto="tasks">任务页 ›</button>
+          <button class="lw-more" type="button" data-goto="tasks" aria-label="去任务页">任务页 ›</button>
         </div>
         <div class="lw-stats">
           <div class="lw-stat"><b id="lwDone">—</b><span>今天完成</span></div>
@@ -279,15 +279,15 @@
     <!-- 照见 / 关系入口（手机端从这里进；桌面端在左侧边栏） -->
     <details class="today-discovery"><summary>发现与资料</summary>
     <div class="today-entries rise" style="--i:2">
-      <button class="today-entry" type="button" data-sub="insight">
+      <button class="today-entry" type="button" data-sub="insight" aria-label="打开照见">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/></svg></span>
         <span class="tx"><b>照见</b><span>从你的日常里看见你没看见的</span></span>
       </button>
-      <button class="today-entry" type="button" data-sub="relations">
+      <button class="today-entry" type="button" data-sub="relations" aria-label="打开关系">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><circle cx="17" cy="10" r="2.5"/><path d="M3.5 19.5c.8-3 2.8-4.5 5.5-4.5s4.7 1.5 5.5 4.5M15.5 15.3c2.3.2 3.9 1.6 4.6 4.2"/></svg></span>
         <span class="tx"><b>关系</b><span>核心 / 经常 / 偶尔，三层都在这</span></span>
       </button>
-      <button class="today-entry" type="button" data-sub="system">
+      <button class="today-entry" type="button" data-sub="system" aria-label="打开全景">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></span>
         <span class="tx"><b>全景</b><span>图谱 · 模式 · 风险 · 布局</span></span>
       </button>
@@ -299,13 +299,13 @@
       <span>已记住：事实 <b id="stripFacts">0 条</b></span><span aria-hidden="true">·</span>
       <span>偏好 <b id="stripPrefs">0 条</b></span><span aria-hidden="true">·</span>
       <span>禁忌 <b id="stripTaboos">0 条</b></span>
-      <button class="go" type="button" data-goto="memory">去记忆页</button>
+      <button class="go" type="button" data-goto="memory" aria-label="去记忆页">去记忆页</button>
     </div>
 
     <!-- STATE: give_brief（简报卡：结论先行，不超过 3 句） -->
     <article class="card brief-card rise" style="--i:3">
       <div class="jcard">
-        <div class="top"><span class="tag tag-brief">今日简报</span><span class="time">今天 9:00</span></div>
+        <div class="top"><span class="tag tag-brief">今日简报</span><span class="time">今天</span></div>
         <h3>今日简报</h3>
         <p id="briefText"></p>
       </div>
@@ -317,10 +317,10 @@
     <div class="card" id="nowPanel" style="padding:12px 14px">
       <p class="small" style="margin:0 0 8px">此刻在哪 · 选一个，我按你现在的状况来</p>
       <div class="av-chips" role="group" aria-label="此刻情境" id="sceneChips">
-        <button class="av-chip" type="button" data-scene="work">工作</button>
-        <button class="av-chip" type="button" data-scene="commute">通勤</button>
-        <button class="av-chip" type="button" data-scene="home">居家</button>
-        <button class="av-chip" type="button" data-scene="rest">休息</button>
+        <button class="av-chip" type="button" data-scene="work" aria-label="此刻在工作">工作</button>
+        <button class="av-chip" type="button" data-scene="commute" aria-label="此刻在通勤">通勤</button>
+        <button class="av-chip" type="button" data-scene="home" aria-label="此刻在家">居家</button>
+        <button class="av-chip" type="button" data-scene="rest" aria-label="此刻在休息">休息</button>
       </div>
       <p class="small" id="judgeCounts" style="margin:8px 0 0"></p>
       <p class="small" id="dayLoadLine" style="margin:4px 0 0"></p>
@@ -436,11 +436,11 @@
         <button class="btn btn-ghost" type="submit">记下来</button>
       </form>
     </section>
+    <!-- 摘要条不再重复事实条数（网格头 #memGridCount 已随筛选显示），只留偏好/禁忌 -->
     <div class="strip" aria-label="记忆摘要">
-      <span>事实 <b id="memFactsN">0 条</b></span><span aria-hidden="true">·</span>
       <span>偏好 <b id="memPrefsN">0 条</b></span><span aria-hidden="true">·</span>
       <span>禁忌 <b id="tabooCount">0 条</b></span>
-      <button class="go" type="button" data-sub="relations">关系库</button>
+      <button class="go" type="button" data-sub="relations" aria-label="打开关系库">关系库</button>
     </div>
     <div id="memSecondaryWrap" class="mem-secondary">
       <h3>换个角度看</h3>
@@ -485,12 +485,12 @@
         <span class="t">我的资料<span class="sub">称呼、身份、先盯什么，都能在这儿改</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
-      <button class="mine-row" type="button" id="collectSourcesOpen" onclick="window.open('/collect-sources.html','_blank')">
+      <button class="mine-row" type="button" id="collectSourcesOpen" onclick="location.href='/collect-sources.html'">
         <span class="t">数据源与采集<span class="sub">14 个数据源（H5 8 个 · 演示 1 个 · 原生预留 5 个）、今日采集状态</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
-      <button class="mine-row" type="button" id="healthOpen" onclick="window.open('/health-mock.html','_blank')">
-        <span class="t">健康<span class="sub">H5 版演示数据；真实健康采集为原生能力（即将支持）</span></span>
+      <button class="mine-row" type="button" id="healthOpen" onclick="location.href='/health-mock.html'">
+        <span class="t">健康（演示）<span class="sub">演示数据，不是你的真实健康记录；真实采集还没接上</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <button class="mine-row" type="button" data-sub="usage">
@@ -710,7 +710,7 @@
       </button>
     </div>
 
-    <div style="text-align:center;color:var(--color-ink-3);font-size:11px;padding:10px 0 18px;letter-spacing:.02em">Tomorrow · 内测版 · v<span id="buildTag">?</span> · <span id="buildTime"></span></div>
+    <div style="text-align:center;color:var(--color-ink-3);font-size:11px;padding:10px 0 18px;letter-spacing:.02em">Tomorrow · 内测版<span id="buildTag"></span><span id="buildTime"></span></div>
 
   </section>
 </div>
@@ -1283,7 +1283,7 @@
   </div>
 </section>
 
-<!-- ============ 云端守护 · 24 小时电脑（后端 B4 24h guardian 的状态面：运行状态 / 守护范围 / 后台工作记录；没接云端时如实未连接，不编后台活动，后台记录与动态同一条事件流）============ -->
+<!-- ============ 云端守护 · 24 小时电脑（云端守护的状态面：运行状态 / 守护范围 / 后台工作记录；没接云端时如实未连接，不编后台活动，后台记录与动态同一条事件流）============ -->
 <section class="subpage" id="page-usage" hidden aria-label="用量与节奏">
   <div class="backbar">
     <button class="back-btn" type="button" data-sub-back aria-label="返回">
@@ -1301,7 +1301,7 @@
     <h3 class="tier-lab">它学到的提醒时机</h3>
     <div class="card"><div id="usageTiming"><p class="small" style="margin:0">正在读…</p></div></div>
 
-    <p class="small" style="margin:12px 4px 0">只统计真实调用（演示与 mock 不计）；成本按官方峰时价估算，只作成本归因参考。</p>
+    <p class="small" style="margin:12px 4px 0">只统计你的真实使用；费用按官方价格估算，只帮你看个大概。</p>
   </div>
 </section>
 <section class="subpage" id="page-guardian" hidden aria-label="云端守护">
@@ -1360,10 +1360,10 @@
     </div>
 
     <details class="ui-secondary" hidden><summary>守护接入说明</summary>
-    <h3 class="tier-lab">接入说明 · 后端 B4</h3>
+    <h3 class="tier-lab">接入说明</h3>
     <div class="card">
       <p class="small">这台云端电脑会 24 小时替你盯着（内测阶段还在完善中）。这里只显示真实状态：连上了就是连上了，没连上就如实告诉你——不拿本地数据冒充云端在线。</p>
-      <div class="ep-row" style="margin-top:10px"><code>待定</code><span>守护状态端点（在线 / 心跳 / 上次活跃）——B4 定稿后补进 TomorrowAPI 端点表，renderGuardian 换数据源即可，状态面不用动</span></div>
+      <div class="ep-row" style="margin-top:10px"><span>云端接上之后，这里会显示它是否在线、上次活跃是什么时候；现在还没接上，就如实写未连接。</span></div>
       <div class="ep-row" hidden aria-hidden="true"><code>动态同源</code><span>后台工作记录不另起一份：与动态页共用同一条事件流（本地 S.activity，接后端后由服务端事件流填充），云端在你不在时做的事汇入同一条流</span></div>
     </div>
     </details>
@@ -1446,7 +1446,7 @@
     </button>
     <button class="tab" type="button" data-tab="memory">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.2L6 20V5a1 1 0 0 1 1-1z"/></svg>
-      <span>记忆<em class="mem-badge" data-mem-badge hidden></em></span>
+      <span>记忆</span>
     </button>
     <button class="tab" type="button" data-tab="mine">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="9.4" r="2.7"/><path d="M6.4 17.9c1.1-2.4 3.1-3.6 5.6-3.6s4.5 1.2 5.6 3.6"/></svg>
@@ -1521,7 +1521,7 @@
         </button>
         <button class="drawer-item" type="button" data-dnav="memory">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.2L6 20V5a1 1 0 0 1 1-1z"/></svg>
-          <span class="tx">记忆<em class="mem-badge" data-mem-badge hidden></em></span>
+          <span class="tx">记忆</span>
         </button>
         <button class="drawer-item" type="button" data-dsub="ideas">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21.5h4"/><path d="M12 2.8a6.2 6.2 0 0 0-3.7 11.2c.7.55 1.1 1.25 1.3 2.2h4.8c.2-.95.6-1.65 1.3-2.2A6.2 6.2 0 0 0 12 2.8Z"/></svg>

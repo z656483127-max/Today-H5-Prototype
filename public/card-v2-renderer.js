@@ -39,18 +39,40 @@
   var SLOT_KEYS = ['actions', 'updatedAt'];
   // [结束] 常量 结构白名单
 
-  // [开始] 函数 apiGet（v3 纪律，原样保留）
-  async function apiGet(path) { try { const r = await fetch(path, { credentials: 'include', headers: { 'X-Requested-With': 'fetch'}}); if (!r.ok) throw new Error('http ' + r.status); return await r.json();} catch (e) { return null;}}
+  // [开始] 函数 sessionHeaders（demo 模式带 x-p5-session，账号模式靠 cookie；与主页面共用令牌）
+  var sessionTokenPromise = null;
+  function sessionToken() {
+    if (typeof window !== 'undefined' && typeof window.__tmSessionToken === 'function') return window.__tmSessionToken();
+    if (!sessionTokenPromise) {
+      var base = (typeof window !== 'undefined' && typeof window.TOMORROW_API_BASE === 'string') ? window.TOMORROW_API_BASE.replace(/\/+$/, '') : '';
+      sessionTokenPromise = fetch(base + '/api/tomorrow/session', { method: 'POST', cache: 'no-store' })
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (j) { return (j && j.token) || null; })
+        .catch(function () { return null; });
+    }
+    return sessionTokenPromise;
+  }
+  function withSessionHeaders(headers) {
+    return sessionToken().then(function (token) {
+      var h = {};
+      Object.keys(headers || {}).forEach(function (k) { h[k] = headers[k]; });
+      if (token) h['x-p5-session'] = token;
+      return h;
+    });
+  }
+  // [结束] 函数 sessionHeaders
+  // [开始] 函数 apiGet（v3 纪律，原样保留；补 demo 会话头）
+  async function apiGet(path) { try { const headers = await withSessionHeaders({ 'X-Requested-With': 'fetch' }); const r = await fetch(path, { credentials: 'include', headers: headers}); if (!r.ok) throw new Error('http ' + r.status); return await r.json();} catch (e) { return null;}}
   // [结束] 函数 apiGet
 
   // [开始] 函数 apiPost（反馈专用，同风格 POST JSON）
-  async function apiPost(path, body) { try { const r = await fetch(path, { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); } catch (e) { return null; } }
+  async function apiPost(path, body) { try { const headers = await withSessionHeaders({ 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }); const r = await fetch(path, { method: 'POST', credentials: 'include', headers: headers, body: JSON.stringify(body) }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); } catch (e) { return null; } }
   // [结束] 函数 apiPost
 
   // [开始] 函数 apiManage（manage API 请求：保留 HTTP status 与 JSON，用于区分 202/200/409）
   async function apiManage(method, body) {
     try {
-      var init = { method: method, credentials: 'include', headers: { 'X-Requested-With': 'fetch' } };
+      var init = { method: method, credentials: 'include', headers: await withSessionHeaders({ 'X-Requested-With': 'fetch' }) };
       if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
       var response = await fetch(MANAGE_URL, init);
       var data = null;
@@ -1887,11 +1909,20 @@
   // [结束] 函数 sourceTypeLabel
 
   // [开始] 函数 isSafePermalink（A2 来源锚跳转白名单：同页锚点/站内相对路径/绝对 http(s)；javascript:/data: 一律拒绝）
-  function isSafePermalink(value) {
-    if (typeof value !== 'string' || !value) { return false; }
-    if (value.charAt(0) === '#' || value.charAt(0) === '/') { return true; }
-    return isValidHttpUrl(value);
+  function safePermalink(value) {
+    if (typeof value !== 'string' || !value || /[\u0000-\u0020\\]/.test(value)) { return ''; }
+    if (value.charAt(0) === '#') { return value; }
+    if (value.charAt(0) === '/') {
+      if (value.charAt(1) === '/' || value.charAt(1) === '\\') { return ''; }
+      try {
+        var localUrl = new URL(value, window.location.href);
+        if (window.location.origin && window.location.origin !== 'null' && localUrl.origin !== window.location.origin) { return ''; }
+        return localUrl.pathname + localUrl.search + localUrl.hash;
+      } catch (e) { return ''; }
+    }
+    return isValidHttpUrl(value) ? value : '';
   }
+  function isSafePermalink(value) { return !!safePermalink(value); }
   // [结束] 函数 isSafePermalink
 
   // [开始] 函数 sourceUnavailableText（A2：跨账号/已删除/不可访问 → 统一「来源不可用」提示，不裸报错）
@@ -1921,12 +1952,13 @@
     }
     var status = isPlainObject(anchor) && typeof anchor.status === 'string' ? anchor.status : '';
     var permalink = isPlainObject(anchor) && typeof anchor.permalink === 'string' ? anchor.permalink : '';
-    if (status === 'valid' && isSafePermalink(permalink)) {
+    var safeLink = status === 'valid' ? safePermalink(permalink) : '';
+    if (safeLink) {
       var link = makeEl('a', 'card-v2-evidence-source is-link', title);
-      link.setAttribute('href', permalink); // 点击链：来源 → 原始对话/记忆锚点
+      link.setAttribute('href', safeLink); // 点击链：来源 → 原始对话/记忆锚点
       link.setAttribute('data-source-status', status);
       if (target) { link.setAttribute('data-source-target', target); }
-      if (isValidHttpUrl(permalink)) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+      if (isValidHttpUrl(safeLink)) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
       return link;
     }
     var unavailable = makeEl('span', 'card-v2-evidence-source is-unavailable', label + '：来源不可用');

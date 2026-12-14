@@ -821,19 +821,35 @@
   function memTopicsDecorate() {
     var pg = $('page-memory'); var list = $('factList'); if (!pg || !list || !topicData) return;
     var byFact = topicData.byFact || {};
+    /* 后端 byFact 只写有 topic/goal 的事实：缺失或 topic 为空就是「未归类」，
+       与 groups 的未归类计数同一口径，不能把这类行全藏掉。 */
+    var topicOf = function (row) {
+      var t = byFact[row.getAttribute('data-fact-id')];
+      return t && t.topic ? t.topic : '未归类';
+    };
     var rows = Array.prototype.slice.call(list.querySelectorAll('.mem-item[data-fact-id]'));
     rows.forEach(function (row) {
       var t = byFact[row.getAttribute('data-fact-id')];
       var chip = row.querySelector('.v4-topic');
       if (t && !chip) { chip = document.createElement('span'); chip.className = 'v4-topic'; chip.textContent = (t.goal ? '目标 · ' : '') + (t.topic || ''); row.insertBefore(chip, row.firstChild); }
-      row.hidden = !!topicFilter && !(t && t.topic === topicFilter);
+      row.hidden = !!topicFilter && topicOf(row) !== topicFilter;
     });
-    /* 分组标题（只在不过滤时出现） */
-    var groupOf = function (row) {
-      var t = byFact[row.getAttribute('data-fact-id')];
-      if (t && t.goal) return '目标';
-      return t && t.topic ? t.topic : '未归类';
-    };
+    /* 网格计数随分类过滤更新：renderFacts 记下当前来源的条数，这里扣掉被分类藏起的远端行，
+       本地行（无 data-fact-id，不参与分类过滤）仍计在内。 */
+    var countEl = $('memGridCount');
+    if (countEl && rows.length) {
+      var hiddenRows = rows.filter(function (row) { return row.hidden; }).length;
+      var baseCount = parseInt(countEl.getAttribute('data-base-count'), 10);
+      var visibleCount = isNaN(baseCount) ? rows.length - hiddenRows : Math.max(0, baseCount - hiddenRows);
+      /* 只在变化时写：page-memory 有 MutationObserver 观察 childList，
+         无条件写 textContent 会自激死循环（记忆页卡死）。 */
+      var countText = visibleCount + ' 条';
+      if (countEl.textContent !== countText) countEl.textContent = countText;
+    }
+    /* 分组标题（只在不过滤时出现）：按主题分，目标也归到它自己的主题下，
+       这样组标题条数、分类瓷砖 count、点开分类看到的条数三处一致；
+       「你一直在追的」仍在上方单列目标，不丢层级。 */
+    var groupOf = topicOf;
     var plan = [];
     if (!topicFilter && rows.length) {
       var order = [], groups = {};
@@ -841,7 +857,6 @@
       // 目标最前；其余按接口给的 groups 顺序（TOPICS 词表序 + 未归类最后），接口没给的按出现顺序补后
       var rank = {}; (topicData.groups || []).forEach(function (g, i) { rank[g.topic] = i; });
       order.sort(function (a, b) {
-        if (a === '目标') return -1; if (b === '目标') return 1;
         var ra = rank[a] == null ? 999 : rank[a], rb = rank[b] == null ? 999 : rank[b];
         return ra - rb;
       });

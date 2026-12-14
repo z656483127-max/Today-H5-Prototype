@@ -4,9 +4,10 @@
 /* ============ 设计令牌（00-tokens 同源）============ */
 :root{
   --color-bg:#f2f2f7; --color-surface:#ffffff;
-  --color-ink-1:#1c1c1e; --color-ink-2:#3a3a3c; --color-ink-3:#6e6e73; --color-ink-4:#98989f;
+  --color-ink-1:#1c1c1e; --color-ink-2:#3a3a3c; --color-ink-3:#6e6e73; --color-ink-4:#6e6e73; /* ink-4 提到 ink-3 档：时间/来源/计数等要读的元信息 ≥4.5:1 */
   --color-brand:#008AFF; --color-brand-weak:#e8f4ff; --color-brand-ink:#005cb3;
-  --color-brand-hover:#0075e0; --color-brand-active:#0063bf;
+  --color-brand-solid:#0071e3; /* 白字主按钮底：4.70:1 */
+  --color-brand-hover:#0066cc; --color-brand-active:#005bb5;
   --color-success:#15803d; --color-success-weak:#f0fdf4; --color-success-line:#bbe6c8;
   --color-warn:#92400e; --color-warn-weak:#fffbeb; --color-warn-line:#f5dfae;
   --color-danger:#b42318; --color-danger-weak:#fef3f2; --color-danger-line:#f3c2bd;
@@ -330,13 +331,13 @@ html[data-effective="light"] .vs-mode-btn.on{background:#17181c;color:#f5f5f7;bo
   transition:background-color var(--duration-fast) var(--easing-entrance),transform var(--duration-fast) var(--easing-entrance)}
 .btn:hover{transform:translateY(-1px)}
 .btn:active{transform:scale(.97);opacity:.88}
-.btn-primary{background:var(--color-brand);color:#fff}
+.btn-primary{background:var(--color-brand-solid);color:#fff}
 .btn-primary:hover{background:var(--color-brand-hover)}
 .btn-primary:active{background:var(--color-brand-active)}
 .btn-ghost{background:#f1f5f9;color:var(--color-ink-1)}
 .btn-ghost:hover{background:#e6ebf1}
 .btn-quiet{background:var(--color-surface);border:1px solid var(--color-line);color:var(--color-ink-3)}
-.btn:disabled{background:#bfe3ff;color:#fff;cursor:default;transform:none}
+.btn:disabled{background:var(--color-fill);color:var(--color-ink-3);cursor:default;transform:none}
 /* 动效：loading 圈旋转 0.8s（处理中，00-tokens §7） */
 .spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;
   display:inline-block;vertical-align:-2px;animation:spin .8s linear infinite}
@@ -549,17 +550,6 @@ html[data-effective="dark"] .jcard.feed-card::before{opacity:.8}
 .mem-item .src,.mem-item .cap{font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px}.mem-item .cat{font-size:var(--text-xs);color:var(--color-brand-ink);margin-top:2px}
 .mem-item .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .mem-item .row .btn{min-height:44px;padding:0 14px}
-/* P1 消费面 A1（2026-12-05）：批量记忆确认——样式只作用于记忆确认区（#extractList），三档（0/几条/33条）不溢出 */
-.ex-batch-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 0 10px;border-bottom:1px solid var(--color-line-soft);margin-bottom:2px}
-.ex-batch-bar .btn{min-height:44px;padding:0 12px;font-size:var(--text-sm)}
-.ex-batch-bar .ex-check{font-size:var(--text-xs);color:var(--color-ink-3);align-items:center}
-.ex-batch-bar input[type="checkbox"]{margin:0}
-.ex-batch-count{margin-left:auto;font-size:var(--text-xs);color:var(--color-ink-4);white-space:nowrap}
-.ex-check{display:flex;align-items:center;min-height:44px;gap:8px;cursor:pointer;user-select:none}
-.ex-check input[type="checkbox"]{flex:none;width:24px;height:24px;margin:0;accent-color:var(--color-brand);cursor:pointer}
-.ex-check .ex-txt{min-width:0;flex:1}
-#extractList .mem-item .txt{display:block}
-#extractList .mem-item .src,#extractList .mem-item .cat{display:block}
 .decl{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:var(--radius-full);
   background:var(--color-fill);color:var(--color-ink-3);border:1px dashed var(--color-line);
   font-size:12px;font-weight:600;margin-left:6px;vertical-align:2px}
@@ -622,7 +612,7 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
   color:var(--color-ink-3);border-radius:var(--radius-md);margin:0 2px;
   transition:color var(--duration-fast) var(--easing-standard),background-color var(--duration-fast) var(--easing-standard)}
 .tab svg{width:24px;height:24px}
-.tab span{font-size:12px;line-height:1.2;font-weight:500}.mem-badge{font-style:normal;display:inline-flex;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;align-items:center;justify-content:center;border-radius:999px;background:#FF3B30;color:#fff;font-size:11px;font-weight:600;line-height:1;margin-left:5px;vertical-align:-1px;flex:none}
+.tab span{font-size:12px;line-height:1.2;font-weight:500}
 .tab.active{color:var(--color-brand)}
 .tab.active span{font-weight:600}
 .tab:active{background:var(--color-fill);transform:scale(.96)}
@@ -741,7 +731,7 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .chat-composer textarea{flex:1;border:none;background:transparent;padding:10px 4px;font-size:16px;
   line-height:1.5;outline:none;min-width:0;resize:none;max-height:96px;font-family:inherit;color:inherit}
 .send{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;
-  background:var(--color-brand);color:#fff;display:grid;place-items:center;flex:none}
+  background:var(--color-brand-solid);color:#fff;display:grid;place-items:center;flex:none}
 .send:active{background:var(--color-brand-active)}
 .send.idle{background:#c7c7cc;color:#fff}
 .send.stop{background:var(--color-ink-1)}
@@ -971,7 +961,7 @@ html[data-avsize="large"] .ap-phone .tav{width:64px;height:64px}
 /* ============ 深色模式（iOS 深色系统色：底黑 / 分组 #1C1C1E / 卡片 #2C2C2E / 白字 / 深分割线；由外观页模式驱动，系统档跟随设备）============ */
 html[data-effective="dark"]{
   --color-bg:#000000; --color-surface:#1C1C1E;
-  --color-ink-1:#F2F2F7; --color-ink-2:#E5E5EA; --color-ink-3:#98989F; --color-ink-4:#6E6E73;
+  --color-ink-1:#F2F2F7; --color-ink-2:#E5E5EA; --color-ink-3:#98989F; --color-ink-4:#98989F; /* 深色 ink-4 同步提到 ink-3 档，卡面 ≥4.5:1 */
   --color-line:rgba(84,84,88,.6); --color-line-soft:rgba(84,84,88,.35); --color-fill:#2C2C2E;
   --color-success:#30D158; --color-success-weak:#0F2A18; --color-success-line:#1E4D2E;
   --color-warn:#FFD60A; --color-warn-weak:#2E2410; --color-warn-line:#5C4A1E;
@@ -2185,3 +2175,25 @@ html[data-effective="dark"] #memMore #factForm{background:#2C2C2E}
 @media (prefers-reduced-motion:reduce){
   .mem-cat,#factList.mem-grid>.mem-item,.mem-retry{transition:none}
 }
+
+/* ===== 体验批（2026-12-14）：触摸热区 ≥44 / 焦点可见 / 开关整行 ===== */
+.pref-row{cursor:pointer}
+.pref-row:has(.switch:disabled){cursor:default}
+.switch::before{inset:-7px -4px} /* 51×45 热区，视觉仍 51×31 */
+html.lite #chatBody .fb-row{opacity:.85;transform:none}
+html.lite #chatBody .fb-row:hover,html.lite #chatBody .fb-row:focus-within{opacity:1}
+.fb-btn{color:var(--color-ink-3)}
+.composer-pill:focus-within{outline:2px solid var(--color-brand-solid);outline-offset:2px}
+.drawer-search:focus-within,.sb-search:focus-within,.gs-search:focus-within{outline:2px solid var(--color-brand-solid);outline-offset:2px}
+.drawer-search input,.sb-search input,.gs-search input{min-height:44px}
+.sb-search{height:44px}
+.conv-plus{width:44px;height:44px;min-width:44px;min-height:44px}
+.btn{min-width:44px}
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select{min-height:44px}
+summary{min-height:44px}
+.sched-tab{min-width:44px;min-height:44px}
+#schedPrev,#schedNext{min-width:44px;min-height:44px}
+.task-view-toggle button{min-height:44px;min-width:44px}
+.project-chip{min-height:44px}
+.proactive-card .pc-x{min-width:44px;min-height:44px}
+.proactive-card .pc-btn{min-height:44px}

@@ -9,21 +9,18 @@ html.lite .composer-note,
 html.lite #chatBody .msg:not(.user) > .who,
 html.lite #chatBody .msg.user > .meta,
 html.lite .chat-head .presence.is-idle,
-html.lite [data-mem-tag],
 html.lite #chatBody .gate-note,
 html.lite #emotionCue{display:none !important}
 /* 赞踩保留，缩小变淡，不抢正文 */
-html.lite #chatBody .fb-row{opacity:.45;transform:scale(.9);transform-origin:left center}
+html.lite #chatBody .fb-row{opacity:.85;transform:none}
 html.lite #chatBody .fb-row:hover,html.lite #chatBody .fb-row:focus-within{opacity:1}
 /* ① 噪音：今天页头部读数 */
 html.lite #page-today .hero-presence,
 html.lite #page-today #capacityTag,
 html.lite #page-today .tck-head .tck-updated{display:none !important}
 /* ① 噪音：记忆条目——来源/声明/置信只在点开时出现 */
-html.lite #extractList .mem-item:not(.open) :is(.cat,.src),
 html.lite #factList .mem-item:not(.open) :is(.decl,.src,.cap),
 html.lite #factList .mem-item:not(.open) .row{display:none !important}
-html.lite #page-memory .card:has(#extractList):not(:has(#extractList .mem-item)){display:none !important} /* 空的「我猜的」卡 */
 /* ① 噪音：我的——行下小字说明 */
 html.lite .mine-row .sub,
 html.lite #page-mine .profile .ds{display:none !important}
@@ -61,10 +58,10 @@ html.lite .draft-card:has(.plan-yes) .plan-status{display:none !important}
 .v4-rt-row.off .v4-rt-tt{opacity:.5}
 .v4-rt-tt{flex:1;min-width:0}
 .v4-rt-tt small{display:block;color:var(--color-ink-2);font-size:12px}
-.v4-rt-row .btn{min-height:36px;padding:0 10px;font-size:13px}
+.v4-rt-row .btn{min-height:44px;padding:0 10px;font-size:13px}
 .v4-rt-form{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid var(--color-line)}
 .v4-rt-form input[name=title]{flex:1 1 100%}
-.v4-rt-form :is(input,select){min-height:40px;border:1px solid var(--color-line);border-radius:12px;padding:0 10px;font:inherit;background:transparent;color:inherit}
+.v4-rt-form :is(input,select){min-height:44px;border:1px solid var(--color-line);border-radius:12px;padding:0 10px;font:inherit;background:transparent;color:inherit}
 .v4-rt-form .btn{margin-left:auto}
 /* ① 噪音：今天页问候下的说明句（「压下的在下面留痕」是系统话） */
 html.lite #page-today #heroLede{display:none !important}
@@ -76,7 +73,7 @@ html.lite #page-today #heroLede{display:none !important}
 .v4-sheet-wrap.show .v4-sheet{transform:none}
 @media (prefers-reduced-motion:reduce){.v4-sheet,.v4-sheet-wrap{transition:none}}
 .v4-sheet-h{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-size:17px;position:sticky;top:-8px;background:inherit}
-.v4-x{width:40px;height:40px;border:0;background:transparent;font-size:24px;color:var(--color-ink-2)}
+.v4-x{width:44px;height:44px;min-width:44px;min-height:44px;border:0;background:transparent;font-size:24px;color:var(--color-ink-2)}
 .v4-sk-g{margin:14px 0 6px;color:var(--color-ink-2);font-size:13px}
 .v4-sk{display:block;width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border:1px solid var(--color-line);border-radius:14px;background:transparent;color:inherit;font:inherit}
 .v4-sk b{display:block;font-size:15px}
@@ -110,7 +107,7 @@ html.lite .tck-card-actions.v4-open .v4-dots{display:none}
 .v4-steps{margin:4px 0 8px;padding-left:20px;line-height:2}
 .v4-push-go{width:100%;min-height:48px;margin-top:8px}
 html.lite #page-today.v4-quick-on #todayBatchesEmpty{display:none !important}
-.v4-link{display:block;margin:4px auto 0;min-height:40px;border:0;background:transparent;color:var(--color-brand-ink,var(--color-ink-1));font:inherit;font-size:14px}
+.v4-link{display:block;margin:4px auto 0;min-height:44px;border:0;background:transparent;color:var(--color-brand-ink,var(--color-ink-1));font:inherit;font-size:14px}
 .v4-rt-form input[name=date]{flex:1 1 140px}
 /* 深色：v4 新增块跟随主题 */
 html[data-effective="dark"] .v4-sheet{background:#1C1C1E}
@@ -131,7 +128,7 @@ html.lite #page-today .card-v2-action:not(.is-primary){background:var(--color-fi
 html.lite #page-today .tb-ask-wrap{justify-content:flex-start}
 /* 三级：反馈类（有用 / 不想看 / 不感兴趣 / 调整 / 反馈问题）——文字按钮，靠近内容但不抢眼 */
 html.lite #tckToday .tck-mini-btn,
-html.lite #todayBatches .card-v2-feedback-btn{border-color:transparent;background:transparent;color:var(--color-ink-2);padding-left:8px;padding-right:8px;min-height:32px}
+html.lite #todayBatches .card-v2-feedback-btn{border-color:transparent;background:transparent;color:var(--color-ink-2);padding-left:8px;padding-right:8px;min-height:44px}
 html.lite #tckToday .tck-mini-btn:active,
 html.lite #todayBatches .card-v2-feedback-btn:active{background:var(--color-fill,#F2F2F7)}
 html.lite #tckToday .tck-card-actions{gap:2px;margin-left:-6px}
@@ -156,7 +153,7 @@ html[data-effective="dark"] .v4-res{background:#1C1C1E}
 .v4-res-pts{margin:0 0 10px;padding-left:20px;line-height:1.8;font-size:14px}
 .v4-res-src{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .v4-res-src span{font-size:12px;color:var(--color-ink-2);background:var(--color-fill,#F2F2F7);border-radius:999px;padding:3px 10px}
-.v4-res-more{border:0;background:transparent;color:var(--color-brand,#0a84ff);font:inherit;font-size:14px;padding:6px 0;min-height:36px}
+.v4-res-more{border:0;background:transparent;color:var(--color-brand-ink,#005cb3);font:inherit;font-size:14px;padding:6px 0;min-height:44px}
 html.lite .msg:not(.v4-res-open) > .bubble.v4-res-full{display:none}
 .msg.v4-res-open > .bubble.v4-res-full{margin-top:8px}
 /* 弱网首次加载：空状态先不出现，换成轻骨架（避免老用户看到「还没有任务/记忆」吓一跳） */
@@ -167,7 +164,7 @@ html.lite .page.v4-loading .empty-note::after{content:"";visibility:visible;posi
 /* 慢网 >12 秒：骨架继续留着（v4-loading 不摘），只加一行「还在读取」+ 重试，避免假空露出来 */
 .v4-slow-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;padding:10px 12px;border-radius:12px;background:#fffbeb;border:1px solid rgba(146,64,14,.2);color:#92400e;font-size:14px;line-height:1.5}
 .v4-slow-note .v4-slow-tx{flex:1}
-.v4-slow-note .v4-slow-retry{border:0;background:transparent;color:#b45309;font:inherit;font-weight:600;min-height:32px;padding:0 8px;border-radius:8px;flex:none}
+.v4-slow-note .v4-slow-retry{border:0;background:transparent;color:#b45309;font:inherit;font-weight:600;min-height:44px;min-width:44px;padding:0 8px;border-radius:8px;flex:none}
 .v4-slow-note .v4-slow-retry:active{background:rgba(180,83,9,.1)}
 html[data-effective="dark"] .v4-slow-note{background:#2c2c1e;border-color:rgba(251,191,36,.25);color:#fbbf24}
 html[data-effective="dark"] .v4-slow-note .v4-slow-retry{color:#fbbf24}
@@ -176,14 +173,14 @@ html.lite .page:has([id^="mainFallback_"]) .empty-note{font-size:0}
 html.lite .page:has([id^="mainFallback_"]) .empty-note::before{content:"暂时没取到，网络好了会自动补上。";font-size:14px}
 [id^="mainFallback_"]{display:flex;align-items:center;gap:8px;justify-content:space-between}
 [id^="mainFallback_"] .main-fallback-tx{flex:1;line-height:1.5}
-[id^="mainFallback_"] .main-fallback-retry{border:0;background:transparent;color:#b45309;font:inherit;font-weight:600;min-height:32px;padding:0 8px;border-radius:8px;flex:none}
+[id^="mainFallback_"] .main-fallback-retry{border:0;background:transparent;color:#b45309;font:inherit;font-weight:600;min-height:44px;min-width:44px;padding:0 8px;border-radius:8px;flex:none}
 [id^="mainFallback_"] .main-fallback-retry:active{background:rgba(180,83,9,.1)}
 html.lite .page:has([id^="mainFallback_"]) #tabooEmpty{font-size:0}
 html.lite .page:has([id^="mainFallback_"]) #tabooEmpty::before{content:"暂时没取到，网络好了会自动补上。";font-size:14px}
 
 /* ===== 全局统一（#15）：按钮三级延伸到任务页；圆角 / 间距同级同样式 ===== */
 /* 任务卡：「完成」是唯一主动作（浅品牌底），延后 / 改时间 / 取消 / 查看退为文字按钮 */
-html.lite #taskList .task-act{border-color:transparent;background:transparent;color:var(--color-ink-2);min-height:36px;padding:0 10px;font-weight:500}
+html.lite #taskList .task-act{border-color:transparent;background:transparent;color:var(--color-ink-2);min-height:44px;padding:0 10px;font-weight:500}
 html.lite #taskList .task-act[data-task-act="done"],
 html.lite #taskList .task-act[data-task-act="restore"]{background:var(--color-brand-weak,rgba(10,132,255,.1));color:var(--color-brand-ink,#0a6fd6)}
 html.lite #taskList .task-act:active{background:var(--color-fill,#F2F2F7)}
@@ -196,7 +193,7 @@ html.lite .proactive-card{border-radius:18px}
 html.lite .page .sec-title{font-size:17px;font-weight:600;letter-spacing:0}
 /* 今天页「刷新」从孤零零的胶囊改成问候行右侧的轻文字 */
 html.lite #page-today .tck-head{display:flex;justify-content:flex-end;margin:-6px 0 4px}
-html.lite #page-today .tck-head .tck-refresh{border:0;background:transparent;color:var(--color-ink-2);font-size:13px;min-height:32px}
+html.lite #page-today .tck-head .tck-refresh{border:0;background:transparent;color:var(--color-ink-2);font-size:13px;min-height:44px;min-width:44px}
 /* 触控：所有可点的文字按钮至少 32px 高、按下有反馈（手机操作习惯） */
 html.lite button{-webkit-tap-highlight-color:transparent}
 html.lite .v4-link:active,html.lite .v4-res-more:active{opacity:.6}
@@ -215,17 +212,17 @@ html[data-effective="dark"] .v4-file{background:#1C1C1E}
 .v4-file-n{flex:1;min-width:0}
 .v4-file-n b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v4-file-n small{color:var(--color-ink-2);font-size:12px}
-.v4-file-go{flex:none;min-height:36px;padding:0 14px;display:inline-flex;align-items:center;text-decoration:none}
+.v4-file-go{flex:none;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;text-decoration:none}
 /* 记忆页「从文件里记」 */
 .v4-mf{padding:12px 16px}
 .v4-mf-h{display:flex;align-items:center;justify-content:space-between;min-height:40px}
-html.lite .v4-mf-h .btn{min-height:34px;padding:0 12px;font-size:13px;background:var(--color-fill,#F2F2F7);border-color:transparent}
+html.lite .v4-mf-h .btn{min-height:44px;padding:0 12px;font-size:13px;background:var(--color-fill,#F2F2F7);border-color:transparent}
 .v4-mf-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--color-line)}
 .v4-mf-n{flex:1;min-width:0;text-align:left;border:0;background:transparent;color:inherit;font:inherit;padding:0}
 .v4-mf-n b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v4-mf-n small{color:var(--color-ink-2);font-size:12px}
 .v4-mf-n small.bad{color:#d93025}
-html.lite .v4-mf-del{min-height:32px;padding:0 8px;background:transparent;border-color:transparent;color:#d93025;font-size:13px}
+html.lite .v4-mf-del{min-height:44px;min-width:44px;padding:0 8px;background:transparent;border-color:transparent;color:#d93025;font-size:13px}
 .v4-mf-facts{flex-basis:100%;font-size:13px;color:var(--color-ink-2);line-height:1.6}
 .v4-mf-facts ul{margin:4px 0 0;padding-left:18px}
 .v4-mf-sub{margin:0}
@@ -281,7 +278,7 @@ html[data-effective="dark"] .v4-nomem-bar button{background:#2C2C2E;color:#fff}
 .v4-att-n small{font-size:12px;color:var(--color-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v4-att-n small.bad{white-space:normal;color:var(--color-ink,#111)}
 .v4-att-mem{flex:none;min-height:32px;padding:0 10px;border-radius:16px;font-size:12px;color:var(--color-ink-2);background:var(--color-surface,#fff)}
-.v4-att-x{flex:none;width:32px;height:32px;border-radius:50%;font-size:18px;line-height:1;color:var(--color-ink-2)}
+.v4-att-x{flex:none;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;font-size:18px;line-height:1;color:var(--color-ink-2)}
 .v4-att-sent{margin:6px 0 0 auto;max-width:80%;background:var(--color-surface,#fff);box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .msg.user .v4-att-sent{align-self:flex-end}
 html[data-effective="dark"] .v4-att{background:#1C1C1E}
@@ -306,7 +303,7 @@ html.lite #todayBatches .card-v2-feedback-btn,
 html.lite #taskList .task-act,
 html.lite .v4-rt-row .btn,
 html.lite .proactive-card .pc-btn,
-html.lite .fb-row .fb-btn{min-height:40px;min-width:40px}
+html.lite .fb-row .fb-btn{min-height:44px;min-width:44px}
 html.lite .mu-undo{padding:0 10px;vertical-align:middle}
 html.lite .v4-tf{gap:6px 8px}
 html.lite .v4-tf button{padding:0 14px}
@@ -337,7 +334,7 @@ html[data-effective="dark"].lite .qa-card .qc-opt.on{background:#fafafa;color:#1
 html.lite .qa-card .qc-other{border:0;background:#f4f4f5;border-radius:16px;padding:12px 14px;font-size:15px}
 html[data-effective="dark"].lite .qa-card .qc-other{background:#27272a;color:#e4e4e7}
 html.lite .qa-card .qc-foot{margin-top:14px;gap:8px}
-html.lite .qa-card .qc-btn{border:0;border-radius:999px;background:#f4f4f5;color:#3f3f46;padding:0 18px;min-height:42px;font-size:15px;font-weight:500}
+html.lite .qa-card .qc-btn{border:0;border-radius:999px;background:#f4f4f5;color:#3f3f46;padding:0 18px;min-height:44px;font-size:15px;font-weight:500}
 html.lite .qa-card .qc-btn.primary{background:#18181b;color:#fff}
 html[data-effective="dark"].lite .qa-card .qc-btn{background:#27272a;color:#e4e4e7}
 html[data-effective="dark"].lite .qa-card .qc-btn.primary{background:#fafafa;color:#18181b}
@@ -358,7 +355,7 @@ html.lite .qa-card.readonly .qc-opt.on{background:#e4e4e7;color:#52525b}
 .v4-mt-h{margin:0 0 6px;font-size:13px;color:var(--ink-2,#555)}
 .v4-mt-goals{margin:0 0 10px;padding-left:18px;font-size:14px;line-height:1.6}
 .v4-mt-chips{display:flex;flex-wrap:wrap;gap:6px}
-.v4-mt-chips button{min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;font-size:13px;color:inherit}
+.v4-mt-chips button{min-height:44px;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;font-size:13px;color:inherit}
 .v4-mt-chips button[aria-pressed="true"]{background:var(--ink,#222);color:var(--bg,#fff);border-color:transparent}
 .v4-mt-chips button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .v4-topic{display:inline-block;margin:0 0 4px;padding:1px 8px;border-radius:999px;font-size:12px;color:var(--ink-2,#555);background:var(--surface-2,#f1efe9)}
