@@ -231,6 +231,7 @@
     "server/tomorrow/chat-memory-injection.test.mjs",
     "server/tomorrow/chat-resume.test.mjs",
     "server/tomorrow/chat-task-change.test.mjs",
+    "server/tomorrow/chat-task-rule.test.mjs",
     "server/tomorrow/chat-tool-loop-sideeffect.test.mjs",
     "server/tomorrow/chat-tool-loop.test.mjs",
     "server/tomorrow/chat-voice-events.test.mjs",

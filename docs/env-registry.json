@@ -1261,6 +1261,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CHAT_TASK_RULE",
+      "description": "第五轮 P0-R1（2026-12-14）：显式待办句（intent=task / ak7-task-explicit）走确定性建任务（不等模型调 task_create；幂等/诚实失败；显式待办句长历史假回执修复）；=0 回退到模型工具路径（task_create + 回执 guard 仍生效）",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-14",
+      "reviewBy": "2027-03-14",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CHAT_TOOL_LOOP",
       "category": "feature-flag",
       "default": "0",

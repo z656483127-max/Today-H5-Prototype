@@ -1,0 +1,462 @@
+{
+  "at": "2026-12-14T17:10:08.610Z",
+  "base": "http://127.0.0.1:3820",
+  "conversationId": "76",
+  "repeat": 2,
+  "before": {
+    "tasks": 50,
+    "sampleTitles": [
+      "带豆包去洗澡",
+      "睡觉",
+      "睡觉",
+      "公司年会（苏州金鸡湖）",
+      "交季度报告",
+      "睡觉提醒"
+    ],
+    "judgmentCounts": {
+      "memory": 126,
+      "task": 233,
+      "event": 2,
+      "artifact": 2,
+      "claim": 0,
+      "verifier": 6,
+      "route": 10
+    }
+  },
+  "attempts": [
+    {
+      "phrase": "帮我记一件待办：周末带豆包去洗澡",
+      "rep": 1,
+      "turnId": "r5-repro-mxnj355v-1",
+      "conversationId": "76",
+      "status": 200,
+      "ms": 9888,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "intentRoute": {
+        "intent": "task",
+        "target": "tasks.create",
+        "reasonCode": "ak7-task-explicit"
+      },
+      "loopRounds": 1,
+      "toolStarts": [
+        "task_create"
+      ],
+      "toolResults": [
+        {
+          "tool": "task_create",
+          "ok": true,
+          "preview": "已创建任务：带豆包去洗澡（在任务页能看到）"
+        }
+      ],
+      "taskCreateEvent": true,
+      "reply": "已经建好，在任务页能看到，排在周六 12 月 19 日。 任务页里原本还有一条同名的「带豆包去洗澡」，要不要把旧的取消掉？",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnj3afv-k2b6",
+          "title": "带豆包去洗澡",
+          "createdAt": "2026-12-14T17:10:15.451Z",
+          "conversationId": "76",
+          "status": "succeeded",
+          "prompt": null
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）",
+          "refs": {
+            "target": "tasks.create",
+            "decision": "route",
+            "reasonCode": "ak7-task-explicit",
+            "routeId": "rt-i4o3md",
+            "turnId": "r5-repro-mxnj355v-1",
+            "conversationId": "76",
+            "confidence": "high",
+            "intent": "task",
+            "hop": 0,
+            "maxHops": 3
+          },
+          "source": "chat.route"
+        }
+      ],
+      "hasClaimEvent": false
+    },
+    {
+      "phrase": "帮我记一件待办：周末带豆包去洗澡",
+      "rep": 2,
+      "turnId": "r5-repro-mxnj355v-2",
+      "conversationId": "76",
+      "status": 200,
+      "ms": 4346,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "intentRoute": {
+        "intent": "task",
+        "target": "tasks.create",
+        "reasonCode": "ak7-task-explicit"
+      },
+      "loopRounds": 0,
+      "toolStarts": [],
+      "toolResults": [],
+      "taskCreateEvent": false,
+      "reply": "这条待办已经在任务页里记着了，周六 12 月 19 日，我就没再重复建。 任务页里「带豆包去洗澡」现在有两条同名、都是 12 月 19 日（时间是我估的）。留一条就行，要我把哪条取消？",
+      "claimed": false,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）",
+          "refs": {
+            "target": "tasks.create",
+            "decision": "route",
+            "reasonCode": "ak7-task-explicit",
+            "routeId": "rt-i4o3md",
+            "turnId": "r5-repro-mxnj355v-2",
+            "conversationId": "76",
+            "confidence": "high",
+            "intent": "task",
+            "hop": 0,
+            "maxHops": 3
+          },
+          "source": "chat.route"
+        }
+      ],
+      "hasClaimEvent": false
+    },
+    {
+      "phrase": "帮我记一件待办：周五前把报销单交给财务",
+      "rep": 1,
+      "turnId": "r5-repro-mxnj355v-3",
+      "conversationId": "76",
+      "status": 200,
+      "ms": 4187,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "intentRoute": {
+        "intent": "task",
+        "target": "tasks.create",
+        "reasonCode": "ak7-task-explicit"
+      },
+      "loopRounds": 1,
+      "toolStarts": [
+        "task_create"
+      ],
+      "toolResults": [
+        {
+          "tool": "task_create",
+          "ok": true,
+          "preview": "已创建任务：把报销单交给财务（在任务页能看到）"
+        }
+      ],
+      "taskCreateEvent": true,
+      "reply": "已经建好，在任务页能看到，到期时间定在周五 12 月 18 日。 另外，明天 12 月 16 日还有交季度报告和交房租这两件，都在这周五之前，可以一起安排。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnj3kxo-5qgy",
+          "title": "把报销单交给财务",
+          "createdAt": "2026-12-14T17:10:29.052Z",
+          "conversationId": "76",
+          "status": "succeeded",
+          "prompt": null
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）",
+          "refs": {
+            "target": "tasks.create",
+            "decision": "route",
+            "reasonCode": "ak7-task-explicit",
+            "routeId": "rt-i4o3md",
+            "turnId": "r5-repro-mxnj355v-3",
+            "conversationId": "76",
+            "confidence": "high",
+            "intent": "task",
+            "hop": 0,
+            "maxHops": 3
+          },
+          "source": "chat.route"
+        }
+      ],
+      "hasClaimEvent": false
+    },
+    {
+      "phrase": "帮我记一件待办：周五前把报销单交给财务",
+      "rep": 2,
+      "turnId": "r5-repro-mxnj355v-4",
+      "conversationId": "76",
+      "status": 200,
+      "ms": 2403,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "intentRoute": {
+        "intent": "task",
+        "target": "tasks.create",
+        "reasonCode": "ak7-task-explicit"
+      },
+      "loopRounds": 0,
+      "toolStarts": [],
+      "toolResults": [],
+      "taskCreateEvent": false,
+      "reply": "这条已经在任务页里了，周五 12 月 18 日到期，我没再重复建。",
+      "claimed": false,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）",
+          "refs": {
+            "target": "tasks.create",
+            "decision": "route",
+            "reasonCode": "ak7-task-explicit",
+            "routeId": "rt-i4o3md",
+            "turnId": "r5-repro-mxnj355v-4",
+            "conversationId": "76",
+            "confidence": "high",
+            "intent": "task",
+            "hop": 0,
+            "maxHops": 3
+          },
+          "source": "chat.route"
+        }
+      ],
+      "hasClaimEvent": false
+    },
+    {
+      "phrase": "记个待办：下周把合同寄给客户",
+      "rep": 1,
+      "turnId": "r5-repro-mxnj355v-5",
+      "conversationId": "76",
+      "status": 200,
+      "ms": 5531,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "intentRoute": {
+        "intent": "task",
+        "target": "tasks.create",
+        "reasonCode": "ak7-task-explicit"
+      },
+      "loopRounds": 1,
+      "toolStarts": [
+        "task_create"
+      ],
+      "toolResults": [
+        {
+          "tool": "task_create",
+          "ok": true,
+          "preview": "已创建任务：把合同寄给客户（在任务页能看到）"
+        }
+      ],
+      "taskCreateEvent": true,
+      "reply": "已经建好，在任务页能看到。你只说了「下周」、没给具体哪天，我就没有填到期日，先记成下周；等你想好哪天寄，再告诉我一声，我来改时间。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnj3v6h-9jv8",
+          "title": "把合同寄给客户",
+          "createdAt": "2026-12-14T17:10:42.329Z",
+          "conversationId": "76",
+          "status": "succeeded",
+          "prompt": null
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）",
+          "refs": {
+            "target": "tasks.create",
+            "decision": "route",
+            "reasonCode": "ak7-task-explicit",
+            "routeId": "rt-i4o3md",
+            "turnId": "r5-repro-mxnj355v-5",
+            "conversationId": "76",
+            "confidence": "high",
+            "intent": "task",
+            "hop": 0,
+            "maxHops": 3
+          },
+          "source": "chat.route"
+        }
+      ],
+      "hasClaimEvent": false
+    },
+    {
+      "phrase": "记个待办：下周把合同寄给客户",
+      "rep": 2,
+      "turnId": "r5-repro-mxnj355v-6",
+      "conversationId": "76",
+      "status": 200,
+      "ms": 2427,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "intentRoute": {
+        "intent": "task",
+        "target": "tasks.create",
+        "reasonCode": "ak7-task-explicit"
+      },
+      "loopRounds": 0,
+      "toolStarts": [],
+      "toolResults": [],
+      "taskCreateEvent": false,
+      "reply": "这条已经在任务页里了，我没有再建一条。 你还没说具体哪天寄；确定后告诉我，我来改时间。",
+      "claimed": false,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）",
+          "refs": {
+            "target": "tasks.create",
+            "decision": "route",
+            "reasonCode": "ak7-task-explicit",
+            "routeId": "rt-i4o3md",
+            "turnId": "r5-repro-mxnj355v-6",
+            "conversationId": "76",
+            "confidence": "high",
+            "intent": "task",
+            "hop": 0,
+            "maxHops": 3
+          },
+          "source": "chat.route"
+        }
+      ],
+      "hasClaimEvent": false
+    }
+  ],
+  "freshControl": {
+    "phrase": "帮我记一件待办：周末带豆包去洗澡",
+    "conversationId": "r5-fresh-mxnj355v",
+    "turnId": "r5-repro-fresh-mxnj355v",
+    "status": 200,
+    "ms": 4194,
+    "eventNames": [
+      "turn.started",
+      "intent.route",
+      "message.delta",
+      "message.delta",
+      "message.delta",
+      "message.delta",
+      "message.delta",
+      "message.delta",
+      "message.delta",
+      "message.delta",
+      "turn.completed",
+      "emotion.updated"
+    ],
+    "loopRounds": 0,
+    "toolStarts": [],
+    "taskCreateEvent": false,
+    "reply": "带豆包去洗澡这条已经在任务页里了，周末的，截止 12 月 19 日，没再重复建一条。 要改成周日或者加个具体时间，说一声就行。",
+    "newTasks": [],
+    "fakeReceipt": false
+  },
+  "summary": {
+    "attempts": 6,
+    "fakeReceipts": 0,
+    "trulyCreated": 3,
+    "honestFailures": 0,
+    "other": 3,
+    "hitRate": 0,
+    "freshControlCreated": false
+  }
+}

@@ -296,6 +296,16 @@ export async function POST(req) {
     runWorkAction: async ({ kind, text, formatHint = null, conversationId = null, turnId = null, followup = null, eventId = null } = {}) => {
       try {
         const mod = await import('@/server/tomorrow/application/workActions');
+        // 第五轮 P0-R1（2026-12-14）：显式待办句（ak7-task-explicit）走确定性建任务，不等模型自由裁量。
+        // 复用同一个 toolContext.createTask（due/项目/memoryRefs/settle 全一致）；幂等/诚实失败在 chatTasks 内。
+        if (kind === 'task') {
+          const { performDeterministicChatTask } = await import('@/server/tomorrow/application/chatTasks');
+          return await performDeterministicChatTask({
+            actor: session.actor, text, nowMs: Date.now(),
+            conversationId: conversationId || 'main', turnId: turnId || null,
+            createTask: toolContext.createTask,
+          });
+        }
         if (kind === 'taboo') return mod.applyExplicitTaboo({ actor: session.actor, text, nowMs: Date.now() });
         if (kind === 'artifact') return mod.performArtifactFromText({ actor: session.actor, text, formatHint, nowMs: Date.now(), conversationId: conversationId || null, turnId: turnId || null });
         if (kind === 'followup') return mod.applyFollowupReply({ actor: session.actor, text, followup, eventId, conversationId: conversationId || 'main', nowMs: Date.now() });

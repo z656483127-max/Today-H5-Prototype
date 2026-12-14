@@ -464,3 +464,77 @@ test('T8c buildToolBackfill：assistant.tool_calls 与 tool 消息按调用 id �
   assert.equal(t2.tool_call_id, 'c2');
   assert.equal(t2.content, '已创建任务：x', 'notes 无 backfill 字段时回退 text 兜底');
 });
+
+// ==================================================================================
+// 第五轮 P0-R1（2026-12-14）：显式待办句确定性建任务 + 「已记进待办」假回执 guard + 幂等
+// 事故：长历史 main 里模型首轮不调 task_create 却回「已经记进待办里了」→ 任务未落库。
+// ==================================================================================
+test('T-R1a 任务意图轮次无工具却声称「已经记进待办里了」→ 追加如实更正 + chat.claim（不伪装完成）', async (t) => {
+  // 用非显式任务句（ak7-task-time-action；不会走确定性建任务）触发模型路径，脚本让模型不调工具直接假回执。
+  const calls = captureFetch(t, () => finalText('周五前把报销单交给财务，已经记进待办里了。'));
+  const before = storeForOwner(owner).tasks.list({ limit: 200 }).filter((x) => /报销单/.test(String(x.title || x.name || ''))).length;
+  const { events } = await chat('周五前把报销单交给财务');
+  assert.equal(calls.length, 1, '时间+动作的任务意图仍走模型路径（非显式待办句），1 次模型调用');
+  const text = deltasOf(events);
+  const claims = events.filter((e) => e.event === 'chat.claim').map((e) => e.data);
+  assert.ok(claims.some((c) => c && c.claim === 'task_create_receipt_unbacked' && c.corrected === true),
+    '无 task_create 成功却声称已记进待办 → chat.claim task_create_receipt_unbacked；实际=' + preview(claims));
+  assert.match(text, /更正：这一轮其实没把待办记上/, '必须追加如实更正（不把假完成当正常答复）');
+  assert.equal(events.some((e) => e.event === 'tool.result' && e.data && e.data.tool === 'task_create' && e.data.ok === true), false, '本轮没有成功 task_create');
+  const after = storeForOwner(owner).tasks.list({ limit: 200 }).filter((x) => /报销单/.test(String(x.title || x.name || ''))).length;
+  assert.equal(after, before, '确实没有任务落库（因此才需要更正）');
+});
+
+test('T-R1b 任务意图说「已经在任务页里了」不误伤（不算动作声称，无工具也不追加更正）', async (t) => {
+  const calls = captureFetch(t, () => finalText('这条待办已经在任务页里了，我没有再建一条。'));
+  const { events } = await chat('周五前把报销单交给财务');
+  assert.equal(calls.length, 1);
+  const text = deltasOf(events);
+  assert.equal(text, '这条待办已经在任务页里了，我没有再建一条。', '已有态说明不应被追加更正');
+  assert.equal(events.filter((e) => e.event === 'chat.claim').length, 0, '不应发 chat.claim');
+});
+
+test('T-R1d 显式待办句走确定性建任务：长历史/零模型调用/真落库/同 turn 与同句幂等/新会话可建', async (t) => {
+  const calls = captureFetch(t, () => { assert.fail('显式待办句不应调用模型'); });
+  const conv = 'r1-long-' + Date.now();
+  const ms = createMessageStore();
+  for (let i = 0; i < 60; i++) {
+    assert.ok(ms.append({ actor: owner, conversationId: conv, id: 'r1-u-' + i, role: 'user', text: '随便聊一句 ' + i }).ok);
+    assert.ok(ms.append({ actor: owner, conversationId: conv, id: 'r1-a-' + i, role: 'assistant', text: '好的 ' + i }).ok);
+  }
+  const phrase = '帮我记一件待办：周五前把报销单交给财务';
+  const title = '把报销单交给财务';
+  const findMine = (cid) => storeForOwner(owner).tasks.list({ limit: 200 }).filter((x) => (String(x.title || x.name || '') === title) && x.conversationId === cid);
+  const r1 = await chat(phrase, { conversationId: conv, turnId: 'r1-det-t1' });
+  assert.equal(calls.length, 0, '确定性建任务：不调用模型（长历史也不受影响）');
+  const text1 = deltasOf(r1.events);
+  assert.match(text1, /已建好待办「把报销单交给财务」/, '回执=落库，明确已建好');
+  assert.ok(r1.events.some((e) => e.event === 'tool.started' && e.data && e.data.tool === 'task_create' && e.data.via === 'rule'), 'SSE 有确定性 tool.started(via:rule)');
+  assert.ok(r1.events.some((e) => e.event === 'tool.result' && e.data && e.data.tool === 'task_create' && e.data.ok === true), 'SSE 有 tool.result ok');
+  const tc = r1.events.find((e) => e.event === 'turn.completed');
+  assert.deepEqual(tc.data.tools, ['task_create'], 'turn.completed.tools 与 task_create 工具路径同形');
+  assert.equal(findMine(conv).length, 1, '任务真落库（标题+conversationId）');
+  assert.ok(calls.length === 0 && !r1.events.some((e) => e.event === 'loop.round'), '零模型调用、无 loop.round');
+
+  // 同 turn 重发（同 turnId）：不能重复建；可能 200 replay/409，任务数都不增。
+  const res2 = await POST(new Request('http://local/api/chat', { method: 'POST', headers: { 'x-p5-session': token, 'content-type': 'application/json' }, body: JSON.stringify({ text: phrase, conversationId: conv, turnId: 'r1-det-t1' }) }));
+  await res2.text();
+  assert.ok([200, 409].includes(res2.status), '同 turn 重发应被既有轮次幂等挡下（200 replay/409），实际=' + res2.status);
+  assert.equal(findMine(conv).length, 1, '同 turn 重试不重复建');
+
+  // 同句新 turn：幂等发现已有同名待办 → 如实说已有、不再建。
+  const r3 = await chat(phrase, { conversationId: conv, turnId: 'r1-det-t2' });
+  const text3 = deltasOf(r3.events);
+  assert.match(text3, /已经在任务页里了/, '重复同一句 → 如实说已有，不重复建');
+  assert.ok(!/已建好待办/.test(text3), '重复时不应再说「已建好」（新轮没有新建）');
+  assert.equal(findMine(conv).length, 1, '同句重发幂等：任务数不增');
+  assert.equal(calls.length, 0);
+
+  // 全新会话同句：不同会话可正常建（同时验证模型未被调用）。
+  const fresh = 'r1-fresh-' + Date.now();
+  const r4 = await chat(phrase, { conversationId: fresh, turnId: 'r1-det-fresh' });
+  assert.match(deltasOf(r4.events), /已建好待办「把报销单交给财务」/);
+  assert.equal(findMine(fresh).length, 1, '全新会话同句正常落库');
+  assert.equal(findMine(conv).length, 1, '原会话不受影响');
+  assert.equal(calls.length, 0, '全程零模型调用');
+});

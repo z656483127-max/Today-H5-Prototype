@@ -1,0 +1,326 @@
+{
+  "at": "2026-12-14T17:23:43.988Z",
+  "base": "http://127.0.0.1:3820",
+  "conversationId": "76",
+  "attempts": [
+    {
+      "phrase": "帮我记一件待办：周四前把社保卡复印件交给行政",
+      "turnId": "r5-stress-mxnjkmb8-1",
+      "status": 200,
+      "ms": 1027,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 0,
+      "toolStarts": [
+        "task_create"
+      ],
+      "taskCreateEvent": true,
+      "reply": "已建好待办「把社保卡复印件交给行政」，截止按原话「周四前」，在任务页能看到。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnjkn8m-9w95",
+          "title": "把社保卡复印件交给行政",
+          "createdAt": "2026-12-14T17:23:45.190Z",
+          "conversationId": "76",
+          "status": "succeeded"
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）"
+        }
+      ]
+    },
+    {
+      "phrase": "帮我记一件待办：下周一给阳台的绿萝换盆",
+      "turnId": "r5-stress-mxnjkmb8-2",
+      "status": 200,
+      "ms": 1259,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 0,
+      "toolStarts": [
+        "task_create"
+      ],
+      "taskCreateEvent": true,
+      "reply": "已建好待办「给阳台的绿萝换盆」，截止按原话「下周一」，在任务页能看到。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnjkqhz-leh6",
+          "title": "给阳台的绿萝换盆",
+          "createdAt": "2026-12-14T17:23:49.416Z",
+          "conversationId": "76",
+          "status": "succeeded"
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式待办句）→ 路由任务服务 tasks.create（聊天层确定性建任务））"
+        }
+      ]
+    },
+    {
+      "phrase": "记个待办：下周三去取干洗的大衣",
+      "turnId": "r5-stress-mxnjkmb8-3",
+      "status": 200,
+      "ms": 900,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 0,
+      "toolStarts": [
+        "task_create"
+      ],
+      "taskCreateEvent": true,
+      "reply": "已建好待办「去取干洗的大衣」，截止按原话「下周三」，在任务页能看到。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnjkte0-lyg8",
+          "title": "去取干洗的大衣",
+          "createdAt": "2026-12-14T17:23:53.160Z",
+          "conversationId": "76",
+          "status": "succeeded"
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）"
+        }
+      ]
+    },
+    {
+      "phrase": "帮我记一件待办：月底前把体检预约做了",
+      "turnId": "r5-stress-mxnjkmb8-4",
+      "status": 200,
+      "ms": 857,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 0,
+      "toolStarts": [
+        "task_create"
+      ],
+      "taskCreateEvent": true,
+      "reply": "已建好待办「把体检预约做了」，截止按原话「月底前」，在任务页能看到。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnjkvvn-576p",
+          "title": "把体检预约做了",
+          "createdAt": "2026-12-14T17:23:56.387Z",
+          "conversationId": "76",
+          "status": "succeeded"
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）"
+        }
+      ]
+    },
+    {
+      "phrase": "记个待办：周五晚上八点给妈妈打电话",
+      "turnId": "r5-stress-mxnjkmb8-5",
+      "status": 200,
+      "ms": 797,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 0,
+      "toolStarts": [
+        "task_create"
+      ],
+      "taskCreateEvent": true,
+      "reply": "已建好待办「给妈妈打电话」，截止按原话「周五晚上八点」，在任务页能看到。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnjky70-vu4g",
+          "title": "给妈妈打电话",
+          "createdAt": "2026-12-14T17:23:59.388Z",
+          "conversationId": "76",
+          "status": "succeeded"
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）"
+        }
+      ]
+    },
+    {
+      "phrase": "帮我记一件待办：把借同事的充电宝还回去",
+      "turnId": "r5-stress-mxnjkmb8-6",
+      "status": 200,
+      "ms": 807,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 0,
+      "toolStarts": [
+        "task_create"
+      ],
+      "taskCreateEvent": true,
+      "reply": "已建好待办「把借同事的充电宝还回去」；没提具体时间，先不设截止时间，在任务页能看到。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnjl0ml-9om8",
+          "title": "把借同事的充电宝还回去",
+          "createdAt": "2026-12-14T17:24:02.541Z",
+          "conversationId": "76",
+          "status": "succeeded"
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式待办句）→ 路由任务服务 tasks.create（聊天层确定性建任务））"
+        }
+      ]
+    },
+    {
+      "phrase": "帮我记一件待办：周六上午去银行更新身份证信息",
+      "turnId": "r5-stress-mxnjkmb8-7",
+      "status": 200,
+      "ms": 885,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 0,
+      "toolStarts": [
+        "task_create"
+      ],
+      "taskCreateEvent": true,
+      "reply": "已建好待办「去银行更新身份证信息」，截止按原话「周六上午」，在任务页能看到。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnjl35a-owms",
+          "title": "去银行更新身份证信息",
+          "createdAt": "2026-12-14T17:24:05.806Z",
+          "conversationId": "76",
+          "status": "succeeded"
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）"
+        }
+      ]
+    },
+    {
+      "phrase": "记个待办：下周二中午和王师傅约看车位",
+      "turnId": "r5-stress-mxnjkmb8-8",
+      "status": 200,
+      "ms": 692,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 0,
+      "toolStarts": [
+        "task_create"
+      ],
+      "taskCreateEvent": true,
+      "reply": "已建好待办「和王师傅约看车位」，截止按原话「下周二中午」，在任务页能看到。",
+      "claimed": true,
+      "failedHonestly": false,
+      "fakeReceipt": false,
+      "newTasks": [
+        {
+          "id": "task-mxnjl5k9-k53w",
+          "title": "和王师傅约看车位",
+          "createdAt": "2026-12-14T17:24:08.937Z",
+          "conversationId": "76",
+          "status": "succeeded"
+        }
+      ],
+      "judgments": [
+        {
+          "kind": "route",
+          "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "attempts": 8,
+    "fakeReceipts": 0,
+    "trulyCreated": 8,
+    "honestFailures": 0,
+    "other": 0
+  }
+}

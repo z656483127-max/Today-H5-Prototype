@@ -2679,5 +2679,12 @@
     "responsibility": "P1-F 关系人按人聚合（2026-12-14，L4 纯读 read model）：buildRelationProfile/relationProfileFor 按关系节点+别名聚合 subject=other 的 active 非敏感非屏蔽事实；owner 隔离/有界（≤20 人/每人 ≤8 条/≤200 字）；prompt 不变、不常驻。",
     "evidenceLine": 156,
     "evidence": "export function buildRelationProfile({ facts = [], persons = [], suppressionRules = [], now = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/chatTasks.js",
+    "layer": 4,
+    "responsibility": "第五轮 P0-R1 显式待办句确定性建任务（L4）：deriveChatTaskDraft 剥命令壳/时间短语取标题 + duePlan 单一口径；performDeterministicChatTask 幂等查重（同会话+同标题+未关闭）/复用入口 createTask 落库/回执=落库/失败诚实；被 app/api/chat/route.js runWorkAction(kind=task) 与 chat/reply.js 确定性分支调用。",
+    "evidenceLine": 78,
+    "evidence": "export async function performDeterministicChatTask({ actor, text, nowMs = Date.now(), conversationId = 'main', turnId = null, createTask, listTasksFn = listTasks } = {}) {"
   }
 ]

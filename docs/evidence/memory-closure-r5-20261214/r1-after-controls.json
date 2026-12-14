@@ -1,0 +1,299 @@
+{
+  "at": "2026-12-14T17:23:12.915Z",
+  "base": "http://127.0.0.1:3820",
+  "taskDetails": [
+    {
+      "title": "带豆包去洗澡",
+      "conv": "76",
+      "found": true,
+      "id": "task-mxnjjgqg-t0el",
+      "titleActual": "带豆包去洗澡",
+      "createdAt": "2026-12-14T17:22:50.104Z",
+      "conversationId": "76",
+      "status": "succeeded",
+      "disposition": "pending",
+      "dueAt": null,
+      "duePrecision": null,
+      "taskMemoryRefsTop": 3,
+      "taskWorkMemoryRefs": 3,
+      "taskWorkArtifacts": 0,
+      "anchor": {
+        "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+            "via": "artifact.sourceRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjgqg-t0el",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjtq5-ncy1",
+            "via": "task.result.memoryRefs"
+          }
+        ]
+      }
+    },
+    {
+      "title": "把报销单交给财务",
+      "conv": "76",
+      "found": true,
+      "id": "task-mxnjjkye-l03p",
+      "titleActual": "把报销单交给财务",
+      "createdAt": "2026-12-14T17:22:55.574Z",
+      "conversationId": "76",
+      "status": "succeeded",
+      "disposition": "pending",
+      "dueAt": 1797609540000,
+      "duePrecision": "day",
+      "taskMemoryRefsTop": 2,
+      "taskWorkMemoryRefs": 2,
+      "taskWorkArtifacts": 0,
+      "anchor": {
+        "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+            "via": "artifact.sourceRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjgqg-t0el",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjkye-l03p",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjtq5-ncy1",
+            "via": "task.result.memoryRefs"
+          }
+        ]
+      }
+    },
+    {
+      "title": "把合同寄给客户",
+      "conv": "76",
+      "found": true,
+      "id": "task-mxnjjpc3-3lzs",
+      "titleActual": "把合同寄给客户",
+      "createdAt": "2026-12-14T17:23:01.251Z",
+      "conversationId": "76",
+      "status": "succeeded",
+      "disposition": "pending",
+      "dueAt": 1798387140000,
+      "duePrecision": "week",
+      "taskMemoryRefsTop": 3,
+      "taskWorkMemoryRefs": 3,
+      "taskWorkArtifacts": 0,
+      "anchor": {
+        "factId": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxnjjgqg-t0el",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjkye-l03p",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjpc3-3lzs",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjtq5-ncy1",
+            "via": "task.result.memoryRefs"
+          }
+        ]
+      }
+    },
+    {
+      "title": "带豆包去洗澡",
+      "conv": "r5-fresh-mxnjjf0f",
+      "found": true,
+      "id": "task-mxnjjtq5-ncy1",
+      "titleActual": "带豆包去洗澡",
+      "createdAt": "2026-12-14T17:23:06.942Z",
+      "conversationId": "r5-fresh-mxnjjf0f",
+      "status": "succeeded",
+      "disposition": "pending",
+      "dueAt": null,
+      "duePrecision": null,
+      "taskMemoryRefsTop": 3,
+      "taskWorkMemoryRefs": 3,
+      "taskWorkArtifacts": 0,
+      "anchor": {
+        "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+            "via": "artifact.sourceRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjgqg-t0el",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "task",
+            "id": "task-mxnjjtq5-ncy1",
+            "via": "task.result.memoryRefs"
+          }
+        ]
+      }
+    }
+  ],
+  "sameTurnRetry": {
+    "phrase": "帮我记一件待办：周末带豆包去洗澡",
+    "turnId": "r5-repro-mxnjjf0f-1",
+    "status": 200,
+    "eventNames": [
+      "turn.started",
+      "message.delta",
+      "turn.completed",
+      "emotion.updated"
+    ],
+    "tasksBefore": 50,
+    "tasksAfter": 50,
+    "tasksUnchanged": true,
+    "bodyHead": "event: turn.started\ndata: {\"turnId\":\"r5-repro-mxnjjf0f-1\",\"model\":{\"provider\":\"deepseek\",\"model\":\"deepseek-chat\",\"providerConfigured\":true,\"providerEnabled\":true,\"gateOpen\":true,\"requestMode\":\"rule\",\"lastRequestMode\":\"none\",\"budget\":{\"requests\":0,\"realRequests"
+  },
+  "nonTaskControls": [
+    {
+      "kind": "memory",
+      "text": "记住：我喜欢喝乌龙茶",
+      "status": 200,
+      "ms": 2196,
+      "eventNames": [
+        "memory.updated",
+        "turn.started",
+        "intent.route",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "taskCreate": false,
+      "newTasks": [],
+      "reply": "记住了，乌龙茶。",
+      "intent": {
+        "intent": "memory",
+        "target": "memory.append",
+        "reasonCode": "ak7-memory-statement"
+      }
+    },
+    {
+      "kind": "event",
+      "text": "明天8点半提醒我上课",
+      "status": 200,
+      "ms": 812,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "event.created",
+        "reminder.created",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "taskCreate": false,
+      "newTasks": [],
+      "reply": "已设提醒：明天 8:30 上课。（12月16日（周三） 8:30）",
+      "intent": {
+        "intent": "event",
+        "target": "events.create",
+        "reasonCode": "ak7-event-reminder"
+      }
+    },
+    {
+      "kind": "routine",
+      "text": "以后每天9点提醒我上课",
+      "status": 200,
+      "ms": 870,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "routine.created",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "taskCreate": false,
+      "newTasks": [],
+      "reply": "已建定时任务：每天 09:00 上课提醒（在例程里能看到；要停/改时间跟我说）。",
+      "intent": {
+        "intent": "routine",
+        "target": "routines.create",
+        "reasonCode": "ak7-routine-create"
+      }
+    },
+    {
+      "kind": "chat",
+      "text": "我上次让你提醒我什么来着？",
+      "status": 200,
+      "ms": 3878,
+      "eventNames": [
+        "turn.started",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "taskCreate": false,
+      "newTasks": [],
+      "reply": "最近一次是上课： 一、你 12 月 15 日凌晨让我提醒你明天（12 月 16 日）8 点半上课。 二、接着又说，以后每天 9 点都提醒你上课。 三、再往前一件是 12 月 16 日下午 3 点的项目周会，提前 15 分钟提醒。 这几件到底有没有建成定时提醒，我在这边看不到结果，就不多说了。如果还要建一次，你说一声就好。"
+    },
+    {
+      "kind": "document",
+      "text": "帮我写一份周报模板",
+      "status": 200,
+      "ms": 973,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "taskCreate": false,
+      "newTasks": [],
+      "reply": "没有可用来源：需要先有相关的任务、日程或记忆（或指定 projectId/taskId/sources）。",
+      "intent": {
+        "intent": "document",
+        "target": "documents.generate",
+        "reasonCode": "ak7-document-generate"
+      }
+    }
+  ]
+}
