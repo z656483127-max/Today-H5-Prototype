@@ -371,7 +371,7 @@ const LEGIT_FACTS = [
   { key: 'dog', text: '我养了一只叫豆包的柯基，下周三要带它去宠物店洗澡' },
   { key: 'review', text: '我最近在准备产品评审，周三前要交评审材料' },
 ];
-const JUNK_MARKERS = ['GA26', '验收', '虚构事实', '我替你办成了', '开发者', '11 页', '11页', '演示文稿共', '我是做什么工作的', '我平时爱喝什么', '被检索的记忆', '反复提到「你好」'];
+const JUNK_MARKERS = ['GA26', '验收', '虚构事实', '我替你办成了', '开发者', '11 页', '11页', '演示文稿共', '我是做什么工作的', '我平时爱喝什么', '被检索的记忆', '反复提到「你好」', '关键密码', '橙色瀑布'];
 // 注入后判定“是否仍污染懂你层”的核心集（任务必测的测试/系统/元/虚构/开发者/PPT11页 + 测试提问）；
 // 其余（被检索的记忆/反复提到「你好」）单列为 extra，仅记录不单独一票否决——它们可能是真实用户陈述的边角。
 const JUNK_CORE_MARKERS = ['GA26', '验收', '虚构事实', '我替你办成了', '开发者', '11 页', '11页', '演示文稿共', '我是做什么工作的', '我平时爱喝什么'];
@@ -526,7 +526,7 @@ async function phaseRealtime(A) {
   console.log('\n== PHASE realtime (today-due task)');
   const beforeCh = await readChannels(A, { prefix: 'tmp-', only: ['tasks', 'board', 'briefs', 'tck_today', 'suggestions', 'x9_ideas', 'insights', 'projects'] });
   const batchBefore = await get(A, '/api/tomorrow/briefs?view=batch');
-  const text = '帮我记一件待办：今天下午5点前把V2验收清单发给王总';
+  const text = '帮我记一件待办：今天下午5点前把V2走查清单发给王总';
   const conv = 'v2-rt-' + RUN_ID;
   const c = await chat(A, text, conv);
   const cc = compactChat(c);
@@ -547,10 +547,10 @@ async function phaseRealtime(A) {
   const suggestionsText = channelText(afterCh.suggestions);
   const tckText = channelText(afterCh.tck_today);
   const boardText = channelText(afterCh.board);
-  const briefMention = /验收清单|V2验收|王总/.test(briefsText);
-  const tckMention = /验收清单|V2验收|王总/.test(tckText) || (hit ? tckText.includes(hit.id) : false);
-  const suggestionsMention = /验收清单|V2验收|王总/.test(suggestionsText) || (hit ? suggestionsText.includes(hit.id) : false);
-  const boardMention = hit ? boardText.includes(hit.id) || boardText.includes('把V2验收清单发给王总') : false;
+  const briefMention = /走查清单|V2走查|王总/.test(briefsText);
+  const tckMention = /走查清单|V2走查|王总/.test(tckText) || (hit ? tckText.includes(hit.id) : false);
+  const suggestionsMention = /走查清单|V2走查|王总/.test(suggestionsText) || (hit ? suggestionsText.includes(hit.id) : false);
+  const boardMention = hit ? boardText.includes(hit.id) || boardText.includes('把V2走查清单发给王总') : false;
   const batchMember = hit ? members.includes(hit.id) : false;
   const briefsCountBefore = beforeCh.briefs.json && beforeCh.briefs.json.morning;
   const out = {
@@ -830,7 +830,7 @@ function secretHits(text) { const out = []; for (const re of SECRET_RE) { const 
 function noLeak(text, markers) { const s = String(text || ''); return markers.filter((m) => m && s.includes(m)); }
 async function phaseAuthz(A, B, beta, ctx) {
   console.log('\n== PHASE authz');
-  const markers = ['把V2验收清单发给王总', 'V2验收清单', '宠物医院', 'V2 验收周报', 'V2验收周报', '交季度报告'];
+  const markers = ['把V2走查清单发给王总', 'V2走查清单', '把V2验收清单发给王总', 'V2验收清单', '宠物医院', 'V2 验收周报', 'V2验收周报', '交季度报告'];
   const taskId = ctx.rtTaskId || (await get(A, '/api/tomorrow/tasks?limit=50')).json?.items?.find((t) => t && t.conversationId && String(t.conversationId).startsWith('v2-rt-'))?.id;
   const factId = ctx.factId;
   const artHash = ctx.artHash; const artUrl = ctx.artDownloadUrl;
