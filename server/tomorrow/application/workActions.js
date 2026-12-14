@@ -293,10 +293,13 @@ export function applyFollowupReply({ actor, text = '', followup = null, eventId 
 // 不调模型写正文：来源驱动；缺数据留「待补充」，绝不编数字。
 function artifactTitleOf(text, spec) {
   let s = String(text || '').trim();
+  // R7 P1-A：显式模板/脚手架短语不进入标题（「用提案模板给客户提案生成一份提案文档」→ 标题「客户提案」）。
+  s = s.replace(/(?:用|按|按照|依照|照|套|套用|套着|走|使用|采用|指定|选择)?[^\s，,。；;]{0,10}(?:模板|脚手架)(?:来做?|来|做)?/g, ' ').replace(/\s+/g, ' ').trim();
   const m = /(?:给|帮|为)?(.{1,16}?)(?:生成|做|写|出|整|弄|准备|来|导)(?:成|为)?(?:一份|一个|个)?/.exec(s);
   let title = m && m[1] ? m[1].trim() : '';
   if (!title) title = s.replace(/(?:生成|做|写|出|整|弄|准备|来|导)(?:成|为)?(?:一份|一个|个)?/g, ' ').replace(/[，,。.!！?？]/g, ' ').trim();
   title = title.replace(/^(?:请|麻烦|帮我|给我|你|我|把)/, '').replace(/^(?:(?:下|本|这)?(?:周|星期|礼拜)[一二三四五六日天]?|明天|今天|后天)(?!的)/, '').trim();
+  title = title.replace(/^(?:一份|一个|张|套|个)/, '').trim();
   title = title.replace(/(?:的)$/, '').trim();
   if (!title) title = spec.kind === 'visual' ? '可视化报告' : '文档';
   return title.slice(0, 40);

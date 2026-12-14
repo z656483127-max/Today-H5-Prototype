@@ -297,8 +297,9 @@ test('P1-E artifact（确定性工作产物 + artifact_generate 工具）：模�
       };
     },
   };
+  // R7 P1-A：常见关键词默认走模型；本条验证规则模板分支的留痕契约 → 用显式模板（脚手架）请求。
   const reply = prepareReply({
-    history: [usr('给客户提案生成一份提案文档')], noTools: true, taskTurns: null, replay: null, memory: null, thinking: false,
+    history: [usr('用提案模板给客户提案生成一份提案文档')], noTools: true, taskTurns: null, replay: null, memory: null, thinking: false,
     toolContext, workMeta: { actor: OWNER_B, turnId: 'cap-turn-art-rule', conversationId: 'cap-conv-b' },
   });
   assert.equal(reply.workAction.kind, 'artifact');

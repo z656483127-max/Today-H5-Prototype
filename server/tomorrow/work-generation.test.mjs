@@ -55,7 +55,7 @@ const ownerStore = await imp('server/tomorrow/authn/ownerStore.js');
 const taskGraph = await imp('server/tomorrow/projects/taskGraphStore.js');
 const memory = await imp('server/tomorrow/memory.js');
 const events = await imp('server/tomorrow/calendar/eventStore.js');
-const { routeIntent } = await imp('server/tomorrow/intentRouter.js');
+const { routeIntent, workArtifactSpec } = await imp('server/tomorrow/intentRouter.js');
 process.env.REAL_MODEL_ENABLED = '1';
 process.env.DEEPSEEK_API_KEY = 'sk-work-gen-stub';
 process.env.DEEPSEEK_BASE_URL = 'https://provider.invalid';
@@ -253,7 +253,7 @@ test('API 路由 GET：owner 列产物（按 projectId/taskId 过滤），未登
   assert.equal(anon.status, 401);
 });
 
-test('⑦/⑧ 聊天链路：生成类意图走规则模式结构化管线（不靠模型写 markdown）→ artifact.created + 下载/预览卡 + 真实来源', async () => {
+test('⑦/⑧ 聊天链路（显式模板脚手架仍可用）：规则模式结构化管线 → artifact.created + 下载/预览卡 + 真实来源', async () => {
   const events = [];
   const emit = (ev, data) => events.push({ ev, data });
   const toolContext = {
@@ -261,8 +261,8 @@ test('⑦/⑧ 聊天链路：生成类意图走规则模式结构化管线（不
       ? workActions.performArtifactFromText({ actor: A, text, formatHint, nowMs: NOW })
       : { ok: false, code: 'unexpected_kind' }),
   };
-  // 提案文档
-  const reply = replyMod.prepareReply({ history: [{ role: 'user', content: '给客户提案生成一份提案文档' }], noTools: true, toolContext });
+  // 显式要模板（脚手架）→ 规则管线（不再被常见关键词默认截胡：见下一条测试）
+  const reply = replyMod.prepareReply({ history: [{ role: 'user', content: '用提案模板给客户提案生成一份提案文档' }], noTools: true, toolContext });
   assert.equal(reply.model.requestMode, 'rule');
   assert.equal(reply.workAction.kind, 'artifact');
   const out = await replyMod.generateReply({ actor: A, reply, signal: new AbortController().signal, emit });
@@ -275,9 +275,10 @@ test('⑦/⑧ 聊天链路：生成类意图走规则模式结构化管线（不
   assert.equal(created.data.template, 'proposal');
   assert.ok(created.data.hash && created.data.downloadUrl);
   assert.ok(Array.isArray(created.data.gaps));
-  // 可视化报告页
+  // 可视化报告页：显式模板（脚手架）仍走规则管线
   events.length = 0;
-  const reply2 = replyMod.prepareReply({ history: [{ role: 'user', content: '把下周三评审做成可视化报告页' }], noTools: true, toolContext });
+  const reply2 = replyMod.prepareReply({ history: [{ role: 'user', content: '用可视化模板把下周三评审做成可视化报告页' }], noTools: true, toolContext });
+  assert.equal(reply2.model.requestMode, 'rule');
   assert.equal(reply2.workAction.kind, 'artifact');
   const out2 = await replyMod.generateReply({ actor: A, reply: reply2, signal: new AbortController().signal, emit });
   assert.equal(out2.ok, true);
@@ -285,5 +286,32 @@ test('⑦/⑧ 聊天链路：生成类意图走规则模式结构化管线（不
   const created2 = events.find((e) => e.ev === 'artifact.created');
   assert.ok(created2);
   assert.equal(created2.data.kind, 'visual');
-  assert.ok(['project-status', 'timeline', 'retro'].includes(created2.data.template));
+  assert.equal(created2.data.template, 'project-status');
+});
+
+test('R7 活材料默认路径：常见关键词不再命中旧固定模板（模型 + 真实来源 + 产物工具；模板探针=0）', () => {
+  // ① workArtifactSpec 截胡探针（audit materials_quality 同口径）：全部必须 null
+  for (const text of ['做一份客户提案', '写本周周报', '做个方案', '评审一下这个方案', '复盘一下这周', '做一个可视化页', '把今天的安排做成可视化页', '生成一份客户提案文档']) {
+    assert.equal(workArtifactSpec(text), null, '关键词探针不应命中旧固定模板：' + text);
+  }
+  // ② 显式模板（脚手架）仍可命中
+  assert.deepEqual(workArtifactSpec('用提案模板生成一份提案文档'), { kind: 'document', template: 'proposal' });
+  assert.deepEqual(workArtifactSpec('按周报模板写一份周报'), { kind: 'document', template: 'weekly' });
+  assert.deepEqual(workArtifactSpec('用可视化模板把评审做成报告页'), { kind: 'visual', template: 'project-status' });
+  assert.deepEqual(workArtifactSpec('用时间线模板做一张今天的安排页'), { kind: 'visual', template: 'timeline' });
+  // ③ 常见材料请求 → reply 默认模型路径（不是 rule/workAction.artifact），noTools 也强制给产物工具 + 注入活材料规则
+  for (const text of ['给客户提案生成一份提案文档', '写本周周报', '做个方案', '把下周三评审做成可视化报告页', '把今天的安排做成可视化页', '做一份客户提案', '给带豆包去洗澡做一份给家人看的照护安排']) {
+    const r = replyMod.prepareReply({ history: [{ role: 'user', content: text }], noTools: true, toolContext: { runWorkAction: async () => ({ ok: false }) } });
+    assert.notEqual(r.model.requestMode, 'rule', text + ' 不应走规则模板');
+    assert.equal(r.workAction, undefined, text + ' 不应有规则 workAction');
+    const names = (r.tools || []).map((t) => t && t.function && t.function.name);
+    assert.ok(names.includes('generate_document') && names.includes('generate_visual_page'), text + ' 应给模型产物工具：' + names.join(','));
+    const sys = r.messages.map((m) => (typeof m.content === 'string' ? m.content : '')).join('\n');
+    assert.ok(sys.includes('活材料'), text + ' 应注入活材料规则');
+    assert.ok(!r.questions || r.questions.length === 0, text + ' 不硬拦成澄清反问');
+  }
+  // ④ 显式模板请求仍命中规则 workAction.artifact
+  const explicit = replyMod.prepareReply({ history: [{ role: 'user', content: '用提案模板生成一份提案文档' }], noTools: true, toolContext: {} });
+  assert.equal(explicit.model.requestMode, 'rule');
+  assert.equal(explicit.workAction.kind, 'artifact');
 });

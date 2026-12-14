@@ -270,8 +270,9 @@ test('③ 聊天确定性执行：生成产物 → 回执带真实下载卡，�
       receiptText: '已生成「客户提案」：客户提案.docx（有 1 处待补充，已在产物里标出；可下载/打开查看）。' + marker,
     }),
   };
+  // R7 P1-A：常见关键词默认走模型；本条验证「确定性产物回执不被误判」→ 用显式模板（脚手架）请求走规则分支。
   const reply = replyMod.prepareReply({
-    history: [{ role: 'user', content: '给客户提案生成一份提案文档' }],
+    history: [{ role: 'user', content: '用提案模板给客户提案生成一份提案文档' }],
     noTools: true, toolContext,
   });
   assert.equal(reply.workAction.kind, 'artifact');
