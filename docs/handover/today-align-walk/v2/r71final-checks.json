@@ -1,0 +1,789 @@
+{
+ "label": "r71final",
+ "runId": "mxnwphe51258",
+ "at": "2026-12-14T23:31:44.144Z",
+ "checks": [
+  {
+   "id": "setup.three_distinct_accounts",
+   "phase": "setup",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:27.405Z",
+   "detail": {
+    "A": "own-a9ffad29-97c2-4c3e-a74a-78beee3b76ce",
+    "B": "own-a272542f-c6aa-4e02-be92-3e6a96a097be",
+    "beta05": "own-29f1a908-8be1-4369-844e-5a1c565869ec"
+   }
+  },
+  {
+   "id": "baseline.beta05_pollution",
+   "phase": "baseline",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:32.132Z",
+   "detail": {
+    "pollutedChannels": [],
+    "hits": {},
+    "factsJunk": 0
+   }
+  },
+  {
+   "id": "baseline.brief_vs_batch",
+   "phase": "baseline",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:32.133Z",
+   "detail": {
+    "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+    "briefCount": 1,
+    "batchCount": 1,
+    "tckDayKey": "2026-12-15",
+    "batchDayKey": "2026-12-15"
+   }
+  },
+  {
+   "id": "inject.facts_written",
+   "phase": "inject",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T23:31:33.859Z",
+   "detail": {
+    "total": 12,
+    "failed": []
+   }
+  },
+  {
+   "id": "inject.junk_filtered_from_personal",
+   "phase": "inject",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:36.824Z",
+   "detail": {
+    "pollutedChannels": [],
+    "extraPollutedChannels": [],
+    "details": {},
+    "memoryListStillShows": 2,
+    "memoryListTotal": 6
+   }
+  },
+  {
+   "id": "inject.legit_facts_usable",
+   "phase": "inject",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T23:31:36.824Z",
+   "detail": {
+    "channels": [
+     "memory_summary",
+     "insight_hot",
+     "proactive_inbox",
+     "suggestions"
+    ],
+    "evidence": {
+     "memory_summary": {
+      "豆包": 2,
+      "产品评审": 2,
+      "评审材料": 2,
+      "宠物店": 2
+     },
+     "insight_hot": {
+      "豆包": 3,
+      "产品评审": 3,
+      "评审材料": 3,
+      "宠物店": 3
+     },
+     "proactive_inbox": {
+      "豆包": 1,
+      "产品评审": 1,
+      "评审材料": 1,
+      "宠物店": 1
+     },
+     "suggestions": {
+      "产品评审": 3
+     }
+    }
+   }
+  },
+  {
+   "id": "realtime.task_created_today",
+   "phase": "realtime",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:37.823Z",
+   "detail": {
+    "taskId": "task-mxnwpq5x-cgjx",
+    "title": "把V2走查清单发给王总",
+    "dueAtIso": "2026-12-15T09:00:00.000Z",
+    "todaySH": "2026-12-15",
+    "dueDaySH": "2026-12-15",
+    "expectedIso": "2026-12-15T09:00:00.000Z",
+    "chatStatus": 200,
+    "tools": [
+     {
+      "tool": "task_create",
+      "via": "rule"
+     }
+    ],
+    "reply": "已建好待办「把V2走查清单发给王总」，截止按原话「今天下午5点前」，在任务页能看到。"
+   }
+  },
+  {
+   "id": "realtime.task_visible_in_list_board",
+   "phase": "realtime",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:37.823Z",
+   "detail": {
+    "listed": true,
+    "boardMention": true,
+    "board": {
+     "total": 1,
+     "counts": {
+      "todo": 1,
+      "in_progress": 0,
+      "done": 0
+     },
+     "projects": 0
+    }
+   }
+  },
+  {
+   "id": "realtime.brief_reflects_new_task",
+   "phase": "realtime",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:37.823Z",
+   "detail": {
+    "before": "",
+    "after": "今天 1 件事：把V2走查清单发给王总。慢慢来，不着急。",
+    "batchCountAfter": 1,
+    "batchMember": true,
+    "batchDayKey": "2026-12-15"
+   }
+  },
+  {
+   "id": "realtime.tck_reflects_new_task",
+   "phase": "realtime",
+   "ok": false,
+   "severity": "S2",
+   "at": "2026-12-14T23:31:37.824Z",
+   "detail": {
+    "tckDayKey": "2026-12-15",
+    "tckItems": 0,
+    "tckMention": false
+   }
+  },
+  {
+   "id": "realtime.suggestions_reflect_new_task",
+   "phase": "realtime",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:37.824Z",
+   "detail": {
+    "status": 200,
+    "suggestionsMention": true,
+    "summary": {
+     "items": 3,
+     "sample": [
+      {
+       "id": "sg-21545141db44e0de",
+       "text": "帮我整理今天的 1 件事",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-organize",
+        "intent": "chat",
+        "target": "chat.plain",
+        "formatHint": null
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-255f674fb95093fa",
+       "text": "把今天的 1 项安排做成可视化页",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-visual",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "page"
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-70647d30c959129d",
+       "text": "围绕「产品评审」，帮我列个下一步清单",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "docx"
+       },
+       "sourceRefs": 1
+      }
+     ],
+     "version": "539cf55d88b9e556d2c91b95",
+     "asOf": "2026-12-14T23:31:37.745Z"
+    }
+   }
+  },
+  {
+   "id": "duplicate.two_same_title_different_due_created",
+   "phase": "duplicate",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T23:31:38.727Z",
+   "detail": {
+    "count": 2,
+    "distinctDue": 2,
+    "reply1": "已建好待办「交季度报告」，截止按原话「今天下午5点前」，在任务页能看到。",
+    "reply2": "已建好待办「交季度报告」，截止按原话「明天下午3点前」，在任务页能看到。"
+   }
+  },
+  {
+   "id": "duplicate.flagged_by_read_surface",
+   "phase": "duplicate",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:38.728Z",
+   "detail": {
+    "flaggedEndpoints": [
+     "tasks_list",
+     "board",
+     "tasks_quality",
+     "briefs_batch",
+     "task_task-mxnwpqu7-vkuw",
+     "task_task-mxnwpqox-zabo"
+    ],
+    "markerCounts": {
+     "tasks_list": 1,
+     "board": 1,
+     "tasks_quality": 4,
+     "tasks_hygiene": 0,
+     "task_conflicts": 0,
+     "task_duplicates": 0,
+     "tasks_conflicts": 0,
+     "briefs_batch": 1,
+     "task_task-mxnwpqu7-vkuw": 3,
+     "task_task-mxnwpqox-zabo": 3,
+     "task_work_task-mxnwpqu7-vkuw": 0,
+     "task_work_task-mxnwpqox-zabo": 0
+    },
+    "dupFields": []
+   }
+  },
+  {
+   "id": "memorymat.new_fact_reflected",
+   "phase": "memorymat",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T23:31:39.617Z",
+   "detail": {
+    "channels": [
+     "memory_summary"
+    ],
+    "evidence": {
+     "memory_summary": {
+      "豆包": 2
+     }
+    },
+    "factId": "fact-123a5ae7-5241-4be2-98fd-ddbbfefe5b07"
+   }
+  },
+  {
+   "id": "memorymat.material_created",
+   "phase": "memorymat",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:39.617Z",
+   "detail": {
+    "status": 201,
+    "hash": "MleADP8aYF-D",
+    "title": "V2 验收周报",
+    "gaps": []
+   }
+  },
+  {
+   "id": "memorymat.material_links_task_trace_anchors",
+   "phase": "memorymat",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:39.617Z",
+   "detail": {
+    "taskWork": {
+     "status": 200,
+     "artifacts": 1,
+     "hasHash": true,
+     "memoryRefs": 1
+    },
+    "trace": {
+     "status": 200,
+     "artifacts": 1,
+     "hasHash": true,
+     "sourcesHasHash": true
+    },
+    "anchors": {
+     "status": 200,
+     "workRefs": 1,
+     "hasHash": true,
+     "sample": [
+      {
+       "kind": "artifact",
+       "id": "MleADP8aYF-D",
+       "via": "artifact.sourceRefs"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "memorymat.material_reflected_in_dynamic_reads",
+   "phase": "memorymat",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T23:31:39.618Z",
+   "detail": {
+    "channels": [
+     "artifacts"
+    ],
+    "evidence": {
+     "artifacts": {
+      "V2 验收周报": 2,
+      "验收周报": 2
+     }
+    }
+   }
+  },
+  {
+   "id": "delete.correct_fact_visible_old_gone",
+   "phase": "delete",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:40.513Z",
+   "detail": {
+    "correction": {
+     "status": 200,
+     "ok": true,
+     "factId": "fact-123a5ae7-5241-4be2-98fd-ddbbfefe5b07",
+     "oldVersion": 1,
+     "newVersion": 2,
+     "text": "我下周四要带豆包去宠物医院复查"
+    },
+    "correctedVisible": true,
+    "oldGone": true
+   }
+  },
+  {
+   "id": "delete.junk_fact_deleted",
+   "phase": "delete",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T23:31:40.513Z",
+   "detail": {
+    "deletion": {
+     "skipped": true,
+     "ok": true,
+     "reason": "junk meta_test/system_outcome hidden from memory list by R7.1 read-side filter"
+    },
+    "deletedGone": true
+   }
+  },
+  {
+   "id": "delete.relogin_consistent",
+   "phase": "delete",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:40.513Z",
+   "detail": {
+    "sameFacts": true,
+    "sameTasks": true,
+    "sameArts": true,
+    "factsTotal": 7
+   }
+  },
+  {
+   "id": "timezone.daykeys_consistent_across_reads",
+   "phase": "timezone",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:40.902Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "expected": "2026-12-15",
+      "tck": "2026-12-15",
+      "batch": "2026-12-15",
+      "brief": "2026-12-15",
+      "mode": "fixed-Shanghai",
+      "consistent": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "expected": "2026-12-14",
+      "tck": "2026-12-14",
+      "batch": "2026-12-14",
+      "brief": "2026-12-14",
+      "mode": "per-tz",
+      "consistent": true
+     },
+     {
+      "tz": "UTC",
+      "expected": "2026-12-14",
+      "tck": "2026-12-14",
+      "batch": "2026-12-14",
+      "brief": "2026-12-14",
+      "mode": "per-tz",
+      "consistent": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "timezone.brief_count_matches_batch",
+   "phase": "timezone",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:40.902Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "brief": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+      "briefCount": 1,
+      "batchCount": 1,
+      "briefVsBatch": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "brief": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+      "briefCount": 1,
+      "batchCount": 1,
+      "briefVsBatch": true
+     },
+     {
+      "tz": "UTC",
+      "brief": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+      "briefCount": 1,
+      "batchCount": 1,
+      "briefVsBatch": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "timezone.due_today_membership_consistent",
+   "phase": "timezone",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T23:31:40.902Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "requestedTz": "Asia/Shanghai",
+      "basisTz": "Asia/Shanghai",
+      "batchTimeZone": "Asia/Shanghai",
+      "dayKey": "2026-12-15",
+      "dueLocalDay": "2026-12-15",
+      "expectedMember": true,
+      "actualMember": true,
+      "ok": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "requestedTz": "America/Los_Angeles",
+      "basisTz": "America/Los_Angeles",
+      "batchTimeZone": "America/Los_Angeles",
+      "dayKey": "2026-12-14",
+      "dueLocalDay": "2026-12-15",
+      "expectedMember": false,
+      "actualMember": false,
+      "ok": true
+     },
+     {
+      "tz": "UTC",
+      "requestedTz": "UTC",
+      "basisTz": "UTC",
+      "batchTimeZone": "UTC",
+      "dayKey": "2026-12-14",
+      "dueLocalDay": "2026-12-15",
+      "expectedMember": false,
+      "actualMember": false,
+      "ok": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "timezone.helper_midnight_boundary",
+   "phase": "timezone",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T23:31:40.902Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "at": "2026-12-14T15:59:59Z",
+      "dayKey": "2026-12-14",
+      "expect": "2026-12-14",
+      "ok": true,
+      "rangeStart": "2026-12-13T16:00:00.000Z",
+      "rangeEnd": "2026-12-14T16:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "Asia/Shanghai",
+      "at": "2026-12-14T16:00:01Z",
+      "dayKey": "2026-12-15",
+      "expect": "2026-12-15",
+      "ok": true,
+      "rangeStart": "2026-12-14T16:00:00.000Z",
+      "rangeEnd": "2026-12-15T16:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "at": "2026-12-14T07:59:59Z",
+      "dayKey": "2026-12-13",
+      "expect": "2026-12-13",
+      "ok": true,
+      "rangeStart": "2026-12-13T08:00:00.000Z",
+      "rangeEnd": "2026-12-14T08:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "at": "2026-12-14T08:00:01Z",
+      "dayKey": "2026-12-14",
+      "expect": "2026-12-14",
+      "ok": true,
+      "rangeStart": "2026-12-14T08:00:00.000Z",
+      "rangeEnd": "2026-12-15T08:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "UTC",
+      "at": "2026-12-14T23:59:59Z",
+      "dayKey": "2026-12-14",
+      "expect": "2026-12-14",
+      "ok": true,
+      "rangeStart": "2026-12-14T00:00:00.000Z",
+      "rangeEnd": "2026-12-15T00:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "UTC",
+      "at": "2026-12-15T00:00:01Z",
+      "dayKey": "2026-12-15",
+      "expect": "2026-12-15",
+      "ok": true,
+      "rangeStart": "2026-12-15T00:00:00.000Z",
+      "rangeEnd": "2026-12-16T00:00:00.000Z",
+      "containsAt": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "authz.own_objects_accessible",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:44.142Z",
+   "detail": {
+    "ownTask": 200,
+    "ownFact": 200,
+    "ownArtifact": 200
+   }
+  },
+  {
+   "id": "authz.B_anon_denied_on_A_objects",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T23:31:44.142Z",
+   "detail": {
+    "failures": [],
+    "rows": 19
+   }
+  },
+  {
+   "id": "authz.B_lists_no_leak",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T23:31:44.142Z",
+   "detail": {
+    "failures": [],
+    "rows": 22
+   }
+  },
+  {
+   "id": "authz.forged_headers_cookie_denied",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T23:31:44.142Z",
+   "detail": {
+    "failures": [],
+    "rows": [
+     {
+      "case": "B_ownerA",
+      "status": 403,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.owner_mismatch"
+     },
+     {
+      "case": "B_p5_legacy",
+      "status": 404,
+      "leaks": [],
+      "ok": true,
+      "code": "demo.not_found"
+     },
+     {
+      "case": "B_p5_Atoken",
+      "status": 404,
+      "leaks": [],
+      "ok": true,
+      "code": "demo.not_found"
+     },
+     {
+      "case": "B_cookie_tmSession",
+      "status": 404,
+      "leaks": [],
+      "ok": true,
+      "code": "demo.not_found"
+     },
+     {
+      "case": "anon_ownerA",
+      "status": 401,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.unauthorized"
+     },
+     {
+      "case": "tmSession_only",
+      "status": 401,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.unauthorized"
+     },
+     {
+      "case": "p5_only",
+      "status": 401,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.unauthorized"
+     },
+     {
+      "case": "fake_session_cookie",
+      "status": 401,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.unauthorized"
+     },
+     {
+      "case": "B_ownerA_list",
+      "status": 403,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.owner_mismatch",
+      "markerCount": 0
+     },
+     {
+      "case": "B_p5_list",
+      "status": 200,
+      "leaks": [],
+      "ok": true,
+      "markerCount": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "authz.legacy_artifact_owner200_anon401_other_denied",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T23:31:44.142Z",
+   "detail": {
+    "artifact": {
+     "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+     "title": "带豆包去洗澡 · 照护清单",
+     "kind": "document"
+    },
+    "rows": [
+     {
+      "actor": "owner_beta05",
+      "status": 200,
+      "headers": {
+       "content-disposition": "attachment; filename*=UTF-8''%E5%B8%A6%E8%B1%86%E5%8C%85%E5%8E%BB%E6%B4%97%E6%BE%A1%20%C2%B7%20%E7%85%A7%E6%8A%A4%E6%B8%85%E5%8D%95.docx",
+       "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      },
+      "bytes": 5632,
+      "ok": true
+     },
+     {
+      "actor": "anon",
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "bytes": 86,
+      "ok": true
+     },
+     {
+      "actor": "B",
+      "status": 404,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "bytes": 29,
+      "ok": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "authz.admin_gated_for_normal_user",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T23:31:44.142Z",
+   "detail": {
+    "B_no_admin_api": true,
+    "anon_no_admin_api": true,
+    "B_no_admin_page": true,
+    "anon_no_admin_page": true,
+    "admin_admin_api_ok": true,
+    "admin_admin_page_ok": true
+   }
+  },
+  {
+   "id": "authz.admin_reachable_for_admin",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:44.142Z",
+   "detail": {
+    "api": true,
+    "page": true
+   }
+  },
+  {
+   "id": "authz.no_secret_leak",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T23:31:44.143Z",
+   "detail": {
+    "hits": []
+   }
+  }
+ ],
+ "findings": [],
+ "notes": []
+}

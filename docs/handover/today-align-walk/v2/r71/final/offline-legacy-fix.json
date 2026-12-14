@@ -1,0 +1,218 @@
+{
+ "meta": {
+  "script": "verify-v2-r71-legacy-fix-offline.mjs",
+  "at": "2026-12-14T23:34:41.633Z",
+  "src": "D:\\r3tmp\\run7\\r71-final3-data",
+  "work": "D:\\r3tmp\\run7\\r71-final4-offline-legactest",
+  "codeDir": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype"
+ },
+ "checks": [
+  {
+   "id": "generate_artifact_ok",
+   "ok": true,
+   "detail": {
+    "ok": true,
+    "hash": "5RV1Vy0yRJDx"
+   }
+  },
+  {
+   "id": "workRefs_projected",
+   "ok": true,
+   "detail": {
+    "workRefs": [
+     {
+      "type": "artifact",
+      "id": "5RV1Vy0yRJDx1x1licaXWzckxdfqzn0NJ1bB4Hrmd8CCtOva_Zgr2TypcbQGm2fw",
+      "at": "2026-12-14T23:34:42.033Z",
+      "basis": "artifact_sources"
+     }
+    ]
+   }
+  },
+  {
+   "id": "after_artifact_gate_pass",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "nodes": 154,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "edges": "203/203",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "missing": []
+    }
+   }
+  },
+  {
+   "id": "legacy_correct_ok",
+   "ok": true,
+   "detail": {
+    "ok": true
+   }
+  },
+  {
+   "id": "legacy_correct_keeps_workRefs_and_gate_pass",
+   "ok": true,
+   "detail": {
+    "workRefs": [
+     {
+      "type": "artifact",
+      "id": "5RV1Vy0yRJDx1x1licaXWzckxdfqzn0NJ1bB4Hrmd8CCtOva_Zgr2TypcbQGm2fw",
+      "at": "2026-12-14T23:34:42.120Z",
+      "basis": "artifact_sources"
+     }
+    ],
+    "gate": true,
+    "edges": "203/203",
+    "workRefsEdge": {
+     "total": 8,
+     "covered": 8,
+     "missing": []
+    }
+   }
+  },
+  {
+   "id": "legacy_taboo_ok_keeps_workRefs",
+   "ok": true,
+   "detail": {
+    "ok": true,
+    "type": "taboo",
+    "workRefs": [
+     {
+      "type": "artifact",
+      "id": "5RV1Vy0yRJDx1x1licaXWzckxdfqzn0NJ1bB4Hrmd8CCtOva_Zgr2TypcbQGm2fw",
+      "at": "2026-12-14T23:34:42.213Z",
+      "basis": "artifact_sources"
+     }
+    ]
+   }
+  },
+  {
+   "id": "legacy_restore_keeps_workRefs_and_gate_pass",
+   "ok": true,
+   "detail": {
+    "workRefs": [
+     {
+      "type": "artifact",
+      "id": "5RV1Vy0yRJDx1x1licaXWzckxdfqzn0NJ1bB4Hrmd8CCtOva_Zgr2TypcbQGm2fw",
+      "at": "2026-12-14T23:34:42.273Z",
+      "basis": "artifact_sources"
+     }
+    ],
+    "gate": true,
+    "edges": "203/203",
+    "workRefsEdge": {
+     "total": 8,
+     "covered": 8,
+     "missing": []
+    }
+   }
+  }
+ ],
+ "steps": {
+  "picked": {
+   "factId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+   "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+   "version": 3
+  },
+  "generate": {
+   "ok": true,
+   "hash": "5RV1Vy0yRJDx"
+  },
+  "afterArtifact": {
+   "workRefs": [
+    {
+     "type": "artifact",
+     "id": "5RV1Vy0yRJDx1x1licaXWzckxdfqzn0NJ1bB4Hrmd8CCtOva_Zgr2TypcbQGm2fw",
+     "at": "2026-12-14T23:34:42.033Z",
+     "basis": "artifact_sources"
+    }
+   ],
+   "coverage": {
+    "gate": true,
+    "failing": [],
+    "nodes": 154,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "edges": "203/203",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "missing": []
+    }
+   }
+  },
+  "legacyCorrect": {
+   "res": {
+    "ok": true,
+    "version": 4
+   },
+   "fact": {
+    "version": 4,
+    "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖（UI更正）",
+    "workRefs": [
+     {
+      "type": "artifact",
+      "id": "5RV1Vy0yRJDx1x1licaXWzckxdfqzn0NJ1bB4Hrmd8CCtOva_Zgr2TypcbQGm2fw",
+      "at": "2026-12-14T23:34:42.120Z",
+      "basis": "artifact_sources"
+     }
+    ]
+   },
+   "coverage": {
+    "gate": true,
+    "failing": [],
+    "nodes": 154,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "edges": "203/203",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "missing": []
+    }
+   }
+  },
+  "legacyTaboo": {
+   "ok": true,
+   "type": "taboo",
+   "workRefs": [
+    {
+     "type": "artifact",
+     "id": "5RV1Vy0yRJDx1x1licaXWzckxdfqzn0NJ1bB4Hrmd8CCtOva_Zgr2TypcbQGm2fw",
+     "at": "2026-12-14T23:34:42.213Z",
+     "basis": "artifact_sources"
+    }
+   ]
+  },
+  "legacyRestore": {
+   "ok": true,
+   "type": "fact",
+   "workRefs": [
+    {
+     "type": "artifact",
+     "id": "5RV1Vy0yRJDx1x1licaXWzckxdfqzn0NJ1bB4Hrmd8CCtOva_Zgr2TypcbQGm2fw",
+     "at": "2026-12-14T23:34:42.273Z",
+     "basis": "artifact_sources"
+    }
+   ],
+   "coverage": {
+    "gate": true,
+    "failing": [],
+    "nodes": 154,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "edges": "203/203",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "missing": []
+    }
+   }
+  }
+ },
+ "pass": true
+}

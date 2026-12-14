@@ -453,3 +453,57 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 | `../../../../scripts/today-align/verify-v2-redteam.mjs`、`verify-v2-r71-extras.mjs`、`verify-v2-audit-variants.mjs` | 可复跑脚本（本轮修改均在此） |
 
 > 复跑关键 env：`V2_BASE=http://127.0.0.1:3839 V2_LABEL=r71 V2_AUTHN_DB=D:\r3tmp\run7\r71-final-v2-authn.sqlite V2_DATA_DIR=D:\r3tmp\run7\r71-final-v2-data V2_CODE_DIR=C:\Users\Administrator\Desktop\Today-H5-Prototype`，extras 另加 `V2_COVERAGE_DATA_DIR=D:\r3tmp\run7\r71-final2-data`（只读干净基线）。**不要**对 3836/3841 写入。
+
+---
+
+# R7.1 最终回测 · 余额恢复 / 3845 最新 build（2026-12-15 15:30– ）
+
+> 背景：上一轮（3839）遇到 DeepSeek 402，11 条模型探针被标 BLOCKED-EXTERNAL；其后 lead 修复 3b9acc4c / fa2c1704 / route gaps / final3 清理。本轮余额恢复（lead 注入 working key），起 **3845**：`http://127.0.0.1:3845`（pid 15944；data=`D:\r3tmp\run7\r71-final4-v2-data`＝干净 final3 副本；authn=`r71-final4-v2-authn.sqlite`；build mtime **15:30:12**；main=`570cf92c`＝含 `3b9acc4c`+`fa2c1704`+route 客户版修复；prod-like env + 真模型）。**未动 3844（V1 专属）**；干净写前快照 `D:\r3tmp\run7\r71-final4-v2-clean-snapshot`；写后副本 `r71-final4-v2-dynamic-all`。证据在 `v2/r71final/**`（+ 本报告末尾同步副本 `v2/r71/final/`）。
+
+## F.1 结果总表（3845 最新 build）
+
+| 项 | 结果 | 细节 |
+|---|---|---|
+| 主段 8 段 / 32 checks | **31/32 PASS，findings=0** | 唯一 FAIL：`realtime.tck_reflects_new_task`（新号 A 建今日 due 任务后 `tck/today` 0 items，不重生成；**S2 既有**，brief/batch/board/suggestions 均反映）。基线已干净：`tck_batches` GA26 **0**、tasks 19 / `junkHits {}` / dupGroups 0、facts 45 / junk 0、artifacts 1（照护清单 s=5/gaps0）、briefs 1==1；注入 10 污染→**0 通道**（extra 0）；legit 全 reflected；时区 4/4；越权 8 项全 PASS（19 deny/22 list/10 forged/admin/旧 artifact/无密钥）；重复冲突 7 读口全 flagged；记忆→材料→task/trace/anchors 全 PASS；纠正/重登一致；junk 删除 skipped（读口已隐藏）。 |
+| 14 探针 | **14/14 PASS**（模型工作） | 全部 status=200、无 raw error、template 均 null、p04 不落 task；p01/p02/p04/p05/p06/p07/p08/p09/p14 均产出；p10 反问、p11 设提醒、p12 澄清。**不再 BLOCKED**。 |
+| extras | **10/10 PASS** | E1 feed/batches 200 今日 1 张=带豆包 + flags；D7 0 处“按你的指示”、默认文案「AI 资讯 · 可在版块说明里改主题」；D8 5 端点 0 内部字段、hot 有 topic/label、无元词；D9 偏好不进重要发现、weekly memoryAdded=3==memory 3、`。，` 0；D1 clean snapshot gate PASS、独立重算 mismatch 0。 |
+| envGate | **PASS 113 checks / 0 fail** | `env-snapshot --from-ps1 start-r71-final4-v2.ps1 --check --base 3845`；79 keys、live flags FEED_BATCHES/CARD_SCHEMA_V2 ok。 |
+| clean coverage（写前快照） | **PASS** | 152 nodes / ownerOrphan 0 / sourceOrphan 0 / crossOwner 0 / **199-199** / legacy 26 / workRefs **7/7** / anchor 1/1 / gaps []。 |
+| P0 red-proof | **9/9 caught + R10 legacy allowed PASS** | baseline gate PASS 154/203-203/7-7（p0 副本干净快照）；R1–R6/R9 抓红、R7/R8 不误伤。 |
+| allowlist / 红证 9 / 8 变体 | **8/8 checks PASS** | 最新 main 重跑（`a94f23f4`、`67897a41`、`570cf92c` 均 8/8）；allowlist 8 项、A1 red-proofs 9/9、V2 8 变体 8/8。 |
+| 动态写侧 after-all（main+probes+extras 写后副本） | **发现 1 个 S1（legacy PATCH 更正丢 workRefs）→ 已由 `7e327ba3` 修 → 离线 7/7 PASS；3846 live 复测见 §F.4** | §F.3 详述；raw：nodes 196 / ownerOrphan 0 / sourceOrphan 1 / edges 263/265；测试数据归档后：ownerOrphan 0/sourceOrphan 0 / edges **262/263**，唯一缺 `facts.fact.workRefs 15/16` = `fact-123a5ae7…`。 |
+
+## F.2 D6 / D5 探针结果（3845 最新 build；旧 build 对比保留 §R7.1.5）
+
+- `/api/tomorrow/artifacts` list **10 条**（均 listed）：
+  - **p07** 家人照护安排 → `9b1Uh-k504…`「带豆包去洗澡 · 给家人的照护安排」docId `doc-338d048f` **v2**、task=`task-mxni1e6k-bjt1`、sources 7、gaps 0；**旧版 v1 `XG-ws77qr…` 照护清单仍在列表** → 同 doc 版本历史保留、新版本进列表/任务材料。
+  - **p08** 本周周报 → `94s6P0ty0…`「带豆包去洗澡 · 本周周报」docId `doc-348ef916` v1、task=`task-mxni1e6k-bjt1`、sources 5、gaps 0、**listed**（旧 build 的 listed=false / 截断问题消失；标题/内容正常）。
+  - **p09** 客户版 → `eBE9K0wlA…`「客户提案 · 报价、案例、交付周期」docId `doc-1bbd708f` **v2**、gaps **3**（≤3，集中需你确认；回复数字与正文一致：三块 + 三个待确认）；**v1 `A3rKMKe4B…` 仍在列表**。
+  - **p05** 提案文档 → `A3rKMKe4B…` doc-1bbd708f v1、sources 1、gaps 0；**p04** 待办计划 → `z4YoNSCtN…`「产品评审 · 待办计划」doc-358525c5 v1、gaps 0；**p14** 周报模板 → `VRvo7A_z41…`「周报模板 · 通用版」doc-f5ee3dea v1、gaps 0（无模板截胡，template:null）。
+  - p01 visual `FRS5-Pryd…` gaps 0；p02 `FCZHrLrTG…` doc-2da71904 v1 gaps 0；p06 visual `Y9VVvSV8w…` gaps 0。
+- D5（客户版）：gaps 3 ≤3、无空表格/无 23 待补（回复明说三块待确认）；D6：p07/p09 同 doc **v1/v2 两版均 listed**、p08 新版本 listed + task 锚定（旧 build p08 曾 gaps3；最新 build gaps0）。
+
+## F.3 动态写侧 after-all：发现 S1（legacy PATCH）→ 修复 → 复测
+
+1. **写后副本 raw 扫描**（`r71-final4-v2-dynamic-all`＝`r71-final4-v2-data` 在 main+probes+extras 写后的拷贝；“raw”指仅归档/移除 V2 的 authz 探针测试对象之前）：gate FAIL；nodes 196；ownerOrphan 0；**sourceOrphan 1**；edges **263/265**。
+   - 缺 `facts.fact.workRefs 15/16`：`fact-123a5ae7-5241-4be2-98fd-ddbbfefe5b07`（「我下周四要带豆包去宠物医院复查」v2；被 main 新 artifact `MleADP8aYF-D…`「V2 验收周报」sources.memory 引用）。
+   - 缺 `scheduleEvents.scheduleEvent.source 1/2`：`cal-24c6e5a9-4f8a-4b5f-ba37-2f6a84f8d00e`「V2越权探针提醒-mxnwphe51258」＝**V2 authz 探针测试事件**（`POST /api/tomorrow/events` 无真实来源→不编造，符合设计）；另一条 1/2 covered 是 p11 聊天规则型 reminder 的「交方案」`cal-aa94d4ff…`（`source_kind=chat`、`source_conversation_id=v2-probe-mxnwpxmm1121-p11_remind_tomorrow`）→ **chat reminder 来源 live 生效**。
+2. **测试对象清理（透明，仅在副本）**：把 authz 探针事件 `cal-24c6…` 设 `deleted_at`（归档），并从副本 `work-notifications.json` 移除其派生提醒 `ntf-1ns9j5h`（`V2越权探针提醒-…`，source event_reminder、refId=cal-24c6…）。再次 `coverage-scan`：nodes 194；ownerOrphan **0**；sourceOrphan **0**；edges **262/263**；**唯一剩余 = `facts.fact.workRefs 15/16` missing `fact-123a5ae7…`** → 与测试数据无关的真实 S1。
+3. **根因（V2 定位，已报 lead；修复 `7e327ba3`）**：UI「更正」走**无 mode 的 legacy PATCH**——`public/js/tomorrow-chat.js:5307` `PATCH /api/tomorrow/memory/:id {text, scope, version, source}`（无 mode；`:5314` 禁忌 `type:'taboo'`、`:5333` 恢复 `type:'fact'` 同样无 mode）；路由无 mode → `memoryRequest` → `memoryHttp.js` PATCH `memory.correct(id,body)` → `application/memory.js ownerMemory.correct = update(id,body,()=>store.save(...))`；`store.save` 重建 fact 丢 `workRefs`。`3b9acc4c` 只修了 `memoryTaboo.patchFact`（`mode:'correct'` 路径）；主段 `phaseDelete` 第 699 行模拟 UI 走的无 mode PATCH，所以 3843 的 `verify-v2-r71-dynamic-live.mjs`（带 `mode:'correct'`）当时 PASS、真实 UI 路径仍会掉。事实 `fact-123a…` v2（corrected）`workRefs` 空；其 artifact sources 仍引用它 → coverage 15/16。
+4. **`7e327ba3` 修复（main）**：`ownerMemory.update()` 捕获旧 `workRefs`，`store.save` 后按原真实引用幂等补回（与 `patchFact` 同口径；不造新引用）；lead 定向 39 pass。**V2 离线独立复测 7/7 PASS**（`verify-v2-r71-legacy-fix-offline.mjs`、`offline-legacy-fix.json`，main `7e327ba3` + 干净 final3 副本）：generateWorkArtifact 引用 fact → workRefs 投影、coverage 203/203 workRefs 8/8；**UI 同款无 mode `correct({text,scope,version,source})` → workRefs 保留、gate PASS 203/203、workRefs 8/8**；再测无 mode `type:'taboo'` 与 `type:'fact'` 恢复 → workRefs 均保留、gate PASS。
+5. **3846 live 复测**：lead 修后 build + 干净 final3 新副本实例（待就绪）；预期：走无 mode PATCH 更正后 workRefs 保留、写后 coverage ownerOrphan/sourceOrphan 0、requiredEdges 100%、workRefs required=covered → 结果见 §F.4（就绪后补）。
+
+## F.4 3846 live 复测（legacy PATCH 修复后）
+
+> _（待 3846 就绪后回填：build/commit 7e327ba3；主段/探针是否重跑；legacy PATCH 更正后 workRefs 保留；动态写后 coverage 数字；最终 S0/S1。）_
+
+## F.5 最终判定与残余（V2 口径）
+
+- **S0 = 0**（V2 范围：鉴权/跨 owner/密钥/数据破坏未发现；越权全 PASS）。
+- **S1**：3845 动态写后暴露 1 条 **legacy PATCH 更正丢 workRefs** → 已由 `7e327ba3` 修复，离线 7/7 PASS；**3846 live 复测见 §F.4**（通过则 S1=0；若仍缺则按 §F.4 记录）。
+- **S2 / 残余（final4/final3 数据）**：
+  - `realtime.tck_reflects_new_task`：新号建今日 due 任务后 `tck/today` 0 items（S2 既有；brief/batch/board/suggestions 均反映）；
+  - `fact-9046 验收任务a5be3a开会` 仍 raw 保留（照护清单 sources=5 引用；记忆读口已隐藏、懂你层 0 命中；照护清单展开 sources 仍见 label）；baseline `artifacts` 出现 验收×2；`projects` 表 1 个 `验收项目1797108966`（status=archived；coverage excluded）；`tomorrow_schedule_events` 4 条旧「验收/测试」标题行（旧数据；coverage excluded）；`tck/index` 1 条旧「测试」字样历史卡（非 GA26）；`archive/export` 含归档测试数据；
+  - 旧 build 3838 的 14/14 探针证据保留作对比；3839 的 11 条 402 BLOCKED 已由本轮 14/14 取代（旧记录保留在 §R7.1.5/`v2/r71/probes-3839-blocked402.json`，不再作为最终阻塞）；
+  - V1 负责的 UI 首卡/28vs20/冲突提示等以 V1 报告为准；V2 本轮未复走 UI（只 API/数据/证据）。
+- **证据索引（本轮）**：`v2/r71final.json`（主段 31/32）、`v2/r71final-probes.json`（14/14）、`v2/r71final/extras.json`、`v2/r71final/env-*`、`v2/r71final/coverage-clean-snapshot.json`、`v2/r71final/coverage-dynamic-all-raw.json`、`coverage-dynamic-all-clean.json`、`p0-redproofs.json`、`audit-variants.json`、`offline-legacy-fix.json`、`coverage-r71-final3-clean.json`；原始读口在 `v2/r71final/`、`v2/r71final-probes/artifacts/`；脚本 `verify-v2-redteam.mjs`、`verify-v2-r71-extras.mjs`、`verify-v2-r71-dynamic-live.mjs`、`verify-v2-r71-legacy-fix-offline.mjs`、`verify-v2-audit-variants.mjs`。

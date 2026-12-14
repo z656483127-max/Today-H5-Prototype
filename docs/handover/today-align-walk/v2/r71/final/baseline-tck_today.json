@@ -1,0 +1,73 @@
+{
+ "object": "tckCards",
+ "dayKey": "2026-12-15",
+ "items": [
+  {
+   "hash": "myHIkxE6ZZVh64jcx7RH7yNaieGYqfteo0D4d9Mz1u2mKG34t7lax_BTAPxQOj5M",
+   "cardId": "card.tck.2026-12-15.2",
+   "title": "今天记下待办：周五前交报销单",
+   "createdAt": "2026-12-14T18:48:08.244Z",
+   "meta": {
+    "why": "用户刚记下待办，截止在本周五，今天周二还有几天可安排。",
+    "kind": "commitment",
+    "shape": "position",
+    "basis": "model",
+    "factIds": [
+     "conv:main:user-r5-main-t2",
+     "conv:main:user-r5-main-t1"
+    ],
+    "slot": "morning",
+    "trigger": "manual",
+    "theme": "报销单交财务"
+   }
+  },
+  {
+   "hash": "9hBPRQBzH1Zrqsi5ICF225ferMkXNoLE7vMfR7qfytkyme3ZqeAbymTDSYD3NTi7",
+   "cardId": "card.tck.2026-12-15.1",
+   "title": "明天下午3点项目周会，提前15分钟提醒",
+   "createdAt": "2026-12-14T18:48:08.235Z",
+   "meta": {
+    "why": "用户自己设了提醒，会议就在明天下午，提前15分钟是15:45。",
+    "kind": "commitment",
+    "shape": "position",
+    "basis": "model",
+    "factIds": [
+     "conv:main:user-lead-pr33-receipt-20261215"
+    ],
+    "slot": "morning",
+    "trigger": "manual",
+    "theme": "项目周会"
+   }
+  },
+  {
+   "hash": "1oKCvc1_BkOMw43fuR1HIvSU5JIC3RGRQH1lxiDkzb4J7MiUFRWp7JhUxhaDk7sy",
+   "cardId": "card.tck.2026-12-15.0",
+   "title": "房租明天上午9点截止",
+   "createdAt": "2026-12-14T18:48:08.225Z",
+   "meta": {
+    "why": "截止时间就在明天上午，今天白天是最后能处理的时间。",
+    "kind": "commitment",
+    "shape": "position",
+    "basis": "model",
+    "factIds": [
+     "task:task-mxdhcdq9-2tnm"
+    ],
+    "slot": "morning",
+    "trigger": "manual",
+    "theme": "交房租",
+    "taskId": "task-mxdhcdq9-2tnm",
+    "series": {
+     "since": "2026-12-10",
+     "day": 6
+    }
+   }
+  }
+ ],
+ "resolved": [],
+ "hidden": [],
+ "updatedAt": "2026-12-14T18:48:08.244Z",
+ "slot": "morning",
+ "currentSlot": "morning",
+ "paused": false,
+ "pins": []
+}
