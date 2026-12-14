@@ -5,14 +5,32 @@
 import { listPending, listPendingActors, removePending } from '../extractStore.js';
 import { saveSubmittedFact } from '../../store/memoryFacts.js';
 import { createMemoryStore } from '../memory.js';
+import { isQuestionLike, isGreetingOrAck, isRequestLike, isExplicitRemember } from '../memory/autoCommit.js';
 
 export function extractAutoApplyEnabled(env = process.env) {
   return env.TOMORROW_EXTRACT_AUTO_APPLY === '1';
 }
 
+// 2026-12-14 lead 真机集成修复（P0-quality 生产闭环）：3803 开着 TOMORROW_EXTRACT_AUTO_APPLY=1，
+// 问句/寒暄/纯请求虽然按契约留在 extract-pending 待确认，但后台 30s 清扫会把它们当普通候选直接落成 facts
+// （实测「我是做什么工作的」pending → fact，source「待确认 · 自动记忆」），污染事故在 3803 复发。
+// 这里复用 autoCommit 的同一套非陈述判定：问句/寒暄/纯请求（候选文本，或原话且未明说“记住”）不自动落库；
+// 仍保留在 pending 里等用户自己确认/拒绝（不静默丢确认机会），陈述性自述与明说“记住”照常自动入库。
+export function autoApplyHoldReason(candidate) {
+  if (!candidate || typeof candidate !== 'object') return '';
+  const text = String(candidate.text || '').trim();
+  if (isQuestionLike(text) || isGreetingOrAck(text) || isRequestLike(text)) return 'non_statement_pending';
+  const origin = String(candidate.originText || '').trim();
+  if (origin && !isExplicitRemember(origin)
+    && (isQuestionLike(origin) || isGreetingOrAck(origin) || isRequestLike(origin))) return 'non_statement_origin_pending';
+  return '';
+}
+
 export function applyPendingCandidate(store, actor, candidate) {
   if (!candidate || !candidate.id || !String(candidate.text || '').trim()) return { applied: false, reason: 'empty' };
   if (candidate.type === 'taboo') return { applied: false, reason: 'taboo_pending' };
+  const hold = autoApplyHoldReason(candidate);
+  if (hold) return { applied: false, reason: hold };
   const source = candidate.source
     ? String(candidate.source).replace(/[（(]待确认[)）]/g, '').trim() + ' · 自动记忆'
     : '自动记忆';
@@ -39,7 +57,7 @@ export function sweepPendingExtractions({ limit = 200, env = process.env } = {})
   let actors;
   try { actors = listPendingActors(); } catch { return { ok: false, code: 'extract.storage_error' }; }
   const store = createMemoryStore();
-  const out = { ok: true, actors: actors.length, applied: 0, duplicates: 0, keptTaboo: 0, failed: 0, details: [] };
+  const out = { ok: true, actors: actors.length, applied: 0, duplicates: 0, keptTaboo: 0, keptNonStatement: 0, failed: 0, details: [] };
   for (const actor of actors) {
     let items;
     try { items = listPending(actor, { limit }); } catch { out.failed += 1; continue; }
@@ -47,6 +65,7 @@ export function sweepPendingExtractions({ limit = 200, env = process.env } = {})
       const r = applyPendingCandidate(store, actor, candidate);
       if (r.applied) { out.applied += 1; if (r.duplicate) out.duplicates += 1; }
       else if (r.reason === 'taboo_pending') out.keptTaboo += 1;
+      else if (r.reason === 'non_statement_pending' || r.reason === 'non_statement_origin_pending') out.keptNonStatement += 1;
       else { out.failed += 1; if (out.details.length < 10) out.details.push({ id: candidate.id, reason: r.reason }); }
     }
   }

@@ -328,6 +328,7 @@
     "server/tomorrow/events/tagger.test.mjs",
     "server/tomorrow/evidenceChain.test.mjs",
     "server/tomorrow/explicit-memory.test.mjs",
+    "server/tomorrow/extract-autoapply-quality.test.mjs",
     "server/tomorrow/extractBatch.test.mjs",
     "server/tomorrow/extractBatchUi.test.mjs",
     "server/tomorrow/extractStore.relations.test.mjs",

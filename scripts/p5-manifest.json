@@ -295,6 +295,7 @@
     "server/tomorrow/events/tagger.test.mjs",
     "server/tomorrow/evidenceChain.test.mjs",
     "server/tomorrow/explicit-memory.test.mjs",
+    "server/tomorrow/extract-autoapply-quality.test.mjs",
     "server/tomorrow/extractBatch.test.mjs",
     "server/tomorrow/extractBatchUi.test.mjs",
     "server/tomorrow/extractStore.relations.test.mjs",
@@ -879,6 +880,7 @@
     "server/tomorrow/events/tagger.test.mjs": "dd982b4525a6d676ec35858d58ca5f98535476a888eaf9938789620e9cb70b9b",
     "server/tomorrow/evidenceChain.test.mjs": "11ab38ccafd036cfd67167c133b148cf5b582af81dd72959ce54a40a50484ee4",
     "server/tomorrow/explicit-memory.test.mjs": "6aa4d49d18a69233dd62d37a451a10489f6aaf1f0507e3c66b1b72de84ffaa6c",
+    "server/tomorrow/extract-autoapply-quality.test.mjs": "9ce9cbbe8a0a569fd0c7c705d1388067e5c46aa91dcb67489fc8e1b1f2910698",
     "server/tomorrow/extractBatch.test.mjs": "3e6c301e1f900ed5c6030797a5a57e5658b7ebfb6c7ceb8c5b2580b40c536733",
     "server/tomorrow/extractBatchUi.test.mjs": "44b96751049a97c2155527f7b3d8ab71c1c563dd3e3a1b6bffbd9f508de8efb5",
     "server/tomorrow/extractStore.relations.test.mjs": "8a896cdbe648e9a8262a53adaa457705a84bd0e65a06222afc8bfb44c14fe046",
@@ -1173,7 +1175,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4669,
+  "cases": 4672,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
