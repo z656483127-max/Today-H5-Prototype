@@ -3,8 +3,10 @@
    策略：优先 navigator.share({title,text})；不可用/被拒（AbortError 除外）→ 复制到剪贴板
         （navigator.clipboard.writeText → 降级 execCommand('copy')），Toast「已复制，可粘贴分享」/「已分享」。
    不伪造分享链接页/短链：只有系统分享或纯文本摘要。动态文本一律 esc()/textContent，防 XSS。
-   挂点全部运行时注入 + 事件委托：记忆卡（#factList .mem-item）由 renderFacts 重绘、产物卡（.v4-file）由
-   tomorrow-v4.js 的 fileCards 在流式结束后重写，这里用 MutationObserver 幂等补挂，不改原文件。 */
+   挂点全部运行时注入 + 事件委托：记忆卡（#factList .mem-item）由 renderFacts 重绘、历史产物卡（.v4-file）由
+   tomorrow-v4.js 的 fileCards 在流式结束后重写；Muse W5 合入后，实时生成还会出回执卡
+   .rc-card[data-receipt="artifact"]（tomorrow-chat.js addArtifactReceipt）。两类产物卡都补挂分享按钮，
+   这里用 MutationObserver 幂等补挂，不改原文件。 */
 (function () {
   'use strict';
   var SUMMARY_TTL = 20000; /* 画像/摘要缓存 20s；数据变更事件会立即失效 */
@@ -237,7 +239,7 @@
     shareOrCopy('我对你的了解 · Tomorrow', payload).then(announce);
   }
 
-  /* ---------------- 产物卡（.v4-file）：分享产物名 + 完整链接 ---------------- */
+  /* ---------------- 产物卡（历史 .v4-file + 实时回执 .rc-card[data-receipt="artifact"]）：分享产物名 + 完整链接 ---------------- */
   function ensureFileButtons() {
     $$('#chatBody .v4-file').forEach(function (card) {
       if (card.querySelector('.tmn-file-share')) { return; }
@@ -251,6 +253,22 @@
       var go = card.querySelector('.v4-file-go');
       if (go && go.parentNode === card) { card.insertBefore(btn, go); } else { card.appendChild(btn); }
     });
+    /* Muse W5 回执卡：实时 artifact.created 渲染成 .rc-card.rc-artifact（.rc-title 产物名 / a.rc-open 链接）。
+       历史消息重载时由 v4 fileCards 重建成 .v4-file，两条路径都要有「分享」。 */
+    $$('#chatBody .rc-card[data-receipt="artifact"]').forEach(function (card) {
+      if (card.querySelector('.tmn-rc-share')) { return; }
+      var link = card.querySelector('a.rc-open[href]') || card.querySelector('.rc-actions a[href]');
+      if (!link) { return; } /* 没有链接的产物卡不伪造分享 */
+      var name = ((card.querySelector('.rc-title') || {}).textContent || '').trim() || '产物';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-ghost rc-btn tmn-rc-share';
+      btn.setAttribute('data-tmn-file-share', '1');
+      btn.setAttribute('aria-label', '分享「' + clip(name, 40) + '」');
+      btn.innerHTML = ICON_SHARE_SM + '<span>分享</span>';
+      var actions = card.querySelector('.rc-actions');
+      if (actions) { actions.appendChild(btn); } else { card.appendChild(btn); }
+    });
   }
   function absoluteUrl(href) {
     href = String(href || '').trim();
@@ -260,6 +278,13 @@
     try { return new URL(href, location.href).href; } catch (e) { return location.origin + '/' + href; }
   }
   function artifactInfo(card) {
+    if (!card) { return null; }
+    if (card.classList.contains('rc-card')) {
+      var rca = card.querySelector('a.rc-open[href]') || card.querySelector('.rc-actions a[href]');
+      var rn = ((card.querySelector('.rc-title') || {}).textContent || '').trim() || '产物';
+      if (!rca) { return null; }
+      return { name: rn, url: absoluteUrl(rca.getAttribute('href')) };
+    }
     var name = ((card.querySelector('.v4-file-n b') || {}).textContent || '').trim() || '产物';
     var a = card.querySelector('a.v4-file-go');
     var href = a ? (a.getAttribute('href') || '') : '';
@@ -279,8 +304,8 @@
     if (!t || !t.closest) { return; }
     var fs = t.closest('[data-tmn-fact-share]');
     if (fs) { var item = fs.closest('.mem-item'); if (item) { shareFact(item); } return; }
-    var fb = t.closest('.tmn-file-share');
-    if (fb) { var card = fb.closest('.v4-file'); if (card) { shareArtifact(card); } return; }
+    var fb = t.closest('.tmn-file-share, .tmn-rc-share');
+    if (fb) { var card = fb.closest('.v4-file, .rc-card'); if (card) { shareArtifact(card); } return; }
     var sb = t.closest('#tmnShareSummary');
     if (sb) { onSummaryClick(sb); return; }
   });
