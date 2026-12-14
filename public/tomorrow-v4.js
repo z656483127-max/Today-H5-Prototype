@@ -84,9 +84,9 @@
     });
     p.appendChild(d);
   }
-  var TODAY_KEEP = ['relationLine', 'tckToday', 'todayBatches', 'todaySched', 'askHost', 'v4Diary', 'tckHistory'];
+  var TODAY_KEEP = ['relationLine', 'tckToday', 'todayBatches', 'briefCard', 'todaySched', 'todayQuick', 'askHost', 'tckHistory']; /* P0-B 首屏只留卡片流+简报+日程/快捷；往期简报自身是 details 折叠（点开才挂载）保留可见入口，每天记录沉入折叠 */
   function foldPages() {
-    fold('page-today', 'todayMore', '更多：快捷入口、此刻情境、判断与回顾', function (el) {
+    fold('page-today', 'todayMore', '更多：每天的记录、往期简报、发现与资料、此刻情境、判断与回顾', function (el) {
       return TODAY_KEEP.indexOf(el.id) >= 0 || el.classList.contains('page-topbar') || el.classList.contains('hero');
     });
     var mem = $('page-memory');
@@ -199,7 +199,8 @@
       box = document.createElement('section');
       box.id = 'v4Diary'; box.className = 'v4-diary'; box.setAttribute('aria-label', '今天的记录');
       var more = $('todayMore');
-      host.insertBefore(box, more || null);
+      var moreBody = more && more.querySelector('.v4-more-body');
+      if (moreBody) moreBody.insertBefore(box, moreBody.firstChild); else host.insertBefore(box, more || null);
     }
     api('GET', 'diaries?limit=7').then(function (r) {
       /* 弱网 P1：请求失败/超时不能装成「还没记录」。只有真读到空列表才说「和我聊聊…」，
@@ -361,6 +362,21 @@
   }
   // P0-5 「认识我」全没填时收成一行，点开再填
   function mineTidy() {
+    /* 复盘卡默认收起（整卡 1000px+ 会把设置族全顶出首屏）：钳高+展开按钮，重渲染后补回 */
+    var rc = $('reviewCard');
+    if (rc && !rc.querySelector('.review-fold-btn')) {
+      rc.classList.add('review-folded');
+      var fb = document.createElement('button');
+      fb.type = 'button'; fb.className = 'review-fold-btn'; fb.textContent = '展开本周复盘';
+      fb.setAttribute('aria-expanded', 'false');
+      fb.addEventListener('click', function () {
+        var open = rc.classList.toggle('review-open');
+        fb.textContent = open ? '收起本周复盘' : '展开本周复盘';
+        fb.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      rc.appendChild(fb);
+      if (!rc.__foldObs) { rc.__foldObs = new MutationObserver(function () { mineTidy(); }); rc.__foldObs.observe(rc, { childList: true }); }
+    }
     var dl = $('dimList'); if (!dl || !dl.children.length) return;
     var card = dl.closest('.card'), title = card && card.previousElementSibling;
     var rows = dl.children.length, unset = (dl.textContent.match(/未设置/g) || []).length;
@@ -1443,7 +1459,7 @@
     foldPages();
     keepProactive();
     skillEntries();
-    todayTidy(); mineTidy();
+    todayTidy(); mineTidy(); setTimeout(mineTidy, 1200); setTimeout(mineTidy, 3500); document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="mine"]')) setTimeout(mineTidy, 300); });
     // 兜底：首次加载骨架最多 12 秒（请求异常没回调时也不会一直转）。
     // 但 12 秒后不能摘 v4-loading——摘掉会让「现在没有待处理的任务 / 还没有事实记忆」这种假空露出来（慢网 P1）。
     // 改为保留骨架 + v4-slow 一行「网络有点慢，还在读取…（重试）」；请求落地（成功或失败）后自动收起。
