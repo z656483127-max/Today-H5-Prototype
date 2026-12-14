@@ -97,3 +97,47 @@ test('回忆型提问走聊天：不建任务、不反问文档还是提醒；�
   assert.equal(trackTaskGaps(['给我安排工作时要注意什么？']).questions.length, 0, '问注意事项不追问验收人/预算');
   assert.ok(trackTaskGaps(['帮我把客厅装一下吧']).questions.length > 0, '派活照旧追问');
 });
+
+test('明确的周五承诺有回执、可回读且不创建提醒', async () => {
+  const { beginChat } = await import('./application/chat.js');
+  const events = [];
+  const actor = 'weekly-report';
+  await beginChat({ actor, conversationId:'main', turnId:'weekly', text:'记住：我周五要交季度报告。',
+    signal:new AbortController().signal, noTools:true }).run((type,data) => events.push({ type,data }));
+  const receipt = events.find(e => e.type === 'memory.updated');
+  assert.ok(receipt);
+  const row = createMemoryStore().list({actor,scope:'global'}).items[0];
+  assert.equal(row.factId, receipt.data.items[0].factId);
+  assert.equal(row.topic, '工作');
+  assert.equal(row.timeContext.status, 'resolved');
+  assert.equal(new Date(row.timeContext.date).getUTCDay(), 5);
+  assert.equal(explicitMemoryText('记住明天下午三点开会'), null);
+  assert.equal(explicitMemoryText('记住：我周五要交报告，提醒我'), null);
+});
+
+test('明确长期目标落 topic 与 goal，主题不改变作用域', () => {
+  const key = 'goal-topic';
+  rememberExplicit(key, '记住：我的目标是学会英语。');
+  const row = createMemoryStore().list({actor:key,scope:'global'}).items[0];
+  assert.equal(row.topic, '学习成长');
+  assert.equal(row.type, 'goal');
+  assert.equal(row.theme, null);
+});
+
+test('dual 同一时间跨会话先排序再截断，连续记账与 JSON 一致', async () => {
+  const { createMessageStore } = await import('./messageStore.js');
+  const { recordUsage, readUsageState } = await import('./usageLedger.js');
+  const env = { STORE_DATA_DIR:dir, TOMORROW_STORE_USAGE:'dual' };
+  const actor = 'parity-check';
+  const options = {filePath:path.join(dir,'ties.json'), dbPath:path.join(dir,'tomorrow.sqlite')};
+  const dual = createMessageStore({...options,mode:'dual'});
+  const sql = createMessageStore({...options,mode:'sqlite'});
+  for (const id of ['z','a']) {
+    assert.ok(dual.append({actor,conversationId:id,id,role:'user',text:id,ts:'2026-01-01T00:00:00Z'}).ok);
+    assert.ok(recordUsage({actor,kind:'chat',model:id,env}).ok);
+  }
+  assert.equal(dual.userEpisodes({actor,limit:1})[0].conversationId,'a');
+  assert.deepEqual(sql.userEpisodes({actor}),dual.userEpisodes({actor}));
+  assert.deepEqual(readUsageState({...env,TOMORROW_STORE_USAGE:'sqlite'},{actor}).state.actors[actor],
+    readUsageState(env,{actor}).state.actors[actor]);
+});

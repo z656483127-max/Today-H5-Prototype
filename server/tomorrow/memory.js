@@ -14,7 +14,7 @@ import { HEAT_DEFAULTS, heatOf, heatFactor, recordSearchHits, pendingHeatOf, cle
 import { RRF_K, RRF_WEIGHTS, rrfFuse, rankByRelation } from './memory/fusion.js';
 import { synthesizeConfidence, shouldArchive, archiveRowOf } from './memory/confidence.js';
 import { createRelationStore } from './relationGraph.js';
-import { goalFactType } from './memory/goal.js';
+import { goalFactType, inferLabels } from './memory/goal.js';
 import { checkMemoryWrite, checkLabelWrite, MEMORY_PROVENANCES } from './memory/writePermission.js';
 import { normalizeMemoryTheme, isMemoryTheme } from '../../lib/memory-themes.js';
 
@@ -800,11 +800,13 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
         // 记忆架构补强 #2：goal 是事实类（不是禁忌）；b.goal=true 或 type='goal' 任一都归一成 type='goal'。
         // 老数据只有 fact/taboo：没有 goal 字段时类型不变，读路径行为不变。
         const requestedType = b.type || old?.type || 'fact';
-        const goal = requestedType !== 'taboo' && (requestedType === 'goal' || b.goal === true ||
+        const labels = !old && b.writer === 'chat' && requestedType !== 'taboo' && b.scope === 'global'
+          ? inferLabels(text, b.subject) : {};
+        const goal = requestedType !== 'taboo' && (requestedType === 'goal' || b.goal === true || (b.goal === undefined && labels.goal === true) ||
           (old?.type === 'goal' && b.goal !== false));
         const type = goalFactType(requestedType, goal);
         const topic = b.topic !== undefined ? normalizeMemoryTheme(b.topic)
-          : (b.theme != null && b.scope !== 'theme' ? normalizeMemoryTheme(b.theme) : (old?.topic ?? null));
+          : (b.theme != null && b.scope !== 'theme' ? normalizeMemoryTheme(b.theme) : (old?.topic ?? normalizeMemoryTheme(labels.topic)));
         const goalReason = typeof b.goalReason === 'string' && b.goalReason.trim()
           ? b.goalReason.trim().slice(0, 80) : (goal ? (old?.goalReason || null) : null);
         const subject = ['self','agent','other'].includes(b.subject) ? b.subject : old?.subject || 'self';

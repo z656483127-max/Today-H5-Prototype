@@ -40,7 +40,16 @@ export function explicitMemoryText(text) {
   if (/[吗呢？?]\s*$/.test(s) || /(?:还|是否|是不是)记得/.test(s)) return null; // 回忆 / 质疑，不是要记
   // 带时间动作的（「记住明天三点开会」）在输入框就判成计划 → 走任务；任务 / 文档意图也不越权写记忆
   const composer = composerRoute(s);
-  if (!composer || composer.route !== 'chat') return null;
+  // A first-person commitment may look like a plan to the composer.
+  // Admit only a dated statement, never a request to act or an ambiguous date.
+  if (composer?.route !== 'chat') {
+    const claim = s.slice(m.index + m[0].length);
+    if (composer?.reasonCode !== 'composer-time-action' ||
+        !/^我(?:在)?(?:本周|这周|下周|周|星期|今天|明天|后天)/u.test(claim) ||
+        /提醒|帮我|通知|闹钟|待办|安排一下|别再|不要|[？?]/u.test(claim)) return null;
+    const ctx = attachTimeContext({ text:claim }).timeContext;
+    if (ctx?.status !== 'resolved' || !ctx.date) return null;
+  }
   const intent = routeIntent(s);
   if (!intent || !['memory', 'chat'].includes(intent.intent) || (intent.intent === 'memory' && intent.memoryKind !== 'fact')) return null;
   const body = s.slice(m.index + m[0].length).replace(/^[：:，,。\s]+|[。！!～~\s]+$/gu, '').trim();
