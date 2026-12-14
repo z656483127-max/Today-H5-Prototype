@@ -280,15 +280,21 @@ test('documents 写侧：新建文档实体登记进 work-artifacts（docId 外�
   assert.equal(entry.conversationId, CONV, '真实会话锚点透传到登记条目');
   assert.ok(Array.isArray(entry.sections) && entry.sections.length > 0, '登记条目带 sections（既有序结构）');
 
-  // 不编造锚点：不存在的会话 id 不落 conversationId（仍登记 docId；无锚点需调用方补真实上下文/规则裁决）。
+  // 不编造锚点：不存在的会话 id 不落 conversationId；无真实锚点 → 只建 doc，**不登记 work-artifacts**
+  // （p0-coverage D1：artifact.anchor 必达；绝不静默产出 anchor gap 的 artifact；无锚点手动文档属 known residual）。
   const madeB = await docs.createDocument({ owner: OWNER_B, body: { format: 'docx', title: '无锚点文档', markdown: '# 无锚点\n\n正文。', conversationId: 'conv-not-exist' } });
   assert.equal(madeB.ok, true, 'createDocument B: ' + JSON.stringify(madeB).slice(0, 200));
+  assert.equal(madeB.workArtifactRegistered, false, '无锚点不登记 work-artifacts');
+  assert.equal(madeB.registrationSkipped, 'no_anchor');
   const reg2 = JSON.parse(fs.readFileSync(path.join(dataDir, 'work-artifacts.json'), 'utf8'));
   const entryB = (reg2.items || []).find((a) => a && a.docId === madeB.doc.docId);
-  assert.ok(entryB, 'B 文档有登记');
-  assert.equal(entryB.conversationId || null, null, '不存在/未验证的会话锚点不落库（不编造）');
-  assert.equal(entryB.taskId || null, null, '未给 task 上下文不硬挂 taskId');
-  assert.equal(entryB.projectId || null, null, '未给 project 上下文不硬挂 projectId');
+  assert.equal(entryB, undefined, '无锚点文档不产生 work-artifacts 条目（不造 anchor gap artifact）');
+  // 不存在的 task/project 同样不算锚点（不硬挂）。
+  const madeC = await docs.createDocument({ owner: OWNER_B, body: { format: 'docx', title: '无效锚点文档', markdown: '# 无效锚点\n\n正文。', taskId: 'task-not-exist', projectId: 'prj-not-exist' } });
+  assert.equal(madeC.ok, true);
+  assert.equal(madeC.workArtifactRegistered, false, '无效 task/project 不构成锚点');
+  const reg3 = JSON.parse(fs.readFileSync(path.join(dataDir, 'work-artifacts.json'), 'utf8'));
+  assert.equal((reg3.items || []).some((a) => a && a.docId === madeC.doc.docId), false, '无效锚点不登记 artifact');
 });
 
 // ---- P0 新 coverage 口径（p0-coverage 2026-12-15 对齐）本地断言：新建对象逐域可达，不是靠历史数据/不造来源 ----
