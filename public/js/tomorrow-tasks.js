@@ -796,8 +796,321 @@
     });
     fillTaskMaterials(task);
   }
+  /* ---------- 任务工作记忆（W6 P0-1：GET /api/tomorrow/tasks/:id/work，只读） ---------- */
+  var TW_AGENT_STATUS = { queued: "排队中", planning: "在想怎么做", running: "进行中", pending_user_answer: "等你回答", succeeded: "已完成", failed: "失败", cancelled: "已停止", canceled: "已停止" };
+  var TW_VERDICT = { pass: "检查通过", ok: "检查通过", fail: "检查未通过", warn: "检查有提醒", unknown: "已做质量检查" };
+  var twCache = {}; /* taskId → {at, data}，60 秒内复用，详情反复打开不重复请求 */
+  var twInflight = {};
+  /* 摘要里可能混内部 id 长串（计划运行 <runId> 等）：展示前抹掉，不暴露内部标识 */
+  function twScrub(s){
+    return String(s == null ? "" : s)
+      .replace(/（模板：([a-z-]+)）/g, function(m, t){ return "（" + (MAT_TEMPLATE_LABEL[t] || t) + "）"; })
+      .replace(/\b(?:fact|run|task|agent|conv|turn|attempt|event|op|hash)[-_][A-Za-z0-9_-]{4,}\b/g, "")
+      .replace(/\b[A-Za-z0-9_-]{20,}\b/g, "")
+      .replace(/\s{2,}/g, " ").replace(/\s+：/g, "：").replace(/：\s*：/g, "：").trim();
+  }
+  function twTimeText(v){
+    var ms = typeof v === "number" ? v : Date.parse(v || "");
+    return Number.isFinite(ms) ? (fmtFullTime(ms) + "（" + relTime(ms) + "）") : "";
+  }
+  function taskWorkHtml(task){
+    if(!task.remote){
+      return '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">工作记忆</h3>' +
+        '<p class="small" style="margin:0">这是本机任务，过程和相关记忆存在本机；同步到服务后，这里会显示它的来龙去脉。</p></div>';
+    }
+    return '<div class="card" id="taskWork"><h3 style="font-size:var(--text-base);margin-bottom:6px">工作记忆</h3>' +
+      '<div id="taskWorkBody"><p class="small" style="margin:0">正在读这个任务的过程和相关记忆…</p></div></div>';
+  }
+  function twProcessHtml(process, expanded){
+    if(!process.length){ return '<p class="small" style="margin:0">还没有过程记录。</p>'; }
+    var shown = expanded ? process : process.slice(0, 8);
+    var html = '<ol class="tw-timeline">' + shown.map(function(e){
+      var when = twTimeText(e && e.at);
+      return '<li><span class="tw-dot" aria-hidden="true"></span><span class="tw-main">' +
+        '<span class="tw-sum">' + esc(twScrub(e && e.summary) || "有一次更新") + '</span>' +
+        (when ? '<span class="tw-when">' + esc(when) + '</span>' : "") + '</span></li>';
+    }).join("") + '</ol>';
+    if(process.length > 8){
+      html += '<button class="btn btn-ghost tw-more" type="button" id="twProcessMore">' +
+        (expanded ? "收起" : ("展开全部（共 " + process.length + " 条）")) + '</button>';
+    }
+    return html;
+  }
+  function twMemoryHtml(refs){
+    if(!refs.length){ return '<p class="small" style="margin:0">还没有和这个任务关联上的记忆。</p>'; }
+    return refs.map(function(r){
+      if(!r || r.available === false || !r.text){
+        return '<div class="tw-mem"><span class="tw-main"><span class="tw-sum">有一条关联记忆已经不在了</span></span></div>';
+      }
+      var meta = [r.goal ? "目标" : "", r.topic || ""].filter(Boolean).join(" · ");
+      return '<div class="tw-mem"><span class="tw-main"><span class="tw-sum">' + esc(r.text) + '</span>' +
+        (meta ? '<span class="tw-when">' + esc(meta) + '</span>' : "") + '</span>' +
+        (r.factId ? '<button class="btn btn-ghost mat-act" type="button" data-tw-fact="' + esc(r.factId) + '">依据</button>' : "") + '</div>';
+    }).join("");
+  }
+  function twAgentHtml(list){
+    return list.map(function(a){
+      var meta = [TW_AGENT_STATUS[a && a.status] || "", twTimeText(a && a.updatedAt)].filter(Boolean).join(" · ");
+      return '<div class="tw-mem"><span class="tw-main"><span class="tw-sum">' + esc(twScrub(a && a.name) || "后台任务") + '</span>' +
+        (meta ? '<span class="tw-when">' + esc(meta) + '</span>' : "") +
+        (a && a.resultPreview ? '<span class="tw-when">' + esc(twScrub(a.resultPreview)) + '</span>' : "") + '</span></div>';
+    }).join("");
+  }
+  function twAuditHtml(audit, limitations){
+    var rows = audit.map(function(a){
+      var title, detail = "";
+      if(a && a.kind === "verifier"){
+        title = "后台结果抽查" + (a.supported === true ? "：有依据" : (a.supported === false ? "：有说法没找到依据" : ""));
+        var parts = [];
+        if(Number.isFinite(a.sources)){ parts.push("核对了 " + a.sources + " 条来源"); }
+        if(a.note){ parts.push(twScrub(a.note)); }
+        if(Array.isArray(a.unsupported) && a.unsupported.length){ parts.push("没找到依据：" + a.unsupported.map(twScrub).filter(Boolean).join("；")); }
+        if(a.error){ parts.push("抽查没跑完"); }
+        detail = parts.join(" · ");
+      } else {
+        title = TW_VERDICT[a && a.verdict] || "已做质量检查";
+        if(a && Array.isArray(a.fired) && a.fired.length){ detail = "触发了 " + a.fired.length + " 项检查"; }
+      }
+      var when = twTimeText(a && a.at);
+      return '<div class="tw-mem"><span class="tw-main"><span class="tw-sum">' + esc(title) + '</span>' +
+        (detail ? '<span class="tw-when">' + esc(detail) + '</span>' : "") +
+        (when ? '<span class="tw-when">' + esc(when) + '</span>' : "") + '</span></div>';
+    }).join("");
+    if(!audit.length){ rows = '<p class="small" style="margin:0">还没有取到审核记录。</p>'; }
+    if(limitations && limitations.length){
+      rows += '<p class="small tw-limit">部分记录未持久化，上面只显示能确认的部分。</p>';
+    }
+    return rows;
+  }
+  function twBodyHtml(data, state){
+    var process = Array.isArray(data.process) ? data.process : [];
+    var refs = Array.isArray(data.memoryRefs) ? data.memoryRefs : [];
+    var agents = Array.isArray(data.agentTasks) ? data.agentTasks : [];
+    var audit = Array.isArray(data.audit) ? data.audit : [];
+    var limitations = Array.isArray(data.limitations) ? data.limitations : [];
+    var html = '<p class="tw-lab">过程</p>' + twProcessHtml(process, state.expanded) +
+      '<p class="tw-lab">相关记忆</p>' + twMemoryHtml(refs);
+    if(agents.length){ html += '<p class="tw-lab">后台任务</p>' + twAgentHtml(agents); }
+    html += '<button class="btn btn-ghost tw-more" type="button" id="twAuditToggle" aria-expanded="' + (state.auditOpen ? "true" : "false") + '">' +
+      (state.auditOpen ? "收起审核/追溯" : ("审核/追溯" + (audit.length ? ("（" + audit.length + " 条）") : ""))) + '</button>';
+    if(state.auditOpen){ html += '<div id="twAuditBody">' + twAuditHtml(audit, limitations) + '</div>'; }
+    else if(limitations.length){ html += '<p class="small tw-limit">部分记录未持久化，展开审核/追溯能看到说明。</p>'; }
+    return html;
+  }
+  function twRender(task, data){
+    var box = document.getElementById("taskWorkBody");
+    if(!box || !currentDetail || currentDetail.id !== task.id){ return; }
+    if(!box.__twState){ box.__twState = { expanded: false, auditOpen: false }; }
+    box.__twData = data;
+    matSetHtml(box, twBodyHtml(data, box.__twState));
+    var more = document.getElementById("twProcessMore");
+    if(more){ more.addEventListener("click", function(){ box.__twState.expanded = !box.__twState.expanded; twRender(task, data); }); }
+    var toggle = document.getElementById("twAuditToggle");
+    if(toggle){ toggle.addEventListener("click", function(){ box.__twState.auditOpen = !box.__twState.auditOpen; twRender(task, data); }); }
+    $$("[data-tw-fact]", box).forEach(function(b){
+      b.addEventListener("click", function(){
+        var factId = b.getAttribute("data-tw-fact");
+        if(window.__tmOpenAnchors){ window.__tmOpenAnchors(factId); }
+        else { showToast("依据面板还没准备好，稍后再试"); }
+      });
+    });
+  }
+  function twFetch(task, force){
+    var hit = twCache[task.id];
+    if(!force && hit && Date.now() - hit.at < 60000){ return Promise.resolve({ ok: true, data: hit.data }); }
+    if(twInflight[task.id]){ return twInflight[task.id]; }
+    var p;
+    if(typeof apiSend === "function"){
+      p = apiSend("GET", "/api/tomorrow/tasks/" + encodeURIComponent(task.id) + "/work").then(function(r){
+        if(r.ok && r.data && r.data.object === "taskWork"){ twCache[task.id] = { at: Date.now(), data: r.data }; return { ok: true, data: r.data }; }
+        return { ok: false, status: r.status };
+      });
+    } else if(window.TomorrowAPI && TomorrowAPI.get){
+      p = TomorrowAPI.get("/api/tomorrow/tasks/" + encodeURIComponent(task.id) + "/work").then(function(d){
+        if(d && d.object === "taskWork"){ twCache[task.id] = { at: Date.now(), data: d }; return { ok: true, data: d }; }
+        return { ok: false, status: 0 };
+      });
+    } else {
+      return Promise.resolve({ ok: false, status: 0 });
+    }
+    twInflight[task.id] = p.then(function(res){ delete twInflight[task.id]; return res; },
+      function(){ delete twInflight[task.id]; return { ok: false, status: 0 }; });
+    return twInflight[task.id];
+  }
+  function fillTaskWork(task, force){
+    var box = document.getElementById("taskWorkBody");
+    if(!box || !task.remote){ return; }
+    twFetch(task, force).then(function(res){
+      var alive = document.getElementById("taskWorkBody");
+      if(!alive || !currentDetail || currentDetail.id !== task.id){ return; }
+      if(res.ok){ twRender(task, res.data); return; }
+      matSetHtml(alive, '<p class="small" style="margin:0">' +
+        (res.status === 404 ? "这个任务的工作记忆读不到，可能已经不在了。" : "工作记忆暂时读不到，不影响你操作这个任务。") + '</p>' +
+        '<button class="btn btn-ghost mat-act" type="button" id="taskWorkRetry" style="margin-top:8px">重试</button>');
+      var retry = document.getElementById("taskWorkRetry");
+      if(retry){ retry.addEventListener("click", function(){ fillTaskWork(task, true); }); }
+    });
+  }
   /* 项目材料入口：选中项目时在筛选条下给入口，点开列该项目材料（不改造看板结构） */
+  /* 项目工作记忆（W6 P0-2）：选中项目时在筛选条下展示面板，点开拉
+     GET /api/tomorrow/projects/:id/work（只读）。在 W5「查看材料」入口上升级：
+     材料区沿用 matItemHtml/下载拦截；work 读不到时回落旧材料列表，不丢能力。 */
   var matProjectPanel = null, matProjectOpenFor = "";
+  var pwCache = {}; /* projectId → projectWork body；重试时失效 */
+  var pwInflight = {};
+  var PW_TASK_STATE = { done: "已完成", in_progress: "进行中", cancelled: "已取消", todo: "待办" };
+  function pwFetch(pid, force){
+    if(!force && pwCache[pid]){ return Promise.resolve({ ok: true, data: pwCache[pid] }); }
+    if(pwInflight[pid]){ return pwInflight[pid]; }
+    var path = "/api/tomorrow/projects/" + encodeURIComponent(pid) + "/work";
+    var p;
+    if(typeof apiSend === "function"){
+      p = apiSend("GET", path).then(function(r){
+        if(r.ok && r.data && r.data.object === "projectWork"){ pwCache[pid] = r.data; return { ok: true, data: r.data }; }
+        return { ok: false, status: r.status, data: r.data };
+      });
+    } else if(window.TomorrowAPI && TomorrowAPI.get){
+      p = TomorrowAPI.get(path).then(function(d){
+        if(d && d.object === "projectWork"){ pwCache[pid] = d; return { ok: true, data: d }; }
+        return { ok: false, status: 0, data: {} };
+      });
+    } else {
+      return Promise.resolve({ ok: false, status: 0, data: { message: "还没有连接服务" } });
+    }
+    pwInflight[pid] = p.then(function(res){ delete pwInflight[pid]; return res; },
+      function(){ delete pwInflight[pid]; return { ok: false, status: 0, data: {} }; });
+    return pwInflight[pid];
+  }
+  function pwNum(v){ var n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; }
+  function pwStatsHtml(d){
+    var s = (d && d.stats) || {};
+    var total = pwNum(s.total != null ? s.total : s.tasks);
+    var cells = [
+      { n: pwNum(s.done) + "/" + total, t: "任务完成" },
+      { n: String(pwNum(s.artifacts)), t: "材料" },
+      { n: String(pwNum(s.memoryRefs)), t: "相关记忆" },
+      { n: String(pwNum(s.agentTasks)), t: "后台任务" }
+    ];
+    return '<div class="pw-stats">' + cells.map(function(c){
+      return '<div class="pw-stat"><b>' + esc(c.n) + '</b><span>' + esc(c.t) + '</span></div>';
+    }).join("") + '</div>';
+  }
+  function pwTimelineHtml(items){
+    if(!items.length){ return '<p class="small" style="margin:0">还没有过程记录，你在这个项目里做的事会记在这里。</p>'; }
+    var sorted = items.slice().sort(function(a, b){ return (Date.parse(b.at || "") || 0) - (Date.parse(a.at || "") || 0); });
+    var row = function(it){
+      var ms = Date.parse(it.at || "");
+      return '<li class="pw-tl-item"><span class="pw-tl-time">' + esc(Number.isFinite(ms) ? fmtFullTime(ms) : "") + '</span>' +
+        '<span class="pw-tl-sum">' + esc(it.summary || "") + '</span></li>';
+    };
+    var head = sorted.slice(0, 8).map(row).join("");
+    var rest = sorted.slice(8);
+    return '<ol class="pw-timeline">' + head + '</ol>' +
+      (rest.length
+        ? '<div class="pw-tl-rest" hidden><ol class="pw-timeline">' + rest.map(row).join("") + '</ol></div>' +
+          '<button class="btn btn-ghost mat-act" type="button" data-pw-expand>展开更早的 ' + rest.length + ' 条</button>'
+        : "");
+  }
+  function pwTasksHtml(items){
+    if(!items.length){ return '<p class="small" style="margin:0">这个项目下还没有任务。</p>'; }
+    return items.map(function(t){
+      var state = PW_TASK_STATE[t.category] || "待办";
+      var due = Number(t.dueAt);
+      var meta = [state, (Number.isFinite(due) && due > 0) ? ("到期 " + fmtFullTime(due)) : ""].filter(Boolean).join(" · ");
+      return '<div class="mat-item"><div class="mat-main"><p class="mat-name">' + esc(t.title || t.name || "未命名任务") + '</p>' +
+        '<p class="small" style="margin:2px 0 0">' + esc(meta) + '</p></div>' +
+        '<button class="btn btn-ghost mat-act" type="button" data-pw-task="' + esc(t.id || "") + '">查看</button></div>';
+    }).join("");
+  }
+  function pwMemoryHtml(items){
+    if(!items.length){ return '<p class="small" style="margin:0">还没有和这个项目相关的记忆。</p>'; }
+    return items.map(function(m){
+      if(m.available === false || !m.text){
+        return '<div class="mat-item"><div class="mat-main"><p class="small" style="margin:0">有一条相关记忆已经读不到了（可能被你删了）。</p></div></div>';
+      }
+      var meta = [m.topic || "", m.goal ? "目标" : ""].filter(Boolean).join(" · ");
+      return '<div class="mat-item"><div class="mat-main"><p class="mat-name">' + esc(m.text) + '</p>' +
+        (meta ? '<p class="small" style="margin:2px 0 0">' + esc(meta) + '</p>' : "") + '</div>' +
+        (m.factId ? '<button class="btn btn-ghost mat-act" type="button" data-pw-anchor="' + esc(m.factId) + '">依据</button>' : "") + '</div>';
+    }).join("");
+  }
+  function pwSection(title, inner){
+    return '<div class="pw-sec"><h4 class="pw-sec-title">' + esc(title) + '</h4>' + inner + '</div>';
+  }
+  function pwWorkHtml(d){
+    var artifacts = Array.isArray(d.artifacts) ? d.artifacts : [];
+    var limits = Array.isArray(d.limitations) ? d.limitations.filter(function(x, i, a){ return x && a.indexOf(x) === i; }) : [];
+    return pwStatsHtml(d) +
+      pwSection("过程", pwTimelineHtml(Array.isArray(d.timeline) ? d.timeline : [])) +
+      pwSection("材料", artifacts.length ? artifacts.map(matItemHtml).join("") : '<p class="small" style="margin:0">还没有材料，生成后会放在这里。</p>') +
+      pwSection("任务", pwTasksHtml(Array.isArray(d.tasks) ? d.tasks : [])) +
+      pwSection("相关记忆", pwMemoryHtml(Array.isArray(d.memoryRefs) ? d.memoryRefs : [])) +
+      (limits.length
+        ? '<div class="pw-sec"><p class="small pw-limits" style="margin:0">部分记录未持久化，这里只显示已经记下来的。</p></div>' /* limitations 原文含内部实现说明，不面向用户展示 */
+        : "");
+  }
+  function pwFill(pid){
+    var list = document.getElementById("projectWorkList");
+    if(!list){ return; }
+    matSetHtml(list, '<p class="small" style="margin:8px 0 0">正在读这个项目的工作记忆…</p>');
+    pwFetch(pid).then(function(res){
+      var alive = document.getElementById("projectWorkList");
+      if(!alive || taskProjectFilter !== pid){ return; }
+      if(res.ok){ matSetHtml(alive, pwWorkHtml(res.data)); return; }
+      /* work 读口失败：如实提示可重试，并回落 W5 材料列表（能力不丢） */
+      var msg = (res.status === 404 || res.status === 403)
+        ? "这个项目不存在，或你没有权限。"
+        : "这个项目的工作记忆暂时读不到。";
+      matSetHtml(alive, '<p class="small" style="margin:8px 0 0">' + esc(msg) + '</p>' +
+        '<button class="btn btn-ghost mat-act" type="button" data-pw-retry style="margin-top:8px">重试</button>' +
+        '<div id="projectMatFallback" style="margin-top:8px"><p class="small" style="margin:0">先给你看这个项目的材料…</p></div>');
+      matFetch("project", pid).then(function(mres){
+        var fb = document.getElementById("projectMatFallback");
+        if(!fb || taskProjectFilter !== pid){ return; }
+        matSetHtml(fb, mres.ok ? matListHtml(mres.items)
+          : '<p class="small" style="margin:0">材料也暂时读不到，稍后再试。</p>');
+      });
+    });
+  }
+  function pwBindPanel(){
+    if(!matProjectPanel || matProjectPanel.__pwBound){ return; }
+    matProjectPanel.__pwBound = true;
+    matProjectPanel.addEventListener("click", function(e){
+      var t = e.target;
+      var closest = function(sel){ return t && t.closest ? t.closest(sel) : null; };
+      var toggle = closest("#projectWorkToggle");
+      if(toggle){
+        var list = document.getElementById("projectWorkList");
+        if(!list){ return; }
+        if(!list.hidden){ list.hidden = true; toggle.textContent = "查看工作记忆"; return; }
+        list.hidden = false; toggle.textContent = "收起";
+        if(taskProjectFilter){ pwFill(taskProjectFilter); }
+        return;
+      }
+      if(closest("[data-pw-retry]")){
+        if(taskProjectFilter){ delete pwCache[taskProjectFilter]; delete matCache[matKey("project", taskProjectFilter)]; pwFill(taskProjectFilter); }
+        return;
+      }
+      var expand = closest("[data-pw-expand]");
+      if(expand){
+        var rest = matProjectPanel.querySelector(".pw-tl-rest");
+        if(rest){ rest.hidden = !rest.hidden; expand.textContent = rest.hidden ? "展开更早的记录" : "收起更早的记录"; }
+        return;
+      }
+      var taskBtn = closest("[data-pw-task]");
+      if(taskBtn){
+        var tid = taskBtn.getAttribute("data-pw-task");
+        if(tid && typeof openBoardTask === "function"){ openBoardTask({ id: tid }); }
+        return;
+      }
+      var anchorBtn = closest("[data-pw-anchor]");
+      if(anchorBtn){
+        var fid = anchorBtn.getAttribute("data-pw-anchor");
+        if(fid && typeof window.__tmOpenAnchors === "function"){ window.__tmOpenAnchors(fid); }
+        else { showToast("依据面板还没准备好"); }
+      }
+    });
+  }
   function renderProjectMaterialsEntry(){
     if(!taskProjectFilterEl || !taskProjectFilterEl.parentNode){ return; }
     if(!matProjectPanel){
@@ -807,6 +1120,7 @@
       matProjectPanel.hidden = true;
       var bar = taskProjectFilterEl.parentNode;
       bar.parentNode.insertBefore(matProjectPanel, bar.nextSibling);
+      pwBindPanel();
     }
     if(!taskProjectFilter){
       if(!matProjectPanel.hidden){ matProjectPanel.hidden = true; }
@@ -819,31 +1133,10 @@
     if(matProjectOpenFor === taskProjectFilter){ return; }
     matProjectOpenFor = taskProjectFilter;
     matSetHtml(matProjectPanel,
-      '<div class="mat-item"><div class="mat-main"><p class="mat-name">「' + esc(name) + '」的材料</p></div>' +
-      '<button class="btn btn-ghost mat-act" type="button" id="projectMatToggle">查看材料</button></div>' +
-      '<div id="projectMatList" hidden></div>');
-    var toggle = document.getElementById("projectMatToggle");
-    if(toggle){
-      toggle.addEventListener("click", function(){
-        var list = document.getElementById("projectMatList");
-        if(!list){ return; }
-        if(!list.hidden){ list.hidden = true; toggle.textContent = "查看材料"; return; }
-        list.hidden = false; toggle.textContent = "收起";
-        matSetHtml(list, '<p class="small" style="margin:8px 0 0">正在读这个项目的材料…</p>');
-        var pid = taskProjectFilter;
-        matFetch("project", pid).then(function(res){
-          var alive = document.getElementById("projectMatList");
-          if(!alive || taskProjectFilter !== pid){ return; }
-          if(res.ok){ matSetHtml(alive, matListHtml(res.items)); }
-          else {
-            matSetHtml(alive, '<p class="small" style="margin:8px 0 0">材料暂时读不到。</p>' +
-              '<button class="btn btn-ghost mat-act" type="button" id="projectMatRetry" style="margin-top:8px">重试</button>');
-            var retry = document.getElementById("projectMatRetry");
-            if(retry){ retry.addEventListener("click", function(){ delete matCache[matKey("project", pid)]; matProjectOpenFor = ""; renderProjectMaterialsEntry(); var t = document.getElementById("projectMatToggle"); if(t){ t.click(); } }); }
-          }
-        });
-      });
-    }
+      '<div class="mat-item"><div class="mat-main"><p class="mat-name">「' + esc(name) + '」的工作记忆</p>' +
+      '<p class="small" style="margin:2px 0 0">过程、材料、任务和相关记忆都在这里。</p></div>' +
+      '<button class="btn btn-ghost mat-act" type="button" id="projectWorkToggle">查看工作记忆</button></div>' +
+      '<div id="projectWorkList" hidden></div>');
   }
   function showTaskDetail(task){
     if(!task){ return; }
@@ -881,6 +1174,7 @@
       cardDetailElements(task) +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">相关记忆</h3><div id="taskRelatedMem"><p class="small" style="margin:0">正在核对这次任务引用了哪些记忆…</p></div></div>' +
       taskMaterialsHtml(task) +
+      taskWorkHtml(task) +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">处置记录</h3>' +
         '<ol class="timeline">' + taskLogHtml + '</ol>' +
         (task.remote
@@ -920,6 +1214,7 @@
     });
     fillTaskRelatedMemory(task);
     bindTaskMaterials(task);
+    fillTaskWork(task);
     bindRescheduleEditor();
     $$("[data-task-card-action]",detailBody).forEach(function(button){ button.addEventListener("click",function(){
       /* A3：L3（web.open 等）服务端回 confirmationRequired → 把该按钮原位换成「确认打开链接」集群 */
