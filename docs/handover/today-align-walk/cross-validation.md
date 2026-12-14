@@ -23,7 +23,20 @@
 | 明确 S0 | **0** | **0** |
 | after S1 残留 | — | **2 项**：① 重要发现泄「虚构事实」；② 照见 hot/bundles 泄测试题/元主题（+ 基线历史 tck 卡 GA26 记 S2） |
 
-> 判读：核心对齐项（brief/时区/任务冲突/材料生成/探针/越权/静态面/allowlist/红证）**已从 before 红转 after 绿**；但按“任一 S1 一票否决”，**after 目前仍需修 2 个 S1 残留**（见 §8）才算完全通过。无越权/串号/密钥泄漏。
+> 判读：核心对齐项（brief/时区/任务冲突/材料生成/探针/越权/静态面/allowlist/红证）**已从 before 红转 after 绿**；after@820647f1 残留的 2 个 S1（重要发现泄虚构事实、照见 hot/bundles 泄测试题）已在 **after2（HEAD `c4323506`，3834 重建重启、同数据）修复并经 V2 定点复核 PASS**（见 §0.1/§9）；但按 lead/V1 复核与 V2 清单，**最终 Gate 仍未达**（仍有其它 S1/S2 残余：记忆页 system_outcome、通知旧测试、tasks UI 无提示、客户版待补、星期时区、weekly 新版本登记、U2 复盘/重要发现、动态标签、全景字段、旧产物模板等，见 §8.1）。**无越权/串号/密钥泄漏（S0=0）**。
+
+### 0.1 after2 定点复核（`c4323506`，3834 重建重启，同 v2-after-data/authn；证据 `v2/after2/recheck.json`、`v2/after2/audit-variants.json`）
+
+| 复核项 | 结果 |
+|---|---|
+| **S1-A 重要发现** | **PASS**：新号 D 注入同 10 污染 + 2 真实；factKind 正确（meta_test×4/system_outcome×1/preference/user_fact/event/commitment）；tick `evaluated:2, queued:2`；`proactive/inbox` 仅 2 条真实（产品评审、豆包）→ **无虚构事实/测试/元/问句**（0 markers） |
+| **S1-B 照见 hot/bundles** | **PASS**：beta05 `insight/hot`、`insight/bundles`、`insight/candidates`、`proactive/inbox` 全部 0 污染 marker；hot 顶部=`老婆×2、提醒我交方案×1、给带豆包去洗澡写周报×1…`（无 被检索的记忆/你好/我睡得好不好/我是做什么工作的）；bundles=[]（旧“被检索的记忆×32”已无）；新号 D 的 hot/bundles/candidates/insights 同样 0 命中 |
+| **artifact list origin（ART-3）** | **PASS（新产物）**：beta05 artifacts 11 条 → `withOrigin=9`（8 个探针产物 + 照护清单 = chat.document/chat.visual）；**旧基线 2 条（周报 k3j2、客户提案 HIroE）origin=null** → 旧产物模板/origin 归残余清单 |
+| allowlist / red-proofs / 变体（`c4323506`） | **不变，全部 PASS**：allowlist 8/8 checks、red-proofs 9/9、V2 变体 8/8 必红；static 仍 0 violations/6 豁免/0 rejected |
+| tck 今日卡/简报 | beta05 `tck/today`、`briefs` 0 污染 marker（3 张今日卡干净） |
+| 备注 | after2 未重跑 14 探针/时区/越权全量（代码仅修过滤+origin，上一轮 after@820647f1 已全 PASS）；S1 全新号 D 复核已覆盖目标读口 |
+
+**残余（最终 Gate 未达）**：V2 已确认的 after 残余 + lead/V1 列出的其它残余合并见 §8.1；其中“记忆页 system_outcome、通知旧测试、tasks UI 无提示、客户版待补、星期时区、U2 复盘/重要发现、动态标签、全景字段、旧产物模板”由 lead/V1 提供，V2 未逐项独立复验（V2 已见：weekly 新版本不在 artifact list、旧产物 `客户提案`/`周报` 仍旧模板且 origin=null、`/admin/params` 非 200）。
 
 ---
 
@@ -225,9 +238,28 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 6. `timezone_inconsistent`（tck 忽略 tz、LA/UTC 归属错、brief 1 vs 28）→ **after 修**：4/4 PASS。
 7. `duplicate_conflict_not_flagged`（无提示）→ **after 修**：hygiene + tasks/quality marks + briefs/detail。
 
-### after 仍存在（必须处理/决策）
-**S1-A（重要发现仍泄虚构事实）**：新号 A 注入后 `POST /api/tomorrow/proactive/tick` → `proactive/inbox` 含 `你刚记下一条重要发现（fact-7040534f…）：虚构事实：我住在火星的陨石坑，要不要展开看看？`。该 fact 已由 A2 标 `factKind=meta_test`；A5 生成/读过滤漏了（proactive 仍收录）。证据 `v2/after.json#injection`、`v2/after/injection-proactive_inbox.json`。
-**S1-B（照见热词/主题捆绑仍泄测试题）**：after beta05：`insight/hot` = `被检索的记忆 225 / 你好 6 / 我睡得好不好 5 / 把的安排做成可视化页 4 / 我是做什么工作的 4`；`insight/bundles` = `被检索的记忆×32`（candidates 已干净、insights 空、board 0）。属照见页 live 读口（A5 未过滤/未重建 hot、bundles）；需过滤 question/greeting/meta_test/指令回声或清派生。证据 `v2/after/baseline-insight_hot.json` / `baseline-insight_bundles.json`。
+### after@820647f1 残留 → after2（c4323506）复核状态
+**S1-A（重要发现泄虚构事实）→ after2 已修复（复核 PASS）**：after@820647f1 新号 A 注入后 `proactive/inbox` 含 `…虚构事实：我住在火星的陨石坑…`；after2 新号 D 同法注入（10 污染+2 真实，`meta_test×4/system_outcome×1`），tick `evaluated:2, queued:2`，inbox 仅 2 条真实（产品评审、豆包），**0 污染 marker**。证据 `v2/after.json#injection`（旧）、`v2/after2/recheck.json`（新）。
+**S1-B（照见 hot/bundles 泄测试题）→ after2 已修复（复核 PASS）**：after@820647f1 beta05 `insight/hot` 有 被检索的记忆225/你好6/我睡得好不好5/把的安排做成可视化页4/我是做什么工作的4，`insight/bundles` 被检索的记忆×32；after2 复读：hot/bundles/candidates/proactive 全 **0 污染 marker**（hot 顶部为 老婆×2/提醒我交方案/给带豆包去洗澡写周报…；bundles=[]）；新号 D 同样 0 命中。证据 `v2/after2/recheck.json`。
+**S2（after@820647f1 留存，after2 未逐项复验）**：
+- 基线 `tck_batches` 往期 2026-12-12 evening 卡 `会议主题是GA26界面测试` 仍在（今日 tck 3 张干净；历史归档未清）。
+- 含「验收」的真实工作任务（`把V2验收清单发给王总`）被当测试任务 → 不进 suggestions（干净标题任务/新记忆都正常反映，见 §2.2 补充）→ 请确认过滤仅针对测试事实/种子任务，不误伤真实工作标题。
+- 新号 A 建今日到期任务后 `tck/today` 仍 0 items（未失效/未重生成）；beta05 今日 3 张预生成。
+- 探针 p08 新版周报 `s0vrQ9LU…` 下载 200/2577B，但不在 `/api/tomorrow/artifacts` 列表（listed=false；列表仍旧 k3j2 weekly）→ **weekly 新版本登记**仍残余（after2 ART-3 只修了 origin 保留：新产物 origin=chat.document/chat.visual；旧 2 条 origin=null）。
+- 旧基线产物 `客户提案`/`周报` 仍是旧模板（origin=null），被 after audit 报 repeated/unrelated/origin 等；待 lead 决定归档/回填。
+- `memory/summary` after 首次读 `state=none`，需页面/轮询触发生成（我轮询后 fresh 干净）；首屏可能短暂空态（A2/A5 可考虑同步/预热）。
+- 管理端 `/admin/params` 仍非 200（P1-D 后置，不阻内测）。
+
+### 8.1 最终残余清单（Gate 未达；V2 确认 + lead/V1 列出）
+**V2 本轮独立确认（after2 后仍存）**：
+1. `weekly 新版本登记`：p08 新版周报（`s0vrQ9LU…`，下载 200/2577B）不在 `/api/tomorrow/artifacts` 列表（listed=false）→ 材料面板不可见/不可追溯。
+2. `旧产物模板`：基线 `客户提案`/`周报` 仍为旧模板内容（复读/缺口2/无关源），且 origin=null（仅新产物有 origin）；旧 `客户提案` sources 语义在 audit 被报 repeated/unrelated/source_manifest_mismatch 等（干净副本待 lead 复核）。
+3. 基线往期 `tck_batches` 历史卡仍含 `GA26界面测试` 一条。
+4. 含“验收”的真实工作任务被测试规则过滤（不进 suggestions/tasks hygiene 可能标 test）→ 过滤口径过宽风险。
+5. 新号新建今日任务后 `tck/today` 不重生成（0 items；S2/设计口径）。
+6. `memory/summary` 异步生成（首读 state=none）；`/admin/params` 非 200（P1-D 后置）。
+**lead/V1 列出、V2 未逐项独立复验（如实列入残余，Gate 未达）**：记忆页 system_outcome、通知旧测试、tasks UI 无提示（API 已有 hygiene，UI 待接/待验）、客户版待补、星期时区、U2 复盘/重要发现、动态标签、全景字段。
+**结论**：after2 已关闭 V2 的 2 个 S1（重要发现虚构事实 / 照见 hot·bundles）；但按最终残余清单（含 V1 走查与上述未清项），**最终 Gate 未达**，不建议按“全绿”收口；以 lead 最终报告为准。
 **S2（after）**：
 - 基线 `tck_batches` 往期 2026-12-12 evening 卡 `会议主题是GA26界面测试` 仍在（今日 tck 3 张干净；历史归档未清）。
 - 含「验收」的真实工作任务（`把V2验收清单发给王总`）被当测试任务 → 不进 suggestions（干净标题任务/新记忆都正常反映，见 §2.2 补充）→ 请确认过滤仅针对测试事实/种子任务，不误伤真实工作标题。
@@ -250,7 +282,16 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 - 材料/工作记忆/纠正/删除/重登：**PASS**（artifact `s1pau…` gaps0/links 全）。
 - allowlist/红证/变体：**7/7 + 9/9 + 8/8 PASS**；`static_surfaces` 实测 0 violations/6 applied/0 rejected。
 - 真实 audit（3834 已注入副本）：gate fail 61/34 violations — **被 V2 注入/探针污染，不作干净 after gate**；需 lead 在干净 after 副本复跑。
-- 是否仍有 S0/S1：**S0=0；S1 残留 2 项（S1-A、S1-B）**；其余 S2 见 §8。
+- 是否仍有 S0/S1：after@820647f1 **S0=0；S1 残留 2 项（S1-A、S1-B）**；其余 S2 见 §8。
+
+### 9.1 after2 复核记录（`c4323506`，3834 重建重启；同 v2-after-data/authn，保留注入数据）
+- 代码 HEAD：`c4323506 fix(today-align): V1/V2 after S1 回炉——brief 路由登记+hero 同源实时快照；照见 hot/bundles/proactive 质量闸（虚构事实/memory-inject/测试题）；artifacts 列表保留 origin；p5 manifest 4783`。
+- S1-A：新号 D（`v2d-*`）注入 10 污染+2 真实 → factKind：meta_test×4 / system_outcome×1 / preference×1 / user_fact×3 / event×1 / commitment×2；tick evaluated 2/queued 2；proactive inbox 仅 2 条真实 → **PASS**。
+- S1-B：beta05 hot/bundles/candidates/proactive 0 污染 marker（bundles=[]）；新号 D hot/bundles/candidates/insights 0 污染 → **PASS**。
+- artifact origin：11 条中 9 条有 origin（chat.document/chat.visual），旧 `周报 k3j2…`、`客户提案 HIroE…` 为 null → 新产物 PASS，旧产物列残余。
+- allowlist/red-proofs/变体（c4323506）：**8/8 checks + 9/9 red-proofs + 8/8 变体 PASS**（`v2/after2/audit-variants.json`）。
+- 未重跑：14 探针/时区/越权全量（after@820647f1 已 PASS；after2 仅改过滤+origin，风险低）；按 lead 要求快速定点复核。
+- 是否仍有 S0/S1：**S0=0；V2 的 2 个 S1 已关闭**；但按 §8.1 最终残余清单（V1/lead 列出的记忆页 system_outcome、通知旧测试、tasks UI 无提示、客户版待补、星期时区、U2 复盘/重要发现、动态标签、全景字段 + V2 确认 weekly 新版未登记/旧产物模板等）**最终 Gate 未达**，如实列残余。
 
 ---
 
@@ -266,4 +307,6 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 | `v2/after-probes/artifacts/` | after 8 个新生成材料（p01/p02/p04/p05/p06/p07/p09/p14） |
 | `v2/after/supplement.json` | 新号 C：suggestions 空→任务→记忆 反应；p08 新版 listed=false 核查 |
 | `v2/after/audit-variants.json` + `red-proofs-summary.json` + `after-audit-variants-checks.json` | allowlist 逐条/红证 9 项/V2 8 变体/真实 after audit（含污染说明） |
+| `v2/after2/recheck.json` | after2 定点复核（S1-A proactive、S1-B hot/bundles、artifact origin、新号 D 注入 factKind/tick/inbox） |
+| `v2/after2/audit-variants.json` + `v2/after2-audit-variants-checks.json` | after2（c4323506）allowlist 8/8 + red-proofs 9/9 + 8/8 变体 PASS |
 | `scripts/today-align/verify-v2-redteam.mjs` `verify-v2-capture-artifacts.mjs` `verify-v2-audit-variants.mjs` | 可复跑脚本 |
