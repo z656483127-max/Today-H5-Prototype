@@ -263,7 +263,7 @@ export function buildRetrievedSection(retrieved, reasonText) {
 // retrievalTrace（可选，KG-04 埋点）：retrieveMemory 返回的 R1b trace；只在 stats.hop 里透出，不改提示文本/预算。
 // 拼接顺序（B2 cc 2026-12-08，按稳定性）：常驻块 → 记忆索引 → 本轮查到的 → 当前时间。
 // 预算分配顺序不变：本轮查到的先占预算，剩下的装索引。
-export function assembleSystemDynamic({ residents, allFacts, retrieved = [], retrievalTrace = [], reasonText, nowText, userName, agentName, retrievalTexts, index, profile = null, sideSummaries = [], sideMemory = false, currentConversationId = 'main' }) {
+export function assembleSystemDynamic({ residents, allFacts, retrieved = [], retrievalTrace = [], reasonText, nowText, userName, agentName, retrievalTexts, index, profile = null, sideSummaries = [], sideMemory = false, currentConversationId = 'main', topicCatalog = '' }) {
   const tune = readTuning();
   const head = buildInjection({ residents, nowText, userName, agentName, profile, sideSummaries, sideMemory, currentConversationId, t: tune });
   const idx = index ?? buildIndexSection(allFacts, { retrievalTexts });
@@ -276,7 +276,11 @@ export function assembleSystemDynamic({ residents, allFacts, retrieved = [], ret
 
   function assemble(lean) {
     const kept = [];
-    const fixed = head.head.length + 2 + head.timeLine.length;
+    // 2026-12-14 T1.2：主题目录（≤480B，additive）在非 lean 时保留：只列主题+计数，不占「本轮查到的记忆」优先位；
+    // 与索引/相关共用 dynamicChars 预算（固定先扣目录，检索证据仍先于索引）。
+    const catalogBlock = (!lean && typeof topicCatalog === 'string' && topicCatalog.trim()) ? topicCatalog.trim() : '';
+    const catalogReserve = catalogBlock ? catalogBlock.length + 2 : 0;
+    const fixed = head.head.length + 2 + head.timeLine.length + catalogReserve;
       const matches = lean ? eligible.slice(0, 2).map((fact) => ({ ...fact, text: clip(fact.text, 240) })) : eligible;
     let retrievedText = '';
     for (const match of matches) {
@@ -304,7 +308,7 @@ export function assembleSystemDynamic({ residents, allFacts, retrieved = [], ret
     }
     // D2 时间位置开关（对齐 3.0 手册「时钟最顶部」）：默认 0=末尾（前缀缓存优先，B2 取舍）；
     // TOMORROW_TIME_ON_TOP=1 时挪到 system 最前（对齐 _load_prompt_b1:133，会破前缀缓存，需实测成本）。
-    const body = [head.head, indexBlock, retrievedText].filter(Boolean).join('\n\n');
+    const body = [head.head, catalogBlock, indexBlock, retrievedText].filter(Boolean).join('\n\n');
     const text = process.env.TOMORROW_TIME_ON_TOP === '1'
       ? [head.timeLine, body].filter(Boolean).join('\n\n')
       : [body, head.timeLine].filter(Boolean).join('\n\n');
@@ -320,6 +324,7 @@ export function assembleSystemDynamic({ residents, allFacts, retrieved = [], ret
         indexOmitted: idx.indexOmitted + indexLines.length - indexCount,
         retrievedCount: kept.length,
         hop: { matched: hopMatched, included: kept.filter(isHop).length, trace: hopTrace },
+        ...(catalogBlock ? { catalogBytes: Buffer.byteLength(catalogBlock, 'utf8') } : {}),
         bytes: Buffer.byteLength(text, 'utf8'),
         truncated,
       },

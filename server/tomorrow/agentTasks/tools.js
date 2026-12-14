@@ -5,6 +5,7 @@
 import { deepseekSearch } from '../capabilities/search-paid/index.js';
 import { fetchPage } from '../capabilities/web-fetch/index.js';
 import { searchOwnerMemoryHybrid } from '../memory/searchTool.js';
+import { listMemoryTopics } from '../memory/topicBrowse.js';
 import { recordUsage } from '../usageLedger.js';
 
 const fn = (name, description, properties, required) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } } });
@@ -15,7 +16,9 @@ export const EXECUTOR_TOOLS = Object.freeze([
   fn('web_fetch', '读一个公开网页的正文（纯文字，最多 6000 字）。只读 web_search 给过的网址或任务说明里给的网址。',
     { url: { type: 'string', description: 'http/https 网址' } }, ['url']),
   fn('memory_search', '查这个人以前说过的话和他的记忆（只读）。任务和他本人情况有关（他住哪、在意什么）时才用。',
-    { query: { type: 'string', description: '关键词' } }, ['query']),
+    { query: { type: 'string', description: '关键词（与 topic 二选一）' }, topic: { type: 'string', description: '可选：按记忆主题读（如 居住生活、工作；可先 list_memory_topics 看主题）' }, limit: { type: 'integer', description: '可选：topic 模式最多读几条（1–10）' } }, []),
+  fn('list_memory_topics', '列出这个人的记忆主题和每个主题的条数（只读）。找不到关键词时先看目录，再用 memory_search 的 topic 参数按主题读。',
+    {}, []),
   fn('ask_user', '停下来问他一个问题，等他回答后接着做（对齐 Today 任务「等你回答」）。只在缺了他本人才知道、又会明显改变结果的信息时才问（预算多少、哪天去、两个方向选哪个）；' +
     '能合理假设的就自己假设、在报告里写明假设，别问。一个任务最多问 2 次；问完这一步就结束，他回答了你会接着收到。',
   {
@@ -47,6 +50,7 @@ export function defaultExecutorTools({ actor, env = process.env, fetchers = null
       }
       return out;
     },
-    memory_search: ({ query }) => searchOwnerMemoryHybrid(actor, { query }),
+    memory_search: (args = {}) => searchOwnerMemoryHybrid(actor, args),
+    list_memory_topics: () => listMemoryTopics(actor),
   };
 }

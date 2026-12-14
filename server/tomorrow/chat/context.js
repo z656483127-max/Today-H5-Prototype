@@ -22,6 +22,10 @@ import { selectEpisodes, episodeContextText } from '../memory/episodes.js';
 import { readSummary, isSensitiveMemory } from '../memory/summaryService.js';
 import { searchOwnerMemory, searchOwnerMemoryHybrid } from '../memory/searchTool.js';
 import { cachedSemanticRecall } from '../memory/semanticIndex.js';
+import { conceptHitsFor, isPollutionFact } from '../memory/conceptLexicon.js';
+import { buildTopicCatalog } from '../memory/topicCatalog.js';
+import { listMemoryTopics } from '../memory/topicBrowse.js';
+import { rrfFuse, CONCEPT_RECALL_WEIGHTS } from '../memory/fusion.js';
 import { updateMemoryByTool, forgetMemoryByTool } from '../memory/memoryTools.js';
 
 function readOwnerUserName(actor) {
@@ -74,7 +78,8 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
     const g = mem.list({ actor, scope: 'global' });
     if (!g.ok) return null;
     // 完整 fact（含 subject/certainty 新坐标，旧数据缺省 self/stated）
-    const facts = injectableFacts(actor, g.items);
+    // 2026-12-14 语义补偿：系统完成记录（「我替你办成了：…」）不是关于用户的事实 → 不进常驻/索引/召回（只过滤不删）。
+    const facts = injectableFacts(actor, g.items).filter((f) => !isPollutionFact(f));
     // 按需检索（R1-R5）：主题键 + 关系人名
     let personNames = [];
     let personNodes = [];
@@ -106,7 +111,7 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
       const snap = mem.profileSnapshot(actor);
       const nowMs = Date.now();
       if (snap.ok) themeFacts = injectableFacts(actor, snap.state.facts.filter((f) => f.scope === 'theme' && f.theme &&
-        (f.expiresAt == null || f.expiresAt > nowMs))).filter((f) => f.type !== 'taboo' && !isSensitiveMemory(f));
+        (f.expiresAt == null || f.expiresAt > nowMs))).filter((f) => f.type !== 'taboo' && !isSensitiveMemory(f) && !isPollutionFact(f));
     } catch (_) { themeFacts = []; }
     const residentsNow = residentOf(everyTurn);
     const index = buildIndexSection([...everyTurn, ...themeFacts], { retrievalTexts, residents: residentsNow });
@@ -121,14 +126,41 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
         const found = mem.search({ actor, scope: 'global', q, limit: 12 });
         const allowed = new Set(facts.map((f) => f.factId));
         if (found.ok) contentHits = found.items.filter((f) => allowed.has(f.factId) &&
-          tokenizeCjkBigrams(f.text).some((t) => qt.has(t))).slice(0, 5);
+          tokenizeCjkBigrams(f.text).some((t) => qt.has(t)) && !isPollutionFact(f)).slice(0, 5);
       }
     } catch (_) { contentHits = []; }
+    /* 2026-12-14 语义检索补偿 T1.1（零模型零 key）：概念/同义扩展路。
+       触发词 → 概念词表（居住/饮食/家庭/宠物/车辆/工作/健康/…）→ 在 text ∪ key ∪ tags ∪ topic 上按命中词长度加权；
+       与 baseline 词面路做 RRF 融合（text 1 / concept 0.85 → 原路优先、概念只补位）；噪音问句不触发则与旧版逐字一致。
+       retrieve.js 会把带 __concept 的条目记为 R7-概念相关（不写进 reasons 引文文案），共用 5 条上限。 */
+    let mergedContentHits = contentHits;
+    let conceptMeta = null;
+    if (process.env.TOMORROW_MEMORY_CONCEPT !== '0') {
+      try {
+        const ch = conceptHitsFor(facts, userText, { topK: 8 });
+        if (ch.triggered) {
+          conceptMeta = { groups: ch.groups, labels: ch.labels, count: ch.items.length };
+          if (ch.items.length) {
+            mergedContentHits = rrfFuse([{ id: 'text', items: contentHits }, { id: 'concept', items: ch.items }], { weights: CONCEPT_RECALL_WEIGHTS });
+          }
+        }
+      } catch (_) { conceptMeta = null; }
+    }
     // W1 语义召回（2026-12-14）：query 向量由 application/chat.js 本轮 await prefetchSemanticRecall 预取；这里同步读缓存（不联网、不抛）。
     // 无 key / embed 失败 / 超时 / 未预取 → []，与旧版纯 FTS 逐字一致；语义命中走 retrieve.js R6（只补当前 active 事实、共用 5 条上限）。
     let semanticHits = [];
     try { semanticHits = cachedSemanticRecall({ actor, query: userText, facts, store: mem }); } catch (_) { semanticHits = []; }
-    const ret = retrieveMemory({ facts, userText, personNames, personNodes, indexOmitted: index.indexOmitted, contentHits, semanticHits });
+    const ret = retrieveMemory({ facts, userText, personNames, personNodes, indexOmitted: index.indexOmitted, contentHits: mergedContentHits, semanticHits });
+    /* 2026-12-14 T1.2：记忆主题目录（紧凑，≤480B）——只当「记忆索引有省略」（记忆放不下）时注入；与 memoryTools 同条件。
+       目录只列主题+计数（真实 active 计数，已排除污染/失效/禁忌）；按主题读内容由模型调 list_memory_topics / memory_search(topic)。 */
+    let topicCatalog = '';
+    let catalogUsed = false;
+    if (process.env.TOMORROW_MEMORY_CATALOG !== '0' && index.indexOmitted > 0) {
+      try {
+        topicCatalog = buildTopicCatalog([...everyTurn, ...themeFacts], { now: Date.now(), maxChars: 480, toolAvailable: true });
+        catalogUsed = !!topicCatalog;
+      } catch (_) { topicCatalog = ''; catalogUsed = false; }
+    }
     // B1（Today L3-08「profile.md 整段内联」）：画像新鲜才内联；作废/没有/关掉 → 退回逐条常驻
     let profile = null;
     try {
@@ -137,7 +169,7 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
         if (sum.ok && sum.state === 'fresh' && Array.isArray(sum.sections) && sum.sections.length) profile = { sections: sum.sections };
       }
     } catch (_) { profile = null; }
-    return assembleSystemDynamic({
+    const dynamic = assembleSystemDynamic({
       profile,
       residents: residentsNow,
       allFacts: everyTurn,
@@ -153,7 +185,11 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
       sideSummaries: sideSummariesOf(everyTurn),
       sideMemory: process.env.TOMORROW_SIDE_MEMORY === '1',
       currentConversationId: conversationId || 'main',
+      topicCatalog,
     });
+    // 供 prepareOwnerReply 判断是否要挂记忆工具（含目录时必须有 list_memory_topics / memory_search(topic)）
+    try { dynamic.catalogUsed = catalogUsed; dynamic.conceptMeta = conceptMeta; } catch (_) { /* 只是透传标记 */ }
+    return dynamic;
   } catch (_) {
     return null;
   }
@@ -300,12 +336,25 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   const episodes = replay ? { text: null, partial: false } : loadOwnerEpisodes(actor, conversationId, text);
   const episodeContext = episodes.text;
   // B3（Today L3-09）：记忆放不下——索引有省略，或别的对话的原话走了检索——才给模型只读的 memory_search
+  // 2026-12-14 语义补偿：注入主题目录（记忆放不下）时也挂记忆工具：list_memory_topics + memory_search(topic) 按主题读。
   const memoryTools = !replay && process.env.TOMORROW_MEMORY_TOOLS !== '0' &&
-    ((memory && memory.stats && memory.stats.indexOmitted > 0) || episodes.partial);
+    ((memory && memory.stats && memory.stats.indexOmitted > 0) || episodes.partial || !!(memory && memory.catalogUsed));
   if (memoryTools) {
+    // 单轮按主题读的字节上限（累计 ≤8000B；单次 searchOwnerMemory 自身再限 ≤4000B/≤10 条）。
+    let topicReadBytes = 0;
     toolContext = {
       ...(toolContext || {}),
-      searchMemory: (args) => searchOwnerMemoryHybrid(actor, args, { excludeConversationId: conversationId || 'main' }),
+      searchMemory: (args) => {
+        const a = args && typeof args === 'object' ? args : {};
+        if (a.topic) {
+          const remaining = Math.max(0, 8000 - topicReadBytes);
+          if (remaining < 300) return Promise.resolve({ ok: false, code: 'memory.topic_budget_exceeded', message: '这一轮按主题读的额度用完了（≤8000B）——改用关键词 query 查，或直接按已知内容回答。' });
+          return searchOwnerMemoryHybrid(actor, { ...a, maxBytes: Math.min(4000, remaining) }, { excludeConversationId: conversationId || 'main' })
+            .then((r) => { if (r && r.ok) topicReadBytes += Number(r.bytes) || Buffer.byteLength(String(r.text || ''), 'utf8'); return r; });
+        }
+        return searchOwnerMemoryHybrid(actor, a, { excludeConversationId: conversationId || 'main' });
+      },
+      listMemoryTopics: () => listMemoryTopics(actor),
       // 批次 C 模型写工具（逐字 quote + 版本 CAS）：绑定本人，执行在 L2 记忆服务里
       memoryUpdate: (args) => updateMemoryByTool({ actor, ...args }),
       memoryForget: (args) => forgetMemoryByTool({ actor, ...args }),
