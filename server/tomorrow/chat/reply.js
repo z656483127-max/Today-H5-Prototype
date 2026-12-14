@@ -200,7 +200,9 @@ export function taskRuleEnabled(env = process.env) { return env.TOMORROW_CHAT_TA
 // 只有「显式待办/任务」句式走确定性建任务（与 intent=task/ak7-task-explicit 同时满足才生效）；
 // 复合/条件请求（查天气→如果下雨就提醒我…）仍交模型工具链：它们可能不该建、或要先查再决定，
 // 不抢跑（既有 T1/T5 多步天气→建提醒链保持原样）。只写「提醒我」而无待办/任务/记一下 的也不在此列。
-const TASK_RULE_MARKER = /(?:记|加|建|列|做|整|新建|创建)(?:一件|一条|一个|个|份)?(?:待办|任务)|记一下|记一笔|记下来|记下|别忘了|别忘/u;
+// R7 P1-A（V2 红队 before 探针）：`给这件事列个待办计划` 是“要一份待办计划/材料”，不是建一条任务（无对象）——
+// 标记后若紧跟 计划/清单/列表/安排/规划/方案/模板 → 不算显式建任务，回 chat/默认模型材料（与 composer 判 chat 同源）。
+const TASK_RULE_MARKER = /(?:记|加|建|列|做|整|新建|创建)(?:一件|一条|一个|个|份)?(?:待办|任务)(?!(?:计划|清单|列表|安排|规划|方案|模板))|记一下|记一笔|记下来|记下|别忘了|别忘/u;
 const TASK_RULE_COMPOUND = /如果|要是|假如|的话|查一下|查查|查天气|帮我查|搜索|搜一下|看看|先.{0,12}再|等.{0,12}再|再提醒|然后/u;
 export function deterministicTaskEligible(text) {
   const s = String(text || '').trim();

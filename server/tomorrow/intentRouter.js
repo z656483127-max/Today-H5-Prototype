@@ -226,8 +226,12 @@ const TEMPLATE_FAMILY_RE = /(?:提案|周报|月报|评审|复盘|方案|计划|
 export function explicitTemplateSpec(text, formatHint = null) {
   const s = String(text || '');
   if (!s || !EXPLICIT_TEMPLATE_MARK.test(s)) return null;
-  const explicit = TEMPLATE_USE_RE.test(s) || TEMPLATE_NAMED_RE.test(s) || TEMPLATE_AS_FORM_RE.test(s) || TEMPLATE_FAMILY_RE.test(s);
+  // 必须显式表达「用/按/套…模板」「模板：XX」「模板生成/版」。
+  // 「帮我写一份周报模板」是“要一份模板文件”而不是“套周报模板”——不命中规则模板，走默认模型材料（V2 红队探针）。
+  const explicit = TEMPLATE_USE_RE.test(s) || TEMPLATE_NAMED_RE.test(s) || TEMPLATE_AS_FORM_RE.test(s);
   if (!explicit) return null;
+  // 显式“写/做/生成 一份 XX模板”是把模板本身当交付物（不是套模板）→ 让模型写，不进固定模板管线。
+  if (/(?:写|做|生成|出|整|弄|拟|起草)(?:一份|一个|个|份)?[^，。！？]{0,8}模板/u.test(s) && !TEMPLATE_USE_RE.test(s)) return null;
   const isVisual = formatHint === 'page' || /(?:可视化|报告页|页面|看板|时间线|仪表盘|一张图|项目状态|项目进展)/.test(s);
   if (isVisual) {
     let template = 'project-status';
@@ -266,8 +270,8 @@ export function workArtifactSpec(text, formatHint = null, options = null) {
 // 活材料意图（默认模型路径判定，纯函数、零 IO）：文档路由（routeIntent）或「产出动词 + 材料名词」。
 // 命中只用于 reply.js 注入「活材料」规则 + 真实来源块 + 必须调 generate_document/generate_visual_page 的提醒，
 // **不**决定固定模板（模板只由 workArtifactSpec 显式命中）；也不改变 routeIntent/composerRoute 既有判定。
-const MATERIAL_VERB_RE = /(?:生成|做|写|出|整|弄|准备|来|导|转成|做成|整理成|写成|拟|起草|改一版|更新|压缩|扩写|换成|换一版)/u;
-const MATERIAL_NOUN_RE = /(?:提案|周报|月报|周总结|本周总结|方案|计划|规划|评审|复盘|总结|汇报|报告|照护|清单|安排|时间线|可视化|页面|看板|仪表盘|一页|PPT|ppt|幻灯片|演示|表格|Excel|excel|文档|材料|纪要|行程|卡片|攻略|简报|白皮书|企划)/u;
+const MATERIAL_VERB_RE = /(?:生成|做|写|出|整|弄|准备|来|导|转成|做成|整理成|写成|拟|起草|改一版|更新|压缩|扩写|换成|换一版|列|列出|梳理|汇总|拆成)/u;
+const MATERIAL_NOUN_RE = /(?:提案|周报|月报|周总结|本周总结|方案|计划|规划|评审|复盘|总结|汇报|报告|照护|清单|安排|时间线|可视化|页面|看板|仪表盘|一页|PPT|ppt|幻灯片|演示|表格|Excel|excel|文档|材料|纪要|行程|卡片|攻略|简报|白皮书|企划|待办计划|待办清单|任务清单)/u;
 export function materialIntentOf(text, intent = null) {
   const s = SAFE(text);
   if (!s) return null;

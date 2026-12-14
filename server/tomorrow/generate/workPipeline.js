@@ -72,7 +72,9 @@ function resolveSources(actor, request, nowMs = Date.now()) {
     name: String(t.name || t.title || '未命名任务').slice(0, 120),
     status: String(t.status || t.disposition || ''),
     projectId: t.projectId || null,
-    dueAt: Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : null,
+    // 2026-12-14 R7 P1-A 修复：任务没有 dueAt（null/undefined/''）不能变成 0（否则被当成 1970 年已逾期 → 周报硬列“卡点”）。
+    dueAt: (t.dueAt === null || t.dueAt === undefined || t.dueAt === '') ? null
+      : (Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : null),
     createdAt: (() => { const ms = Date.parse(String(t.createdAt || t.created_at || '')); return Number.isFinite(ms) ? ms : null; })(),
   })).filter((t) => t.id);
   const events = (() => { try { return listScheduleEvents(actor, { limit: 100 }) || []; } catch { return []; } })()
@@ -210,7 +212,7 @@ export function buildWorkModel({ kind, template, title, subtitle, nowIso, resolv
   const fresh = (list) => list.filter((x) => x && x.id && !used.has(x.id));
   const doneTasks = tasks.filter((t) => DONE_STATUSES.has(String(t.status || '')));
   const openTasks = tasks.filter((t) => !DONE_STATUSES.has(String(t.status || '')));
-  const overdueTasks = openTasks.filter((t) => Number.isFinite(Number(t.dueAt)) && Number(t.dueAt) < nowMs);
+  const overdueTasks = openTasks.filter((t) => t.dueAt !== null && t.dueAt !== undefined && Number.isFinite(Number(t.dueAt)) && Number(t.dueAt) < nowMs);
   const taskRefs = (list) => list.map((t) => t.id);
   const memRefs = (list) => list.map((m) => m.id);
   const eventRefs = (list) => list.map((e) => e.id);
@@ -646,7 +648,7 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     }
   }
   if (!project && !task && !resolved.tasks.length && !resolved.events.length && !resolved.memories.length) {
-    return fail(422, 'artifact.no_source', '没有可用来源：需要先有相关的任务、日程或记忆（或指定 projectId/taskId/sources）。', { gaps: [{ sectionId: '*', need: '补来源' }] });
+    return fail(422, 'artifact.no_source', '没有可用来源：先记几条相关的任务、日程或记忆，再来生成（不会编造内容）。', { gaps: [{ sectionId: '*', need: '补来源' }] });
   }
   // ② Model
   const model = buildWorkModel({
@@ -656,8 +658,14 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
   // ③ Validate
   const checked = validateWorkModel(model);
   if (!checked.ok) return fail(400, 'artifact.invalid', '产物校验没通过：' + checked.reason, { reason: checked.reason });
-  // 幂等键（缺省：来源 + 模板 + 标题 + 归属）
-  const sourceFingerprint = sha256(JSON.stringify([resolved.tasks.map((t) => t.id), resolved.events.map((e) => e.id), resolved.memories.map((m) => m.id)]));
+  // 幂等键（缺省：来源内容指纹 + 模板 + 标题 + 归属）
+  // R7 P1-A：指纹不只取 id——任务状态/截止、日程标题/时间、记忆文本变化也算“来源变了”→ 自动生成新版本（同天不再卡死在一份）。
+  // 来源完全相同 → 同一 requestKey → duplicate 复用同一份（幂等只用于“完全相同请求+来源未变”）。
+  const sourceFingerprint = sha256(JSON.stringify([
+    resolved.tasks.map((t) => [t.id, t.status || '', t.dueAt ?? null, t.name || '']),
+    resolved.events.map((e) => [e.id, e.title || '', e.start || '']),
+    resolved.memories.map((m) => [m.id, m.text || '']),
+  ]));
   const requestKey = str(request && request.requestKey, 200) || ('auto:' + sha256(JSON.stringify([actor, kind, template, title, projectId || '', taskId || '', sourceFingerprint, userNotes])));
   const inflightKey = actor + '|' + requestKey;
   if (RUNNING_GENERATIONS.has(inflightKey)) {

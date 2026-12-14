@@ -325,7 +325,12 @@ export async function performArtifactFromText({ actor, text, formatHint = null, 
     },
   });
   if (!r || r.ok !== true) {
-    return { ok: false, code: (r && r.code) || 'artifact.failed', message: (r && r.message) || '产物没生成成功', status: r && r.status, gaps: (r && r.gaps) || [] };
+    const code = (r && r.code) || 'artifact.failed';
+    // 对用户说人话：不暴露 projectId/taskId/sources 等内部口径；没来源时给可执行替代（说一句让我按原话写短版/先记几条）。
+    const message = code === 'artifact.no_source'
+      ? '这件事还没有可用的任务、日程或记忆，我没法编一份。先记几条再来；或者直接说「帮我给这件事写一份合适的材料」，我先按你说的写个短版。'
+      : ((r && r.message) || '产物没生成成功');
+    return { ok: false, code, message, status: r && r.status, gaps: (r && r.gaps) || [] };
   }
   const url = spec.kind === 'visual' ? (r.previewUrl || r.downloadUrl) : r.downloadUrl;
   const marker = spec.kind === 'visual' ? '\n\n【页面】' + r.filename + '｜' + url : '\n\n【文件】' + r.filename + '｜' + url;
