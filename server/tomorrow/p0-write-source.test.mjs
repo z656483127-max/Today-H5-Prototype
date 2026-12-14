@@ -93,6 +93,9 @@ test.after(() => {
 const acc = await authn.provisionAccount({ username: 'p0w-owner-a', password: 'p0w-fixture-pass-2026' });
 assert.equal(acc.ok, true, 'provision owner: ' + JSON.stringify(acc));
 const OWNER = acc.ownerId;
+const accB = await authn.provisionAccount({ username: 'p0w-owner-b', password: 'p0w-fixture-pass-2026' });
+assert.equal(accB.ok, true, 'provision owner B: ' + JSON.stringify(accB));
+const OWNER_B = accB.ownerId;
 const store = ownerStore.storeForOwner(OWNER);
 const mem = memoryMod.createMemoryStore();
 const getFact = (id) => { const r = mem.get(OWNER, id); return r && r.ok ? r.fact : null; };
@@ -265,7 +268,8 @@ test('notifications 写侧：到点提醒 → refId/sourceKind/sourceObject/sour
 });
 
 test('documents 写侧：新建文档实体登记进 work-artifacts（docId 外键）→ document.registration 可达', async () => {
-  const made = await docs.createDocument({ owner: OWNER, body: { format: 'docx', title: 'P0写侧来源验证文档', markdown: '# 写侧来源验证\n\n本段用于验证新建文档的登记归属。' } });
+  // 调用方给出真实会话锚点（同 owner 且 messages.json 有真实消息）→ 登记带 conversationId，artifact.anchor 可解析。
+  const made = await docs.createDocument({ owner: OWNER, body: { format: 'docx', title: 'P0写侧来源验证文档', markdown: '# 写侧来源验证\n\n本段用于验证新建文档的登记归属。', conversationId: CONV } });
   assert.equal(made.ok, true, 'createDocument: ' + JSON.stringify(made).slice(0, 300));
   const docId = made.doc.docId;
   const reg = JSON.parse(fs.readFileSync(path.join(dataDir, 'work-artifacts.json'), 'utf8'));
@@ -273,7 +277,18 @@ test('documents 写侧：新建文档实体登记进 work-artifacts（docId 外�
   assert.ok(entry, 'work-artifacts 按 docId 命中新文档: ' + docId);
   assert.equal(entry.owner, OWNER);
   assert.equal(String(entry.hash), String(made.artifactHash));
+  assert.equal(entry.conversationId, CONV, '真实会话锚点透传到登记条目');
   assert.ok(Array.isArray(entry.sections) && entry.sections.length > 0, '登记条目带 sections（既有序结构）');
+
+  // 不编造锚点：不存在的会话 id 不落 conversationId（仍登记 docId；无锚点需调用方补真实上下文/规则裁决）。
+  const madeB = await docs.createDocument({ owner: OWNER_B, body: { format: 'docx', title: '无锚点文档', markdown: '# 无锚点\n\n正文。', conversationId: 'conv-not-exist' } });
+  assert.equal(madeB.ok, true, 'createDocument B: ' + JSON.stringify(madeB).slice(0, 200));
+  const reg2 = JSON.parse(fs.readFileSync(path.join(dataDir, 'work-artifacts.json'), 'utf8'));
+  const entryB = (reg2.items || []).find((a) => a && a.docId === madeB.doc.docId);
+  assert.ok(entryB, 'B 文档有登记');
+  assert.equal(entryB.conversationId || null, null, '不存在/未验证的会话锚点不落库（不编造）');
+  assert.equal(entryB.taskId || null, null, '未给 task 上下文不硬挂 taskId');
+  assert.equal(entryB.projectId || null, null, '未给 project 上下文不硬挂 projectId');
 });
 
 // ---- P0 新 coverage 口径（p0-coverage 2026-12-15 对齐）本地断言：新建对象逐域可达，不是靠历史数据/不造来源 ----
@@ -318,6 +333,8 @@ test('coverage 口径：本轮新建对象全部满足「保留对象必须有�
   const docsActive = JSON.parse(fs.readFileSync(path.join(dataDir, 'routines.json'), 'utf8')) && true;
   const reg = JSON.parse(fs.readFileSync(path.join(dataDir, 'work-artifacts.json'), 'utf8')).items || [];
   assert.ok(reg.some((a) => a.owner === OWNER && a.docId && reg.length > 0), 'document 有 work-artifacts 登记');
+  const docArtifact = reg.find((a) => a.owner === OWNER && a.docId);
+  assert.equal(docArtifact.conversationId, CONV, 'document artifact 有可解析真实会话锚点（artifact.anchor）');
   assert.ok(docsActive, 'sanity');
 });
 

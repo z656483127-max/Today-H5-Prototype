@@ -35,7 +35,8 @@
 - 入口：`application/workDelivery.js` `collectDueDeliveries`（提醒=真实日程 id + 同 owner；例程=真实 `lastRun.ok` + 例程 id）→ `workDeliveryStore.recordNotifications`。
 
 ### documents（`tomorrow_documents` + `work-artifacts.json`）
-- 无 schema 变更；来源归属通过**真实产物登记外键**：`documents/entityService.createDocument` 成功后调用 `registerChatArtifact({ kind:'document', hash, docId, docVersion, downloadUrl, ... })` 写入 `work-artifacts`（`docId` 命中 → coverage `document.registration` explicit）。失败 fail-open，不改文档回执；不猜 task/project。
+- 无 schema 变更；来源归属通过**真实产物登记外键**：`documents/entityService.createDocument` 成功后调用 `registerChatArtifact({ kind:'document', hash, docId, docVersion, downloadUrl, ... })` 写入 `work-artifacts`（`docId` 命中 → coverage `document.registration` explicit；`origin` 使 `artifact.source` derived 达标）。失败 fail-open，不改文档回执。
+- **归属锚点（R7.1 补充，additive）**：`createDocument` body 可带可选真实上下文 `conversationId` / `taskId` / `projectId`（旧 body 不改；未知字段仍拒绝），透传给登记 → `artifact.anchor` 可解析。`conversationId` 仅在**同 owner 该会话真实有消息**时才落（否则省略，不编造）；`taskId/projectId` 由 `registerChatArtifact` 校验存在/同 owner（无效丢弃）。chat 文档路径原本就带 `conversationId`（A3 未动）。
 - chat 文档生成路径原有 `work-artifacts` 登记（A3）保留未动；`updateDocument` 新版本登记不在本轮（D6/A3）。
 
 ## 2. 未做 / 需迁移 / 需登记（如实）
@@ -43,6 +44,7 @@
 - **scheduleEvents（未做，需 schema 迁移）**：`tomorrow_schedule_events` 无任何 source/origin 列，`calendar/eventContract.normalizeEventInput` 是严格白名单；按 lead 指示本轮**不做 ALTER/迁移**故未改 events 写侧。建议迁移列：`source_kind / source_basis / source_conversation_id / source_message_id / source_turn_id / derived_from_json`（并在 `eventStore.insertScheduleEvent`/`eventView` 透传）。**新 events 目前仍会被 coverage 记 sourceOrphan，直到列/迁移落地。**
 - **projects（未做，需 schema 迁移）**：`tomorrow_projects` 无 source/origin 列；未改 `projectStore.createProject`。新项目只有挂真实 task 才能满足 `project.tasks`；空壳新项目仍不符合。建议迁移 `source / origin / source_kind / source_basis / source_conversation_id / source_message_id`。
 - **artifacts → fact.workRefs 投影**：artifact 写侧已有 origin/sources（A3 `chatArtifactRegistry`，未改）。本轮未在 `chatArtifactRegistry` 内接反向投影（属 A3 文件）；已将 `projectFactWorkRefs` 从 `application/tasks.js` 导出，A3/lead 可在登记成功后调用 `projectFactWorkRefs(actor, memoryFactIds, { type:'artifact', id: hash })`。存量 artifact 入边由 p0-coverage 回填。
+- **无锚点的手动文档（残余）**：`POST /api/tomorrow/documents/entity` 若调用方未给 `conversationId/taskId/projectId`，仍会登记 docId（`document.registration` 绿），但新 D1 规则下该 artifact 的 `artifact.anchor` 无可解析锚点（会记 gap）——不猜/不硬挂；需调用方传真实锚点，或由 lead/p0-coverage 对手动无上下文文档定规则（归档/要求锚点）。chat/工作管线文档路径自带 `conversationId`/`taskId`，不受影响。
 - **tasks 其他入口**：见上（planService/runService/skills/ownerTasks/proposalService 未接 source*；主聊天入口已接）。
 - **新文件/测试登记**：新增 `server/tomorrow/p0-write-source.test.mjs`（需归层/测试清单登记）；**无新增运行时模块**（`factWorkRefs` 已并入已登记的 `application/tasks.js`，架构测试 20/20 绿）；未改 registry/manifest。新增读口字段（fact 来源字段/workRefs、task result source*、routine 来源字段、notification 来源字段）均为 additive，无需改 manifest 行，若清单要求列出请 lead 登记。
 - **未跑全量 p5**（按 lead 指示只跑新测试+定向）；未 commit 生产/未部署/未 push master。
@@ -57,6 +59,9 @@
   - `chat-task-rule / chat-task-change` → **23 pass / 0 fail**
   - `server/tomorrow/archtest/*.test.mjs` → **20 pass / 0 fail**
   - 重构后关键重跑（`p0-write-source / work-memory-links / chat-task-rule / routines / documents-entity`）→ **61 pass / 0 fail**
+- **新 D1 coverage 实测（p0-coverage 分支 `dsh/ta-p0-r71 @ 6924e578` 的 `scanWorkCoverage`，只读 import 其 worktree）**：
+  `node docs/evidence/today-align-r7.1-20261215/p0-write/validate-with-p0-coverage.mjs`（输出 `validation-new-coverage.txt`）→ **GATE true**；11 节点 / ownerOrphan 0 / sourceOrphan 0 / `requiredEdges 14/14 = 100%`；`tasks.source 1/1`、`facts.source 6/6`（4 explicit + 2 legacy 成就）、`facts.workRefs 1/1`、`artifact.source 1/1`、`artifact.anchor 1/1`、`routine.source 1/1`、`notification.source 1/1`、`document.registration 1/1`；unresolved 0。
+  - 该验证 owner 范围内通知走「例程到点执行→routine-run 通知」；`reminder` 通知路径（event→notification）另用 OWNER_B 在同一脚本验证字段+ref 可解析（scheduleEvents 写侧未落列属已知待迁移域，不计入 OWNER gate）。
 
 ## 4. 风险 / 备注
 
@@ -65,4 +70,6 @@
 - `memory.js` 仅新增来源字段携带 + `addWorkRefs` 方法（lead 已同意）；与 A2 的 `memory/**`/curate 无文件重叠；`commitStated`/`rememberExplicit` 签名仅新增可选参数，旧调用不变。
 - `tasks.source_kind='chat'`：既有枚举/既有 adminMetrics 口径（`!== 'routine'` 仍计主动新建），仅对新建聊天任务生效。
 - `sourceBasis/sourceKind` 的值域为本轮约定（p0-coverage 只校验非空/真实引用）；若后续统一枚举可在此表调整。
+- 对照新 D1 scanner 发现并修复：`artifact.anchor` 为必达边 —— 新文档登记时若不带 task/project/conversation 锚点会记 gap；已在 `createDocument` 增加可选真实锚点参数并验证（带 `conversationId` 的文档 artifact.anchor 1/1）。无锚点手动文档仍为残余（见 §2）。
+- 验证脚本 `validate-with-p0-coverage.mjs` / `validation-new-coverage.txt` 仅为证据（不属 p5 套件、不依赖测试夹具）；p5 新测试仍为自包含临时目录流。
 - 旧数据不受影响（读口形状仅在新增字段存在时多字段；旧对象逐字不变）。

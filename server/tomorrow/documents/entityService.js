@@ -9,6 +9,7 @@
 import { renderDocument } from './service.js';
 import { persistChatArtifact } from '../generate/service.js';
 import { DOC_FORMATS, isDocId, isFormat, normalizeTitle } from './entityContract.js';
+import { createMessageStore } from '../messageStore.js';
 import { appendVersion, createDocWithFirstVersion, getDoc, getVersion, listDocs, renameDoc, setStatus } from './entityStore.js';
 
 export const ENTITY_SOURCE = 'chat.document';
@@ -31,7 +32,7 @@ const pick = (body, keys) => keys.reduce((acc, k) => { if (body && Object.hasOwn
  */
 export async function createDocument({ owner, body } = {}) {
   if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
-  const bad = unknownKeys(body, ['format', 'title', 'markdown', 'note']);
+  const bad = unknownKeys(body, ['format', 'title', 'markdown', 'note', 'conversationId', 'taskId', 'projectId']);
   if (bad.length) return fail('doc.invalid_input', '不认识的字段：' + bad.join(','));
   if (typeof body?.format !== 'string' || !isFormat(body.format)) return fail('doc.invalid_format', '格式不支持（支持 ' + DOC_FORMATS.join('/') + '）');
   const title = normalizeTitle(body?.title);
@@ -53,13 +54,28 @@ export async function createDocument({ owner, body } = {}) {
   const saved = createDocWithFirstVersion({ owner, title, format: body.format, artifactHash: hash, filename: rendered.filename, note: body?.note });
   if (!saved.ok) return { ...saved, status: saved.code === 'doc.title_conflict' ? 409 : 500 };
   // P0-1 写侧归属（R7.1，additive）：新文档实体登记进 work-artifacts（docId 外键），让「新建文档 → coverage」的
-  // document.registration 达标；无 task/project 上下文不猜（不硬挂）。登记失败 fail-open，不改文档创建回执。
+  // document.registration 达标；同时把调用方给出的真实归属锚点（conversationId/taskId/projectId）带给登记，
+  // 让 artifact.anchor 也可解析——不猜、不硬挂：会话须同 owner 真实有消息，task/project 由 registerChatArtifact 校验存在/同 owner。
+  // 无锚点上下文时仍登记（docId 可查），但 artifact.anchor 为空需调用方补真实上下文或由规则侧裁决。登记失败 fail-open。
+  let anchorConversationId = null;
+  if (typeof body.conversationId === 'string' && body.conversationId.trim()) {
+    try {
+      const cid = body.conversationId.trim().slice(0, 100);
+      const listed = createMessageStore().list({ actor: owner, conversationId: cid, limit: 1 });
+      if (listed && listed.ok && Array.isArray(listed.items) && listed.items.length > 0) anchorConversationId = cid;
+    } catch { anchorConversationId = null; }
+  }
+  const anchorTaskId = typeof body.taskId === 'string' && body.taskId.trim() ? body.taskId.trim().slice(0, 160) : null;
+  const anchorProjectId = typeof body.projectId === 'string' && body.projectId.trim() ? body.projectId.trim().slice(0, 160) : null;
   try {
     const { registerChatArtifact } = await import('../application/chatArtifactRegistry.js');
     const reg = registerChatArtifact({
       actor: owner, kind: 'document', source: ENTITY_SOURCE, hash, title,
       filename: rendered.filename, downloadUrl: stored.artifact && stored.artifact.downloadUrl,
       docId: saved.doc.docId, docVersion: saved.version, nowMs: Date.now(),
+      ...(anchorConversationId ? { conversationId: anchorConversationId } : {}),
+      ...(anchorTaskId ? { taskId: anchorTaskId } : {}),
+      ...(anchorProjectId ? { projectId: anchorProjectId } : {}),
     });
     if (!reg || reg.ok !== true) console.warn('[documents] entity.register_failed:', JSON.stringify({ code: reg && reg.code }));
   } catch { /* 登记失败不影响文档创建 */ }
