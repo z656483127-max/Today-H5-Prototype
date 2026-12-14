@@ -72,12 +72,16 @@ export function buildPlan({ dataDir, ownerFilter = null, nowIso = new Date().toI
   const appFile = path.join(dir, 'app.sqlite');
   if (!fs.existsSync(appFile)) throw new Error('app.sqlite 不存在: ' + appFile);
   const db = new DatabaseSync(appFile, { readOnly: true });
-  let tasks = [], docs = [], sched = [], mig = [];
+  let tasks = [], docs = [], sched = [], mig = [], archiveIds = [];
   try { tasks = db.prepare('select * from tasks').all(); } catch {}
   try { docs = db.prepare('select * from tomorrow_documents').all(); } catch {}
   try { sched = db.prepare('select * from tomorrow_schedule_events').all(); } catch {}
   try { mig = db.prepare('select * from tomorrow_document_migration').all(); } catch {}
+  try { archiveIds = db.prepare('select id from curate_archive').all().map((r) => String(r.id)); } catch {}
   db.close();
+  // D1：归档/忽略对象不进保留基线，不参与回填
+  const archiveIdSet = new Set(archiveIds);
+  tasks = tasks.filter((t) => !archiveIdSet.has(String(t.id)) && String(t.status || '') !== 'archived' && !['archived', 'ignored'].includes(String(t.disposition || '')));
   const messages = readJson(path.join(dir, 'messages.json')) || { conversations: [] };
   const memory = readJson(path.join(dir, 'memory.json')) || { facts: [] };
   const artifactsDoc = readJson(path.join(dir, 'work-artifacts.json')) || { items: [] };
@@ -89,10 +93,16 @@ export function buildPlan({ dataDir, ownerFilter = null, nowIso = new Date().toI
 
   const inScope = (o) => !ownerFilter || o === ownerFilter;
   const ownerOf = (o) => o || null;
-  const facts = Array.isArray(memory.facts) ? memory.facts : [];
+  const factsRaw = Array.isArray(memory.facts) ? memory.facts : [];
+  const archivedFactIds = new Set((Array.isArray(memory.archive) ? memory.archive : []).map((r) => r && String(r.factId)).filter(Boolean));
+  const facts = factsRaw.filter((f) => !archivedFactIds.has(String(f.factId)) && !f.archivedAt);
   const factById = new Map(facts.map((f) => [String(f.factId), f]));
   const taskById = new Map(tasks.map((t) => [String(t.id), t]));
   const artifacts = Array.isArray(artifactsDoc.items) ? artifactsDoc.items : [];
+  const isArtifactArchived = (a) => !!(a && (a.archived === true || a.archivedAt || a.status === 'archived'));
+  const liveArtifacts = artifacts.filter((a) => !isArtifactArchived(a));
+  const liveArtifactIds = new Set();
+  for (const a of liveArtifacts) { if (a.hash) liveArtifactIds.add(String(a.hash)); if (a.docId) liveArtifactIds.add(String(a.docId)); }
 
   // 消息索引 actor → items（带 conversationId）
   const messagesByActor = new Map();
@@ -117,6 +127,8 @@ export function buildPlan({ dataDir, ownerFilter = null, nowIso = new Date().toI
   const actions = [];
   const taskPatches = []; // {id, result}
   const artifactPatches = []; // {index, hash, patch}
+  const schedulePatches = []; // {id, patch}
+  const factPatches = []; // {factId, workRefs}
   const add = (domain, id, action, basis, reason, summary, extra = {}) => actions.push({ domain, id: String(id), action, basis, reason, summary: clip(summary, 70), ...extra });
 
   // ---------- 1. tasks ----------
@@ -161,6 +173,7 @@ export function buildPlan({ dataDir, ownerFilter = null, nowIso = new Date().toI
     if (!inScope(ownerOf(a.owner))) continue;
     const id = String(a.hash || a.docId || a.title || i);
     const title = a.title || id;
+    if (isArtifactArchived(a)) { add('artifacts', id, 'keep', 'legacy', 'archived_not_in_baseline', title); continue; }
     if (!a.owner) { add('artifacts', id, 'needs-review', 'legacy', 'owner_missing', title); continue; }
     const existing = Array.isArray(a.sources) ? a.sources : [];
     if (existing.length > 0) { add('artifacts', id, 'keep', 'explicit', 'sources_already_expanded', title, { sourcesCount: existing.length, taskId: a.taskId || null }); continue; }
@@ -227,7 +240,39 @@ export function buildPlan({ dataDir, ownerFilter = null, nowIso = new Date().toI
   for (const e of sched) {
     if (!inScope(ownerOf(e.owner_id))) continue;
     if (e.deleted_at) { add('scheduleEvents', String(e.id), 'keep', 'legacy', 'soft_deleted_not_live_object', e.title); continue; }
-    add('scheduleEvents', String(e.id), 'needs-review', 'legacy', e.owner_id ? 'no_source_field_in_schedule_events' : 'owner_missing', e.title);
+    const title = String(e.title || '').trim();
+    if (!e.owner_id) { add('scheduleEvents', String(e.id), 'needs-review', 'legacy', 'owner_missing', title); continue; }
+    // 可核实来源：同 owner user 消息在 [created-20min, created+1min] 内包含标题（>=2 字），唯一最优
+    const created = Date.parse(e.created_at);
+    const cands = [];
+    if (title.length >= 2 && Number.isFinite(created)) {
+      for (const m of (messagesByActor.get(e.owner_id) || [])) {
+        if (m.role !== 'user') continue;
+        const ts = Date.parse(m.ts);
+        if (!Number.isFinite(ts)) continue;
+        const dt = created - ts;
+        if (dt < -60 * 1000 || dt > 20 * 60 * 1000) continue;
+        if (!String(m.text || '').includes(title)) continue;
+        cands.push({ m, dt });
+      }
+    }
+    cands.sort((a, b) => Math.abs(a.dt) - Math.abs(b.dt));
+    const best = cands[0] || null;
+    const tie = best ? cands.some((c) => c.m.id !== best.m.id && Math.abs(c.dt - best.dt) < 1500) : false;
+    if (best && !tie) {
+      const patch = {
+        sourceConversationId: best.m.conversationId,
+        sourceMessageId: best.m.id,
+        sourceBasis: 'derived_title_in_user_message',
+        sourceMatch: { rule: 'title_substring', messageTs: best.m.ts, deltaMs: best.dt, matchedBy: 'p0-backfill', matchedAt: nowIso },
+      };
+      schedulePatches.push({ id: String(e.id), patch });
+      add('scheduleEvents', String(e.id), 'patch', 'derived', 'title_in_user_message_in_time_window', title, {
+        messageId: best.m.id, conversationId: best.m.conversationId, messageTs: best.m.ts, dtMs: best.dt,
+      });
+    } else {
+      add('scheduleEvents', String(e.id), 'needs-review', 'legacy', tie ? 'ambiguous_title_match' : 'no_source_field_in_schedule_events', title);
+    }
   }
 
   // ---------- 5. routines ----------
@@ -285,12 +330,69 @@ export function buildPlan({ dataDir, ownerFilter = null, nowIso = new Date().toI
   }
 
   // ---------- 10. facts ----------
+  // D1 conditional：仅对「工作引用事实」投影反向 workRefs（真实入边：task.memoryRefs/memoryLinks、artifact.sources/sections.sourceRefs、fact.taskId）。
+  // 不造 workRef：没有真实工作引用的 fact 不写 workRefs；不归档/不猜。
+  const incoming = new Map(); // factId -> Map(key -> {type,id,basis})
+  const addIncoming = (fid, type, id) => {
+    const k = String(fid || ''); if (!k) return;
+    let m = incoming.get(k); if (!m) { m = new Map(); incoming.set(k, m); }
+    m.set(type + ':' + String(id), { type, id: String(id), basis: 'derived_backreference' });
+  };
+  for (const t of tasks) {
+    if (!t.owner_id) continue;
+    const r = (() => { try { return t.result_json ? JSON.parse(t.result_json) : null; } catch { return null; } })();
+    if (!r) continue;
+    for (const arr of [r.memoryRefs, r.memoryLinks]) {
+      if (Array.isArray(arr)) for (const ref of arr) { const fid = typeof ref === 'string' ? ref : (ref && (ref.factId || ref.id || ref.memoryId)); if (fid) addIncoming(fid, 'task', t.id); }
+    }
+  }
+  for (const a of liveArtifacts) {
+    const aid = String(a.hash || a.docId || a.title || '');
+    for (const s of (Array.isArray(a.sources) ? a.sources : [])) {
+      if (!s) continue;
+      if (s.type === 'memory' || String(s.id || '').startsWith('fact-') || s.factId) { const fid = String(s.factId || s.id || ''); if (fid) addIncoming(fid, 'artifact', aid); }
+    }
+    for (const sec of (a.sections || [])) for (const ref of (sec.sourceRefs || [])) { if (typeof ref === 'string' && ref.startsWith('fact-')) addIncoming(ref, 'artifact', aid); }
+  }
+  const normRef = (raw) => {
+    if (raw == null) return null;
+    if (typeof raw === 'string') { const s = raw.trim(); if (!s) return null; const m = /^(task|artifact|project|memory|fact):(.+)$/.exec(s); return m ? { type: m[1] === 'memory' ? 'fact' : m[1], id: m[2] } : { type: null, id: s }; }
+    if (typeof raw === 'object') { const id = raw.id || raw.taskId || raw.artifactId || raw.hash || raw.factId || raw.projectId; const type = raw.type || (raw.taskId ? 'task' : raw.artifactId ? 'artifact' : null); return id ? { type: type || null, id: String(id) } : null; }
+    return null;
+  };
+  const validExisting = (ref) => {
+    if (!ref || !ref.id) return false;
+    if (ref.type === 'artifact') return liveArtifactIds.has(ref.id);
+    if (ref.type === 'task') return taskById.has(ref.id);
+    if (ref.type === 'project') return true; // 由 coverage 校验；此处只保留已有 project 引用
+    return !ref.type && (taskById.has(ref.id) || liveArtifactIds.has(ref.id));
+  };
   const legacyFactCount = facts.filter((f) => inScope(ownerOf(f.actor)) && !f.messageId && !f.origin && !f.sourceMessageId).length;
   for (const f of facts) {
     if (!inScope(ownerOf(f.actor))) continue;
     const id = String(f.factId);
-    if (f.messageId || f.origin || f.sourceMessageId) add('facts', id, 'keep', 'explicit', 'origin_or_message_present', '');
-    else add('facts', id, 'legacy', 'legacy', 'old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated', '', { provenance: f.provenance || null });
+    const desired = new Map();
+    for (const [k, v] of (incoming.get(id) || new Map())) desired.set(k, v);
+    if (f.taskId) desired.set('task:' + String(f.taskId), { type: 'task', id: String(f.taskId), basis: 'derived_task_link' });
+    const existingRaw = [...(Array.isArray(f.anchors && f.anchors.workRefs) ? f.anchors.workRefs : []), ...(Array.isArray(f.workRefs) ? f.workRefs : [])];
+    const existing = existingRaw.map(normRef).filter(Boolean);
+    if (desired.size === 0) {
+      if (f.messageId || f.origin || f.sourceMessageId) add('facts', id, 'keep', 'explicit', 'origin_or_message_present', '');
+      else add('facts', id, 'legacy', 'legacy', 'old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated', '', { provenance: f.provenance || null });
+      continue;
+    }
+    const existingKey = (r) => (r.type || '') + ':' + r.id;
+    const validExistingRefs = existing.filter(validExisting);
+    const alreadyCovers = [...desired.values()].every((d) => validExistingRefs.some((e) => e.id === d.id && (!e.type || e.type === d.type))) && validExistingRefs.length === existing.length && existing.length > 0;
+    if (alreadyCovers) { add('facts', id, 'keep', 'derived', 'workRefs_already_projected', '', { workRefs: existing.length, workRefsRequired: desired.size }); continue; }
+    const merged = new Map();
+    for (const e of validExistingRefs) merged.set(existingKey(e), { type: e.type || 'task', id: e.id, basis: 'existing_valid' });
+    for (const [k, v] of desired) merged.set(k, v);
+    const workRefs = [...merged.values()].map((r) => ({ type: r.type === 'memory' ? 'fact' : r.type, id: r.id, basis: r.basis || 'derived_backreference' }));
+    factPatches.push({ factId: id, workRefs });
+    add('facts', id, 'patch', 'derived', 'workRefs_projected_from_real_work_backrefs', '', {
+      workRefs: workRefs.length, workRefTypes: workRefs.map((r) => r.type + ':' + String(r.id).slice(0, 14)),
+    });
   }
 
   // ---------- 11. legacy events ----------
@@ -310,7 +412,7 @@ export function buildPlan({ dataDir, ownerFilter = null, nowIso = new Date().toI
   }
   return {
     dataDir: dir, owner: ownerFilter, nowIso, summary, byDomain, actions,
-    patches: { tasks: taskPatches, artifacts: artifactPatches },
+    patches: { tasks: taskPatches, artifacts: artifactPatches, scheduleEvents: schedulePatches, factWorkRefs: factPatches },
     storeInfo: { tasks: tasks.length, facts: facts.length, artifacts: artifacts.length, documents: docs.length, scheduleEvents: sched.length, agentTasks: (agentTasks.tasks || []).length, messages: msgTotal, notifications: ntfs.length, followups: followupItems.length, routines: (routines.routines || []).length },
     legacyFactCount,
   };
@@ -320,7 +422,7 @@ export function applyPatches({ dataDir, plan }) {
   const dir = path.resolve(dataDir);
   const DatabaseSync = getSqlite();
   const appFile = path.join(dir, 'app.sqlite');
-  const applied = { tasks: 0, artifacts: 0 };
+  const applied = { tasks: 0, artifacts: 0, scheduleEvents: 0, factWorkRefs: 0 };
   if (plan.patches.tasks.length) {
     const db = new DatabaseSync(appFile);
     try {
@@ -348,6 +450,37 @@ export function applyPatches({ dataDir, plan }) {
       // sources 放在 sourcesCount 前更接近既有条目顺序（JSON 顺序无语义，仅为可读）
       target.sources = sources;
       applied.artifacts++;
+    }
+    writeJsonAtomic(file, doc);
+  }
+  if (plan.patches.scheduleEvents.length) {
+    const db = new DatabaseSync(appFile);
+    try {
+      const cols = new Set(db.prepare('pragma table_info(tomorrow_schedule_events)').all().map((c) => c.name));
+      for (const [col, type] of [['source_conversation_id', 'TEXT'], ['source_message_id', 'TEXT'], ['source_basis', 'TEXT'], ['source_match_json', 'TEXT']]) {
+        if (!cols.has(col)) db.exec(`ALTER TABLE tomorrow_schedule_events ADD COLUMN ${col} ${type}`);
+      }
+      db.exec('BEGIN IMMEDIATE');
+      const stmt = db.prepare("UPDATE tomorrow_schedule_events SET source_conversation_id = ?, source_message_id = ?, source_basis = ?, source_match_json = ? WHERE id = ? AND deleted_at IS NULL");
+      for (const p of plan.patches.scheduleEvents) {
+        const r = stmt.run(p.patch.sourceConversationId || null, p.patch.sourceMessageId || null, p.patch.sourceBasis || null, JSON.stringify(p.patch.sourceMatch || null), p.id);
+        if (Number(r.changes) !== 1) throw new Error('scheduleEvent patch failed: ' + p.id + ' changes=' + r.changes);
+        applied.scheduleEvents++;
+      }
+      db.exec('COMMIT');
+    } catch (e) { try { db.exec('ROLLBACK'); } catch {} db.close(); throw e; }
+    db.close();
+  }
+  if (plan.patches.factWorkRefs.length) {
+    const file = path.join(dir, 'memory.json');
+    const doc = readJson(file);
+    if (!doc || !Array.isArray(doc.facts)) throw new Error('memory.json unreadable');
+    const byId = new Map(plan.patches.factWorkRefs.map((p) => [p.factId, p.workRefs]));
+    for (const f of doc.facts) {
+      const refs = byId.get(String(f.factId));
+      if (!refs) continue;
+      f.anchors = { ...(f.anchors && typeof f.anchors === 'object' ? f.anchors : {}), workRefs: refs };
+      applied.factWorkRefs++;
     }
     writeJsonAtomic(file, doc);
   }
@@ -387,7 +520,11 @@ function main() {
     schemaVersion: 1, generatedAt: new Date().toISOString(), mode: apply ? 'apply' : 'dry-run',
     dataDir: plan.dataDir, owner: plan.owner, summary: plan.summary, byDomain: plan.byDomain,
     storeInfo: plan.storeInfo, legacyFactCount: plan.legacyFactCount,
-    actions: plan.actions, applied: { tasks: 0, artifacts: 0 }, backupDir: null,
+    patchPlan: {
+      tasks: plan.patches.tasks.length, artifacts: plan.patches.artifacts.length,
+      scheduleEvents: plan.patches.scheduleEvents.length, factWorkRefs: plan.patches.factWorkRefs.length,
+    },
+    actions: plan.actions, applied: { tasks: 0, artifacts: 0, scheduleEvents: 0, factWorkRefs: 0 }, backupDir: null,
     restoreInstructions: null,
   };
   if (apply) {
@@ -396,7 +533,7 @@ function main() {
     const applied = applyPatches({ dataDir: data, plan });
     report.applied = applied;
     report.restoreInstructions = restoreInstructions(data, backupDir);
-    console.log(`APPLIED tasks=${applied.tasks} artifacts=${applied.artifacts}; backup=${backupDir}`);
+    console.log(`APPLIED tasks=${applied.tasks} artifacts=${applied.artifacts} scheduleEvents=${applied.scheduleEvents} factWorkRefs=${applied.factWorkRefs}; backup=${backupDir}`);
   } else {
     console.log('DRY-RUN only (no file changed). 加 --apply 才会写 --data 目录（写入前自动备份）。');
   }

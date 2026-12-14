@@ -32,15 +32,21 @@ export function summarize(scan) {
   lines.push('');
   lines.push(`- generatedAt: ${scan.generatedAt}`);
   lines.push(`- dataDir: ${scan.dataDir}${scan.owner ? '（owner 过滤: ' + scan.owner + '）' : '（全量 accounts）'}`);
+  lines.push(`- rulesVersion: ${scan.rulesVersion || 'r7'}（D1 conditional：必达节点=最终 curated 基线保留对象；归档/测试/owner=NULL 旧对象不计；保留旧 facts 允许 legacy 单列；fact.workRefs 仅工作引用事实必达；project.tasks 空壳归档；task 须真实来源）`);
   lines.push(`- gate: **${scan.gate.pass ? 'PASS' : 'FAIL'}**（${scan.gate.failing.join(', ') || '—'}）`);
   lines.push(`- requiredNodes: ${scan.coverage.requiredNodes}；ownerOrphan: ${scan.coverage.ownerOrphan}；sourceOrphan: ${scan.coverage.sourceOrphan}；orphan: ${scan.coverage.orphan}；legacy: ${scan.coverage.legacy}；explicit: ${scan.coverage.explicit}；derived: ${scan.coverage.derived}；crossOwner: ${scan.coverage.crossOwner}`);
   lines.push(`- requiredEdges: ${scan.coverage.requiredEdgeCovered}/${scan.coverage.requiredEdgeTotal} = ${pct(scan.coverage.requiredEdgeCoverage)}（${scan.gate.checks.find((c) => c.name === 'requiredEdges==100%').failingEdges.length} 条未满）`);
+  if (scan.coverage.excluded) lines.push(`- excluded（归档/测试/非保留，不计必达）: ${Object.entries(scan.coverage.excluded).map(([k, v]) => k + '=' + v).join(', ')}`);
   lines.push('');
   lines.push('| 域 | total | ownerOk | orphan | ownerOrphan | sourceOrphan | legacy | explicit | derived | none | 必达 |');
   lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|');
   for (const [name, d] of Object.entries(scan.domains)) {
     lines.push(`| ${name} | ${d.total} | ${d.ownerOk} | ${d.orphan} | ${d.ownerOrphan} | ${d.sourceOrphan} | ${d.legacy} | ${d.basis?.explicit ?? '-'} | ${d.basis?.derived ?? '-'} | ${d.basis?.none ?? '-'} | ${d.gateRequired !== false ? '是' : '否(单列)'} |`);
   }
+  lines.push('');
+  lines.push('## D1 conditional 明示');
+  lines.push('');
+  for (const [k, v] of Object.entries(scan.conditional || {})) lines.push(`- **${k}**: ${v}`);
   lines.push('');
   lines.push('## 必达边');
   lines.push('');
