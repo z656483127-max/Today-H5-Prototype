@@ -57,6 +57,7 @@ const SCOPED_APIS = new Set([
   'notifications', // 2026-12-14 第二轮 P0-3：到点投递读口 /api/tomorrow/notifications（owner 作用域）
   'work', // 2026-12-14 W2：工作记忆追溯 /api/tomorrow/work/trace（owner 作用域，账号模式放行；tasks/projects 已在清单内）
   'judgments', // 2026-12-14 W3 判断留痕读口 /api/tomorrow/judgments（owner 作用域，账号模式放行）
+  'suggestions', // 2026-12-14 P1-B A4：动态灵感 /api/tomorrow/suggestions（只读 owner 作用域；账号模式放行，否则 404 authn.route_unavailable）
 ]);
 
 // H10 安全加固：密钥比较必须近似恒定时间，避免字符串短路比较按前缀提前返回而泄漏前缀。
