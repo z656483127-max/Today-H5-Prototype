@@ -61,12 +61,51 @@ const isReminderTemplate = (f) => /模板「提醒我」/u.test(String(f && f.so
 // 12-10 记忆整理实测：「用户需要做一份 PPT」「用户想要一个可视化页面」「用户对调研有需求」「用户已完成报销任务」
 // 这类是他让助手做的一次性的事 / 任务进度，不是关于他的长期事实——任务页、文件那边已经有了，记忆里不留（也不进待确认）
 export const ONE_OFF_REQUEST = /^用户(?:需要|想要|要|想|让|请|要求)(?:你|我|助手)?(?:帮(?:他|忙)?)?(?:制作|做|生成|写|出|整理|调研|对比|查|列|规划|准备)?(?:一份|一个|一张|个|份|张)?[^，。]{0,16}(?:PPT|ppt|文档|表格|Excel|PDF|pdf|页面|网页|报告|清单|攻略|对比|调研)|有[^，。]{0,8}(?:调研|查询|对比)需求|已(?:经)?完成[^，。]{0,10}任务|^用户(?:让|请|要求)(?:我|你|助手)/u;
+
+// ── 垃圾抽取过滤（W3 记忆质量第二轮，2026-12-14）──────────────────────────────────────────
+// 候选落库前的**保守**确定性过滤：只挡「明显不是可记事实」的碎片/测试残留，拿不准一律放行。
+// 拦截：纯应答语气词（嗯/好的/知道了）、纯时间日期（明天下午三点/2026年12月15日）、纯称呼（王总/我老婆）、
+// 无谓语的短名词碎片（产品经理）、残句（「年会的事了」「什么来着」「别推荐了」）、单字重复（哈哈哈）、
+// 测试/冒烟/回归残留（「冒烟测试…」「测试一下…」「GA26测试…」）。
+// 保留：我对花生过敏 / 我周五要交季度报告 / 我喜欢喝美式 / 我养了一只猫 / 我搬到上海了 / 我存钱买房 …（测试锁住）。
+// 只用于候选入口（splitForCommit 直写与待确认、extractStore.addPending）；用户显式「记住：」直写不受此限。
+const JUNK_ACK_TOKEN = /(?:嗯+|哦+|啊+|呃+|额+|好的?|好吧?|行吧?|可以|知道了|明白了|懂了|收到|谢谢(?:你)?|你好|在吗|哈哈+|呵呵|嘿+|没事|没什么|算了|随便|不知道|不清楚|是的|对的|不是|没有|ok|okay|hello|hi|thanks|thx|bye|再见|晚安|早安|啦|呀|吧|了|的|呢|哈|好)/giu;
+const JUNK_FRAGMENT_TAIL = /^(?:那个|这个|就是|然后|所以|但是|不过|而且|反正|其实|大概|可能|应该|好像|感觉|觉得)?[^，。！？,.!?]{0,8}(?:的事|的事情|的事儿|的东西)(?:了|吧|啊|呢|嘛)?[。！!？?~～…]*$/u;
+const JUNK_QUESTION_FRAGMENT = /^(?:什么|啥|怎么|为什么|为啥|哪个|哪里|哪儿|谁|几点|多少|咋)(?:来着|情况|意思|样|了)?[？?。！!~～…]*$/u;
+const JUNK_DISMISS = /^(?:别|不要|不用|别再|先别|不想)(?:再)?(?:给我)?(?:推荐|说|提|发|问|讲|告诉|催|提醒|推|发消息)(?:了|啦|吧|啊|哈)?[。！!？?~～…]*$/u;
+const JUNK_REPEAT = /^(.)\1{2,}$/u;
+const JUNK_TEST_RESIDUE = /^测试(?:一下|口令|密码|数据|用例|环境|账号|用户|消息|残留|版本|脚本|结果|通过|是否|能否|记忆|记录|员|[：:，,、\s])|^(?:冒烟|smoke\b|e2e\b|验收测试|回归测试|内测测试)|冒烟测试|smoke\s*test|GA\d+[^。！？]{0,10}测试|(?:^|[，,。；;\s])(?:测试|test|e2e|冒烟|smoke)(?:记录|残留|数据|环境|消息|一下)/iu;
+const JUNK_TIME_TOKEN = /(?:今天|明天|后天|昨天|前天|今晚|明早|明晚|今早|昨晚|这周|本周|下周|上周|周[一二三四五六日天]|星期[一二三四五六日天]|上午|下午|早上|中午|晚上|凌晨|傍晚|夜里|每天|每周|每晚|每月|每日|(?:本|这|下|上)(?:周|个?月|星期)|今年|明年|去年|前年|后年|\d{4}\s*年|\d{1,2}\s*月|\d{1,2}\s*[日号]|\d{1,2}\s*[点时](?:半|\d{1,2}\s*分?)?|[一二三四五六七八九十两]{1,3}[点时](?:半)?|左右|之前|之后|以前|以后|前后|整|钟|的|\s|[，,。.、：:；;！!])/gu;
+const JUNK_KINSHIP = /^(?:我|你|他|她|用户)?(?:的)?(?:爸爸|妈妈|父亲|母亲|老公|老婆|丈夫|妻子|儿子|女儿|哥哥|姐姐|弟弟|妹妹|爷爷|奶奶|外公|外婆|姥姥|姥爷|叔叔|阿姨|舅舅|姑姑|朋友|同事|老板|领导|老师|医生|同学|客户|室友|闺蜜|对象|男朋友|女朋友)[。！!~～…]*$/u;
+const JUNK_TITLE = /^[\u4e00-\u9fa5]{1,3}(?:总|老师|经理|主任|医生|哥|姐|叔|姨|同学|老板|同事|朋友)[。！!~～…]*$/u;
+// 有谓语/归属/动作线索的短句不算碎片（「我对花生过敏」「我养猫」「我姓王」「产品经理」vs「产品经理」）
+const JUNK_PREDICATE_CUE = /我|你|他|她|它|用户|喜欢|爱|讨厌|怕|对|过敏|是|有|没有|在|住|来自|做|干|当|叫|名字|养|要|想|会|能|可以|需要|得|去|来|吃|喝|抽|不|没|别|每|经常|总是|习惯|平时|一般|通常|擅长|从事|工作|上班|上学|读书|学|看|听|玩|打|跑|练|买|用|穿|开|坐|睡|起|交|办|参加|计划|打算|希望|目标|梦想|觉得|认为|相信|信|属于|姓|疼|痛|病|怀孕|记得|忘了|答应|承诺|准备|开始|继续|保持|坚持|害怕|担心|关注|追|收集|存|攒|赚|花|还|欠|搬|定居|旅游|旅行|出差|约|见|访问|庆祝|纪念/u;
+const junkMeaningLen = (text) => (String(text || '').match(/[\p{Script=Han}A-Za-z0-9]/gu) || []).length;
+
+/** 这条抽取文本是不是明显垃圾（碎片/纯时间/纯称呼/测试残留）。保守：拿不准返回 false（放行）。 */
+export function isJunkFact(text) {
+  const value = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!value) return true;
+  const compact = value.replace(/[\s，,。.！!？?~～…、；;：:]/gu, '');
+  if (!compact) return true;
+  if (junkMeaningLen(value) < 2) return true;
+  if (JUNK_REPEAT.test(compact)) return true;
+  if (compact.replace(JUNK_ACK_TOKEN, '') === '') return true;
+  if (JUNK_TEST_RESIDUE.test(value)) return true;
+  if (JUNK_FRAGMENT_TAIL.test(value) || JUNK_QUESTION_FRAGMENT.test(value) || JUNK_DISMISS.test(value)) return true;
+  if (JUNK_KINSHIP.test(compact) || JUNK_TITLE.test(compact)) return true;
+  if (value.replace(JUNK_TIME_TOKEN, '') === '') return true;
+  if (junkMeaningLen(value) <= 3 && !JUNK_PREDICATE_CUE.test(value)) return true;
+  return false;
+}
+
 export function splitForCommit(facts, originText = '') {
   const commit = [];
   const pending = [];
   for (const f of Array.isArray(facts) ? facts : []) {
     if (isReminderTemplate(f)) continue;
     if (ONE_OFF_REQUEST.test(String(f && f.text || ''))) continue;
+    if (isJunkFact(f && f.text)) continue;
     (autoCommitEligible(f, originText) ? commit : pending).push(f);
   }
   return { commit, pending };

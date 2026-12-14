@@ -1,4 +1,5 @@
 import { inferLabels } from './memory/goal.js';
+import { isJunkFact } from './memory/autoCommit.js';
 // 记忆抽取「待确认队列」（gateway 接线 · 2026-11-30）
 // 记忆抽取模型/规则产出的候选先落这里，等用户确认（确认→POST /api/tomorrow/memory 落库；不对→移除）。
 // 设计约束：候选不自动落库；队列只存"待确认"，已确认/已否决即删；同一文本去重。
@@ -79,9 +80,18 @@ export function listPending(actor, { limit = 20 } = {}) {
 export function addPending(actor, facts, options = {}) {
   if (!actor || !Array.isArray(facts) || !facts.length) return { ok: true, added: 0 };
   const {originText = ''} = options;
-  return mutate(state => candidatePipelineEnabled()
-    ? appendAdmittedCandidates(state, actor, facts, options)
-    : appendCandidates(state, actor, facts, originText));
+  // W3 记忆质量第二轮（2026-12-14）：真实抽取入队（带 originText）前过保守垃圾过滤——碎片/纯时间/纯称呼/测试残留
+  // 不进待确认也不进记忆。只挡明显垃圾，拿不准放行；规则与直写 splitForCommit 同一份（memory/autoCommit.js isJunkFact）。
+  // 不带 originText 的调用（内部迁移/测试夹具/显式补录）不筛，避免改动非抽取入口的既有语义。
+  const filter = typeof originText === 'string' && originText.trim().length > 0;
+  const kept = filter ? facts.filter((f) => !isJunkFact(f && f.text)) : facts;
+  const dropped = facts.length - kept.length;
+  if (!kept.length) return { ok: true, added: 0, dropped };
+  const result = mutate(state => candidatePipelineEnabled()
+    ? appendAdmittedCandidates(state, actor, kept, options)
+    : appendCandidates(state, actor, kept, originText));
+  // 只为兼容旧调用断言：没有筛掉任何候选时返回形状与原实现逐字一致；有筛掉时加性带 dropped。
+  return result && typeof result === 'object' && result.ok && dropped > 0 ? { ...result, dropped } : result;
 }
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');

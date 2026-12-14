@@ -54,6 +54,7 @@ const SCOPED_APIS = new Set([
   'taboos', 'task-states', 'tasks', 'timing', 'usage', 'voice', 'x9', 'proactive', 'documents', 'dynamics', 'trace',
   'tck', 'asks', 'export', 'agent-tasks', 'diaries', 'stats', 'review', 'projects', 'events', 'habits', 'goals',
   'artifacts', // 2026-12-14 工作闭环：产物统一入口 /api/tomorrow/artifacts（owner 作用域，账号模式放行）
+  'judgments', // 2026-12-14 W3 判断留痕读口 /api/tomorrow/judgments（owner 作用域，账号模式放行）
 ]);
 
 // H10 安全加固：密钥比较必须近似恒定时间，避免字符串短路比较按前缀提前返回而泄漏前缀。

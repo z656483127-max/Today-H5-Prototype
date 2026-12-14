@@ -57,6 +57,7 @@ const jsonDomains = [
  ['owner-flags','TOMORROW_OWNER_FLAGS_PATH','owner-flags.json'], // 账号级小开关（打扰预算重置时间），cc 2026-12-10 // 「这次聊天不记」开关（按会话），cc 2026-12-10 // 失败样本回流候选箱（含他当轮原话前 300 字），cc 2026-12-10 // 运行账（底座第二期），cc 2026-12-10
  ['plan','TOMORROW_PLAN_STORE_PATH','plan-runs.json'], // 计划运行状态（底座第三期 C 线），cc 2026-12-10
  ['work-artifacts','TOMORROW_WORK_ARTIFACTS_PATH','work-artifacts.json'], // 工作域产物登记表（2026-12-14 工作闭环），按 owner 清除
+ ['judgments',null,'judgments.json'], // W3 判断留痕可选新记录（2026-12-14），按 actor 剥除；派生判断不落盘无需清
  ['json-store',null,'app.db.json'],
 ];
 const dataDir=env=>env.STORE_DATA_DIR||path.join(process.cwd(),'data');

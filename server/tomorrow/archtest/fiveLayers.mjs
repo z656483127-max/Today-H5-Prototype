@@ -504,6 +504,12 @@ additions.set('app/api/tomorrow/stats/weekly/route.js', 5);
 additions.set('app/api/tomorrow/stats/monthly/route.js', 5);
 additions.set('app/api/tomorrow/review/route.js', 5);
 additions.set('public/review-card.js', 5);
+// 2026-12-14 W3 记忆锚点/判断留痕/记忆质量：L4 只读聚合（memoryAnchors/memoryQuality/judgments）+ L3 可选留痕存储（judgmentLog）。
+// 依赖方向：route(L5)→application(L4)→memory/store/runLedger/workArtifactStore/verifier(L3)，均为相邻层；不新增跨级边。
+additions.set('server/tomorrow/application/memoryAnchors.js',4);
+additions.set('server/tomorrow/application/memoryQuality.js',4);
+additions.set('server/tomorrow/application/judgments.js',4);
+additions.set('server/tomorrow/judgmentLog.js',3);
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

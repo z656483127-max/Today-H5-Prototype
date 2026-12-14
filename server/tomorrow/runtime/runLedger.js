@@ -172,10 +172,11 @@ export function createRunLedger({ env = process.env, now = () => Date.now() } = 
         return withFileLock(target, () => appendTo(target, actor, runId, surface, step, true, { parentId, groupId }));
       } catch { return false; }
     },
-    list({ actor = null, limit = 50 } = {}) {
+    list({ actor = null, limit = 50, withSteps = false } = {}) {
       return readRuns(file, actor)
         .sort((a, b) => stamp(b.updatedAt || b.startedAt) - stamp(a.updatedAt || a.startedAt))
-        .slice(0, Math.max(1, Math.min(200, Number(limit) || 50))).map(({ steps, ...rest }) => ({ ...rest, stepCount: steps.length }));
+        // W3 判断留痕（2026-12-14，加性）：withSteps=true 时把步骤明细一并返回（默认仍只给 stepCount，旧调用方不变）。
+        .slice(0, Math.max(1, Math.min(200, Number(limit) || 50))).map(({ steps, ...rest }) => withSteps ? { ...rest, steps, stepCount: steps.length } : ({ ...rest, stepCount: steps.length }));
     },
     get({ actor, runId }) {
       return readRuns(file, actor || null).find((r) => r.runId === runId && (!actor || r.actor === actor)) || null;
