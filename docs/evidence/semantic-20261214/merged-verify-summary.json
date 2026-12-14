@@ -1,0 +1,167 @@
+{
+  "generatedAt": "2026-12-14T13:44:00.633Z",
+  "branch": "verify/semantic",
+  "base": "240fc6b9 (origin/master)",
+  "postMergeVerification": true,
+  "privacy": "脱敏摘要：不含生产事实原文/factId/owner id；原始输出（含数据副本字段）留在仓库外 C:\\todaycap\\w1-verify\\merged-verify-raw.json；生产 view-data 未写。",
+  "dataCopy": "C:\\todaycap\\w1-verify-data（复制自 view-data：memory.json/messages.json/relations.json/tomorrow.sqlite*）",
+  "ownerAlias": "beta05",
+  "ownerIdRedacted": true,
+  "targetFactIdRedacted": true,
+  "facts": {
+    "total": 65,
+    "targetPresent": true,
+    "targetTextRedacted": true
+  },
+  "capability": {
+    "probeWithKey": {
+      "ok": true,
+      "detail": "阿里 text-embedding-v3 已配置（1024 维）"
+    },
+    "runWithKey": {
+      "ok": false,
+      "code": "embed.upstream_error",
+      "message": "embedding HTTP 403",
+      "httpStatusFromDetail": null,
+      "accessDenied": true
+    }
+  },
+  "realKey": {
+    "env": {
+      "TOMORROW_SEMANTIC_RECALL": "1",
+      "key": "DASHSCOPE_API_KEY (from .env.local, not printed)",
+      "storeDataDir": "data copy"
+    },
+    "memorySearch": {
+      "q1": {
+        "query": "我住在哪个城市",
+        "ok": true,
+        "semantic": {
+          "used": false,
+          "count": 0,
+          "code": "embed.upstream_error"
+        },
+        "targetFactInText": false,
+        "note": "回退 FTS：只返回含「我住在哪…」的原话；目标事实未命中"
+      },
+      "q2": {
+        "query": "我搬家了吗",
+        "ok": true,
+        "semantic": {
+          "used": false,
+          "count": 0,
+          "code": "cooldown"
+        },
+        "targetFactInText": true,
+        "note": "30s 失败冷却；FTS 词面「搬家」命中目标事实"
+      }
+    },
+    "chat": {
+      "ok": true,
+      "includedCount": 0,
+      "sysHasTarget": false,
+      "inRetrievedSection": false,
+      "inResidentOrIndex": false,
+      "sysLen": 35707,
+      "note": "403 下无 R6；目标事实不在 included/常驻/索引 → 纯 FTS 找不到换说法"
+    },
+    "stats": {
+      "failures": 1,
+      "timeouts": 0,
+      "notConfigured": 0,
+      "lastError": "embed.upstream_error: embedding HTTP 403",
+      "cooldownUntilSet": true,
+      "lastTopSimilarity": null,
+      "queries": 0,
+      "hits": 0,
+      "syncs": 1
+    },
+    "indexWritten": false
+  },
+  "noKey": {
+    "memorySearch": {
+      "q1": {
+        "query": "我住在哪个城市",
+        "ok": true,
+        "semantic": {
+          "used": false,
+          "count": 0,
+          "code": "embed.not_configured"
+        },
+        "targetFactInText": false
+      },
+      "q2": {
+        "query": "我搬家了吗",
+        "ok": true,
+        "semantic": {
+          "used": false,
+          "count": 0,
+          "code": "embed.not_configured"
+        },
+        "targetFactInText": true
+      }
+    },
+    "chat": {
+      "ok": true,
+      "includedCount": 0,
+      "sysHasTarget": false,
+      "inRetrievedSection": false,
+      "sysLen": 35707
+    },
+    "stats": {
+      "failures": 0,
+      "timeouts": 0,
+      "notConfigured": 2,
+      "lastError": null
+    }
+  },
+  "fakeEmbeddingSimulation": {
+    "note": "注入 8 维确定性 fake embedding 模拟「有效 key」；只证链路，不是真实向量、不代表真实阈值/延迟",
+    "prefetch": {
+      "ok": true,
+      "candidates": 65,
+      "synced": 65,
+      "added": 65,
+      "updated": 0
+    },
+    "cachedHits": {
+      "count": 1,
+      "hitIsTarget": true
+    },
+    "r6": {
+      "triggered": true,
+      "reasons": [],
+      "byReason": {
+        "R6-语义相关": 1
+      },
+      "itemCount": 1,
+      "itemIsTarget": true,
+      "itemReason": "R6-语义相关"
+    },
+    "stats": {
+      "added": 65,
+      "updated": 0,
+      "pruned": 0,
+      "embeddings": 65,
+      "queries": 1,
+      "hits": 1,
+      "lastTopSimilarity": 1,
+      "failures": 0
+    },
+    "chat": {
+      "ok": true,
+      "includedCount": 1,
+      "includedReason": "R6-语义相关",
+      "includedIsTarget": true,
+      "sysHasTarget": true,
+      "retrievedSectionNonEmpty": true,
+      "retrievedSectionContainsTarget": true
+    }
+  },
+  "health": {
+    "endpoint": "GET http://127.0.0.1:3803/api/health?detail=1",
+    "unauthenticatedStatus": 401,
+    "mergedHealthSourceHasSemanticStats": false,
+    "note": "health detail 需登录；合并后 health route 未透出 semanticStats，可观测以模块 semanticStats() 为准"
+  }
+}
