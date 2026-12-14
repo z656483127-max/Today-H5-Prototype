@@ -35,6 +35,32 @@
     }).then(function (r) { return r.json().catch(function () { return null; }).then(function (d) { return { ok: r.ok, data: d }; }); })
       .catch(function () { return { ok: false, data: null }; });
   }
+  /* 2026-12-14 产物下载/打开：demo 会话令牌在请求头不在 cookie，裸链接会 401；
+     带令牌 fetch 成 blob 再下载/新开；无令牌（账号 cookie 模式）不拦截，走原生链接。 */
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href*="/api/generate/v1/artifacts/"]') : null;
+    if (!a) return;
+    e.preventDefault();
+    var tokenP2 = (typeof window.__tmSessionToken === 'function') ? Promise.resolve(window.__tmSessionToken()) : Promise.resolve(null);
+    var openNew = a.target === '_blank';
+    var win = openNew ? window.open('', '_blank') : null;
+    tokenP2.then(function (t) {
+      var h = { 'X-Requested-With': 'fetch' }; if (t) h['x-p5-session'] = t;
+      return fetch(a.href, { headers: h, credentials: 'same-origin' });
+    })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.blob(); })
+      .then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        if (openNew) { if (win) { win.opener = null; win.location.href = url; } else window.open(url, '_blank', 'noopener'); }
+        else {
+          var tmp = document.createElement('a');
+          tmp.href = url; tmp.download = a.getAttribute('download') || 'tomorrow-artifact.docx';
+          document.body.appendChild(tmp); tmp.click(); tmp.remove();
+        }
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      })
+      .catch(function () { if (win) win.close(); toast('没下载成功，稍后再试一次'); });
+  });
   function toast(msg) {
     if (typeof window.showToast === 'function') { window.showToast(msg); return; } // 用页面自己的提示，避免两套计时器互相提前收起
     var t = $('toast'), tx = $('toastText');
@@ -58,7 +84,7 @@
     });
     p.appendChild(d);
   }
-  var TODAY_KEEP = ['relationLine', 'tckToday', 'todayBatches', 'askHost', 'v4Diary', 'tckHistory'];
+  var TODAY_KEEP = ['relationLine', 'tckToday', 'todayBatches', 'todaySched', 'askHost', 'v4Diary', 'tckHistory'];
   function foldPages() {
     fold('page-today', 'todayMore', '更多：快捷入口、此刻情境、判断与回顾', function (el) {
       return TODAY_KEEP.indexOf(el.id) >= 0 || el.classList.contains('page-topbar') || el.classList.contains('hero');
@@ -460,7 +486,11 @@
     if (!box) {
       box = document.createElement('section');
       box.id = 'v4Routines'; box.className = 'v4-routines';
-      view.insertBefore(box, list);
+      /* §1.4 分区：挂在待办/看板内容之后、日程入口之前——公共区，列表/看板都可见
+         （看板只藏 #taskList，不藏本区）。 */
+      var entry = $('taskSchedEntry');
+      if (entry && entry.parentNode === view) view.insertBefore(box, entry);
+      else view.appendChild(box);
       box.addEventListener('click', onRoutineClick);
       box.addEventListener('submit', onRoutineSubmit);
       box.addEventListener('change', function (e) { if (e.target.name === 'rep') { var d = e.target.form.date; d.hidden = e.target.value !== 'once'; d.required = !d.hidden; } });
@@ -472,8 +502,8 @@
       /* 后台刷新不能吃掉正在填的内容（交叉验证发现：切页刷新时输入被清空） */
       var of = box.querySelector('form'), keep = of && !box.dataset.clear ? { title: of.title.value, rep: of.rep.value, at: of.at.value, focus: of.contains(document.activeElement) ? document.activeElement.name : '' } : null;
       delete box.dataset.clear;
-      box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open ? ' open' : '') + '><summary><span class="v4-rt-t">定时任务</span><span class="v4-rt-n">' +
-        (!r.ok ? '暂时没取到' : items.length ? items.length + ' 个' : '每天 / 每周固定提醒') + '</span></summary>' +
+      box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open ? ' open' : '') + '><summary><span class="v4-rt-t">定时任务 · 每天/每周自动跑</span><span class="v4-rt-n">' +
+        (!r.ok ? '暂时没取到' : items.length ? items.length + ' 个' : '还没有') + '</span></summary>' +
         items.map(function (x) {
           return '<div class="v4-rt-row' + (x.enabled === false ? ' off' : '') + '"><span class="v4-rt-tt">' + esc(x.title) + '<small>' + esc(String(x.scheduleText || '').replace(/^每周 一、二、三、四、五/, '工作日').replace(/^每周 (日、六|六、日)/, '周末')) + (x.enabled === false ? ' · 已暂停' : (x.nextRunAt ? ' · 下次 ' + esc(nextText(x.nextRunAt)) : '')) + '</small></span>' +
             '<button type="button" class="btn btn-ghost" data-rt-toggle="' + esc(x.id) + '" data-on="' + (x.enabled === false ? '0' : '1') + '">' + (x.enabled === false ? '开启' : '暂停') + '</button>' +
@@ -488,6 +518,8 @@
       if (keep && nf) { nf.title.value = keep.title; nf.rep.value = keep.rep; nf.at.value = keep.at; nf.date.hidden = keep.rep !== 'once'; if (keep.focus && nf[keep.focus]) nf[keep.focus].focus(); }
     });
   }
+  /* 批A：聊天 routine.created 后刷新定时任务区（回执卡调用） */
+  window.__v4RefreshRoutines = function () { routines(); };
   function onRoutineClick(e) {
     var box = $('v4Routines'), b = e.target.closest('button'); if (!b) return;
     box.dataset.open = '1';
@@ -517,6 +549,45 @@
     });
   }
 
+
+  /* ---------- §1.4 今日日程摘要：当天 events/range，最多 5 条 ----------
+     纪律：page-today 有 MutationObserver——渲染先比对 HTML 字符串，相同不写，避免自激。 */
+  var todaySchedHtml = null, todaySchedBusy = false;
+  function todaySchedPaint(html) {
+    var body = $('todaySchedBody'); if (!body || html === todaySchedHtml) return;
+    todaySchedHtml = html; body.innerHTML = html;
+  }
+  function schedClock(iso) {
+    var d = new Date(iso); if (isNaN(d)) return '--:--';
+    var p = zParts(d); return p.hour + ':' + p.minute;
+  }
+  function todaySched() {
+    var body = $('todaySchedBody'); if (!body || todaySchedBusy) return;
+    if (base() === null) { todaySchedPaint('<p class="today-sched-state">还没连上服务，今天的日程暂时看不到。</p>'); return; }
+    todaySchedBusy = true;
+    var n = zParts(new Date());
+    var day = n.year + '-' + pad(+n.month) + '-' + pad(+n.day);
+    api('GET', 'events/range?from=' + day + '&to=' + day).then(function (r) {
+      todaySchedBusy = false;
+      if (!r.ok || !r.data || r.data.object !== 'schedule' || !Array.isArray(r.data.events)) {
+        todaySchedPaint('<p class="today-sched-state">今天的日程暂时没取到。</p><button type="button" class="btn btn-ghost today-sched-retry" id="todaySchedRetry">重试</button>');
+        return;
+      }
+      var items = r.data.events.filter(function (ev) { return ev && (!ev.dayKey || ev.dayKey === day); })
+        .sort(function (a, b) { return Date.parse(a.start) - Date.parse(b.start); }).slice(0, 5);
+      if (!items.length) { todaySchedPaint('<p class="today-sched-state">今天没有日程。</p>'); return; }
+      todaySchedPaint(items.map(function (ev) {
+        return '<div class="today-sched-row"><span class="today-sched-time">' + esc(ev.allDay ? '全天' : schedClock(ev.start)) + '</span>' +
+          '<span class="today-sched-title">' + esc(ev.title || '') + '</span>' +
+          (ev.location ? '<span class="today-sched-loc">' + esc(ev.location) + '</span>' : '') + '</div>';
+      }).join(''));
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('#todaySchedRetry')) { todaySchedHtml = null; todaySchedPaint('<p class="today-sched-state">正在读你今天的日程…</p>'); todaySched(); return; }
+    var go = e.target.closest('[data-scroll-to]');
+    if (go) setTimeout(function () { var t = $(go.getAttribute('data-scroll-to')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+  });
 
   /* =====================================================================
      12-10 盘点 P0：后端已就绪、前端没接上的五项（+ 后台任务能停）
@@ -557,6 +628,9 @@
       if (!found.length) return;
       bubble.dataset.v4Files = '1';
       found.forEach(function (f) {
+        /* 批A 去重：artifact.created 回执卡已出（同 hash）→ 不再出文本标记卡，只出一张 */
+        var hashM = /\/artifacts\/([A-Za-z0-9_-]{8,128})/.exec(f.url);
+        if (hashM && bubble.parentNode && bubble.parentNode.querySelector('[data-artifact-hash="' + hashM[1] + '"]')) return;
         var page = f.kind === '页面', dl = f.url.indexOf('?dl=1') > 0;
         var card = document.createElement('div');
         card.className = 'v4-file';
@@ -1412,11 +1486,14 @@
     document.addEventListener('click', function (e) { if (e.target.closest('[data-v4-skills]')) { e.preventDefault(); openSkills(); } });
     diary();
     routines();
+    todaySched();
+    document.addEventListener('tomorrow:data-changed', function () { setTimeout(todaySched, 80); });
     p0Start();
     document.addEventListener('click', function (e) {
       var n = e.target.closest('[data-nav="today"],[data-dnav="today"],[data-tab="today"],[data-nav="tasks"],[data-dnav="tasks"],[data-tab="tasks"]');
       if (!n) return;
-      setTimeout(/today/.test(n.getAttribute('data-nav') || n.getAttribute('data-dnav') || n.getAttribute('data-tab')) ? diary : routines, 50);
+      var isToday = /today/.test(n.getAttribute('data-nav') || n.getAttribute('data-dnav') || n.getAttribute('data-tab'));
+      setTimeout(function () { if (isToday) { diary(); todaySched(); } else routines(); }, 50);
     });
   }
   /* ---------- C 线 · 底座第三期：计划只读展示（TOMORROW_PLAN_V1 默认关） ----------

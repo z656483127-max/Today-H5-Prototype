@@ -4133,7 +4133,7 @@
     if(m){ return { kind:"fact", fact: m[1].trim() }; }
     return null;
   }
-  function composerRouteOf(t){ /* cc 12-06（DSH 审计②）/ 12-08 P0-4：分流口径只认服务端 composerRoute（/api/tomorrow/intent，与聊天层 routeIntent 同一判断）；判不了/超 2.5s 不再用本地词表猜——明确提示后按聊天处理（聊天层会再按同一判断决定工具，不静默出草案）。 */ var timer, done = false, fallback = function(reason){ if(!done){ done = true; clearTimeout(timer); showToast(reason); } return "chat"; }; return Promise.race([apiSend("POST", "/api/tomorrow/intent", { text: t }).then(function(r){ return r && r.ok && r.data && (r.data.route === "plan" || r.data.route === "chat") ? (done = true, clearTimeout(timer), r.data.route) : fallback("意图判断没返回结果，已先按聊天处理；要出任务草案请重发"); }), new Promise(function(res){ timer = setTimeout(function(){ res(fallback("意图判断超过 2.5 秒，已先按聊天处理；要出任务草案请重发")); }, 2500); })]).catch(function(){ return fallback("意图判断服务暂时不可用，已先按聊天处理；要出任务草案请重发"); }).then(function(route){ done = true; clearTimeout(timer); return route === "plan" ? "plan" : "chat"; }); }
+  function composerRouteOf(t){ /* 2026-12-14 工作闭环：服务端 chat.intent=event/routine 时走聊天层确定性落库+SSE 回执，不进任务草案（composerRoute 对带时间事件仍判 plan）。 cc 12-06（DSH 审计②）/ 12-08 P0-4：分流口径只认服务端 composerRoute（/api/tomorrow/intent，与聊天层 routeIntent 同一判断）；判不了/超 2.5s 不再用本地词表猜——明确提示后按聊天处理（聊天层会再按同一判断决定工具，不静默出草案）。 */ var timer, done = false, fallback = function(reason){ if(!done){ done = true; clearTimeout(timer); showToast(reason); } return "chat"; }; return Promise.race([apiSend("POST", "/api/tomorrow/intent", { text: t }).then(function(r){ return r && r.ok && r.data && (r.data.route === "plan" || r.data.route === "chat") ? (done = true, clearTimeout(timer), (r.data.chat && (r.data.chat.intent === "event" || r.data.chat.intent === "routine")) ? "chat" : r.data.route) : fallback("意图判断没返回结果，已先按聊天处理；要出任务草案请重发"); }), new Promise(function(res){ timer = setTimeout(function(){ res(fallback("意图判断超过 2.5 秒，已先按聊天处理；要出任务草案请重发")); }, 2500); })]).catch(function(){ return fallback("意图判断服务暂时不可用，已先按聊天处理；要出任务草案请重发"); }).then(function(route){ done = true; clearTimeout(timer); return route === "plan" ? "plan" : "chat"; }); }
   function wantsPlan(t){
     var intent = t.trim();
     if(/^(?:回到|切回|继续聊)|^(?:补充|标准|验收标准|负责人|执行人|验收人|需求方|问题|现状|顾虑|预算)\s*[：:是为]|^(?:我|你)(?:自己|来)?(?:验收|负责)|^(?:(?:请)?帮我)?把.{1,24}(?:装一下|装修|弄一下)(?:吧)?[。！!?？]?$/u.test(intent)){
@@ -4430,6 +4430,303 @@
     return appended;
   }
 
+  /* 工作闭环回执卡（2026-12-14 批A）：SSE event.created/reminder.created/routine.created/artifact.created
+     → 对应助手消息下渲染回执卡，只用事件数据（落库为准，不编）。
+     纪律：chatBody 有 MutationObserver——卡片只 append 一次，状态更新写前比对，渲染幂等（同 id 不重复出卡）；
+     流式失败/中断后已收回执卡保留（真实副作用，与 memory.updated 同口径），失败文案由既有失败态呈现，不假成功。 */
+  var RC_WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+  function rcPad(n){ return (n < 10 ? "0" : "") + n; }
+  /* Asia/Shanghai 墙钟部件（与 v4 zParts 同口径）：手机在别的时区也不错位 */
+  function rcParts(ms){
+    var o = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Shanghai", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" })
+      .formatToParts(new Date(ms)).forEach(function(p){ o[p.type] = p.value; });
+    o.wd = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[o.weekday];
+    return o;
+  }
+  function rcDayDiff(ms, nowMs){
+    var a = rcParts(ms), n = rcParts(nowMs || Date.now());
+    var key = function(x){ return Date.UTC(+x.year, +x.month - 1, +x.day); };
+    return Math.round((key(a) - key(n)) / 864e5);
+  }
+  /* 日程时间：「12月15日（周二） 9:00」；allDay 只到日；解析不了返回空串（不编时间） */
+  function rcFmtEventWhen(startIso, allDay){
+    var ms = Date.parse(startIso || "");
+    if(!isFinite(ms)){ return ""; }
+    var p = rcParts(ms);
+    var base = p.month + "月" + p.day + "日（周" + RC_WEEK[p.wd] + "）";
+    if(allDay){ return base + " 全天"; }
+    return base + " " + Number(p.hour) + ":" + p.minute;
+  }
+  /* 提醒时间：「明天 08:30 提醒你」/「今天 08:30 提醒你」/ 其余「12月20日（周日） 08:30 提醒你」 */
+  function rcFmtFireAt(fireAtIso, nowMs){
+    var ms = Date.parse(fireAtIso || "");
+    if(!isFinite(ms)){ return ""; }
+    var p = rcParts(ms), diff = rcDayDiff(ms, nowMs);
+    var hm = rcPad(Number(p.hour)) + ":" + p.minute;
+    if(diff === 0){ return "今天 " + hm + " 提醒你"; }
+    if(diff === 1){ return "明天 " + hm + " 提醒你"; }
+    if(diff === 2){ return "后天 " + hm + " 提醒你"; }
+    return p.month + "月" + p.day + "日（周" + RC_WEEK[p.wd] + "） " + hm + " 提醒你";
+  }
+  /* 定时任务 schedule → 人话（与服务端 scheduleText 同口径；事件带 scheduleText 时优先用它） */
+  function rcScheduleText(routine){
+    var r = routine || {};
+    if(r.scheduleText){ return String(r.scheduleText); }
+    var s = r.schedule || {}, at = String(s.at || "");
+    if(s.type === "daily"){ return "每天 " + at; }
+    if(s.type === "weekly"){
+      var days = Array.isArray(s.days) ? s.days : [];
+      if(days.length === 7){ return "每天 " + at; }
+      if(days.join(",") === "1,2,3,4,5"){ return "工作日 " + at; }
+      return "每周" + days.map(function(d){ return RC_WEEK[d] || ""; }).join("、") + " " + at;
+    }
+    if(s.type === "monthly"){ return "每月 " + (s.day || "") + " 号 " + at; }
+    if(s.type === "once"){ return (s.date || "") + " " + at; }
+    return at;
+  }
+  function rcRepeatText(repeat){
+    var r = String(repeat || "");
+    if(!r){ return ""; }
+    if(/FREQ=DAILY/.test(r)){ return "每天重复"; }
+    if(/FREQ=WEEKLY/.test(r)){ return "每周重复"; }
+    if(/FREQ=MONTHLY/.test(r)){ return "每月重复"; }
+    if(/FREQ=YEARLY/.test(r)){ return "每年重复"; }
+    return "重复";
+  }
+  function rcReminderText(reminders){
+    var list = Array.isArray(reminders) ? reminders : [];
+    if(!list.length){ return ""; }
+    var mins = list.map(function(x){ return Number(x && x.minutesBefore) || 0; });
+    return mins.map(function(m){ return m > 0 ? ("提前 " + m + " 分钟提醒") : "准点提醒"; }).join("、");
+  }
+  /* 产物去重键：优先 hash，其次 downloadUrl/previewUrl 里的 hash 段，最后整 URL */
+  function rcArtifactKey(d){
+    var x = d || {};
+    if(x.hash){ return "h:" + x.hash; }
+    var url = String(x.downloadUrl || x.previewUrl || "");
+    var m = /\/artifacts\/([A-Za-z0-9_-]{8,128})/.exec(url);
+    return m ? ("h:" + m[1]) : (url ? ("u:" + url) : "");
+  }
+  function rcSetText(el, text){ if(el && el.textContent !== text){ el.textContent = text; } }
+  function rcCard(wrap, kind, key){
+    if(!wrap || !key){ return null; }
+    var sel = '[data-receipt="' + kind + '"][data-receipt-key="' + key.replace(/"/g, "") + '"]';
+    var card = wrap.querySelector(sel);
+    if(card){ return card; }
+    card = document.createElement("div");
+    card.className = "rc-card rc-" + kind;
+    card.setAttribute("data-receipt", kind);
+    card.setAttribute("data-receipt-key", key);
+    wrap.appendChild(card);
+    return card;
+  }
+  function rcHead(card, icon, title, sub){
+    var head = card.querySelector(".rc-head");
+    if(!head){
+      head = document.createElement("div"); head.className = "rc-head";
+      head.innerHTML = '<span class="rc-ic" aria-hidden="true"></span><span class="rc-main"><b class="rc-title"></b><small class="rc-sub"></small></span>';
+      card.appendChild(head);
+    }
+    rcSetText(head.querySelector(".rc-ic"), icon);
+    rcSetText(head.querySelector(".rc-title"), title);
+    rcSetText(head.querySelector(".rc-sub"), sub || "");
+    return head;
+  }
+  function rcActions(card){
+    var row = card.querySelector(".rc-actions");
+    if(!row){ row = document.createElement("div"); row.className = "rc-actions"; card.appendChild(row); }
+    return row;
+  }
+  function rcBtn(row, label, cls){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn " + (cls || "btn-ghost") + " rc-btn";
+    b.textContent = label;
+    row.appendChild(b);
+    return b;
+  }
+  function rcNote(card, text){
+    var n = card.querySelector(".rc-note");
+    if(!n){ n = document.createElement("p"); n.className = "rc-note"; n.setAttribute("role", "status"); card.appendChild(n); }
+    rcSetText(n, text || "");
+    n.hidden = !text;
+    return n;
+  }
+  /* 刷新相关缓存：日程区（我的页 schedCard）/ 定时任务区（任务页 v4Routines）/ 记忆页。
+     各模块暴露的刷新钩子缺失时静默跳过（进入页面时既有逻辑会重拉），不报错。 */
+  function rcRefreshSched(){ try { if(typeof window.__tmRefreshSched === "function"){ window.__tmRefreshSched(); } } catch(_){} }
+  function rcRefreshRoutines(){ try { if(typeof window.__v4RefreshRoutines === "function"){ window.__v4RefreshRoutines(); } } catch(_){} }
+  function rcRefreshMemory(){
+    try { refreshMain(["page-memory"]); } catch(_){}
+    try { if(typeof renderFacts === "function"){ renderFacts(); } } catch(_){}
+    try { if(typeof renderTaboos === "function"){ renderTaboos(); } } catch(_){}
+  }
+
+  function addEventReceipt(wrap, data){
+    var ev = (data && data.event) || {};
+    if(!wrap || !ev.id){ return null; }
+    var card = rcCard(wrap, "event", "event:" + ev.id);
+    if(card.dataset.rcDone){ return card; }
+    card.dataset.rcDone = "1";
+    var when = rcFmtEventWhen(ev.start, ev.allDay === true);
+    var meta = [when, ev.location ? String(ev.location) : "", rcRepeatText(ev.repeat), rcReminderText(ev.reminders)].filter(Boolean).join(" · ");
+    rcHead(card, "🗓", String(ev.title || "日程"), meta);
+    var row = rcActions(card);
+    var hasReminder = Array.isArray(ev.reminders) && ev.reminders.length > 0;
+    if(!hasReminder && apiOn()){
+      var remindBtn = rcBtn(row, "提前提醒", "btn-primary");
+      var picker = document.createElement("div");
+      picker.className = "rc-picker"; picker.hidden = true;
+      picker.setAttribute("role", "group"); picker.setAttribute("aria-label", "提前多久提醒你");
+      [10, 15, 30].forEach(function(min){
+        var opt = rcBtn(picker, "提前 " + min + " 分钟", min === 15 ? "btn-primary" : "btn-ghost");
+        opt.setAttribute("data-rc-min", String(min));
+        opt.addEventListener("click", function(){
+          if(opt.disabled){ return; }
+          Array.prototype.forEach.call(picker.querySelectorAll("button"), function(x){ x.disabled = true; });
+          rcNote(card, "正在给你设提醒…");
+          TomorrowAPI.patch("/api/tomorrow/events/" + encodeURIComponent(ev.id), { reminders: [{ minutesBefore: min }] }).then(function(r){
+            if(r){
+              picker.hidden = true; remindBtn.hidden = true;
+              rcNote(card, "已设提醒：提前 " + min + " 分钟");
+              rcRefreshSched();
+            } else {
+              Array.prototype.forEach.call(picker.querySelectorAll("button"), function(x){ x.disabled = false; });
+              rcNote(card, "提醒没设上，点上面的分钟数再试一次。");
+            }
+          });
+        });
+      });
+      card.appendChild(picker);
+      remindBtn.addEventListener("click", function(){ picker.hidden = !picker.hidden; });
+    }
+    var viewBtn = rcBtn(row, "查看日程");
+    viewBtn.addEventListener("click", function(){
+      goTab("mine");
+      try { if(typeof window.__tmOpenSchedDay === "function"){ window.__tmOpenSchedDay(ev.start); } } catch(_){}
+      setTimeout(function(){
+        var c = document.getElementById("schedCard");
+        if(c && c.scrollIntoView){ c.scrollIntoView({ block: "start" }); }
+      }, 80);
+    });
+    if(apiOn()){
+      var delBtn = rcBtn(row, "删除");
+      var armed = false, armTimer = null;
+      delBtn.addEventListener("click", function(){
+        if(!armed){
+          armed = true; rcSetText(delBtn, "确认删除？");
+          armTimer = setTimeout(function(){ armed = false; rcSetText(delBtn, "删除"); }, 4000);
+          return;
+        }
+        clearTimeout(armTimer); delBtn.disabled = true;
+        TomorrowAPI.del("/api/tomorrow/events/" + encodeURIComponent(ev.id)).then(function(ok){
+          if(ok){
+            rcNote(card, "已删除这条日程。");
+            Array.prototype.forEach.call(row.querySelectorAll("button"), function(x){ x.disabled = true; });
+            rcRefreshSched();
+          } else {
+            armed = false; delBtn.disabled = false; rcSetText(delBtn, "删除");
+            rcNote(card, "没删掉，稍后再试。");
+          }
+        });
+      });
+    }
+    scrollDrawer();
+    return card;
+  }
+
+  function addReminderReceipt(wrap, data){
+    var d = data || {};
+    if(!wrap || !d.eventId){ return null; }
+    var card = rcCard(wrap, "reminder", "reminder:" + d.eventId + ":" + (d.minutesBefore || 0));
+    if(card.dataset.rcDone){ return card; }
+    card.dataset.rcDone = "1";
+    var fire = rcFmtFireAt(d.fireAt);
+    rcHead(card, "⏰", String(d.title || "提醒"), fire || "已设提醒");
+    scrollDrawer();
+    return card;
+  }
+
+  function addRoutineReceipt(wrap, data){
+    var rt = (data && data.routine) || {};
+    if(!wrap || !rt.id){ return null; }
+    var card = rcCard(wrap, "routine", "routine:" + rt.id);
+    if(card.dataset.rcDone){ return card; }
+    card.dataset.rcDone = "1";
+    var when = rcScheduleText(rt);
+    rcHead(card, "🔁", String(rt.title || "定时任务"), when ? (when + (rt.enabled === false ? " · 已暂停" : "")) : "");
+    var row = rcActions(card);
+    var viewBtn = rcBtn(row, "查看定时任务");
+    viewBtn.addEventListener("click", function(){
+      goTab("tasks");
+      rcRefreshRoutines();
+      setTimeout(function(){
+        var box = document.getElementById("v4Routines");
+        if(box){
+          box.dataset.open = "1";
+          var det = box.querySelector("details"); if(det){ det.open = true; }
+          if(box.scrollIntoView){ box.scrollIntoView({ block: "start" }); }
+        }
+      }, 120);
+    });
+    scrollDrawer();
+    return card;
+  }
+
+  function addArtifactReceipt(wrap, data){
+    var d = data || {};
+    var key = rcArtifactKey(d);
+    if(!wrap || !key){ return null; }
+    /* 文本标记卡已存在（fileCards 先跑）→ 只补元数据到那张卡，不出第二张 */
+    var hash = key.indexOf("h:") === 0 ? key.slice(2) : "";
+    if(hash){
+      var links = wrap.querySelectorAll(".v4-file a[href]");
+      for(var i = 0; i < links.length; i++){
+        if(String(links[i].getAttribute("href") || "").indexOf("/artifacts/" + hash) >= 0){
+          var small = links[i].closest(".v4-file").querySelector("small");
+          var extra = rcArtifactMeta(d);
+          if(small && extra && small.textContent.indexOf(extra) < 0){
+            rcSetText(small, small.textContent + " · " + extra);
+          }
+          return links[i].closest(".v4-file");
+        }
+      }
+    }
+    var card = rcCard(wrap, "artifact", "artifact:" + key);
+    if(card.dataset.rcDone){ return card; }
+    card.dataset.rcDone = "1";
+    if(hash){ card.setAttribute("data-artifact-hash", hash); }
+    var isVisual = d.kind === "visual" || (!d.kind && !!d.previewUrl && !/\.docx/i.test(String(d.filename || "")));
+    var name = String(d.filename || d.title || (isVisual ? "可视化页面" : "生成的文件"));
+    var meta = [(isVisual ? "可视化页面" : "文档"), rcArtifactMeta(d)].filter(Boolean).join(" · ");
+    rcHead(card, isVisual ? "◫" : "⤓", name, meta);
+    var row = rcActions(card);
+    var url = isVisual ? (d.previewUrl || d.downloadUrl) : (d.downloadUrl || d.previewUrl);
+    if(url && /^\//.test(String(url))){
+      var a = document.createElement("a");
+      a.className = "btn btn-primary rc-btn rc-open";
+      a.href = String(url);
+      a.textContent = isVisual ? "打开" : "下载";
+      if(isVisual){ a.target = "_blank"; a.rel = "noopener noreferrer"; }
+      else if(d.filename){ a.setAttribute("download", String(d.filename)); }
+      row.appendChild(a);
+    }
+    scrollDrawer();
+    return card;
+  }
+  function rcArtifactMeta(d){
+    var parts = [];
+    if(d && typeof d.sourcesCount === "number"){ parts.push("依据 " + d.sourcesCount + " 条来源"); }
+    var gaps = d && Array.isArray(d.gaps) ? d.gaps.length : 0;
+    if(gaps > 0){ parts.push("待补 " + gaps + " 处"); }
+    if(d && d.docVersion){ parts.push("第 " + d.docVersion + " 版"); }
+    if(d && d.taskId){ parts.push("在任务里"); }
+    else if(d && d.projectId){ parts.push("在项目里"); }
+    return parts.join(" · ");
+  }
+  /* 供整合阶段自测/复用：纯函数口径与卡片一致 */
+  if(typeof window !== "undefined"){ window.__tmReceipts = { fmtEventWhen: rcFmtEventWhen, fmtFireAt: rcFmtFireAt, scheduleText: rcScheduleText, artifactKey: rcArtifactKey, artifactMeta: rcArtifactMeta }; }
+
   function chatTurn(text, turnId, userWrap, voice){
     var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
     historyLoadRevision++;
@@ -4531,9 +4828,30 @@
           /* 自动记忆由后端落库；前端不再挂待确认标签或红点。直写回执走 memory.updated。 */
         }
         else if(ev === "memory.updated"){
-          /* D3b：明说「记住 X」→ 后端当场写入并发回执；在该轮气泡下补一行（op=create 新建 / duplicate 早就有）。 */
+          /* D3b：明说「记住 X」→ 后端当场写入并发回执；在该轮气泡下补一行（op=create 新建 / duplicate 早就有）。
+             批A：同步刷新记忆页缓存，新禁忌进「不再提」可见（不恢复确认卡/红点）。 */
           if(data.turnId !== tid || S.activeConv !== convId || ctl.signal.aborted) return;
           addMemoryUpdatedNote(b.wrap, data);
+          rcRefreshMemory();
+        }
+        else if(ev === "event.created"){
+          if(S.activeConv !== convId || ctl.signal.aborted) return;
+          addEventReceipt(b.wrap, data);
+          rcRefreshSched();
+        }
+        else if(ev === "reminder.created"){
+          if(S.activeConv !== convId || ctl.signal.aborted) return;
+          addReminderReceipt(b.wrap, data);
+          rcRefreshSched();
+        }
+        else if(ev === "routine.created"){
+          if(S.activeConv !== convId || ctl.signal.aborted) return;
+          addRoutineReceipt(b.wrap, data);
+          rcRefreshRoutines();
+        }
+        else if(ev === "artifact.created"){
+          if(S.activeConv !== convId || ctl.signal.aborted) return;
+          addArtifactReceipt(b.wrap, data);
         }
         else if(ev === "turn.cancelled"){ throw new Error("已停止生成"); }
       });

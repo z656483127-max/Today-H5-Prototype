@@ -231,6 +231,14 @@
       </div>
       <p class="tb-disclaimer" id="todayBatchesDisclaimer" hidden>内容由 AI 整理生成，可能不准确或已过时，重要的事请以原始来源为准。</p>
     </section>
+    <!-- 工作前端补齐 §1.4：今日日程摘要（当天 events/range，最多 5 条；只加这一节，不动首屏顺序） -->
+    <section class="card today-sched" id="todaySched" aria-label="今日日程">
+      <div class="today-sched-head">
+        <h2>今日日程</h2>
+        <button class="today-sched-all" type="button" data-goto="mine" data-scroll-to="schedCard">查看全部 →</button>
+      </div>
+      <div id="todaySchedBody" aria-live="polite"><p class="today-sched-state">正在读你今天的日程…</p></div>
+    </section>
     <!-- 任务 B：快捷入口（复用对话页同一组 chips 文案；点一下进对话、填好问题、等你点发送） -->
     <div class="today-quick" id="todayQuick" aria-label="快捷入口">
       <button class="btn btn-quiet" type="button" data-today-quick="今天还有什么安排？">今天还有什么安排？</button>
@@ -368,6 +376,7 @@
         </button>
         <h1 class="page-title">任务</h1>
       </header>
+      <h2 class="task-sec-title">待办 / 看板</h2>
       <div class="task-viewbar">
         <div class="task-view-toggle" role="tablist" aria-label="任务视图">
           <button type="button" role="tab" data-task-view="list" aria-selected="true">列表</button>
@@ -377,6 +386,11 @@
       </div>
       <div id="taskBoardView" class="task-board-view" hidden></div>
       <div id="taskList"></div>
+      <!-- 工作前端补齐 §1.4 分区：定时任务区由 tomorrow-v4.js 挂到 #taskSchedEntry 之前（列表/看板都可见） -->
+      <button class="card task-sched-entry" id="taskSchedEntry" type="button" data-goto="mine" data-scroll-to="schedCard">
+        <span class="task-sched-entry-t">日程 · 某天几点的安排</span>
+        <span class="task-sched-entry-n">查看日历 →</span>
+      </button>
       <p class="muted-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.5 5.5 13 13"/></svg>
         <span id="taskMutedNote"></span>

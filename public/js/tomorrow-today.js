@@ -1538,6 +1538,13 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     fetchSchedRange();
   }
 
+  /* 批A：聊天 event/reminder.created 后刷新日程；回执卡「查看日程」定位到该日（start 为 ISO） */
+  window.__tmRefreshSched = function(){ if(schedInited){ fetchSchedRange(); } };
+  window.__tmOpenSchedDay = function(startIso){
+    var ms = Date.parse(startIso || "");
+    if(!isFinite(ms)){ if(schedInited){ fetchSchedRange(); } return; }
+    openSchedDay(schedDayKey(ms));
+  };
   function initSched(){
     var card = $("#schedCard");
     if(!card || schedInited){ return; }
