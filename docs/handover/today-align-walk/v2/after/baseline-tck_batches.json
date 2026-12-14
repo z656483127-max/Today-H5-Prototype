@@ -1,0 +1,268 @@
+{
+ "object": "tckBatches",
+ "limit": 7,
+ "total": 17,
+ "hasMore": true,
+ "nextCursor": "eyJkIjoiMjAyNi0xMi0xMiIsInMiOiJtb3JuaW5nIiwidCI6IjIwMjYtMTItMTFUMjM6MDE6MjIuODIwWiJ9",
+ "items": [
+  {
+   "dayKey": "2026-12-15",
+   "slot": "morning",
+   "batchId": "b415e4c65e564378",
+   "at": "2026-12-14T18:48:08.244Z",
+   "current": true,
+   "count": 3,
+   "cards": [
+    {
+     "hash": "1oKCvc1_BkOMw43fuR1HIvSU5JIC3RGRQH1lxiDkzb4J7MiUFRWp7JhUxhaDk7sy",
+     "cardId": "card.tck.2026-12-15.0",
+     "title": "房租明天上午9点截止",
+     "why": "截止时间就在明天上午，今天白天是最后能处理的时间。",
+     "kind": "commitment",
+     "createdAt": "2026-12-14T18:48:08.225Z",
+     "hidden": false
+    },
+    {
+     "hash": "9hBPRQBzH1Zrqsi5ICF225ferMkXNoLE7vMfR7qfytkyme3ZqeAbymTDSYD3NTi7",
+     "cardId": "card.tck.2026-12-15.1",
+     "title": "明天下午3点项目周会，提前15分钟提醒",
+     "why": "用户自己设了提醒，会议就在明天下午，提前15分钟是15:45。",
+     "kind": "commitment",
+     "createdAt": "2026-12-14T18:48:08.235Z",
+     "hidden": false
+    },
+    {
+     "hash": "myHIkxE6ZZVh64jcx7RH7yNaieGYqfteo0D4d9Mz1u2mKG34t7lax_BTAPxQOj5M",
+     "cardId": "card.tck.2026-12-15.2",
+     "title": "今天记下待办：周五前交报销单",
+     "why": "用户刚记下待办，截止在本周五，今天周二还有几天可安排。",
+     "kind": "commitment",
+     "createdAt": "2026-12-14T18:48:08.244Z",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "dayKey": "2026-12-14",
+   "slot": "evening",
+   "batchId": "611f1a5b193d461d",
+   "at": "2026-12-14T09:02:42.228Z",
+   "current": false,
+   "count": 3,
+   "cards": [
+    {
+     "hash": "zkXy337R7clP_jx1tFModVdNpX6bhnsoO10EXhDJZOv8VGAmbt-IPN1IPmqnrAAc",
+     "cardId": "card.tck.2026-12-14.0",
+     "title": "季度报告周三前交，还有 2 天",
+     "why": "今天周一，16日是下周三，中间只剩两个工作日；报告和下周产品评审的准备会挤在同一段时间。",
+     "kind": "commitment",
+     "createdAt": "2026-12-14T09:02:42.218Z",
+     "hidden": false
+    },
+    {
+     "hash": "nf3p0trPidoCcOFFapG4yqr6QZSkGxFUOEZwdusJ2Gd72wAbxquq--uRpFVT4qxD",
+     "cardId": "card.tck.2026-12-14.1",
+     "title": "下周产品评审，准备步骤待拆",
+     "why": "从12-13下午到晚上反复问同一件事，助手一直没给出拆解，需求还悬着；评审就在下周。",
+     "kind": "recurring",
+     "createdAt": "2026-12-14T09:02:42.222Z",
+     "hidden": false
+    },
+    {
+     "hash": "AzSvkVfYUym_gfZSiEKETRmE8yhPIHyPLU0zg4GZ8tPV_rBkdUb9T53UXNqWOwR8",
+     "cardId": "card.tck.2026-12-14.2",
+     "title": "房租16日上午9点截止，还有不到两天",
+     "why": "16日上午9点是硬截止，今天周一，明后天都能处理，越往后越容易撞上报告和评审准备。",
+     "kind": "commitment",
+     "createdAt": "2026-12-14T09:02:42.228Z",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "dayKey": "2026-12-14",
+   "slot": "morning",
+   "batchId": "d552d29c715540f3",
+   "at": "2026-12-13T19:25:59.241Z",
+   "current": false,
+   "count": 3,
+   "cards": [
+    {
+     "hash": "o-VBoYoVSMJ7S_JLslL0Ufrols24fCwOjmBja0i6567XL2jNkzynCoWD7xGd7ps-",
+     "cardId": "card.tck.2026-12-14.0",
+     "title": "18 号周五出完整版，案例缺两个客户",
+     "why": "报价和交付周期已定，案例还缺两个客户及结果数字；18号周五要交，今天已周一。",
+     "kind": "unresolved",
+     "createdAt": "2026-12-13T19:25:59.222Z",
+     "hidden": false
+    },
+    {
+     "hash": "VpWD6jsn6nuxnCJHCcWOwLijuKRjcwblMeFh-Tu8q_48NeiO35KsTNf615wnB9DB",
+     "cardId": "card.tck.2026-12-14.1",
+     "title": "发布会12月20日在杭州西溪，还有6天",
+     "why": "12-13已提醒过，日子又近一天；12-12记下时距6天，现在只剩6天。",
+     "kind": "commitment",
+     "createdAt": "2026-12-13T19:25:59.233Z",
+     "hidden": false
+    },
+    {
+     "hash": "WmosmqvaQES37KH_gO4j-uvH5SHep4ILKTcllgkUgCs2bCeqKOuwPJxXHXZhHotA",
+     "cardId": "card.tck.2026-12-14.2",
+     "title": "房租12月16日上午9点截止，还有2天",
+     "why": "交房租截止12-16 09:00，只剩两天，是本周内到期的固定支出。",
+     "kind": "commitment",
+     "createdAt": "2026-12-13T19:25:59.241Z",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "dayKey": "2026-12-13",
+   "slot": "evening",
+   "batchId": "a5f70d2128544963",
+   "at": "2026-12-13T09:02:36.896Z",
+   "current": false,
+   "count": 3,
+   "cards": [
+    {
+     "hash": "IYYHGkaxe-w_vnmFTeKZ10oQGp0WKhaFgKob8FerRekLVeVc_QGERLJ0A6ykXWDV",
+     "cardId": "card.tck.2026-12-13.0",
+     "title": "周五出提案完整版，案例缺两个客户",
+     "why": "今天多次问提案进度，报价和交付周期已定，案例的两个客户及结果数字还没给，周五要出完整版。",
+     "kind": "unresolved",
+     "createdAt": "2026-12-13T09:02:36.881Z",
+     "hidden": false
+    },
+    {
+     "hash": "sYfAM8m13Azn71Iz8Zsgh_qO8ekw2F4rgF_FSRxRwTtupXHKIHniFhM4Sum9CMtQ",
+     "cardId": "card.tck.2026-12-13.1",
+     "title": "今天问了八次，把产品评审拆成待办步骤",
+     "why": "同一句拆解请求今天从11:10问到16:58，助手只回“要建就回建”，步骤一直没落地。",
+     "kind": "recurring",
+     "createdAt": "2026-12-13T09:02:36.887Z",
+     "hidden": false
+    },
+    {
+     "hash": "V1JfDe5aXNs3Y3hRYNjN3CnmwF2eiJO7ow22Ad0Nqs206pm1H-rUEYIJ84wwpX1m",
+     "cardId": "card.tck.2026-12-13.2",
+     "title": "取快递周一 10:00 截止",
+     "why": "任务截止在明天上午，今天没动，明天一早就到期。",
+     "kind": "commitment",
+     "createdAt": "2026-12-13T09:02:36.896Z",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "dayKey": "2026-12-13",
+   "slot": "morning",
+   "batchId": "2d81efda3a0a4882",
+   "at": "2026-12-12T16:33:56.544Z",
+   "current": false,
+   "count": 3,
+   "cards": [
+    {
+     "hash": "NGo7m0Aq8hiQr_SuisIYReDxvb-7P4hIIaqLatTyYTZG38fAL6_h3pLGpHZOJo2Y",
+     "cardId": "card.tck.2026-12-13.0",
+     "title": "昨天说要给今天评审做可视化网页",
+     "why": "评审就在今天，材料截止昨天15:00已过；钟点、参会人、材料进度三处仍空着，开场前得先补齐。",
+     "kind": "unresolved",
+     "createdAt": "2026-12-12T16:33:56.534Z",
+     "hidden": false
+    },
+    {
+     "hash": "4R3mIT2pKa2mLe7phtjkEg3aOmUhhmiVkaZrynw9jlVDpMjWtd9ss6xefOhPcqL-",
+     "cardId": "card.tck.2026-12-13.1",
+     "title": "下周五客户提案，先理材料",
+     "why": "12月18日交提案，只剩6天；三块里只有报价有底稿，案例要等人点头、交付周期要研发给排期。",
+     "kind": "unresolved",
+     "createdAt": "2026-12-12T16:33:56.539Z",
+     "hidden": false
+    },
+    {
+     "hash": "C1lga2-5rLfPWytK71CLmGRJuyKR0GeC35btnV3YfuRogSjS7OPFyO09SOC0ySyP",
+     "cardId": "card.tck.2026-12-13.2",
+     "title": "发布会 12/20 在西溪，还剩 7 天",
+     "why": "发布会定在12月20日杭州西溪，距今7天，是这周之后最近的一个固定节点。",
+     "kind": "commitment",
+     "createdAt": "2026-12-12T16:33:56.544Z",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "dayKey": "2026-12-12",
+   "slot": "evening",
+   "batchId": "60d11f4d91cf450e",
+   "at": "2026-12-12T09:02:55.543Z",
+   "current": false,
+   "count": 3,
+   "cards": [
+    {
+     "hash": "a_9uKM3_u2tXvE3497zr7MCbx9pPe8NxmSA0bytA8YRGd45l8m4-jBoWW1COM_kb",
+     "cardId": "card.tck.2026-12-12.0",
+     "title": "买牛奶",
+     "why": "已完成 —— 只留一句结果",
+     "kind": "task",
+     "createdAt": "2026-12-12T09:02:55.532Z",
+     "hidden": false
+    },
+    {
+     "hash": "zcMF5asul1XvZM94E2xgW45oab0UsRq97P6PnXO2sxkFgs6Yqv9wN8W8RrHLm1Ev",
+     "cardId": "card.tck.2026-12-12.1",
+     "title": "给客户回电话",
+     "why": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+     "kind": "task",
+     "createdAt": "2026-12-12T09:02:55.538Z",
+     "hidden": false
+    },
+    {
+     "hash": "Zh7zuPsQxj9B5owfFZBXykFwdbHtEpXAwg8lczHu9dGoyWb2uA3s-A9ZPmtgiAJg",
+     "cardId": "card.tck.2026-12-12.2",
+     "title": "会议主题是GA26界面测试",
+     "why": "容量已满 —— 只留要点，细节收进入口",
+     "kind": "task",
+     "createdAt": "2026-12-12T09:02:55.543Z",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "dayKey": "2026-12-12",
+   "slot": "morning",
+   "batchId": "97dc3d9739644dcd",
+   "at": "2026-12-11T23:01:22.820Z",
+   "current": false,
+   "count": 3,
+   "cards": [
+    {
+     "hash": "ugQLXZpo4EGwxfHX0YB6AYnicsnhsVvwOgIKfJSPWMIpX23cnJdMrjU0KOyAukCv",
+     "cardId": "card.tck.2026-12-12.0",
+     "title": "产品评审会今天 15:00 截止",
+     "why": "任务截止就在今天下午三点，昨晚为准备这场的页面反复没出来，评审内容还只在对话里。",
+     "kind": "commitment",
+     "createdAt": "2026-12-11T23:01:22.808Z",
+     "hidden": false
+    },
+    {
+     "hash": "npI37u-32IcoDxSVKz8w6jYjddsTzNDQ9k8VCpNwPNoT7lDEeEpM7lyWUYiGjALZ",
+     "cardId": "card.tck.2026-12-12.1",
+     "title": "房租 12-16 上午 9 点截止，还有 4 天",
+     "why": "房租16日上午九点到期，是本周内少数有明确截止日的事。",
+     "kind": "commitment",
+     "createdAt": "2026-12-11T23:01:22.816Z",
+     "hidden": false
+    },
+    {
+     "hash": "bUlGxYE5eX7iu_r9JG3jRteOfsFDr-KWaoM0iBQ7rp1jNf4hH7MfAgEUQHH2_c67",
+     "cardId": "card.tck.2026-12-12.2",
+     "title": "取快递周一 10:00 截止，隔着一个周日",
+     "why": "快递14日上午十点截止，比房租更近，容易在周末被忘掉。",
+     "kind": "commitment",
+     "createdAt": "2026-12-11T23:01:22.820Z",
+     "hidden": false
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,132 @@
+[
+ {
+  "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+  "kind": "document",
+  "template": null,
+  "title": "带豆包去洗澡 · 照护清单",
+  "filename": "带豆包去洗澡 · 照护清单.docx",
+  "taskId": "task-mxni1e6k-bjt1",
+  "conversationId": "r6-lead-prod-1797275341",
+  "sourcesCount": 8,
+  "gaps": [],
+  "downloadUrl": "/api/generate/v1/artifacts/XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr?dl=1",
+  "previewUrl": null,
+  "createdAt": "2026-12-14T19:09:05.714Z",
+  "sources": [
+   {
+    "type": "task",
+    "id": "task-mxni1e6k-bjt1",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-7544c875-2b21-456c-932e-78420ac0c73c",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-c873771f-c228-4549-a22e-00c7b2afea00",
+    "text": ""
+   }
+  ]
+ },
+ {
+  "hash": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+  "kind": "document",
+  "template": "weekly",
+  "title": "带豆包去洗澡 · 周报",
+  "filename": "带豆包去洗澡 · 周报.docx",
+  "taskId": "task-mxni1e6k-bjt1",
+  "conversationId": null,
+  "sourcesCount": 6,
+  "gaps": [
+   {
+    "sectionId": "blockers",
+    "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+   },
+   {
+    "sectionId": "next",
+    "need": "需要你确认下一步要做什么（或先补任务）"
+   }
+  ],
+  "downloadUrl": "/api/generate/v1/artifacts/k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl?dl=1",
+  "previewUrl": null,
+  "createdAt": "2026-12-14T16:41:01.864Z",
+  "sources": [
+   {
+    "type": "task",
+    "id": "task-mxni1e6k-bjt1",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+    "text": ""
+   },
+   {
+    "type": "metric",
+    "id": "metric:work",
+    "text": ""
+   }
+  ]
+ },
+ {
+  "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+  "kind": "document",
+  "template": "proposal",
+  "title": "客户提案",
+  "filename": "客户提案.docx",
+  "taskId": null,
+  "conversationId": null,
+  "sourcesCount": 5,
+  "gaps": [
+   {
+    "sectionId": "risks",
+    "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+   }
+  ],
+  "downloadUrl": "/api/generate/v1/artifacts/HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV?dl=1",
+  "previewUrl": null,
+  "createdAt": "2026-12-14T13:51:08.142Z"
+ }
+]

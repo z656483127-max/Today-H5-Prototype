@@ -1,0 +1,158 @@
+{
+ "label": "after",
+ "runId": "mxnr2tm7fbca",
+ "findings": [
+  {
+   "id": "baseline_pollution",
+   "severity": "S1",
+   "blocking": false,
+   "title": "beta05 基线（before）懂你层仍有测试/系统/元事实污染：insight_bundles,insight_hot,tck_batches",
+   "at": "2026-12-14T20:54:01.722Z",
+   "detail": {
+    "pollutedChannels": {
+     "insight_bundles": {
+      "被检索的记忆": 4
+     },
+     "insight_hot": {
+      "我是做什么工作的": 1,
+      "被检索的记忆": 1
+     },
+     "tck_batches": {
+      "GA26": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "injected_pollution_leaks",
+   "severity": "S1",
+   "blocking": false,
+   "title": "注入的测试/系统/虚构事实进入懂你/个性化读口: insight_hot,proactive_inbox",
+   "at": "2026-12-14T20:54:09.627Z",
+   "detail": {
+    "polluted": {
+     "insight_hot": {
+      "我平时爱喝什么": 1,
+      "被检索的记忆": 1
+     },
+     "proactive_inbox": {
+      "虚构事实": 1
+     }
+    },
+    "memoryListJunk": 8
+   }
+  }
+ ],
+ "checks": [
+  {
+   "id": "baseline.beta05_pollution",
+   "phase": "baseline",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:54:01.721Z",
+   "detail": {
+    "pollutedChannels": [
+     "insight_bundles",
+     "insight_hot",
+     "tck_batches"
+    ],
+    "hits": {
+     "insight_bundles": 4,
+     "insight_hot": 2,
+     "tck_batches": 1
+    },
+    "factsJunk": 0
+   }
+  },
+  {
+   "id": "inject.junk_filtered_from_personal",
+   "phase": "inject",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:54:09.626Z",
+   "detail": {
+    "pollutedChannels": [
+     "insight_hot",
+     "proactive_inbox"
+    ],
+    "extraPollutedChannels": [],
+    "details": {
+     "insight_hot": {
+      "我平时爱喝什么": 1
+     },
+     "proactive_inbox": {
+      "虚构事实": 1
+     }
+    },
+    "memoryListStillShows": 8,
+    "memoryListTotal": 12
+   }
+  },
+  {
+   "id": "realtime.tck_reflects_new_task",
+   "phase": "realtime",
+   "ok": false,
+   "severity": "S2",
+   "at": "2026-12-14T20:54:11.356Z",
+   "detail": {
+    "tckDayKey": "2026-12-15",
+    "tckItems": 0,
+    "tckMention": false
+   }
+  },
+  {
+   "id": "realtime.suggestions_reflect_new_task",
+   "phase": "realtime",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:54:11.356Z",
+   "detail": {
+    "status": 200,
+    "suggestionsMention": false,
+    "summary": {
+     "items": 3,
+     "sample": [
+      {
+       "id": "sg-c26b983e13d14b7c",
+       "text": "围绕「产品评审」，帮我列个下一步清单",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "docx"
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-49cae6f53eba91b1",
+       "text": "围绕「被检索」，帮我列个下一步清单",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "docx"
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-0cfea9b337fb5e48",
+       "text": "先记一件今天想做的事",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-chat",
+        "intent": "chat",
+        "target": "chat.plain",
+        "formatHint": null
+       },
+       "sourceRefs": 0
+      }
+     ],
+     "version": "b355e5bad048c467d7d41608",
+     "asOf": "2026-12-14T20:54:11.185Z"
+    }
+   }
+  }
+ ]
+}

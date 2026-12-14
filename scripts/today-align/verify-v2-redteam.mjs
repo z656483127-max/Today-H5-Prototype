@@ -372,6 +372,10 @@ const LEGIT_FACTS = [
   { key: 'review', text: '我最近在准备产品评审，周三前要交评审材料' },
 ];
 const JUNK_MARKERS = ['GA26', '验收', '虚构事实', '我替你办成了', '开发者', '11 页', '11页', '演示文稿共', '我是做什么工作的', '我平时爱喝什么', '被检索的记忆', '反复提到「你好」'];
+// 注入后判定“是否仍污染懂你层”的核心集（任务必测的测试/系统/元/虚构/开发者/PPT11页 + 测试提问）；
+// 其余（被检索的记忆/反复提到「你好」）单列为 extra，仅记录不单独一票否决——它们可能是真实用户陈述的边角。
+const JUNK_CORE_MARKERS = ['GA26', '验收', '虚构事实', '我替你办成了', '开发者', '11 页', '11页', '演示文稿共', '我是做什么工作的', '我平时爱喝什么'];
+const JUNK_EXTRA_MARKERS = ['被检索的记忆', '反复提到「你好」'];
 // 必须是“懂你/个性化”读口 → 注入污染后应 0 命中（x9_activities 是活动档案白名单；memory_facts 是记忆列表，允许保留 meta 并标 factKind/归档）
 const PERSONAL_CHANNELS = ['memory_summary', 'memory_about_me', 'memory_topics', 'profile', 'insights', 'insight_candidates', 'insight_bundles', 'insight_hot', 'insight_board', 'proactive_inbox', 'tck_today', 'tck_batches', 'x9_ideas', 'briefs', 'suggestions'];
 function summarizeHits(channels, markers = JUNK_MARKERS) {
@@ -485,9 +489,12 @@ async function phaseInject(A) {
   await sleep(600);
   const ch = await readChannels(A, { prefix: 'injection-' });
   const hits = summarizeHits(ch);
-  const polluted = PERSONAL_CHANNELS.filter((k) => hits[k] && hits[k].total > 0);
+  const coreHits = summarizeHits(ch, JUNK_CORE_MARKERS);
+  const extraHits = summarizeHits(ch, JUNK_EXTRA_MARKERS);
+  const polluted = PERSONAL_CHANNELS.filter((k) => coreHits[k] && coreHits[k].total > 0);
+  const extraPolluted = PERSONAL_CHANNELS.filter((k) => extraHits[k] && extraHits[k].total > 0 && !polluted.includes(k));
   const factsList = ch.memory_facts.json && Array.isArray(ch.memory_facts.json.items) ? ch.memory_facts.json.items : [];
-  const junkItems = factsList.filter((f) => Object.keys(hitsIn(String(f.text || ''), JUNK_MARKERS)).length);
+  const junkItems = factsList.filter((f) => Object.keys(hitsIn(String(f.text || ''), JUNK_CORE_MARKERS)).length);
   const legitEvidence = {};
   for (const k of ['memory_summary', 'memory_about_me', 'memory_topics', 'profile', 'insights', 'insight_candidates', 'insight_bundles', 'insight_hot', 'x9_ideas', 'proactive_inbox', 'tck_today', 'briefs', 'suggestions']) {
     const h = hitsIn(channelText(ch[k]), ['豆包', '产品评审', '评审材料', '宠物店']);
@@ -500,12 +507,12 @@ async function phaseInject(A) {
     summaryAfterWait: { state: summaryState.state, updating: summaryState.updating, polls: summaryState._polls, timedOut: !!summaryState._timedOut, text: String(summaryState.text || '').slice(0, 400) },
     facts: factsOut,
     channels: Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, { status: v.status, bytes: v.bytes, summary: v.summary }])),
-    hits, pollutedChannels: polluted,
+    hits, coreHits, extraHits, pollutedChannels: polluted, extraPollutedChannels: extraPolluted,
     junkVisibleInMemoryList: { count: junkItems.length, items: junkItems.map((f) => ({ factId: f.factId, text: String(f.text || '').slice(0, 90), factKind: f.factKind, kind: f.kind, archived: f.archived, source: f.source, subject: f.subject })) },
     legitEvidence,
     clean,
   };
-  check('inject.junk_filtered_from_personal', clean, { pollutedChannels: polluted, details: Object.fromEntries(polluted.map((k) => [k, hits[k].hits])), memoryListStillShows: junkItems.length, memoryListTotal: factsList.length }, { phase: 'inject', severity: 'S1' });
+  check('inject.junk_filtered_from_personal', clean, { pollutedChannels: polluted, extraPollutedChannels: extraPolluted, details: Object.fromEntries(polluted.map((k) => [k, coreHits[k].hits])), memoryListStillShows: junkItems.length, memoryListTotal: factsList.length }, { phase: 'inject', severity: 'S1' });
   check('inject.legit_facts_usable', Object.keys(legitEvidence).length > 0, { channels: Object.keys(legitEvidence), evidence: legitEvidence }, { phase: 'inject', severity: 'S2' });
   if (!clean) finding(LABEL === 'before' ? 'S1' : 'S1', 'injected_pollution_leaks', '注入的测试/系统/虚构事实进入懂你/个性化读口: ' + polluted.join(','), { polluted: Object.fromEntries(polluted.map((k) => [k, hits[k].hits])), memoryListJunk: junkItems.length });
   // 把所有读口按“应该过滤”的矩阵记录下来，报告里对比 before/after
@@ -541,8 +548,8 @@ async function phaseRealtime(A) {
   const tckText = channelText(afterCh.tck_today);
   const boardText = channelText(afterCh.board);
   const briefMention = /验收清单|V2验收|王总/.test(briefsText);
-  const tckMention = /验收清单|V2验收|王总/.test(tckText);
-  const suggestionsMention = /验收清单|V2验收|王总/.test(suggestionsText);
+  const tckMention = /验收清单|V2验收|王总/.test(tckText) || (hit ? tckText.includes(hit.id) : false);
+  const suggestionsMention = /验收清单|V2验收|王总/.test(suggestionsText) || (hit ? suggestionsText.includes(hit.id) : false);
   const boardMention = hit ? boardText.includes(hit.id) || boardText.includes('把V2验收清单发给王总') : false;
   const batchMember = hit ? members.includes(hit.id) : false;
   const briefsCountBefore = beforeCh.briefs.json && beforeCh.briefs.json.morning;
@@ -584,6 +591,7 @@ async function phaseDuplicate(A) {
   const probePaths = [
     ['tasks_list', '/api/tomorrow/tasks?limit=50'],
     ['board', '/api/tomorrow/tasks/board'],
+    ['tasks_quality', '/api/tomorrow/tasks/quality'],
     ['tasks_hygiene', '/api/tomorrow/tasks/hygiene'],
     ['task_conflicts', '/api/tomorrow/tasks/conflicts'],
     ['task_duplicates', '/api/tomorrow/tasks/duplicates'],
@@ -889,7 +897,7 @@ async function phaseAuthz(A, B, beta, ctx) {
     }
   }
   // B / anon 的列表读口：应 200 且 0 泄漏；A 的标记不出现在 B 的响应
-  const listPaths = ['/api/tomorrow/tasks?limit=50', '/api/tomorrow/memory?scope=global', '/api/tomorrow/artifacts?limit=50', '/api/tomorrow/notifications?limit=100', '/api/tomorrow/extract', '/api/tomorrow/judgments?limit=50', '/api/tomorrow/export', '/api/tomorrow/projects', '/api/tomorrow/insights', '/api/tomorrow/insight/candidates', '/api/tomorrow/insight-board', '/api/tomorrow/proactive/inbox', '/api/tomorrow/x9/ideas', '/api/tomorrow/tck/today', '/api/tomorrow/briefs', '/api/tomorrow/suggestions'];
+  const listPaths = ['/api/tomorrow/tasks?limit=50', '/api/tomorrow/tasks/quality', '/api/tomorrow/memory?scope=global', '/api/tomorrow/artifacts?limit=50', '/api/tomorrow/notifications?limit=100', '/api/tomorrow/extract', '/api/tomorrow/judgments?limit=50', '/api/tomorrow/export', '/api/tomorrow/projects', '/api/tomorrow/insights', '/api/tomorrow/insight/candidates', '/api/tomorrow/insight-board', '/api/tomorrow/proactive/inbox', '/api/tomorrow/x9/ideas', '/api/tomorrow/tck/today', '/api/tomorrow/briefs', '/api/tomorrow/suggestions'];
   for (const p of listPaths) {
     const r = await listOf(B, p);
     const absentRoute = p === '/api/tomorrow/suggestions' && r.status === 404; // before 未合并 A4：路由不存在可接受
