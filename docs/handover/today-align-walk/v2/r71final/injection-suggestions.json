@@ -1,0 +1,143 @@
+{
+ "object": "suggestions",
+ "ownerScoped": true,
+ "surface": "inspiration",
+ "businessDate": "2026-12-15",
+ "timezone": "Asia/Shanghai",
+ "asOf": "2026-12-14T23:31:36.614Z",
+ "version": "9b0e6b24e0ea5e1c30835ae7",
+ "count": 3,
+ "items": [
+  {
+   "id": "sg-70647d30c959129d",
+   "text": "围绕「产品评审」，帮我列个下一步清单",
+   "kind": "memory",
+   "action": "document",
+   "reason": "来自你记下的「产品评审」",
+   "sourceRefs": [
+    {
+     "type": "memory",
+     "id": "fact-29df221f-3fde-451c-a730-0632bbfff93c",
+     "label": "记忆·产品评审"
+    }
+   ],
+   "grounded": true,
+   "starter": false,
+   "appropriate": true,
+   "personalized": true,
+   "route": {
+    "composer": "chat",
+    "composerReasonCode": "composer-document",
+    "intent": "document",
+    "target": "documents.generate",
+    "formatHint": "docx"
+   }
+  },
+  {
+   "id": "sg-c48a593cb731316c",
+   "text": "围绕「被检索」，帮我列个下一步清单",
+   "kind": "memory",
+   "action": "document",
+   "reason": "来自你记下的「被检索」",
+   "sourceRefs": [
+    {
+     "type": "memory",
+     "id": "fact-27f814ee-aca0-4799-9f1a-ac249bb9eea0",
+     "label": "记忆·被检索"
+    }
+   ],
+   "grounded": true,
+   "starter": false,
+   "appropriate": true,
+   "personalized": true,
+   "route": {
+    "composer": "chat",
+    "composerReasonCode": "composer-document",
+    "intent": "document",
+    "target": "documents.generate",
+    "formatHint": "docx"
+   }
+  },
+  {
+   "id": "sg-0cfea9b337fb5e48",
+   "text": "先记一件今天想做的事",
+   "kind": "starter",
+   "action": "starter",
+   "reason": "通用起步 · 先记下一件事",
+   "sourceRefs": [],
+   "grounded": false,
+   "starter": true,
+   "appropriate": true,
+   "personalized": false,
+   "route": {
+    "composer": "chat",
+    "composerReasonCode": "composer-chat",
+    "intent": "chat",
+    "target": "chat.plain",
+    "formatHint": null
+   }
+  }
+ ],
+ "mode": "mixed",
+ "personalized": true,
+ "appropriate": true,
+ "starter": false,
+ "batch": {
+  "requested": 3,
+  "returned": 3,
+  "totalCandidates": 6,
+  "liveCandidates": 2,
+  "availableFresh": 6,
+  "cooledCount": 0,
+  "excludedCount": 0,
+  "rotatedBy": 0,
+  "refreshed": false,
+  "seedUsed": false,
+  "hasMore": true,
+  "nextExclude": [
+   "sg-70647d30c959129d",
+   "sg-c48a593cb731316c",
+   "sg-0cfea9b337fb5e48"
+  ]
+ },
+ "cooldown": {
+  "mode": "exclude",
+  "ttlHours": 24,
+  "scope": "business-date",
+  "excluded": 0,
+  "note": "已展示/点击过的 id 由客户端以 exclude 回传即降温；候选不足时按顺序回卷补齐，跨业务日 id 自然失效"
+ },
+ "signals": {
+  "tasks": 0,
+  "dueToday": 0,
+  "todayEvents": 0,
+  "upcomingEvents": 0,
+  "eligibleFacts": 3,
+  "pending": 0,
+  "artifacts": 0,
+  "projects": 0,
+  "conversations": 0
+ },
+ "dropped": {
+  "byRoute": 0,
+  "byFilter": 0,
+  "droppedTemplates": []
+ },
+ "tips": [
+  {
+   "id": "attach",
+   "trigger": "attach",
+   "kind": "help",
+   "text": "可以直接把 PDF、Word 或图片发给我：点左边「＋」→ 附件。"
+  },
+  {
+   "id": "nomem",
+   "trigger": "nomem",
+   "kind": "help",
+   "text": "想说点不想被记住的：点「＋」→「这次聊天不记」，这段不进记忆和日记。"
+  }
+ ],
+ "tipsPolicy": "state tips only from owner signals (pending/artifact gaps); help tips (attach/nomem) are contextual and shown by composer keyword; no hardcoded TIPS in public",
+ "routePolicy": "all suggestions: composerRoute=chat (never plan); organize/chat→intent chat, document→intent document, visual→intent document+formatHint page; legacy static prompts kept only for regression allowlist",
+ "readErrors": []
+}

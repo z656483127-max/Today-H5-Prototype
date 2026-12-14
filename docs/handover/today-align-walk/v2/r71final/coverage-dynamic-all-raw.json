@@ -1,0 +1,936 @@
+{
+  "schemaVersion": 2,
+  "rulesVersion": "D1-r71-20261215",
+  "conditional": {
+    "version": "D1-r71-20261215",
+    "scope": "final_curated_baseline_only",
+    "excludedFromRequiredNodes": [
+      "tasks: id in curate_archive (domain=task) 或 status=archived 或 disposition in (archived,ignored)",
+      "facts: id in memory.archive 或 archivedAt 或 factKind in (meta_test,system_outcome)",
+      "artifacts: archived/archivedAt/status=archived 或不在 work-artifacts.items",
+      "calendar: archived/archivedAt/status=archived 或不在 entries",
+      "scheduleEvents: deleted_at 非空 或 archived/archivedAt",
+      "routines: archived/archivedAt/status=archived",
+      "projects: status != active",
+      "documents: status != active",
+      "agentTasks: 无归档标记（全部保留对象）",
+      "notifications: archived/archivedAt/status=archived 或不在 items"
+    ],
+    "legacyFacts": "保留的旧 facts 允许 legacy（source/provenance/createdAt 或有 memory_event 投影）：basis=legacy 单列，不计 sourceOrphan；有 messageId/turnId/origin 且同 owner 可解析 → explicit；有 memory_event 投影 → derived。",
+    "factWorkRefs": "conditional：只对工作引用事实必达（task.result.memoryRefs/memoryLinks、task.result.memoryLinks、artifact.sources(memory)、artifact.sections[].sourceRefs(fact)、或 fact.taskId / 已有 workRefs）。反向 workRefs 必须是真实可达的保留 task/artifact/project 引用（同 owner）；其余事实不要求。",
+    "projectTasks": "保留 active 项目须有 >=1 个保留 task（tasks.project_id=project.id）；空壳项目应归档；无真实项目的 task 以 inbox 计（不伪造 projectId）。",
+    "taskSource": "sourceText（derived）或 同 owner 真实 message/conversation/event_id/task_events（explicit）或写侧 sourceMessageId/sourceConversationId（须可解析）；裸 sourceKind/sourceBasis/source 标签不构成来源。",
+    "otherEdges": "artifacts/calendar/scheduleEvents/routines/notifications/documents 的保留对象须有可解析的真实来源/归属（同 owner、目标存在/保留）；悬空或跨 owner 引用 → gap/crossOwner，不通过。",
+    "fakeSourceGuard": "写了 sourceMessageId/sourceConversationId/taskId/projectId/refId 等 id 但同 owner 目标不存在 → 不计覆盖并记 unresolved；mutation red-proof 覆盖删 owner、删来源、删 workRefs、伪造 messageId、伪造 refId、跨 owner、归档排除。"
+  },
+  "generatedAt": "2026-12-14T23:33:27.864Z",
+  "dataDir": "D:\\r3tmp\\run7\\r71-final4-v2-dynamic-all",
+  "owner": null,
+  "readOnly": true,
+  "basisDefinitions": {
+    "explicit": "写时外键/refs 或同 owner 可解析的真实来源：messageId/sourceMessageId、conversationId、event_id/derivedFrom、task_events、sources[]、taskId、projectId 等",
+    "derived": "sections.sourceRefs / derivedFrom / sourceText / memory_event 投影 / migration 登记 / 仅会话",
+    "legacy": "只有旧来源标签/provenance/createdAt 或事件投影，无 messageId/turnId/origin；保留旧 facts 允许，单列不算 orphan",
+    "none": "无任何可核验来源依据 → sourceOrphan"
+  },
+  "warnings": [],
+  "domains": {
+    "tasks": {
+      "total": 42,
+      "ownerOk": 42,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "basis": {
+        "explicit": 42,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "gaps": [],
+      "excluded": 0,
+      "projectExplicit": 0,
+      "messageLinked": 15,
+      "taskEventLinked": 42,
+      "sourceTextOnly": 27,
+      "explicitFields": 15,
+      "memoryRefs": {
+        "carriers": 16,
+        "nonEmpty": 1,
+        "invalid": 0
+      },
+      "eventLinks": {
+        "total": 15,
+        "covered": 15
+      },
+      "conversationLinks": {
+        "total": 4,
+        "covered": 4
+      },
+      "artifactReferencedTasks": 2,
+      "backfilledMessageLinked": 15,
+      "excludedArchived": 0,
+      "gateRequired": true,
+      "orphan": 0,
+      "legacy": 0,
+      "gapCount": 0
+    },
+    "facts": {
+      "total": 119,
+      "ownerOk": 119,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "basis": {
+        "explicit": 6,
+        "derived": 87,
+        "legacy": 26,
+        "none": 0
+      },
+      "gaps": [],
+      "excluded": 0,
+      "excludedArchived": 0,
+      "excludedTestKinds": 10,
+      "memoryEventProjected": 87,
+      "withOrigin": 6,
+      "withMessageId": 6,
+      "withTaskId": 0,
+      "artifactReferenced": 15,
+      "workRefs": {
+        "required": 16,
+        "covered": 15,
+        "invalid": 0,
+        "missingSamples": [
+          "fact-123a5ae7-5241-4be2-98fd-ddbbfefe5b07"
+        ],
+        "informationalFacts": 103
+      },
+      "gateRequired": true,
+      "orphan": 0,
+      "legacy": 26,
+      "gapCount": 0
+    },
+    "artifacts": {
+      "total": 11,
+      "ownerOk": 11,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "basis": {
+        "explicit": 11,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "gaps": [],
+      "excluded": 0,
+      "sourcesExpanded": 11,
+      "anchorCovered": 11,
+      "taskLinked": 4,
+      "sectionRefsRecoverable": 0,
+      "gateRequired": true,
+      "orphan": 0,
+      "legacy": 0,
+      "gapCount": 0
+    },
+    "calendar": {
+      "total": 1,
+      "ownerOk": 1,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "basis": {
+        "explicit": 1,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "gaps": [],
+      "excluded": 0,
+      "derivedFromCovered": 1,
+      "gateRequired": true,
+      "orphan": 0,
+      "legacy": 0,
+      "gapCount": 0
+    },
+    "scheduleEvents": {
+      "total": 2,
+      "ownerOk": 2,
+      "ownerOrphan": 0,
+      "sourceOrphan": 1,
+      "deleted": 0,
+      "basis": {
+        "explicit": 1,
+        "derived": 0,
+        "legacy": 0,
+        "none": 1
+      },
+      "gaps": [
+        {
+          "id": "cal-24c6e5a9-4f8a-4b5f-ba37-2f6a84f8d00e",
+          "reason": "no_verifiable_source",
+          "summary": "V2越权探针提醒-mxnwphe51258"
+        }
+      ],
+      "excluded": 11,
+      "deletedExcluded": 11,
+      "deletedExcludedSoft": 11,
+      "gateRequired": true,
+      "orphan": 1,
+      "legacy": 0,
+      "gapCount": 1
+    },
+    "routines": {
+      "total": 0,
+      "ownerOk": 0,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "basis": {
+        "explicit": 0,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "gaps": [],
+      "excluded": 0,
+      "gateRequired": true,
+      "orphan": 0,
+      "legacy": 0,
+      "gapCount": 0
+    },
+    "projects": {
+      "total": 0,
+      "ownerOk": 0,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "linkedTasks": 0,
+      "emptyShells": 0,
+      "basis": {
+        "explicit": 0,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "gaps": [],
+      "excluded": 1,
+      "linkedTaskTotal": 0,
+      "gateRequired": true,
+      "orphan": 0,
+      "legacy": 0,
+      "gapCount": 0
+    },
+    "agentTasks": {
+      "total": 13,
+      "ownerOk": 13,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "basis": {
+        "explicit": 0,
+        "derived": 13,
+        "legacy": 0,
+        "none": 0
+      },
+      "gaps": [
+        {
+          "id": "at-880bf4dc67d8",
+          "reason": "no_task_or_project_link",
+          "summary": "Rust 1.0 发布公告"
+        },
+        {
+          "id": "at-0d6bb808ed30",
+          "reason": "no_task_or_project_link",
+          "summary": "Rust 稳定版查询"
+        },
+        {
+          "id": "at-e6553b967b56",
+          "reason": "no_task_or_project_link",
+          "summary": "Rust 1.0 公告链接"
+        },
+        {
+          "id": "at-2d15baa2f42e",
+          "reason": "no_task_or_project_link",
+          "summary": "核实 Rust 1.0 公告"
+        },
+        {
+          "id": "at-8cde64202ec1",
+          "reason": "no_task_or_project_link",
+          "summary": "Rust 1.0 公告重抓"
+        },
+        {
+          "id": "at-d6f98842293b",
+          "reason": "no_task_or_project_link",
+          "summary": "北京今日天气"
+        },
+        {
+          "id": "at-c9337be2cb17",
+          "reason": "no_task_or_project_link",
+          "summary": "Rust 1.0 发布日期"
+        },
+        {
+          "id": "at-860026680669",
+          "reason": "no_task_or_project_link",
+          "summary": "今日AI资讯抓取"
+        },
+        {
+          "id": "at-3fcb846ca50e",
+          "reason": "no_task_or_project_link",
+          "summary": "北京明日天气查询"
+        },
+        {
+          "id": "at-6e410ae75446",
+          "reason": "no_task_or_project_link",
+          "summary": "先查一下明天上海的天气查询"
+        },
+        {
+          "id": "at-9bd9e95e2f7c",
+          "reason": "no_task_or_project_link",
+          "summary": "明天广州的天气查询"
+        },
+        {
+          "id": "at-2ac7ffc8f00d",
+          "reason": "no_task_or_project_link",
+          "summary": "杭州明天天气查询"
+        },
+        {
+          "id": "at-e2129930062b",
+          "reason": "no_task_or_project_link",
+          "summary": "Muse记忆结构调研"
+        }
+      ],
+      "conversationCovered": 13,
+      "taskOrProjectCovered": 0,
+      "gateRequired": true,
+      "orphan": 0,
+      "legacy": 0,
+      "gapCount": 13
+    },
+    "notifications": {
+      "total": 1,
+      "ownerOk": 1,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "basis": {
+        "explicit": 1,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "gaps": [],
+      "excluded": 0,
+      "refResolved": 1,
+      "gateRequired": true,
+      "orphan": 0,
+      "legacy": 0,
+      "gapCount": 0
+    },
+    "documents": {
+      "total": 7,
+      "ownerOk": 7,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "deleted": 0,
+      "basis": {
+        "explicit": 7,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "gaps": [],
+      "excluded": 0,
+      "deletedExcluded": 137,
+      "registered": 7,
+      "viaArtifact": 7,
+      "viaMigration": 0,
+      "gateRequired": true,
+      "orphan": 0,
+      "legacy": 0,
+      "gapCount": 0
+    },
+    "legacyEvents": {
+      "gateRequired": false,
+      "total": 21,
+      "ownerOk": 0,
+      "ownerOrphan": 21,
+      "sourceOrphan": 0,
+      "orphan": 21,
+      "legacy": 21,
+      "basis": {
+        "explicit": 0,
+        "derived": 0,
+        "legacy": 21,
+        "none": 0
+      },
+      "bySource": {
+        "task": 8,
+        "diary": 10,
+        "memory": 3
+      },
+      "gaps": [
+        {
+          "id": "events.*",
+          "reason": "no_owner_column",
+          "summary": "旧 events 投影日志无 owner 列，只能按 source/ts 留档；不作为工作记忆图节点/回填来源"
+        }
+      ],
+      "gapCount": 1,
+      "note": "legacy 全局事件投影日志（21 行），不计入 requiredNodes/orphan 汇总；单列提示"
+    },
+    "judgments": {
+      "gateRequired": false,
+      "total": 57,
+      "ownerOk": 57,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "orphan": 0,
+      "legacy": 57,
+      "basis": {
+        "explicit": 0,
+        "derived": 0,
+        "legacy": 57,
+        "none": 0
+      },
+      "note": "判断日志：refs.target 是动作目标，不是源对象 id；有 basis 说明，无统一来源对象回链 → legacy 单列，不计必达",
+      "gaps": [],
+      "gapCount": 0
+    },
+    "relations": {
+      "gateRequired": false,
+      "total": 36,
+      "ownerOk": 36,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "orphan": 0,
+      "legacy": 0,
+      "basis": {
+        "explicit": 36,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "note": "关系边：from/to 是 owner/人名节点标签，非对象 id；仅参考图，不计必达边",
+      "gaps": [],
+      "gapCount": 0
+    },
+    "messages": {
+      "gateRequired": false,
+      "total": 458,
+      "messageItems": 2540,
+      "sqliteMessageRows": 2514,
+      "ownerOk": 458,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "orphan": 0,
+      "legacy": 0,
+      "basis": {
+        "explicit": 0,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "note": "消息/会话是来源侧，不是必达节点；不把全部消息当对象计入 orphan/覆盖率。messages.json 与 tomorrow.sqlite(tm_messages) 双存，条数单列核对",
+      "gaps": [],
+      "gapCount": 0
+    },
+    "followups": {
+      "gateRequired": false,
+      "total": 0,
+      "ownerOk": 0,
+      "ownerOrphan": 0,
+      "sourceOrphan": 0,
+      "orphan": 0,
+      "legacy": 0,
+      "basis": {
+        "explicit": 0,
+        "derived": 0,
+        "legacy": 0,
+        "none": 0
+      },
+      "note": "work-followups 为空（如实空，不算漏）",
+      "gaps": [],
+      "gapCount": 0
+    }
+  },
+  "edges": [
+    {
+      "domain": "tasks",
+      "edge": "task.source",
+      "from": "tasks",
+      "to": "message|conversation|event|task_events|sourceText",
+      "total": 42,
+      "covered": 42,
+      "coverage": 1,
+      "gateRequired": true,
+      "note": "sourceText=derived；同 owner 真实 message/conversation/event/task_events=explicit；裸 sourceKind/sourceBasis 标签不算来源",
+      "missingSamples": []
+    },
+    {
+      "domain": "tasks",
+      "edge": "task.projectOrInbox",
+      "from": "tasks",
+      "to": "project|inbox",
+      "total": 42,
+      "covered": 42,
+      "coverage": 1,
+      "gateRequired": true,
+      "note": "explicit project links=0; 无 project_id 的 task 归账号级 inbox（未归类，不伪造项目）；无效 project_id=0",
+      "missingSamples": []
+    },
+    {
+      "domain": "tasks",
+      "edge": "task.memoryRefs",
+      "from": "tasks",
+      "to": "facts",
+      "total": 16,
+      "covered": 1,
+      "coverage": 0.0625,
+      "gateRequired": false,
+      "note": "带 result.memoryRefs 载体的任务：空数组=无证据可挂；非空引用须逐条解析到同 owner 保留 fact；无效引用计入 gap"
+    },
+    {
+      "domain": "tasks",
+      "edge": "task.event",
+      "from": "tasks",
+      "to": "tomorrow_events",
+      "total": 15,
+      "covered": 15,
+      "coverage": 1,
+      "gateRequired": false,
+      "note": "event_id 须解析到同 owner tomorrow_events"
+    },
+    {
+      "domain": "tasks",
+      "edge": "task.conversation",
+      "from": "tasks",
+      "to": "messages.conversations",
+      "total": 4,
+      "covered": 4,
+      "coverage": 1,
+      "gateRequired": false,
+      "note": "conversation_id 须在 messages.json 同 owner 会话存在"
+    },
+    {
+      "domain": "tasks",
+      "edge": "task.artifact",
+      "from": "tasks",
+      "to": "artifacts",
+      "total": 2,
+      "covered": 2,
+      "coverage": 1,
+      "gateRequired": false,
+      "note": "被保留 artifact 引用的 task 数（存在性校验）"
+    },
+    {
+      "domain": "facts",
+      "edge": "fact.source",
+      "from": "facts",
+      "to": "message|turn|origin|memory_event|source_label",
+      "total": 119,
+      "covered": 119,
+      "coverage": 1,
+      "gateRequired": true,
+      "note": "旧保留 fact 允许 legacy（source/provenance/createdAt 或 memory_event 投影），单列不计 sourceOrphan；假 messageId/conversationId 不算 explicit",
+      "missingSamples": []
+    },
+    {
+      "domain": "facts",
+      "edge": "fact.workRefs",
+      "from": "facts",
+      "to": "task|artifact|project (仅工作引用事实)",
+      "total": 16,
+      "covered": 15,
+      "coverage": 0.9375,
+      "gateRequired": true,
+      "note": "D1 conditional：total=工作引用事实数（task.memoryRefs/memoryLinks、artifact.sources/sections.sourceRefs、fact.taskId 或已有 workRefs）；其余 fact informational 不要求、不造 workRef；反向 workRefs 须指向同 owner 保留工作对象（invalid=0）",
+      "missingSamples": [
+        "fact-123a5ae7-5241-4be2-98fd-ddbbfefe5b07"
+      ]
+    },
+    {
+      "domain": "facts",
+      "edge": "fact.memoryEvent",
+      "from": "facts",
+      "to": "tomorrow_events",
+      "total": 119,
+      "covered": 87,
+      "coverage": 0.7311,
+      "gateRequired": false,
+      "note": "fact ↔ memory_event 投影（source_id/identity_key）"
+    },
+    {
+      "domain": "facts",
+      "edge": "fact.messageId",
+      "from": "facts",
+      "to": "messages",
+      "total": 119,
+      "covered": 6,
+      "coverage": 0.0504,
+      "gateRequired": false,
+      "note": "带 messageId 的 fact 数（旧 facts 无 messageId 允许 legacy）"
+    },
+    {
+      "domain": "facts",
+      "edge": "fact.artifactRefs",
+      "from": "facts",
+      "to": "artifacts(保留)",
+      "total": 15,
+      "covered": 15,
+      "coverage": 1,
+      "gateRequired": false,
+      "note": "被保留 artifact.sources/sections.sourceRefs 引用的保留 fact 数"
+    },
+    {
+      "domain": "artifacts",
+      "edge": "artifact.source",
+      "from": "artifacts",
+      "to": "task|project|conversation|sources|sectionRefs",
+      "total": 11,
+      "covered": 11,
+      "coverage": 1,
+      "gateRequired": true,
+      "note": "保留 artifact 须有可解析同 owner 来源；悬空/归档引用不算来源",
+      "missingSamples": []
+    },
+    {
+      "domain": "artifacts",
+      "edge": "artifact.anchor",
+      "from": "artifacts",
+      "to": "task|project|conversation",
+      "total": 11,
+      "covered": 11,
+      "coverage": 1,
+      "gateRequired": true,
+      "note": "产物可定位到保留的 task/project/conversation（至少其一，同 owner 可解析）",
+      "missingSamples": []
+    },
+    {
+      "domain": "artifacts",
+      "edge": "artifact.sourcesExpanded",
+      "from": "artifacts",
+      "to": "sources[]",
+      "total": 11,
+      "covered": 11,
+      "coverage": 1,
+      "gateRequired": false,
+      "note": "sources[] 已展开的产物数"
+    },
+    {
+      "domain": "artifacts",
+      "edge": "artifact.task",
+      "from": "artifacts",
+      "to": "tasks",
+      "total": 11,
+      "covered": 4,
+      "coverage": 0.3636,
+      "gateRequired": false,
+      "note": "taskId 显式且解析为同 owner 保留 task"
+    },
+    {
+      "domain": "artifacts",
+      "edge": "artifact.doc",
+      "from": "artifacts",
+      "to": "tomorrow_documents(active)",
+      "total": 11,
+      "covered": 9,
+      "coverage": 0.8182,
+      "gateRequired": false,
+      "note": "docId 指向保留 active 文档"
+    },
+    {
+      "domain": "calendar",
+      "edge": "calendar.derivedFrom",
+      "from": "calendar",
+      "to": "tomorrow_events",
+      "total": 1,
+      "covered": 1,
+      "coverage": 1,
+      "gateRequired": true,
+      "note": "derivedFrom 须解析到同 owner tomorrow_events；新写侧可带真实 message/event 来源",
+      "missingSamples": []
+    },
+    {
+      "domain": "scheduleEvents",
+      "edge": "scheduleEvent.source",
+      "from": "scheduleEvents",
+      "to": "message|event|task|memory|project",
+      "total": 2,
+      "covered": 1,
+      "coverage": 0.5,
+      "gateRequired": true,
+      "note": "保留日程须有可解析同 owner 来源（message/conversation/event/task/memory 等）；旧无来源日程应归档",
+      "missingSamples": [
+        "cal-24c6e5a9-4f8a-4b5f-ba37-2f6a84f8d00e"
+      ]
+    },
+    {
+      "domain": "routines",
+      "edge": "routine.source",
+      "from": "routines",
+      "to": "conversation|message|task|memory|project|event",
+      "total": 0,
+      "covered": 0,
+      "coverage": null,
+      "gateRequired": true,
+      "note": "保留例程须有可解析同 owner 来源/关联 task；旧无来源例程应归档",
+      "missingSamples": []
+    },
+    {
+      "domain": "projects",
+      "edge": "project.tasks",
+      "from": "projects",
+      "to": "tasks",
+      "total": 0,
+      "covered": 0,
+      "coverage": null,
+      "gateRequired": true,
+      "note": "保留 active 项目须挂 >=1 个保留真实 task；空壳项目应归档（D1 conditional）；无真实项目的 task 归 inbox，不伪造 projectId",
+      "missingSamples": []
+    },
+    {
+      "domain": "agentTasks",
+      "edge": "agentTask.conversation",
+      "from": "agentTasks",
+      "to": "messages.conversations",
+      "total": 13,
+      "covered": 13,
+      "coverage": 1,
+      "gateRequired": true,
+      "note": "conversationId 必须指向同 owner 真实存在的会话",
+      "missingSamples": []
+    },
+    {
+      "domain": "agentTasks",
+      "edge": "agentTask.taskOrProject",
+      "from": "agentTasks",
+      "to": "tasks|projects",
+      "total": 13,
+      "covered": 0,
+      "coverage": 0,
+      "gateRequired": false,
+      "note": "可从上下文确定时必填（explicit）；当前无 userTaskId/linkedTaskId/projectId → needs-review，不猜",
+      "missingSamples": [
+        "at-880bf4dc67d8",
+        "at-0d6bb808ed30",
+        "at-e6553b967b56",
+        "at-2d15baa2f42e",
+        "at-8cde64202ec1",
+        "at-d6f98842293b",
+        "at-c9337be2cb17",
+        "at-860026680669"
+      ]
+    },
+    {
+      "domain": "notifications",
+      "edge": "notification.source",
+      "from": "notifications",
+      "to": "calendar|event|routine|task|artifact|message|project|memory",
+      "total": 1,
+      "covered": 1,
+      "coverage": 1,
+      "gateRequired": true,
+      "note": "refId 须解析到同 owner 保留对象/活跃 routine；或真实 source 字段；归档/悬空引用不算",
+      "missingSamples": []
+    },
+    {
+      "domain": "documents",
+      "edge": "document.registration",
+      "from": "documents",
+      "to": "work-artifacts|artifact_hash migration",
+      "total": 7,
+      "covered": 7,
+      "coverage": 1,
+      "gateRequired": true,
+      "note": "active 文档须有 work-artifacts.docId（explicit）或 artifact_hash→doc_id 迁移记录（derived）；无登记且不保留的归档，不伪造",
+      "missingSamples": []
+    }
+  ],
+  "crossOwner": {
+    "count": 0,
+    "samples": []
+  },
+  "unresolvedRefs": {
+    "count": 0,
+    "samples": []
+  },
+  "coverage": {
+    "requiredNodes": 196,
+    "ownerOk": 196,
+    "ownerOrphan": 0,
+    "sourceOrphan": 1,
+    "orphan": 1,
+    "explicit": 69,
+    "derived": 100,
+    "legacy": 26,
+    "none": 1,
+    "legacyShare": 0.1327,
+    "crossOwner": 0,
+    "requiredEdges": 13,
+    "requiredEdgeCoverage": 0.9925,
+    "domains": 10,
+    "informational": {
+      "legacyEvents": 21,
+      "judgments": 57,
+      "relations": 36,
+      "messages": 2540,
+      "followups": 0
+    },
+    "excluded": {
+      "tasks": 0,
+      "facts": 0,
+      "factsArchived": 0,
+      "retainedTestKindFacts": 10,
+      "artifacts": 0,
+      "calendar": 0,
+      "scheduleEvents": 11,
+      "routines": 0,
+      "projects": 1,
+      "documents": 137,
+      "notifications": 0
+    },
+    "requiredEdgeTotal": 265,
+    "requiredEdgeCovered": 263
+  },
+  "gate": {
+    "pass": false,
+    "verdict": "fail",
+    "checks": [
+      {
+        "name": "ownerOrphan==0",
+        "pass": true,
+        "actual": 0,
+        "expected": 0,
+        "detail": "保留必达对象 owner 缺失数（已归档/测试/owner=NULL 旧对象不计）"
+      },
+      {
+        "name": "sourceOrphan==0",
+        "pass": false,
+        "actual": 1,
+        "expected": 0,
+        "detail": "owner 在但无任何可核验来源依据（basis=none）的保留对象数；保留旧 fact 的 legacy 不计 orphan"
+      },
+      {
+        "name": "requiredEdges==100%",
+        "pass": false,
+        "actual": 0.9925,
+        "expected": 1,
+        "detail": "2/13 条必达边未满（D1 conditional）",
+        "failingEdges": [
+          {
+            "domain": "facts",
+            "edge": "fact.workRefs",
+            "total": 16,
+            "covered": 15,
+            "missing": [
+              "fact-123a5ae7-5241-4be2-98fd-ddbbfefe5b07"
+            ]
+          },
+          {
+            "domain": "scheduleEvents",
+            "edge": "scheduleEvent.source",
+            "total": 2,
+            "covered": 1,
+            "missing": [
+              "cal-24c6e5a9-4f8a-4b5f-ba37-2f6a84f8d00e"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "crossOwner==0",
+        "pass": true,
+        "actual": 0,
+        "expected": 0,
+        "detail": "跨 owner 引用边（可解析到 owner 的引用）",
+        "samples": []
+      },
+      {
+        "name": "legacyReported",
+        "pass": true,
+        "actual": 26,
+        "expected": "reported",
+        "detail": "legacy 仅旧数据并单列（保留旧 facts 允许 legacy；不阻塞，但 exact/derived 未达 100%）"
+      }
+    ],
+    "failing": [
+      "sourceOrphan==0",
+      "requiredEdges==100%"
+    ],
+    "legacyAllowedOnlyForOldData": true,
+    "conditional": "D1-r71-20261215"
+  },
+  "gaps": {
+    "top": [
+      {
+        "domain": "scheduleEvents",
+        "gapCount": 1,
+        "orphan": 1,
+        "sourceOrphan": 1,
+        "ownerOrphan": 0
+      },
+      {
+        "domain": "agentTasks",
+        "gapCount": 13,
+        "orphan": 0,
+        "sourceOrphan": 0,
+        "ownerOrphan": 0
+      }
+    ],
+    "samples": {
+      "tasks": [],
+      "facts": [],
+      "artifacts": [],
+      "calendar": [],
+      "scheduleEvents": [
+        {
+          "id": "cal-24c6e5a9-4f8a-4b5f-ba37-2f6a84f8d00e",
+          "reason": "no_verifiable_source",
+          "summary": "V2越权探针提醒-mxnwphe51258"
+        }
+      ],
+      "routines": [],
+      "projects": [],
+      "agentTasks": [
+        {
+          "id": "at-880bf4dc67d8",
+          "reason": "no_task_or_project_link",
+          "summary": "Rust 1.0 发布公告"
+        },
+        {
+          "id": "at-0d6bb808ed30",
+          "reason": "no_task_or_project_link",
+          "summary": "Rust 稳定版查询"
+        },
+        {
+          "id": "at-e6553b967b56",
+          "reason": "no_task_or_project_link",
+          "summary": "Rust 1.0 公告链接"
+        },
+        {
+          "id": "at-2d15baa2f42e",
+          "reason": "no_task_or_project_link",
+          "summary": "核实 Rust 1.0 公告"
+        },
+        {
+          "id": "at-8cde64202ec1",
+          "reason": "no_task_or_project_link",
+          "summary": "Rust 1.0 公告重抓"
+        },
+        {
+          "id": "at-d6f98842293b",
+          "reason": "no_task_or_project_link",
+          "summary": "北京今日天气"
+        }
+      ],
+      "notifications": [],
+      "documents": []
+    }
+  },
+  "nodeCounts": {
+    "tasks": 42,
+    "facts": 119,
+    "artifacts": 11,
+    "calendar": 1,
+    "scheduleEvents": 2,
+    "routines": 0,
+    "projects": 0,
+    "agentTasks": 13,
+    "notifications": 1,
+    "documents": 7,
+    "legacyEvents": 0
+  }
+}

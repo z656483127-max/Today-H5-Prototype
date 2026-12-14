@@ -1,0 +1,32 @@
+{
+ "label": "r71final",
+ "runId": "mxnwpxmm1121",
+ "at": "2026-12-14T23:33:18.240Z",
+ "checks": [
+  {
+   "id": "setup.three_distinct_accounts",
+   "phase": "setup",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:31:48.369Z",
+   "detail": {
+    "A": "own-c0a11276-f811-4a95-9fda-dc8bb4aa4962",
+    "B": "own-d4b64470-e65d-4589-a6d9-070d3e111848",
+    "beta05": "own-29f1a908-8be1-4369-844e-5a1c565869ec"
+   }
+  },
+  {
+   "id": "probes.all_pass",
+   "phase": "probes",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T23:33:18.240Z",
+   "detail": {
+    "total": 14,
+    "failed": []
+   }
+  }
+ ],
+ "findings": [],
+ "notes": []
+}
