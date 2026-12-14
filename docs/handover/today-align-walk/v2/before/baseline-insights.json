@@ -1,0 +1,141 @@
+{
+ "object": "list",
+ "items": [
+  {
+   "topic": "开会",
+   "count": 2,
+   "sources": [
+    {
+     "type": "task",
+     "id": "plan-04a82a3d7f58afd4",
+     "text": "明天10点提醒我开会",
+     "at": "2026-12-10T01:18:55.357Z",
+     "citation": {
+      "type": "task",
+      "id": "plan-04a82a3d7f58afd4",
+      "at": "2026-12-10T01:18:55.357Z"
+     },
+     "revocable": {
+      "kind": "task",
+      "id": "plan-04a82a3d7f58afd4",
+      "method": "GET",
+      "path": "/api/tomorrow/tasks/plan-04a82a3d7f58afd4",
+      "note": "可查看来源；此引用的撤回见条目级入口"
+     }
+    },
+    {
+     "type": "task",
+     "id": "plan-190fecb48d58b1be",
+     "text": "明天10点提醒我开会，会议主题是GA26界面测试",
+     "at": "2026-12-10T10:34:31.196Z",
+     "citation": {
+      "type": "task",
+      "id": "plan-190fecb48d58b1be",
+      "at": "2026-12-10T10:34:31.196Z"
+     },
+     "revocable": {
+      "kind": "task",
+      "id": "plan-190fecb48d58b1be",
+      "method": "GET",
+      "path": "/api/tomorrow/tasks/plan-190fecb48d58b1be",
+      "note": "可查看来源；此引用的撤回见条目级入口"
+     }
+    }
+   ],
+   "revocable": {
+    "kind": "theme_feedback",
+    "theme": "开会",
+    "method": "POST",
+    "path": "/api/tomorrow/feedback",
+    "body": {
+     "theme": "开会",
+     "kind": "not_interested"
+    },
+    "undo": {
+     "method": "DELETE",
+     "path": "/api/tomorrow/feedback/{feedbackId}"
+    },
+    "note": "按主题标记不感兴趣即撤回该条引用；删除反馈即恢复"
+   },
+   "safety": {
+    "filtered": false,
+    "version": 1,
+    "guards": []
+   }
+  },
+  {
+   "topic": "一分钟后提醒我",
+   "count": 2,
+   "sources": [
+    {
+     "type": "task",
+     "id": "plan-40f317378d4f938f",
+     "text": "一分钟后提醒我",
+     "at": "2026-12-11T12:56:05.040Z",
+     "citation": {
+      "type": "task",
+      "id": "plan-40f317378d4f938f",
+      "at": "2026-12-11T12:56:05.040Z"
+     },
+     "revocable": {
+      "kind": "task",
+      "id": "plan-40f317378d4f938f",
+      "method": "GET",
+      "path": "/api/tomorrow/tasks/plan-40f317378d4f938f",
+      "note": "可查看来源；此引用的撤回见条目级入口"
+     }
+    },
+    {
+     "type": "task",
+     "id": "plan-c53f50353790f8ac",
+     "text": "一分钟后提醒我",
+     "at": "2026-12-11T13:07:10.592Z",
+     "citation": {
+      "type": "task",
+      "id": "plan-c53f50353790f8ac",
+      "at": "2026-12-11T13:07:10.592Z"
+     },
+     "revocable": {
+      "kind": "task",
+      "id": "plan-c53f50353790f8ac",
+      "method": "GET",
+      "path": "/api/tomorrow/tasks/plan-c53f50353790f8ac",
+      "note": "可查看来源；此引用的撤回见条目级入口"
+     }
+    }
+   ],
+   "revocable": {
+    "kind": "theme_feedback",
+    "theme": "一分钟后提醒我",
+    "method": "POST",
+    "path": "/api/tomorrow/feedback",
+    "body": {
+     "theme": "一分钟后提醒我",
+     "kind": "not_interested"
+    },
+    "undo": {
+     "method": "DELETE",
+     "path": "/api/tomorrow/feedback/{feedbackId}"
+    },
+    "note": "按主题标记不感兴趣即撤回该条引用；删除反馈即恢复"
+   },
+   "safety": {
+    "filtered": false,
+    "version": 1,
+    "guards": []
+   }
+  }
+ ],
+ "guards": {
+  "version": 1,
+  "enabled": true,
+  "checked": 2,
+  "kept": 2,
+  "dropped": 0,
+  "sourcesRemoved": 0,
+  "guards": {
+   "G5": 0
+  }
+ },
+ "rule": "事实回溯（规则版）· 仅事实与出处，不做预测"
+}

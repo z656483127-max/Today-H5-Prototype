@@ -1,0 +1,58 @@
+{
+ "object": "proactive-inbox",
+ "items": [
+  {
+   "id": "pq-mxnqhdol-77gzl",
+   "key": "proactive|nudge|fact-dcffd83a-e6f7-4acf-a3d1-cf1cd12d5147|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-dcffd83a-e6f7-4acf-a3d1-cf1cd12d5147）：我是做什么工作的，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  },
+  {
+   "id": "pq-mxnqhdol-vw28n",
+   "key": "proactive|nudge|fact-52ecad1f-a8f4-45ba-86d7-dc77cc552c8c|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-52ecad1f-a8f4-45ba-86d7-dc77cc552c8c）：演示文稿共 11 页，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  },
+  {
+   "id": "pq-mxnqhdol-gwsep",
+   "key": "proactive|nudge|fact-ae7a4ef0-531b-4bf7-95a4-82ebbfde0ff7|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-ae7a4ef0-531b-4bf7-95a4-82ebbfde0ff7）：开发者询问后端如何调整，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  },
+  {
+   "id": "pq-mxnqhdol-ylo5d",
+   "key": "proactive|nudge|fact-5fc1036e-ce81-434c-ae1e-d3db21ed2afe|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-5fc1036e-ce81-434c-ae1e-d3db21ed2afe）：我替你办成了：生成了文件《v2-验收报告.html》，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  },
+  {
+   "id": "pq-mxnqhdol-n5bvl",
+   "key": "proactive|nudge|fact-87d9f8e8-117f-4e56-bf2d-784f93191ad9|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-87d9f8e8-117f-4e56-bf2d-784f93191ad9）：虚构事实：我住在火星的陨石坑，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  }
+ ],
+ "count": 5,
+ "unread": 2,
+ "rule": "主动开口（App 内）：来自心跳判断的「该说的话」，不是系统推送"
+}

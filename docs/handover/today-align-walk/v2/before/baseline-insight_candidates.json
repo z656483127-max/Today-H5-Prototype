@@ -1,0 +1,158 @@
+{
+ "object": "insight-candidates",
+ "items": [
+  {
+   "candidateId": "cand-20b3c12c9e1a38ca",
+   "kind": "repeat",
+   "category": "understand",
+   "text": "你最近反复提到「我是做什么工作的」",
+   "basisJson": "[\"evt-f22ed3bc7195e935\",\"evt-11cf70fc0f95ef40\",\"evt-6b0b9aebaf33c612\"]",
+   "status": "pending",
+   "createdAt": "2026-12-14T16:50:57.417Z",
+   "evidenceExpired": false,
+   "basis": [
+    "evt-f22ed3bc7195e935",
+    "evt-11cf70fc0f95ef40",
+    "evt-6b0b9aebaf33c612"
+   ]
+  },
+  {
+   "candidateId": "cand-3841ccc552f95fe3",
+   "kind": "repeat",
+   "category": "understand",
+   "text": "你最近反复提到「我平时爱喝什么」",
+   "basisJson": "[\"evt-f5b39e7689b950d1\",\"evt-26f2bdf66155561f\",\"evt-a1ae39fbed3bb28c\"]",
+   "status": "pending",
+   "createdAt": "2026-12-14T16:50:57.417Z",
+   "evidenceExpired": false,
+   "basis": [
+    "evt-f5b39e7689b950d1",
+    "evt-26f2bdf66155561f",
+    "evt-a1ae39fbed3bb28c"
+   ]
+  },
+  {
+   "candidateId": "cand-4283a156ee8bd1bf",
+   "kind": "repeat",
+   "category": "understand",
+   "text": "你最近反复提到「我住在哪个城市」",
+   "basisJson": "[\"evt-22765ea57ca1632a\",\"evt-fd6e9f9aa88bca1a\",\"evt-2b16b49dcafad930\"]",
+   "status": "pending",
+   "createdAt": "2026-12-14T16:50:57.417Z",
+   "evidenceExpired": false,
+   "basis": [
+    "evt-22765ea57ca1632a",
+    "evt-fd6e9f9aa88bca1a",
+    "evt-2b16b49dcafad930"
+   ]
+  },
+  {
+   "candidateId": "cand-f13e1e8f9c6dbe65",
+   "kind": "repeat",
+   "category": "understand",
+   "text": "你最近反复提到「我睡得好不好」",
+   "basisJson": "[\"evt-2a980ab42d35bfdb\",\"evt-2cb4a663a0b7d035\",\"evt-34144b803c5c0c10\",\"evt-4b35851714defa5d\",\"evt-84064765e36852d2\"]",
+   "status": "pending",
+   "createdAt": "2026-12-14T16:50:57.417Z",
+   "evidenceExpired": false,
+   "basis": [
+    "evt-2a980ab42d35bfdb",
+    "evt-2cb4a663a0b7d035",
+    "evt-34144b803c5c0c10",
+    "evt-4b35851714defa5d",
+    "evt-84064765e36852d2"
+   ]
+  },
+  {
+   "candidateId": "cand-9b8cebc2e8fe892f",
+   "kind": "change",
+   "category": "understand",
+   "text": "你对「被检索的记忆」的说法变过 17 次",
+   "basisJson": "[\"evt-0205f632648b151b\",\"evt-f34c81a413a5ae00\",\"evt-903558d9e5bea2b8\",\"evt-553e130bdfe0bb7a\",\"evt-a6b26cce18b276a4\",\"evt-1915293fa74842a9\",\"evt-c815d580f75e64c1\",\"evt-c573024e6d90de55\",\"evt-d10f56c2f0f43581\",\"evt-7aa70a02c273f717\",\"evt-63ebe986bea67803\",\"evt-0de4748687328d48\",\"evt-1fc4dd1b013a69d0\",\"evt-b8ea49fa01b074ee\",\"evt-88afd5e409476fae\",\"evt-a66451028a2a8541\",\"evt-877127f8994ee0a7\"]",
+   "status": "pending",
+   "createdAt": "2026-12-14T15:59:34.053Z",
+   "evidenceExpired": false,
+   "basis": [
+    "evt-0205f632648b151b",
+    "evt-f34c81a413a5ae00",
+    "evt-903558d9e5bea2b8",
+    "evt-553e130bdfe0bb7a",
+    "evt-a6b26cce18b276a4",
+    "evt-1915293fa74842a9",
+    "evt-c815d580f75e64c1",
+    "evt-c573024e6d90de55",
+    "evt-d10f56c2f0f43581",
+    "evt-7aa70a02c273f717",
+    "evt-63ebe986bea67803",
+    "evt-0de4748687328d48",
+    "evt-1fc4dd1b013a69d0",
+    "evt-b8ea49fa01b074ee",
+    "evt-88afd5e409476fae",
+    "evt-a66451028a2a8541",
+    "evt-877127f8994ee0a7"
+   ]
+  },
+  {
+   "candidateId": "cand-2a9928aa06d42d63",
+   "kind": "gap",
+   "category": "continue",
+   "text": "好久没听你提「我办成的事」了",
+   "basisJson": "[]",
+   "status": "pending",
+   "createdAt": "2026-12-13T19:25:14.752Z",
+   "evidenceExpired": false,
+   "basis": []
+  },
+  {
+   "candidateId": "cand-d4c3c0fbe4773634",
+   "kind": "repeat",
+   "category": "understand",
+   "text": "你最近反复提到「你好」",
+   "basisJson": "[\"evt-6e02727d871ca967\",\"evt-4cb9f5dff2f72bb2\",\"evt-e8c2340add99109b\",\"evt-911ef52bb01c5956\",\"evt-c2542ba9e66baf11\"]",
+   "status": "pending",
+   "createdAt": "2026-12-11T10:58:18.071Z",
+   "evidenceExpired": false,
+   "basis": [
+    "evt-6e02727d871ca967",
+    "evt-4cb9f5dff2f72bb2",
+    "evt-e8c2340add99109b",
+    "evt-911ef52bb01c5956",
+    "evt-c2542ba9e66baf11"
+   ]
+  },
+  {
+   "candidateId": "cand-5f76320affb57286",
+   "kind": "gap",
+   "category": "continue",
+   "text": "好久没听你提「people」了",
+   "basisJson": "[]",
+   "status": "pending",
+   "createdAt": "2026-12-09T14:39:55.618Z",
+   "evidenceExpired": false,
+   "basis": []
+  },
+  {
+   "candidateId": "cand-e5a2b609a4194403",
+   "kind": "gap",
+   "category": "continue",
+   "text": "好久没听你提「health」了",
+   "basisJson": "[]",
+   "status": "pending",
+   "createdAt": "2026-12-09T14:39:55.618Z",
+   "evidenceExpired": false,
+   "basis": []
+  },
+  {
+   "candidateId": "cand-61cc1f9eb23535f3",
+   "kind": "gap",
+   "category": "continue",
+   "text": "好久没听你提「life」了",
+   "basisJson": "[]",
+   "status": "pending",
+   "createdAt": "2026-12-08T18:56:16.373Z",
+   "evidenceExpired": false,
+   "basis": []
+  }
+ ],
+ "rule": "规则版四发现（重复/拉扯/变化/空白）；候选是推断，认不认你说了算"
+}

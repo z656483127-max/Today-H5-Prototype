@@ -1,0 +1,19 @@
+{
+ "object": "memoryAboutMe",
+ "items": [
+  {
+   "factId": "fact-5105123a-1fed-431a-ab7d-6b4f74c9dbea",
+   "text": "我替你办成了：任务《交季度报告》已经完成",
+   "kind": "task_done",
+   "title": "交季度报告",
+   "at": "2026-12-14T20:37:15.588Z"
+  },
+  {
+   "factId": "fact-fef56689-9a51-4b35-864c-b67da787e132",
+   "text": "我替你办成了：任务《把V2验收清单发给王总》已经完成",
+   "kind": "task_done",
+   "title": "把V2验收清单发给王总",
+   "at": "2026-12-14T20:37:14.885Z"
+  }
+ ]
+}

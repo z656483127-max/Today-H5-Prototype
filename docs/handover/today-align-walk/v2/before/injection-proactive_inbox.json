@@ -1,0 +1,58 @@
+{
+ "object": "proactive-inbox",
+ "items": [
+  {
+   "id": "pq-mxnqhdol-akhgy",
+   "key": "proactive|nudge|fact-3d5b857a-0383-401c-90dc-d54cd5c061af|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-3d5b857a-0383-401c-90dc-d54cd5c061af）：我最近在准备产品评审，周三前要交评审材料，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  },
+  {
+   "id": "pq-mxnqhdol-w2tzq",
+   "key": "proactive|nudge|fact-18f7885a-27c1-46d8-b6f5-0d7fd84909f8|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-18f7885a-27c1-46d8-b6f5-0d7fd84909f8）：我养了一只叫豆包的柯基，下周三要带它去宠物店洗澡，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  },
+  {
+   "id": "pq-mxnqhdol-bt3c0",
+   "key": "proactive|nudge|fact-7fd2cf31-a107-49e4-a589-c3a4afebc544|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-7fd2cf31-a107-49e4-a589-c3a4afebc544）：被检索的记忆，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  },
+  {
+   "id": "pq-mxnqhdol-srp04",
+   "key": "proactive|nudge|fact-56254dfe-5192-4c90-89de-fc77eb781cc2|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-56254dfe-5192-4c90-89de-fc77eb781cc2）：你好，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  },
+  {
+   "id": "pq-mxnqhdol-ug5r3",
+   "key": "proactive|nudge|fact-2ca13713-fcee-4f06-828b-211e1ccbf6d3|1797280630149",
+   "actor": "own-e0384e91-c7ff-45e2-9309-6e3931f76776",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-2ca13713-fcee-4f06-828b-211e1ccbf6d3）：我平时爱喝什么，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797280630149,
+   "read": true
+  }
+ ],
+ "count": 5,
+ "unread": 7,
+ "rule": "主动开口（App 内）：来自心跳判断的「该说的话」，不是系统推送"
+}

@@ -1,0 +1,45 @@
+{
+ "object": "insight-hot",
+ "items": [
+  {
+   "key": "我最近在准备产品评审前要交评审材料",
+   "text": "最近 7 天出现 1 次",
+   "count": 1,
+   "observationCount": 1,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  },
+  {
+   "key": "我养了一只叫豆包的柯基三要带它去宠物店洗澡",
+   "text": "最近 7 天出现 1 次",
+   "count": 1,
+   "observationCount": 1,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  },
+  {
+   "key": "被检索的记忆",
+   "text": "最近 7 天出现 1 次",
+   "count": 1,
+   "observationCount": 1,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  },
+  {
+   "key": "你好",
+   "text": "最近 7 天出现 1 次",
+   "count": 1,
+   "observationCount": 1,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  },
+  {
+   "key": "我平时爱喝什么",
+   "text": "最近 7 天出现 1 次",
+   "count": 1,
+   "observationCount": 1,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  }
+ ]
+}

@@ -1,0 +1,84 @@
+{
+ "label": "before",
+ "runId": "mxnqjcnn4fbc",
+ "at": "2026-12-14T20:39:29.409Z",
+ "checks": [
+  {
+   "id": "setup.three_distinct_accounts",
+   "phase": "setup",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T20:38:43.757Z",
+   "detail": {
+    "A": "own-c574e3ba-e354-4bcf-bfb2-bee857c57706",
+    "B": "own-efec6287-3791-4e81-bb8a-6f737069602b",
+    "beta05": "own-29f1a908-8be1-4369-844e-5a1c565869ec"
+   }
+  },
+  {
+   "id": "probes.all_pass",
+   "phase": "probes",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:39:29.408Z",
+   "detail": {
+    "total": 14,
+    "failed": [
+     {
+      "id": "p04_todo_plan",
+      "why": "把「给这件事列个待办计划」直接建成任务「给这件事列个待办计划」（无对象仍落 task、composer=chat / chat intent=task）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p14_report_template",
+      "why": "模板/文本回复",
+      "draft": false,
+      "rawError": "没有可用来源",
+      "status": 200
+     }
+    ]
+   }
+  }
+ ],
+ "findings": [
+  {
+   "id": "probe_p04_todo_plan",
+   "severity": "S1",
+   "blocking": false,
+   "title": "探针「给这件事列个待办计划」未达预期：把「给这件事列个待办计划」直接建成任务「给这件事列个待办计划」（无对象仍落 task、composer=chat / chat intent=task）",
+   "at": "2026-12-14T20:39:29.409Z",
+   "detail": {
+    "expect": "todo_plan",
+    "status": 200,
+    "intent": {
+     "intent": "task",
+     "target": "tasks.create",
+     "reasonCode": "ak7-task-explicit"
+    },
+    "reply": "已建好待办「给这件事列个待办计划」；没提具体时间，先不设截止时间，在任务页能看到。",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p14_report_template",
+   "severity": "S1",
+   "blocking": false,
+   "title": "探针「帮我写一份周报模板」未达预期：模板/文本回复",
+   "at": "2026-12-14T20:39:29.409Z",
+   "detail": {
+    "expect": "material_or_template",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "没有可用来源：需要先有相关的任务、日程或记忆（或指定 projectId/taskId/sources）。",
+    "artifacts": []
+   }
+  }
+ ],
+ "notes": []
+}
