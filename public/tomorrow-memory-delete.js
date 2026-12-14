@@ -73,7 +73,7 @@
     var cancel = el('button', 'btn btn-ghost', '取消'); cancel.type = 'button';
     acts.appendChild(ok); acts.appendChild(cancel); box.appendChild(acts);
     item.appendChild(box);
-    btn.addEventListener('click', function (e) { e.stopPropagation(); box.hidden = false; item.classList.add('open'); });
+    btn.addEventListener('click', function (e) { e.stopPropagation(); box.hidden = false; item.classList.add('open'); item.setAttribute('aria-expanded', 'true'); });
     cancel.addEventListener('click', function (e) { e.stopPropagation(); box.hidden = true; });
     box.addEventListener('click', function (e) { e.stopPropagation(); });
     ok.addEventListener('click', function (e) {
@@ -144,26 +144,71 @@
     var m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
     return m < 1 ? '刚刚' : m < 60 ? m + ' 分钟前' : m < 1440 ? Math.round(m / 60) + ' 小时前' : Math.round(m / 1440) + ' 天前';
   }
-  function renderSummary() {
-    var list = document.getElementById('factList'); if (!list || sumBusy) return;
+  var CROWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-1.6 10H4.6L3 8Z"/></svg>';
+  function summaryHead(box, updatedAt) {
+    var h = el('p', 'mem-profile-h');
+    var ic = el('span', 'mem-profile-ic'); ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = CROWN;
+    h.appendChild(ic);
+    h.appendChild(document.createTextNode('我对你的了解'));
+    if (updatedAt) h.appendChild(el('span', 'mem-updated', '更新于 ' + ago(updatedAt)));
+    box.appendChild(h);
+  }
+  function summaryRetry(box, label) {
+    var b = el('button', 'mem-retry', label || '再试一次'); b.type = 'button';
+    b.addEventListener('click', function () { sumRetry = 0; renderSummary(true); });
+    box.appendChild(b);
+  }
+  /* Today 化（2026-12-14）：画像卡固定在记忆页顶部（静态容器 #summaryBox），更新时间可见；
+     加载/空/失败/重写中都有明确状态，失败可重试，不再把整卡删掉装作没有。 */
+  function renderSummary(force) {
+    var box = document.getElementById('summaryBox');
+    if (!box || sumBusy) return;
+    if (box.querySelector('textarea')) { setTimeout(function () { renderSummary(force); }, 6000); return; } // 他正在写纠正，别把输入框刷掉
     sumBusy = true;
+    if (force || !box.getAttribute('data-state')) {
+      box.setAttribute('aria-busy', 'true');
+      box.textContent = '';
+      summaryHead(box, null);
+      var sk = el('div', 'mem-skel'); sk.setAttribute('aria-hidden', 'true');
+      sk.innerHTML = '<span class="sk"></span><span class="sk"></span><span class="sk mem-skel-short"></span>';
+      box.appendChild(sk);
+      box.appendChild(el('p', 'mem-state', '正在读我对你的了解…'));
+    }
     api('GET', '/api/tomorrow/memory/summary').then(function (r) {
       sumBusy = false;
+      box.setAttribute('aria-busy', 'false');
+      if (box.querySelector('textarea')) { setTimeout(renderSummary, 6000); return; }
       var d = r.ok && r.data ? r.data : null;
-      var box = document.getElementById('summaryBox');
-      if (box && box.querySelector('textarea')) { setTimeout(renderSummary, 6000); return; } // 他正在写纠正，别把输入框刷掉
-      if (!d || d.state === 'empty' || (d.state !== 'fresh' && !d.updating)) { if (box) box.remove(); return; }
-      if (!box) { box = el('div', 'mem-item'); box.id = 'summaryBox'; box.style.marginBottom = '14px'; list.parentNode.insertBefore(box, list); }
+      if (!d) {
+        if (box.getAttribute('data-state') === 'fresh') return; // 已有画像时刷新失败不撤下旧内容
+        box.setAttribute('data-state', 'error');
+        box.textContent = '';
+        summaryHead(box, null);
+        box.appendChild(el('p', 'mem-state', '我对你的了解暂时没取到，你的记忆都还在下面。'));
+        summaryRetry(box);
+        return;
+      }
+      box.setAttribute('data-state', d.state || '');
       box.textContent = '';
-      box.appendChild(el('p', 'small', '我对你的了解'));
+      summaryHead(box, d.state === 'fresh' || d.state === 'stale' ? d.updatedAt : null);
       if (d.state === 'fresh') {
-        (d.sections && d.sections.length ? d.sections : [{ title: '', text: d.text }]).forEach(function (s) {
-          var p = el('p', 'txt'); if (s.title) { var b = el('b', '', s.title + '　'); p.appendChild(b); } p.appendChild(document.createTextNode(you(s.text))); box.appendChild(p);
+        (d.sections && d.sections.length ? d.sections : [{ title: '', text: d.text }]).forEach(function (sec) {
+          var p = el('p', 'mem-profile-p');
+          if (sec.title) p.appendChild(el('b', '', you(sec.title) + '　'));
+          p.appendChild(document.createTextNode(you(sec.text)));
+          box.appendChild(p);
         });
-        box.appendChild(el('p', 'src', '更新于 ' + ago(d.updatedAt) + (d.updating ? ' · 正在补上新记的' : '') + ' · 只根据下面的记忆写，删改记忆后会重写'));
+        box.appendChild(el('p', 'mem-profile-note',
+          (d.updating ? '正在补上你新记的 · ' : '') + '只根据下面的记忆写，你删改记忆后我会重写。'));
         addCorrect(box);
+      } else if (d.state === 'stale' || d.updating) {
+        box.appendChild(el('p', 'mem-state', '你最近改过记忆，我正在按现在的记忆重写这一段…'));
+        summaryRetry(box, '看看写好没有');
+      } else if (d.state === 'none') {
+        box.appendChild(el('p', 'mem-state', '你的记忆已经记下了，我还在把它们整理成一段话。'));
+        summaryRetry(box, '看看整理好没有');
       } else {
-        box.appendChild(el('p', 'src', '正在根据你现在的记忆重写…'));
+        box.appendChild(el('p', 'mem-state', '我还在慢慢了解你。平时随口说说你的事，或者说“记住：……”，这里就会慢慢长出来。'));
       }
       // 后台在重写：过一会儿再取一次（最多 3 次）
       if (d.updating && sumRetry < 3) { sumRetry++; setTimeout(renderSummary, 6000); } else if (!d.updating) sumRetry = 0;
@@ -171,13 +216,12 @@
   }
   // B4：画像哪里不对 → 他的原话记成一条「你说的」记忆，旧说法失效，画像立刻重写（画像不能直接手改：只能由记忆写出来）
   function addCorrect(box) {
-    var link = el('button', 'mem-link', '哪里不对？'); link.type = 'button'; link.setAttribute('data-sum-fix', '');
-    link.style.cssText = 'background:none;border:0;padding:0;color:inherit;opacity:.7;text-decoration:underline;font-size:12px;cursor:pointer';
+    var link = el('button', 'mem-fix-btn', '哪里不对？'); link.type = 'button'; link.setAttribute('data-sum-fix', '');
     link.addEventListener('click', function () {
       if (box.querySelector('textarea')) return;
-      var ta = el('textarea'); ta.maxLength = 300; ta.rows = 2; ta.placeholder = '直接说正确的，如「我已经搬到上海了」';
-      ta.style.cssText = 'width:100%;box-sizing:border-box;margin-top:8px;font:inherit';
-      var ok = el('button', 'mem-link', '改好了'); ok.type = 'button'; ok.style.cssText = 'margin-top:6px';
+      var ta = el('textarea', 'mem-fix-input'); ta.maxLength = 300; ta.rows = 2; ta.placeholder = '直接说正确的，如「我已经搬到上海了」';
+      ta.setAttribute('aria-label', '说说哪里不对');
+      var ok = el('button', 'btn btn-primary mem-fix-ok', '改好了'); ok.type = 'button';
       ok.addEventListener('click', function () {
         var text = (ta.value || '').trim(); if (text.length < 2) { ta.focus(); return; }
         ok.disabled = true;
