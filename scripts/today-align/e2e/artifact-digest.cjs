@@ -12,13 +12,14 @@ const ROOT = path.resolve(__dirname, '..', '..', '..');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : d; };
 const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
 const PHASE = arg('phase', env('WALK_PHASE', 'after'));
-const BASE = String(arg('base', env('WALK_BASE', PHASE === 'after' ? 'http://127.0.0.1:3832' : 'http://127.0.0.1:3831'))).replace(/\/+$/, '');
+const TAGA = PHASE === 'r71final' ? 'r71-final' : PHASE;
+const BASE = String(arg('base', env('WALK_BASE', PHASE === 'after' ? 'http://127.0.0.1:3832' : PHASE === 'r71final' ? 'http://127.0.0.1:3844' : 'http://127.0.0.1:3831'))).replace(/\/+$/, '');
 const USER = arg('user', env('WALK_U1_USER', 'beta05'));
 const PASS = arg('pass', env('WALK_U1_PASS', 'Tomorrow2026'));
 const WALK = path.join(ROOT, 'docs', 'handover', 'today-align-walk');
-const OUTDIR = path.join(WALK, 'evidence', 'artifacts-' + PHASE);
-const EVFILE = path.join(WALK, 'evidence', 'user-walk-' + PHASE + '.json');
-const MAN = path.join(WALK, 'evidence', 'artifact-digest-' + PHASE + '.json');
+const OUTDIR = path.join(WALK, 'evidence', 'artifacts-' + TAGA);
+const EVFILE = path.join(WALK, 'evidence', 'user-walk-' + TAGA + '.json');
+const MAN = path.join(WALK, 'evidence', 'artifact-digest-' + TAGA + '.json');
 (async () => {
   const u = new URL(BASE);
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) || ['3803', '3804', '3805'].includes(u.port)) throw new Error('只允许回环副本：' + BASE);

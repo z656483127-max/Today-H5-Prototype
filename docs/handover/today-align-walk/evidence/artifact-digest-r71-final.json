@@ -1,0 +1,264 @@
+{
+  "phase": "r71final",
+  "base": "http://127.0.0.1:3844",
+  "at": "2026-12-14T23:37:25.422Z",
+  "artifactsApi": {
+    "status": 200,
+    "count": 11,
+    "keys": [
+      "ok",
+      "object",
+      "items",
+      "count"
+    ]
+  },
+  "items": [
+    {
+      "hash": "lVfOUrkku_YuOOui7pYstPb5KqL8YwqcMKUB0axKsJCSGP5xOki1xngXNBSLYTIt",
+      "title": "带豆包去洗澡 · 照护清单",
+      "filename": "visual-20261214233347-ax7y.html",
+      "kind": "visual",
+      "template": null,
+      "createdAt": "2026-12-14T23:33:47.072Z",
+      "sourcesCount": 11,
+      "gaps": [],
+      "taskId": "task-mxni1e6k-bjt1",
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 7918,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/lVfOUrkku_--visual-20261214233347-ax7y.html",
+      "savedName": "lVfOUrkku_--visual-20261214233347-ax7y.html"
+    },
+    {
+      "hash": "I_RKs4WECR_yq7KtcCWMx_I8bIA3qd0PHwSP_qsMxHnq-bXX8OuiSzS1Qr4sn9ah",
+      "title": "客户提案 · 报价 / 案例 / 交付周期",
+      "filename": "客户提案 · 报价 案例 交付周期.docx",
+      "kind": "document",
+      "template": null,
+      "createdAt": "2026-12-14T23:33:28.601Z",
+      "sourcesCount": 4,
+      "gaps": [
+        "用哪两个案例客户名或行业+问题+做法+结果三项。：需你确认（来源里没有可核对的内容）",
+        "报价按哪一档口径对外说。：需你确认（来源里没有可核对的内容）",
+        "交付周期里各阶段时间点需要研发先给排期。：需你确认（来源里没有可核对的内容）"
+      ],
+      "docVersion": 2,
+      "taskId": null,
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 3197,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/I_RKs4WECR--客户提案 · 报价 案例 交付周期.docx",
+      "savedName": "I_RKs4WECR--客户提案 · 报价 案例 交付周期.docx"
+    },
+    {
+      "hash": "zhIw_HZBeVvG78HI_UKGtHPQbeQnqlhkFR7FoWdwJ6nZ9pWV-DCuTjW8pNxgnzr-",
+      "title": "交方案 · 待办计划",
+      "filename": "visual-20261214233320-vmck.html",
+      "kind": "visual",
+      "template": null,
+      "createdAt": "2026-12-14T23:33:20.139Z",
+      "sourcesCount": 1,
+      "gaps": [],
+      "taskId": null,
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 8852,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/zhIw_HZBeV--visual-20261214233320-vmck.html",
+      "savedName": "zhIw_HZBeV--visual-20261214233320-vmck.html"
+    },
+    {
+      "hash": "iIvAl22kdVqJgDFA208rxriG4A2kiSd00-R6-Nllzzf9y30ALkQcqVwksuZEqC8Y",
+      "title": "交方案 · 待办计划（12月16日 14:00 截止）",
+      "filename": "交方案 · 待办计划（12月16日 14 00 截止）.docx",
+      "kind": "document",
+      "template": null,
+      "createdAt": "2026-12-14T23:33:11.041Z",
+      "sourcesCount": 3,
+      "gaps": [],
+      "docVersion": 1,
+      "taskId": null,
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 2883,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/iIvAl22kdV--交方案 · 待办计划（12月16日 14 00 截止）.docx",
+      "savedName": "iIvAl22kdV--交方案 · 待办计划（12月16日 14 00 截止）.docx"
+    },
+    {
+      "hash": "qgW7EElqSV69rMZY9N88FMafDLudK8GMEDjdcdalBGemTMdcJNAmqMLACmxd9_Bu",
+      "title": "周报模板 · 每周五填",
+      "filename": "周报模板 · 每周五填.docx",
+      "kind": "document",
+      "template": null,
+      "createdAt": "2026-12-14T23:33:01.801Z",
+      "sourcesCount": 1,
+      "gaps": [],
+      "docVersion": 1,
+      "taskId": null,
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 2690,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/qgW7EElqSV--周报模板 · 每周五填.docx",
+      "savedName": "qgW7EElqSV--周报模板 · 每周五填.docx"
+    },
+    {
+      "hash": "QFcgM88zInNm1DwYx7dEG4TtApsPhsrzWKbDiqdA0m89VQJpKD0xjPIZAT5jMaRv",
+      "title": "带豆包去洗澡 · 本周周报",
+      "filename": "带豆包去洗澡 · 本周周报.docx",
+      "kind": "document",
+      "template": null,
+      "createdAt": "2026-12-14T23:32:44.554Z",
+      "sourcesCount": 5,
+      "gaps": [],
+      "docVersion": 1,
+      "taskId": "task-mxni1e6k-bjt1",
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 2572,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/QFcgM88zIn--带豆包去洗澡 · 本周周报.docx",
+      "savedName": "QFcgM88zIn--带豆包去洗澡 · 本周周报.docx"
+    },
+    {
+      "hash": "iIp-FoK0Q8pRbHrJOw3QgDuzewA0DIVvb_2xvsWRbebF4q4pxGP0sANI366wyhJ6",
+      "title": "带豆包去洗澡 · 照护安排",
+      "filename": "带豆包去洗澡 · 照护安排.docx",
+      "kind": "document",
+      "template": null,
+      "createdAt": "2026-12-14T23:32:37.049Z",
+      "sourcesCount": 6,
+      "gaps": [],
+      "docVersion": 2,
+      "taskId": "task-mxni1e6k-bjt1",
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 3143,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/iIp-FoK0Q8--带豆包去洗澡 · 照护安排.docx",
+      "savedName": "iIp-FoK0Q8--带豆包去洗澡 · 照护安排.docx"
+    },
+    {
+      "hash": "jzcV4zXFEXeiB6_xEA4obBeLJd3wB1O2rbynYm3NDABr0poEsLai7-CBlVMxoUwH",
+      "title": "客户提案 · 报价 / 案例 / 交付周期",
+      "filename": "客户提案 · 报价 案例 交付周期.docx",
+      "kind": "document",
+      "template": null,
+      "createdAt": "2026-12-14T23:32:28.622Z",
+      "sourcesCount": 1,
+      "gaps": [],
+      "docVersion": 1,
+      "taskId": null,
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 2879,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/jzcV4zXFEX--客户提案 · 报价 案例 交付周期.docx",
+      "savedName": "jzcV4zXFEX--客户提案 · 报价 案例 交付周期.docx"
+    },
+    {
+      "hash": "Dnw3HX27LveGIy0QV4Uk4avdWpa167HkMX_YW7tmSMGu73D8zR94QX3ULmHxK4lt",
+      "title": "今天的安排 · 12月15日",
+      "filename": "今天的安排 · 12月15日.docx",
+      "kind": "document",
+      "template": null,
+      "createdAt": "2026-12-14T23:32:11.968Z",
+      "sourcesCount": 1,
+      "gaps": [],
+      "docVersion": 1,
+      "taskId": null,
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 2678,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/Dnw3HX27Lv--今天的安排 · 12月15日.docx",
+      "savedName": "Dnw3HX27Lv--今天的安排 · 12月15日.docx"
+    },
+    {
+      "hash": "PTPigZEWy93ysqY2ttZQ1VTUd9DlKxNwiBlR_0pWjPAaDMP11LleEQmwN3MQ4bw-",
+      "title": "今天的安排 · 12月15日 周二",
+      "filename": "visual-12-15-20261214233203-b4lu.html",
+      "kind": "visual",
+      "template": null,
+      "createdAt": "2026-12-14T23:32:03.085Z",
+      "sourcesCount": 1,
+      "gaps": [],
+      "taskId": null,
+      "conversationId": "main",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 7944,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/PTPigZEWy9--visual-12-15-20261214233203-b4lu.html",
+      "savedName": "PTPigZEWy9--visual-12-15-20261214233203-b4lu.html"
+    },
+    {
+      "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+      "title": "带豆包去洗澡 · 照护清单",
+      "filename": "带豆包去洗澡 · 照护清单.docx",
+      "kind": "document",
+      "template": null,
+      "createdAt": "2026-12-14T19:09:05.714Z",
+      "sourcesCount": 5,
+      "gaps": [],
+      "docVersion": 1,
+      "taskId": "task-mxni1e6k-bjt1",
+      "conversationId": "r6-lead-prod-1797275341",
+      "status": 200,
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 3325,
+      "saved": "docs/handover/today-align-walk/evidence/artifacts-r71-final/XG-ws77qrH--带豆包去洗澡 · 照护清单.docx",
+      "savedName": "XG-ws77qrH--带豆包去洗澡 · 照护清单.docx"
+    }
+  ],
+  "probeLinks": [
+    {
+      "probe": "viz-today",
+      "href": "/api/generate/v1/artifacts/PTPigZEWy93ysqY2ttZQ1VTUd9DlKxNwiBlR_0pWjPAaDMP11LleEQmwN3MQ4bw-",
+      "text": "打开"
+    },
+    {
+      "probe": "organize-today",
+      "href": "/api/generate/v1/artifacts/Dnw3HX27LveGIy0QV4Uk4avdWpa167HkMX_YW7tmSMGu73D8zR94QX3ULmHxK4lt?dl=1",
+      "text": "下载"
+    },
+    {
+      "probe": "proposal-doc",
+      "href": "/api/generate/v1/artifacts/jzcV4zXFEXeiB6_xEA4obBeLJd3wB1O2rbynYm3NDABr0poEsLai7-CBlVMxoUwH?dl=1",
+      "text": "下载"
+    },
+    {
+      "probe": "care-plan",
+      "href": "/api/generate/v1/artifacts/iIp-FoK0Q8pRbHrJOw3QgDuzewA0DIVvb_2xvsWRbebF4q4pxGP0sANI366wyhJ6?dl=1",
+      "text": "下载"
+    },
+    {
+      "probe": "weekly-dog",
+      "href": "/api/generate/v1/artifacts/QFcgM88zInNm1DwYx7dEG4TtApsPhsrzWKbDiqdA0m89VQJpKD0xjPIZAT5jMaRv?dl=1",
+      "text": "下载"
+    },
+    {
+      "probe": "weekly-template",
+      "href": "/api/generate/v1/artifacts/qgW7EElqSV69rMZY9N88FMafDLudK8GMEDjdcdalBGemTMdcJNAmqMLACmxd9_Bu?dl=1",
+      "text": "下载"
+    },
+    {
+      "probe": "todo-plan",
+      "href": "/api/generate/v1/artifacts/iIvAl22kdVqJgDFA208rxriG4A2kiSd00-R6-Nllzzf9y30ALkQcqVwksuZEqC8Y?dl=1",
+      "text": "下载"
+    },
+    {
+      "probe": "viz-typo",
+      "href": "/api/generate/v1/artifacts/zhIw_HZBeVvG78HI_UKGtHPQbeQnqlhkFR7FoWdwJ6nZ9pWV-DCuTjW8pNxgnzr-",
+      "text": "打开"
+    },
+    {
+      "probe": "proposal-client-version",
+      "href": "/api/generate/v1/artifacts/I_RKs4WECR_yq7KtcCWMx_I8bIA3qd0PHwSP_qsMxHnq-bXX8OuiSzS1Qr4sn9ah?dl=1",
+      "text": "下载"
+    }
+  ],
+  "unlistedProbeLinks": []
+}
