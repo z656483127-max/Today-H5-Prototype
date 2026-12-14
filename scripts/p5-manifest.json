@@ -653,7 +653,7 @@
     "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
     "scripts/p5-skip-gate.test.mjs": "7b0406fbaddf4720379f921b2e46e199c62959207881e2a0bc291df527952d0f",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
-    "scripts/today-align/audit.test.mjs": "39531f5572b73237491c00610900a58c4e6a2de86bea2b9ce4c9294f712d7552",
+    "scripts/today-align/audit.test.mjs": "dad1a48fdb4207218f2db66469861356e31ea761254c27d1848c33c584f6fbc1",
     "scripts/today-align/curate-baseline.test.mjs": "8a28fbd84d2f6d138a57ce4373f4b6f565c907b05ccfcd2a13bc02a5b7e159a5",
     "scripts/video-frame-client.test.mjs": "13a78f27fac98fbcc00ead2887d511b37bb3ceb0f30ed604cc501fcdf840e1fe",
     "scripts/voice-bridge/server.test.mjs": "e9b3f6f52b7f52c9320709945d9035dc467d75108cfe49acd7568421314710b8",
@@ -1201,7 +1201,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4812,
+  "cases": 4813,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
