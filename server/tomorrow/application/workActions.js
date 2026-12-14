@@ -130,7 +130,10 @@ export function performEvent({ actor, text, nowMs = Date.now(), conversationId =
       return { ok: true, duplicate: true, event: ev2, events: dupeEvents, receiptText: rec };
     }
   } catch { /* 查重失败不阻断：下面仍会创建 */ }
-  const created = createEventFor(actor, { title, start, ...(end ? { end } : {}), allDay, location: null, repeat: null, reminders });
+  const created = createEventFor(actor, { title, start, ...(end ? { end } : {}), allDay, location: null, repeat: null, reminders,
+    sourceKind: 'chat', sourceBasis: 'chat_event',
+    ...(conversationId ? { sourceConversationId: conversationId } : {}),
+    ...(turnId ? { sourceTurnId: turnId } : {}) });
   if (!created || created.status >= 400) {
     const body = (created && created.body) || {};
     return { ok: false, code: body.code || 'event.create_failed', message: body.message || '日程没记上，稍后再试', status: created && created.status };
@@ -351,7 +354,7 @@ export async function performArtifactFromText({ actor, text, formatHint = null, 
 }
 
 // ---- 模型工具入口（校验结构化入参，落同一批服务；与应用路由同一 idempotency 口径） ----
-export function createEventFromTool({ actor, input } = {}) {
+export function createEventFromTool({ actor, input, context = null } = {}) {
   const i = input && typeof input === 'object' ? input : {};
   const title = String(i.title || '').trim().slice(0, 120);
   if (!title) return { ok: false, code: 'event.invalid_input', message: '缺少 title' };
@@ -375,7 +378,12 @@ export function createEventFromTool({ actor, input } = {}) {
       return { ok: true, duplicate: true, event: existing, text: '已记到日程：' + w + ' ' + existing.title + (Array.isArray(existing.reminders) && existing.reminders.length ? '（含提醒）' : '') + '。' };
     }
   } catch { /* 查重失败继续创建 */ }
-  const created = createEventFor(actor, { title, start, end, allDay, location: typeof i.location === 'string' ? i.location.slice(0, 200) : null, repeat: null, reminders });
+  const ctx = context && typeof context === 'object' ? context : {};
+  const created = createEventFor(actor, { title, start, end, allDay, location: typeof i.location === 'string' ? i.location.slice(0, 200) : null, repeat: null, reminders,
+    sourceKind: 'tool', sourceBasis: 'chat_event',
+    ...(ctx.sourceConversationId || ctx.conversationId ? { sourceConversationId: ctx.sourceConversationId || ctx.conversationId } : {}),
+    ...(ctx.sourceMessageId ? { sourceMessageId: ctx.sourceMessageId } : {}),
+    ...(ctx.sourceTurnId || ctx.turnId ? { sourceTurnId: ctx.sourceTurnId || ctx.turnId } : {}) });
   if (!created || created.status >= 400) {
     const body = (created && created.body) || {};
     return { ok: false, code: body.code || 'event.create_failed', message: body.message || '日程没记上' };

@@ -18,13 +18,23 @@ function patchFact(store, actor, id, version, changes) {
   const cur = withCas(store, actor, id, version);
   if (!cur.ok) return cur;
   const f = cur.fact;
-  return store.save(actor, {
+  // R7.1 V2 动态复测：更正/置顶/禁忌等 patch 走 save 重建 fact，会丢掉写侧投影的 workRefs（R7.1 P0-1）。
+  // 这些是工作对象对同一条 fact 的真实反向引用，不随正文更正而消失；save 后按原引用幂等补回（不造新引用）。
+  const refs = Array.isArray(f.workRefs) ? f.workRefs : [];
+  const res = store.save(actor, {
     factId: f.factId, version: f.version,
     text: f.text, scope: f.scope, theme: f.theme, taskId: f.taskId,
     source: f.source, expiresAt: f.expiresAt,
     type: f.type, lastRefreshedAt: f.lastRefreshedAt, decay: f.decay,
     ...changes,
   });
+  if (res && res.ok && refs.length && typeof store.addWorkRefs === 'function') {
+    for (const ref of refs) {
+      if (!ref || (ref.type !== 'task' && ref.type !== 'artifact') || !ref.id) continue;
+      try { store.addWorkRefs(actor, [f.factId], { type: ref.type, id: ref.id, ...(ref.basis ? { basis: ref.basis } : {}) }); } catch { /* 保留正文更正优先 */ }
+    }
+  }
+  return res;
 }
 
 export function tabooize(store, actor, id, version) {

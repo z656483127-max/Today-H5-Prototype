@@ -390,7 +390,8 @@ export async function POST(req) {
     createEvent: async (input) => {
       try {
         const { createEventFromTool } = await import('@/server/tomorrow/application/workActions');
-        return createEventFromTool({ actor: session.actor, input });
+        return createEventFromTool({ actor: session.actor, input,
+          context: { ...sourceContextOf(conversationId || 'main', turnId), sourceKind: 'tool', sourceBasis: 'chat_user_statement' } });
       } catch (e) { return { ok: false, code: 'event.create_failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
     createRoutine: async (input) => {

@@ -50,10 +50,13 @@ export function insertScheduleEvent(actor, value, { now = Date.now() } = {}) {
   const id = 'cal-' + randomUUID();
   const at = stamp(now);
   db.prepare(`INSERT INTO tomorrow_schedule_events
-    (id, owner_id, title, start_at, end_at, all_day, location, repeat_rule, reminders_json, created_at, updated_at, deleted_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL)`)
+    (id, owner_id, title, start_at, end_at, all_day, location, repeat_rule, reminders_json, created_at, updated_at, deleted_at,
+     source_kind, source_basis, source_conversation_id, source_message_id, source_turn_id, task_id, project_id, event_id)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?,?,?,?)`)
     .run(id, scheduleOwnerKey(actor), value.title, value.start, value.end || null, value.allDay ? 1 : 0,
-      value.location || null, value.repeat || null, JSON.stringify(value.reminders || []), at, at);
+      value.location || null, value.repeat || null, JSON.stringify(value.reminders || []), at, at,
+      value.sourceKind || null, value.sourceBasis || null, value.sourceConversationId || null, value.sourceMessageId || null,
+      value.sourceTurnId || null, value.taskId || null, value.projectId || null, value.eventId || null);
   return getScheduleEvent(actor, id);
 }
 
