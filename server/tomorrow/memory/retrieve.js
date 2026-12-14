@@ -31,10 +31,18 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   const activeIndexable = active.filter((f) => f.certainty !== 'denied');
   const topicKeys = [...new Set(activeIndexable.map((f) => f.topic || f.theme || f.domain || '').filter(Boolean))];
   const personKeys = (personNames || []).filter(Boolean);
+  // 2026-12-14 T1.1：概念分路在场时给 R7 预留至多 2 席（R1 主题/人物命中先占其余席位）——
+  // 否则「我是做什么工作的」会被 R1 的「工作」主题事实占满 5 条，概念分路命中「产品经理」进不来。
+  // 无概念命中时 reserve=0：R1–R6 与旧版逐字一致。
+  const idsActive = new Set(activeIndexable.map((f) => f.factId));
+  const conceptViaContent = (Array.isArray(contentHits) ? contentHits : []).filter((f) => f && f.__concept);
+  const explicitConcept = Array.isArray(conceptHits) ? conceptHits : [];
+  const conceptReserve = process.env.TOMORROW_MEMORY_CONCEPT !== '0'
+    ? Math.min(2, conceptViaContent.length + explicitConcept.length) : 0;
 
-  const push = (arr, reason) => {
+  const push = (arr, reason, cap = 5) => {
     arr.forEach((f) => {
-      if (out.items.length >= 5) return;
+      if (out.items.length >= cap) return;
       if (!out.items.some((x) => x.factId === f.factId)) {
         out.items.push({ factId: f.factId, text: f.text, version: f.version || 1, certainty: f.certainty || 'stated', subject: f.subject || 'self', reason });
       }
@@ -45,7 +53,7 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   // R1 用户这句话命中索引键（主题/人物）
   if (hitsText(topicKeys, text) || hitsText(personKeys, text)) {
     const hit = activeIndexable.filter((f) => hitsText([f.topic || f.theme || f.domain || ''], text) || hitsText([(f.subjectRef) || ''], text));
-    push(hit, 'R1-命中主题/人物');
+    push(hit, 'R1-命中主题/人物', 5 - conceptReserve);
   }
   // R1b 图谱 1 跳（B4，cc 2026-12-08）：他提到某个人（名字或关系叫法任一）→ 记忆里写着这人任一叫法的事实。
   // 「我老婆喜欢什么」↔「王丽喜欢郁金香」字面零重合，靠图谱里 王丽=老婆 接上。叫法至少 2 个字，防「姨」这类单字误连。
@@ -85,7 +93,6 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   }
   // R4 内容相关（cc 2026-12-06）：调用方用记忆库 FTS 按这句话取回、且确有词面重合的事实（已过 denied/归属过滤）
   // TOMORROW_MEMORY_R4（对齐总纲 P2-7，默认开）：'0' = 关闭内容相关检索（手册「全量不自动注入」的克制口径，供对照实验）
-  const idsActive = new Set(activeIndexable.map((f) => f.factId));
   // R7-概念相关（2026-12-14 T1.1）：确定性概念/同义扩展命中（零模型零 key）。只补位、不写进 reasons 引文文案；
   // 调用方（chat/context）已把 baseline 词面与概念路做 RRF 融合（text 权重 1 > concept 0.85 → 原路优先）；
   // 融合结果里带 __concept 标记的条目在这里记为 R7（其余仍记 R4-内容相关）。
@@ -100,7 +107,8 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   if (Array.isArray(contentHits) && contentHits.length) {
     const base = contentHits.filter((f) => f && idsActive.has(f.factId) && !f.__concept);
     const viaConcept = contentHits.filter((f) => f && idsActive.has(f.factId) && f.__concept);
-    if (process.env.TOMORROW_MEMORY_R4 !== '0') push(base, 'R4-内容相关');
+    // 概念分路在场时 R4 基线至多先占 5-reserve 席（与 R1 同理）：给 R7 留出补位席位，避免长尾概念命中被词面刷满挤掉。
+    if (process.env.TOMORROW_MEMORY_R4 !== '0') push(base, 'R4-内容相关', 5 - conceptReserve);
     pushConcept(viaConcept);
   }
   if (process.env.TOMORROW_MEMORY_CONCEPT !== '0' && Array.isArray(conceptHits) && conceptHits.length) pushConcept(conceptHits);

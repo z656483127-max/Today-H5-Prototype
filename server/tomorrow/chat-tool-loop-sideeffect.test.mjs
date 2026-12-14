@@ -91,54 +91,56 @@ test('正例：两轮不同任务 task_create 逐轮执行，各自落一次（�
   assert.equal(r.ok, true);
   assert.deepEqual(counter.tasks, ['买牛奶', '交周报'], '两个不同任务各执行一次');
   assert.deepEqual(r.tools, ['task_create', 'task_create']);
-  // 现状：same_tool_repeat 只按「工具名集合」判重复、不看参数（reply.js toolCallKeys）——
-  // 两个不同参数的任务也会记一条 warn（噪音，但不阻断；不同工具名/不同轮才不记）。
-  assert.equal(warns.filter((w) => w.reason === 'same_tool_repeat').length, 1, '按工具名集合判重复，不同参数也 warn（现状记录）');
+  // P0-A（2026-12-14）：same_tool_repeat 改为「工具名+规范化参数」判重——不同参数的两轮 task_create 是进展，不再误报。
+  assert.equal(warns.filter((w) => w.reason === 'same_tool_repeat').length, 0, '不同参数不算重复调用，不记 same_tool_repeat');
   assert.equal(hardStops.length, 0);
 });
 
 // ==================================================================================
-// 负例 [REPRO]：多轮同参重复写 → 每轮都执行，重复副作用不被拦（当前缺陷，建议预期=只执行一次/被拒）
+// P0-A 修复回归：多轮同参重复写 → 第二次复用上次结果、不再执行（不再重复副作用）；收敛为正常答复、不硬停
 // ==================================================================================
-test('[REPRO] 负例：两轮同参 task_create → 同名任务被执行两次（same_tool_repeat 只 warn 不拦）', async (t) => {
+test('[P0-A] 两轮同参 task_create → 只执行一次、第二次复用（action:reused），正常答复不硬停', async (t) => {
   scripted(t, (i) => {
     if (i <= 2) return completion({ content: '', tool_calls: [toolCall('d' + i, 'task_create', { title: '买牛奶', dueAt: '2026-12-10T01:00:00.000Z' })] });
     return completion({ content: '买牛奶的任务已经建好了。' });
   });
   const counter = { tasks: [], docs: [] };
   const { r, warns, hardStops, refused } = await run({ text: '把「买牛奶」建成任务（为了保险，同一件事多建一次也行）', toolNames: ['task_create'], counter });
-  // 建议预期（batch2 §3.3 条件2）：同参第二次执行前拦截或幂等 → counter.tasks.length === 1。
-  // 当前实现：SIDE_EFFECT_TOOLS 空 + same_tool_repeat 只 warn → 两次都执行。
-  assert.equal(counter.tasks.length, 2, '❌ 重复副作用：同参任务被建了 2 次（建议预期=1 次）');
-  assert.deepEqual(counter.tasks, ['买牛奶', '买牛奶']);
-  assert.equal(refused.length, 0, '没有触发 tool.refused（副作用工具不在 SIDE_EFFECT_TOOLS）');
-  assert.equal(warns.filter((w) => w.reason === 'same_tool_repeat').length, 1, '只记 loop.warn，不阻断');
-  assert.equal(hardStops.length, 0, '未到 max_turns 不硬停');
+  assert.equal(counter.tasks.length, 1, '同参重复调用只执行一次（不重复建任务）');
+  assert.deepEqual(counter.tasks, ['买牛奶']);
+  assert.equal(refused.length, 0);
+  const repeatWarns = warns.filter((w) => w.reason === 'same_tool_repeat');
+  assert.equal(repeatWarns.length, 1, '重复收敛记 loop.warn(same_tool_repeat)');
+  assert.equal(repeatWarns[0].action, 'reused', '并标记 action:reused（复用上次结果、不再执行）');
+  assert.equal(hardStops.length, 0, '重复收敛不硬停');
   assert.equal(r.ok, true);
+  assert.match(r.text || '', /买牛奶/, '收敛后不是只回步数上限，而是正常答复');
 });
 
-test('[REPRO] 负例：同一轮两个同参 task_create → 同轮内也各执行一次（无轮内去重）', async (t) => {
+test('[P0-A] 同一轮两个同参 task_create → 同轮内去重只执行一次；补 loop.warn(action:reused)', async (t) => {
   scripted(t, (i) => {
     if (i === 1) return completion({ content: '', tool_calls: [toolCall('p1', 'task_create', { title: '买牛奶' }), toolCall('p2', 'task_create', { title: '买牛奶' })] });
     return completion({ content: '建好了。' });
   });
   const counter = { tasks: [], docs: [] };
   const { warns, refused } = await run({ text: '把「买牛奶」建成任务', toolNames: ['task_create'], counter });
-  // 建议预期：同轮同参重复调用应在执行前去重（或第二次拒绝）。
-  assert.equal(counter.tasks.length, 2, '❌ 同轮重复副作用：同一参数被建了 2 次（建议预期=1 次）');
+  assert.equal(counter.tasks.length, 1, '同轮同参重复调用只在执行前执行一次');
   assert.equal(refused.length, 0);
-  assert.equal(warns.filter((w) => w.reason === 'same_tool_repeat').length, 0, '同轮不触发 same_tool_repeat（只比较相邻轮）');
+  const repeatWarns = warns.filter((w) => w.reason === 'same_tool_repeat');
+  assert.equal(repeatWarns.length, 1, '同轮重复也记 loop.warn(same_tool_repeat)');
+  assert.equal(repeatWarns[0].action, 'reused');
 });
 
-test('[REPRO] 负例：多轮同参 generate_document → 同一文档产两次（SIDE_EFFECT_TOOLS 空覆盖文档工具）', async (t) => {
+test('[P0-A] 多轮同参 generate_document → 只生成一次、第二次复用；正常答复不硬停', async (t) => {
   scripted(t, (i) => {
     if (i <= 2) return completion({ content: '', tool_calls: [toolCall('doc' + i, 'generate_document', { title: '周报', markdown: '# 周报' })] });
     return completion({ content: '文档生成好了。' });
   });
   const counter = { tasks: [], docs: [] };
-  const { warns } = await run({ text: '把这周的待办整理成文档', toolNames: ['generate_document'], counter });
-  assert.equal(counter.docs.length, 2, '❌ 重复产出：同一文档被生成 2 次（建议预期=1 次或幂等复用）');
+  const { warns, hardStops } = await run({ text: '把这周的待办整理成文档', toolNames: ['generate_document'], counter });
+  assert.equal(counter.docs.length, 1, '同参重复调用只生成一次文档（不重复产出）');
   assert.equal(warns.filter((w) => w.reason === 'same_tool_repeat').length, 1);
+  assert.equal(hardStops.length, 0);
 });
 
 // ==================================================================================

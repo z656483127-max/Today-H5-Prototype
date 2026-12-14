@@ -17,6 +17,11 @@ import { createMemoryStore } from './memory.js';
 import { createMessageStore } from './messageStore.js';
 import { prepareOwnerReply } from './chat/context.js';
 
+// 2026-12-14 第二轮：本文件是 W1（R6 embedding 语义分路）自身的隔离测试——断言「无 key/未预取 → 纯 FTS 原行为」。
+// T1 概念/同义补偿默认开（会补上零词面重合的「我住在哪个城市→搬家到西安」）；这里显式关掉概念路，
+// 保持 W1 语义分路对照面的原意；T1 开态行为/高敏按需断言见 memory/recall-compensation.test.mjs。
+process.env.TOMORROW_MEMORY_CONCEPT = '0';
+
 // ── fake embedding：按「概念」给向量，故意让同义句没有词面重叠但向量相近（不联网） ──────────────────
 const CONCEPTS = [
   { re: /住在|哪个城市|搬家|西安|定居|城市|住哪/, vec: [0.96, 0.16, 0.06, 0.02, 0, 0, 0, 0] },

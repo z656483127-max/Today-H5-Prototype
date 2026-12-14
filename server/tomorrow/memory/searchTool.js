@@ -15,6 +15,7 @@ import { rrfFuse, HYBRID_RECALL_WEIGHTS } from './fusion.js';
 import { semanticRecall } from './semanticIndex.js';
 import { conceptHitsFor, expandQuery, isPollutionFact } from './conceptLexicon.js';
 import { readMemoryTopic, TOPIC_READ_MAX_BYTES } from './topicBrowse.js';
+import { detectFactEpisodeConflicts, conflictNoteText } from './conflictReconcile.js';
 
 // 概念分路 RRF 权重（只消费名次）：词面 1、向量 1、概念 0.85（概念只补位，原路优先）。
 import { CONCEPT_RECALL_WEIGHTS } from './fusion.js';
@@ -128,16 +129,35 @@ export function searchOwnerMemory(actor, { query, topic, limit, maxBytes } = {},
   const ordered = branches.length > 1
     ? rrfFuse(branches, { weights: CONCEPT_RECALL_WEIGHTS })
     : lexical;
+  /* 2026-12-14 P0-B：原话 vs 事实按时间线对账（只读）：过时的原话/事实标注「已被更新的 X 更正」，并附冲突提示；
+     避免模型把 12-10 的旧原话（杭州/拿铁）当现状、与较新的记忆/原话互相打架。 */
+  let conflictInfo = null;
+  let allEpisodes = [];
+  if (process.env.TOMORROW_MEMORY_CONFLICT !== '0') {
+    try {
+      allEpisodes = messages.userEpisodes({ actor, ...(excludeConversationId ? { excludeConversationId } : {}) });
+      const snapC = store.profileSnapshot(actor);
+      const allFacts = snapC && snapC.ok && snapC.state && Array.isArray(snapC.state.facts)
+        ? snapC.state.facts.filter((f) => f && (f.subject || 'self') === 'self') : [];
+      conflictInfo = detectFactEpisodeConflicts(allFacts, allEpisodes, { now });
+    } catch (_) { conflictInfo = null; }
+  }
+  const staleEp = new Map(); const staleFact = new Map();
+  for (const c of (conflictInfo && conflictInfo.conflicts) || []) {
+    for (const e of c.staleEpisodes || []) staleEp.set(String(e.ts || '') + '|' + String(e.text || '').slice(0, 80), c.currentValue);
+    for (const f of c.staleFacts || []) staleFact.set(f.factId, c.currentValue);
+  }
   for (const f of ordered) {
     if (seen.has(f.factId) || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now) || isPollutionFact(f)) continue;
     seen.add(f.factId);
-    lines.push('- [记忆' + (f.theme ? '·' + one(f.theme, 12) : '') + '] ' + one(f.text, 200));
+    lines.push('- [记忆' + (f.theme ? '·' + one(f.theme, 12) : '') + '] ' + one(f.text, 200)
+      + (staleFact.has(f.factId) ? '（较旧，已被更新的「' + staleFact.get(f.factId) + '」更正；以新的为准）' : ''));
     if (seen.size >= MAX_FACTS) break;
   }
   // ② 原话：强制走检索档（allCap 0），按时间先后
   let eps = [];
   try {
-    const all = messages.userEpisodes({ actor, ...(excludeConversationId ? { excludeConversationId } : {}) }); // 本对话已在上下文里，不重复
+    const all = allEpisodes.length ? allEpisodes : messages.userEpisodes({ actor, ...(excludeConversationId ? { excludeConversationId } : {}) }); // 本对话已在上下文里，不重复
     const erasures = store.erasures(actor);
     eps = selectEpisodes({ episodes: all, query: q, now, erasures, allCap: 0, limit: MAX_EPISODES });
     if (dayKey && !eps.length) {
@@ -147,10 +167,20 @@ export function searchOwnerMemory(actor, { query, topic, limit, maxBytes } = {},
       eps = [];
     }
   } catch (_) { eps = []; }
-  for (const e of eps.slice(-MAX_EPISODES)) lines.push('- [' + episodeStamp(e.at) + ' 他说] ' + one(e.text, 200));
+  for (const e of eps.slice(-MAX_EPISODES)) {
+    const staleTo = staleEp.get(String(e.ts || e.at || '') + '|' + String(e.text || '').slice(0, 80));
+    lines.push('- [' + episodeStamp(e.at) + ' 他说] ' + one(e.text, 200) + (staleTo ? '（较早说法，已被更新的「' + staleTo + '」更正；以新的为准）' : ''));
+  }
   let text = '';
   for (const l of lines) { if (text.length + l.length + 1 > MAX_CHARS) break; text += (text ? '\n' : '') + l; }
-  const result = { ok: true, count: lines.length, text: text ? '查到这些（带日期的是他的原话，同一件事以较新的为准）：\n' + text : '' };
+  // P0-A：结果里明确告诉模型「能答就直接答、同一参数不必再查」——减少拿到答案后还反复 memory_search 的空转。
+  // 冲突提示（≤~760 字）附在末尾；仅当存在事实/原话冲突时出现（无冲突时与之前输出一致）。
+  const conflictText = conflictInfo ? conflictNoteText(conflictInfo) : '';
+  const tail = '\n（以上是已有记忆/原话；能回答就直接据此作答，同一句/同一参数不必再查。）';
+  const result = { ok: true, count: lines.length, text: text ? '查到这些（带日期的是他的原话，同一件事以较新的为准）：\n' + text + (conflictText ? '\n' + conflictText : '') + tail : (conflictText ? conflictText + tail : '') };
+  if (conflictText) {
+    result.conflict = { used: true, count: conflictInfo.conflicts.length, domains: conflictInfo.conflicts.map((c) => c.domain) };
+  }
   // 只增字段（带 semanticHits 调用时才有）：给模型/日志看「语义分路用没用、并入几条」，不含任何分数。
   if (Array.isArray(semanticHits)) result.semantic = { used: semanticFacts.length > 0, count: semanticFacts.length };
   if (conceptMeta) result.concept = { used: conceptFacts.length > 0, count: conceptFacts.length, triggered: conceptMeta.triggered, groups: conceptMeta.groups };

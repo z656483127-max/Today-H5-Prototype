@@ -27,6 +27,7 @@ import { buildTopicCatalog } from '../memory/topicCatalog.js';
 import { listMemoryTopics } from '../memory/topicBrowse.js';
 import { rrfFuse, CONCEPT_RECALL_WEIGHTS } from '../memory/fusion.js';
 import { updateMemoryByTool, forgetMemoryByTool } from '../memory/memoryTools.js';
+import { detectFactEpisodeConflicts, conflictNoteText } from '../memory/conflictReconcile.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -115,6 +116,19 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
     } catch (_) { themeFacts = []; }
     const residentsNow = residentOf(everyTurn);
     const index = buildIndexSection([...everyTurn, ...themeFacts], { retrievalTexts, residents: residentsNow });
+    /* 2026-12-14 P0-B：事实 vs 原话按时间线对账（零模型、只读）。
+       有冲突 → 注入【记忆冲突对账】提示（以较新的为准、旧说法已过时、不要再反问哪条是现在的）；
+       若更新的证据是原话（旧事实已过时）→ 画像不内联（避免旧值被当现状；summary 由后续维护重建）。 */
+    let conflictNote = '';
+    let conflictSuppressProfile = false;
+    if (process.env.TOMORROW_MEMORY_CONFLICT !== '0') {
+      try {
+        const allEpisodes = createMessageStore().userEpisodes({ actor, limit: 5000 });
+        const cc = detectFactEpisodeConflicts(facts, allEpisodes, { now: Date.now() });
+        conflictNote = conflictNoteText(cc);
+        conflictSuppressProfile = cc.conflicts.some((c) => c.currentSource === 'episode' && Array.isArray(c.staleFacts) && c.staleFacts.length > 0);
+      } catch (_) { conflictNote = ''; conflictSuppressProfile = false; }
+    }
     // M5b 内容检索（cc 2026-12-06，Today「检索式注入」：常驻有限、细节需要时再检索）：
     // R1 只认主题/人物键，全局事实大多没有主题 → 常驻挤不下的几百条只剩「共 N 条」一行、问到也翻不出来。
     // 用记忆库自带的 FTS 检索按这句话的内容取回最相关的几条（只收真有词面重合的，非命中兜底不收）。
@@ -166,7 +180,7 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
     try {
       if (process.env.TOMORROW_MEMORY_PROFILE_INLINE !== '0') {
         const sum = readSummary(actor);
-        if (sum.ok && sum.state === 'fresh' && Array.isArray(sum.sections) && sum.sections.length) profile = { sections: sum.sections };
+        if (!conflictSuppressProfile && sum.ok && sum.state === 'fresh' && Array.isArray(sum.sections) && sum.sections.length) profile = { sections: sum.sections };
       }
     } catch (_) { profile = null; }
     const dynamic = assembleSystemDynamic({
@@ -186,9 +200,10 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
       sideMemory: process.env.TOMORROW_SIDE_MEMORY === '1',
       currentConversationId: conversationId || 'main',
       topicCatalog,
+      conflictNote,
     });
     // 供 prepareOwnerReply 判断是否要挂记忆工具（含目录时必须有 list_memory_topics / memory_search(topic)）
-    try { dynamic.catalogUsed = catalogUsed; dynamic.conceptMeta = conceptMeta; } catch (_) { /* 只是透传标记 */ }
+    try { dynamic.catalogUsed = catalogUsed; dynamic.conceptMeta = conceptMeta; dynamic.conflictNote = conflictNote; dynamic.conflictSuppressProfile = conflictSuppressProfile; } catch (_) { /* 只是透传标记 */ }
     return dynamic;
   } catch (_) {
     return null;

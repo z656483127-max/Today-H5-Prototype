@@ -19,6 +19,7 @@ import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { MAX_LABELS_PER_CALL, MAX_REVIEWS_PER_CALL } from '../memory/steward.js';
 import { untopicedFacts } from '../memory/topics.js';
 import { explicitTabooIntent } from '../intentRouter.js';
+import { detectStatementConflicts } from '../memory/conflictReconcile.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
 import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE, ONE_OFF_REQUEST } from '../memory/autoCommit.js';
@@ -126,10 +127,15 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
     const metadata = { mode, llmImplemented, note, fallbackCode, fallbackReason };
     // 已在记忆里的说法不再进候选（NOOP），避免让用户反复确认已知的事
     const fresh = withoutKnownFacts(actor, extracted.facts).facts;
-    if (!Array.isArray(fresh) || !fresh.length) {
+    // P0-B：确定性更正对账（零模型）——明确自述/更正即使模型没抽到，也按现有待确认契约给候选（带 conflictWith）。
+    let corr = { facts: [] };
+    try { corr = deterministicCorrectionCandidates({ actor, text, at: Date.parse(observedAt || '') || Date.now() }); } catch { corr = { facts: [] }; }
+    const freshAll = [...(Array.isArray(fresh) ? fresh : [])];
+    for (const cf of corr.facts || []) if (!freshAll.some((f) => f && String(f.text).replace(/\s+/g, '') === String(cf.text).replace(/\s+/g, ''))) freshAll.push(cf);
+    if (!freshAll.length) {
       return { ok: true, added: 0, candidateAdmissions: [], ...metadata };
     }
-    const saved = addPending(actor, fresh, { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt });
+    const saved = addPending(actor, freshAll, { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt });
     // 关系自动抽取（P1 修复 2026-12-03：此前只在手动 POST /extract 触发，对话链路没接）：
     // 对话里出现「我爸/王总/客户」→ 落关系图；失败不影响记忆候选。
     let relationAdds = 0;
@@ -384,9 +390,26 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
       () => extractFacts({ actor, text }, structuredExtractRequest)).then((extracted) => {
       if (extracted?.ok === false) console.warn('[chat] memory extraction unavailable:', extracted.code);
       const fresh = extracted?.ok ? withoutKnownFacts(actor, extracted.facts).facts : [];
+      // P0-B：确定性更正对账（零模型）——「我搬到杭州了/不是西安了」「不对，我喜欢的是拿铁」等明确自述，即使模型没抽到也落候选/直写。
+      let corr = { facts: [] };
+      try { corr = deterministicCorrectionCandidates({ actor, text, at }); } catch { corr = { facts: [] }; }
+      const corrFacts = corr.facts || [];
+      const freshAll = [...fresh];
+      for (const cf of corrFacts) if (!freshAll.some((f) => f && String(f.text).replace(/\s+/g, '') === String(cf.text).replace(/\s+/g, ''))) freshAll.push(cf);
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的当场记、回执「记忆已更新」；推断/禁忌/问句仍进待确认
-      const { commit, pending } = autoCommit ? (noRecordTurn(text) ? { commit: [], pending: [] } : splitForCommit(fresh, text)) : { commit: [], pending: fresh };
+      const { commit, pending } = autoCommit ? (noRecordTurn(text) ? { commit: [], pending: [] } : splitForCommit(freshAll, text)) : { commit: [], pending: freshAll };
       const committed = commit.length ? commitStated(actor, commit) : [];
+      // 直写更正：带 conflictWith 的旧冲突事实失效（居住地槽位已自动 supersede 的会跳过——幂等、不删历史）。
+      if (committed.length && corrFacts.length) {
+        try {
+          const mem = createMemoryStore();
+          for (const cf of corrFacts) {
+            if (!cf || !commit.some((c) => String(c.text).trim() === String(cf.text).trim())) continue;
+            const ids = Array.isArray(cf.conflictWith) ? cf.conflictWith : [];
+            if (ids.length) mem.supersedeByStatement(actor, ids.map((factId) => ({ factId, reason: '新说法更正（' + (cf.topic || '同域') + '）' })), { text, at });
+          }
+        } catch { /* 对账失败不影响直写结果 */ }
+      }
       // 记忆整理：刚写进来的和旧条目说的是同一件事 → 合并成一条（确定性、零模型调用；失效不删除，记忆页可撤回）
       if (committed.length && process.env.TOMORROW_MEMORY_MERGE !== '0') { try { createMemoryStore().mergeDuplicates(actor, { oneOff: ONE_OFF_REQUEST }); } catch { /* 整理失败不影响写入 */ } }
       if (pending.length) {
@@ -409,6 +432,30 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
 function autoCommitWaitMs() {
   const n = Number(process.env.TOMORROW_MEMORY_AUTO_COMMIT_WAIT_MS);
   return Number.isFinite(n) && n >= 0 ? Math.min(n, 20000) : 6000;
+}
+
+// P0-B 确定性更正对账（零模型，调用方按 autoCommit 决定直写/待确认）：明确自述 vs 现有 active 事实按时间线比对；
+// 只有新说法更新（at >= 事实时间）且值不同才产出候选；旧原话不覆盖新事实（newer:false 不入候选、不改事实）。
+// 候选带 conflictWith（旧事实 factId 列表）：居住地确认入库时由既有城市槽自动 supersede；口味等无槽位域由确认/直写路径显式失效旧事实。
+export function deterministicCorrectionCandidates({ actor, text, at = Date.now(), store = null, env = process.env } = {}) {
+  if (env.TOMORROW_MEMORY_CONFLICT === '0') return { facts: [], conflicts: [] };
+  try {
+    const mem = store || createMemoryStore();
+    const listed = mem.list({ actor, scope: 'global' });
+    if (!listed || !listed.ok) return { facts: [], conflicts: [] };
+    const res = detectStatementConflicts(listed.items || [], text, { at, now: at });
+    const newer = res.conflicts.filter((c) => c.newer);
+    if (!newer.length) return { facts: [], conflicts: res.conflicts, action: res.action || 'none' };
+    const facts = [];
+    for (const domain of [...new Set(newer.map((c) => c.domain))]) {
+      const ds = newer.filter((c) => c.domain === domain);
+      const value = ds[0].newValue;
+      const conflictWith = [...new Set(ds.map((c) => c.factId))];
+      if (domain === 'residence') facts.push({ text: '我搬到' + value + '了', type: 'fact', scope: 'global', subject: 'self', certainty: 'stated', topic: '居住生活', conflictWith, correction: true });
+      else if (domain === 'coffee') facts.push({ text: '我喜欢喝' + value, type: 'fact', scope: 'global', subject: 'self', certainty: 'stated', topic: '饮食', conflictWith, correction: true });
+    }
+    return { facts, conflicts: newer, action: 'update_or_candidate' };
+  } catch { return { facts: [], conflicts: [] }; }
 }
 
 // 他亲口说的事实直写记忆（与明说「记住」同一来源标签与槽位对账口径，见 application/explicitMemory.js）

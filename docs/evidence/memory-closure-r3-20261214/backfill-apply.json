@@ -1,0 +1,178 @@
+{
+  "at": "2026-12-14T15:10:54.681Z",
+  "tool": "backfill-memory-structure-20261214",
+  "mode": "json",
+  "file": "D:\\r3tmp\\backfill\\memory.json",
+  "dbFile": "D:\\r3tmp\\backfill\\tomorrow.sqlite",
+  "dryRun": false,
+  "facts": 155,
+  "toChange": 155,
+  "changed": 155,
+  "fields": {
+    "key": 155,
+    "tags": 150,
+    "importance": 155
+  },
+  "pollution": {
+    "count": 25,
+    "skippedAsFact": false
+  },
+  "samples": [
+    {
+      "factId": "fact-d44ca48a-10aa-4317-9336-582a3fbb5b9a",
+      "text": "我每天早上7点起床，晚上11点前睡觉",
+      "add": {
+        "key": "健康作息",
+        "tags": [
+          "起床",
+          "睡觉",
+          "睡眠",
+          "很差",
+          "早起",
+          "作息",
+          "熬夜",
+          "运动"
+        ],
+        "importance": 4
+      }
+    },
+    {
+      "factId": "fact-d4b16c6e-a199-49bf-9648-8bab2f786e0a",
+      "text": "我对花生过敏，吃饭要避开",
+      "add": {
+        "key": "过敏忌口",
+        "tags": [
+          "过敏",
+          "花生",
+          "喜欢喝",
+          "喜欢",
+          "爱吃",
+          "爱喝",
+          "咖啡",
+          "美式"
+        ],
+        "importance": 5
+      }
+    },
+    {
+      "factId": "fact-cbcbe713-a2cb-4d94-83e9-bfd2971b6f1b",
+      "text": "我每天早上7点起床，晚上11点前睡觉",
+      "add": {
+        "key": "健康作息",
+        "tags": [
+          "起床",
+          "睡觉",
+          "睡眠",
+          "很差",
+          "早起",
+          "作息",
+          "熬夜",
+          "运动"
+        ],
+        "importance": 4
+      }
+    },
+    {
+      "factId": "fact-a6cd6987-51d9-4b0e-94e0-637a51ad3f19",
+      "text": "我对花生过敏，吃饭要避开",
+      "add": {
+        "key": "过敏忌口",
+        "tags": [
+          "过敏",
+          "花生",
+          "喜欢喝",
+          "喜欢",
+          "爱吃",
+          "爱喝",
+          "咖啡",
+          "美式"
+        ],
+        "importance": 5
+      }
+    },
+    {
+      "factId": "fact-804fb765-5f57-471b-b375-dee47397e606",
+      "text": "A-MEM-ONLY-02122512 喜欢在上午处理复盘",
+      "add": {
+        "key": "饮食偏好",
+        "tags": [
+          "喜欢",
+          "喜欢喝",
+          "爱吃",
+          "爱喝",
+          "咖啡",
+          "美式",
+          "拿铁",
+          "饮料"
+        ],
+        "importance": 3
+      }
+    },
+    {
+      "factId": "fact-ff6c5835-d2c1-4a73-80e5-f2bed15b3940",
+      "text": "B-MEM-ONLY-02122512 习惯晚上整理任务",
+      "add": {
+        "key": "日程安排",
+        "tags": [
+          "任务",
+          "下周三",
+          "周三",
+          "季度报告",
+          "报告",
+          "交房租",
+          "交报告",
+          "交方案"
+        ],
+        "importance": 3
+      }
+    },
+    {
+      "factId": "fact-b8f545e7-f9c0-4cd2-966e-d16ef55bb29f",
+      "text": "我养了一只叫麦冬的布偶猫，今年六岁",
+      "add": {
+        "key": "宠物",
+        "tags": [
+          "养了一只",
+          "养了",
+          "柯基",
+          "橘猫",
+          "宠物",
+          "小花",
+          "豆包",
+          "豆丁"
+        ],
+        "importance": 3
+      }
+    },
+    {
+      "factId": "fact-ead0562c-4439-4640-8b3c-4073d90be131",
+      "text": "我住在杭州，周末常去西湖边跑步",
+      "add": {
+        "key": "居住地",
+        "tags": [
+          "住在",
+          "杭州",
+          "搬家",
+          "搬到",
+          "搬去",
+          "居住",
+          "住址",
+          "小区"
+        ],
+        "importance": 4
+      }
+    }
+  ],
+  "backup": "D:\\r3tmp\\backfill\\memory.json.bak-2026-12-14T15-10-54-726Z",
+  "warnings": [],
+  "idempotent": {
+    "remainingToChange": 0,
+    "ok": true
+  },
+  "sqlite": {
+    "rows": 0,
+    "toChange": 0,
+    "changed": 0
+  },
+  "ok": true
+}

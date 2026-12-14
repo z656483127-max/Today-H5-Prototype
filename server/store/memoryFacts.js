@@ -1,4 +1,4 @@
-import { candidateLabels, confirmExtracted } from '../tomorrow/memory/extractConfirmation.js';
+import { candidateLabels, candidateConflictWith, confirmExtracted } from '../tomorrow/memory/extractConfirmation.js';
 import { deleteEvent, recordEvent } from '../tomorrow/events/record.js';
 import { projectCurrentMemory, withMemoryProjection } from '../tomorrow/memory/projection.js';
 import { candidatePipelineEnabled } from '../tomorrow/candidatePipeline.js';
@@ -22,8 +22,13 @@ export function saveSubmittedFact(store, actor, input, {id, project, maintenance
   if (maintenanceLabels) return store.labelTopics(actor, input, { writer: 'steward' });
   // 候选确认：主题/目标类随候选一起入库（没有候选时 labels={}，行为不变）。
   const labels = candidateLabels(actor, input);
+  const conflictWith = candidateConflictWith(actor, input);
   const merged = {...input, ...labels, domain:input.domain ?? labels.domain};
   const result = confirmExtracted(actor,input) || store.save(actor,{...merged,factId:id});
+  // P0-B：更正候选确认 → 旧冲突事实失效（不删；已有槽位自动 supersede 的跳过——幂等）。
+  if (result && result.ok && result.fact && !result.duplicate && Array.isArray(conflictWith) && conflictWith.length) {
+    try { store.supersedeByStatement(actor, conflictWith.map((factId) => ({ factId, reason: '新说法更正（候选确认）' })), { text: input.text, at: Date.now() }); } catch { /* 对账失败不影响入库 */ }
+  }
   return project && result.ok && result.fact && !result.duplicate ? projectWrittenFact(store,actor,result) : result;
 }
 
