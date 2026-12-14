@@ -60,7 +60,8 @@ function readMemories(actor, zone, deps) {
   const facts = (snapshot.state && Array.isArray(snapshot.state.facts)) ? snapshot.state.facts : [];
   return facts
     .filter((fact) => fact && (fact.type || 'fact') !== 'taboo') // 禁忌是用户设的边界，不算「记忆新增」
-    .map((fact) => ({ day: businessDayOf(fact.createdAt, zone) }))
+    // 新增按事实创建时间；旧事实缺 createdAt 时退回 updatedAt（不编时间，缺就 null 不计）。
+    .map((fact) => ({ day: businessDayOf(fact.createdAt || fact.updatedAt || fact.at, zone) }))
     .filter((fact) => fact.day);
 }
 

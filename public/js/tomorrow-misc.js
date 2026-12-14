@@ -70,15 +70,23 @@
     if(!apiOn()){ return; }
     TomorrowAPI.get("/api/tomorrow/insight/hot").then(function(d){
       if(!d || !Array.isArray(d.items) || !d.items.length){ return; }
+      /* R7.1/D8：要主题名（topic=聚合出的人物/主题），不是只有次数；「常被提到」只保留出现 ≥2 次的；
+         全是只出现 1 次的不硬出（无内容就空着）。 */
+      var items = d.items.filter(function(it){
+        if(!it){ return false; }
+        var label = it.topic || it.key || it.text || "";
+        return label && (it.count == null || Number(it.count) >= 2);
+      });
+      if(!items.length){ return; }
       var head = document.createElement("h3");
       head.className = "tier-lab"; head.textContent = "最近常被提到";
       box.appendChild(head);
-      d.items.forEach(function(it){
+      items.forEach(function(it){
         var row = document.createElement("div");
         row.className = "card";
         row.style.padding = "10px 14px";
         row.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
-          '<span style="font-size:var(--text-md)">' + esc(it.text || "") + '</span>' +
+          '<span style="font-size:var(--text-md)">' + esc(it.topic || it.key || it.text || "") + '</span>' +
           (it.count != null ? '<span class="tag tag-mute" style="flex:none">最近 7 天出现 ' + esc(String(it.count)) + ' 次</span>' : "") +
           '</div>';
         box.appendChild(row);

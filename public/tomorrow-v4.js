@@ -329,10 +329,11 @@
     var slots = tb ? tb.querySelectorAll('#todayBatchesList .tb-slot').length : 0;
     if (tb && tck && tb.parentNode === page && tck.parentNode === page) {
       var be = $('briefEntry');
-      /* 用户 10:44 决策「按最吸引用户的做」：今日最值得看（TCK 首卡精简钩子）上首屏，顺序
-         hero → briefEntry → tckToday(精简一张) → todayBatches → …；旧的 briefEntry→批次→TCK 把重点卡挤到第 3 屏多。 */
-      if (be && be.parentNode === page && be.nextSibling !== tck) page.insertBefore(be, tck);
-      if (tck.nextSibling !== tb) page.insertBefore(tck, tb);
+      /* R7.1/B1（V1 E1 复验）：视觉首卡必须是「今日批次首卡=带豆包去洗澡」，不能是 TCK 的
+         「待办·报销单」冒充首卡。顺序：hero → briefEntry → todayBatches（今日批次流，首卡带豆包）
+         → tckToday(精简重点，降位) → …。brief/hero 的「最上面是「X」」= 今日批次首卡。 */
+      if (tb.nextSibling !== tck) page.insertBefore(tb, tck);
+      if (be && be.parentNode === page && be.nextSibling !== tb) page.insertBefore(be, tb);
     }
     if (tb) {
       /* 批次不再收成「还有 N 件事」：首卡直接可见；旧 bar 元素保留但隐藏（兼容旧引用） */

@@ -7,7 +7,7 @@
 //     故服务端依赖用相对路径（等效于 '@/server/...' 别名），保证 node --test 可直接加载本模块。
 import { readForOwner } from '../../../../../server/tomorrow/ownerRead.js';
 import { listEventsFor, eventGroupingKey } from '../../../../../server/tomorrow/application/hot.js';
-import { insightNoiseOf } from '../../../../../server/tomorrow/insightQuality.js';
+import { insightNoiseOf, eventNoiseOf } from '../../../../../server/tomorrow/insightQuality.js';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -47,5 +47,25 @@ export function hotOf(events, { now = Date.now(), limit = 5, filterNoise = false
 }
 
 export function GET(request) {
-  return readForOwner(request, (actor) => hotOf(listEventsFor(actor, { limit: 500 }), { filterNoise: true }));
+  return readForOwner(request, (actor) => {
+    // R7.1/D8：照见「最近常被提到」要带主题名（topic = 聚合主题/人物），不再只有次数；
+    // 旧 text 字段保持「最近 7 天出现 N 次」兼容既有调用/测试；同时先排掉系统通道/问句/测试事件。
+    // 展示层（照见页）只在 count>=2 时出「常被提到」并显示 topic。
+    const events = listEventsFor(actor, { limit: 500 }).filter((e) => eventNoiseOf(e) === null);
+    const r = hotOf(events, { filterNoise: true });
+    return presentInsightHot(r);
+  });
+}
+
+// R7.1/D8 展示映射（纯函数，可单测）：为每条热度项补主题名 topic/label；text 仍保留兼容文案。
+export function presentInsightHot(result) {
+  const r = result && typeof result === 'object' ? result : {};
+  return {
+    ...r,
+    items: (Array.isArray(r.items) ? r.items : []).map((it) => ({
+      ...it,
+      topic: it.key,
+      label: '「' + it.key + '」',
+    })),
+  };
 }

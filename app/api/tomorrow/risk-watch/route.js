@@ -22,18 +22,49 @@ const RISK_TITLE_MUSE = {
   unknown_outcome: '有件事的结果还没人知道',
   overload: '眼下待办堆得有点多',
 };
-function riskBasisString(e) {
+// R7.1/D8：全景「值得留意的地方」只说人话 —— 不暴露内部字段名/内部 ID/时间戳/状态枚举。
+// （warnings/evidence 旧字段保留供追溯；用户可见的 muse.basis 全部翻成自然语言。）
+function humanClock(iso) {
+  const ms = Date.parse(String(iso || ''));
+  if (!Number.isFinite(ms)) return '';
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+    }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+    return (p.month || '') + '月' + (p.day || '') + '日 ' + (p.hour || '00') + ':' + (p.minute || '00');
+  } catch (_) { return ''; }
+}
+export function riskBasisString(e, titleOf) {
   if (typeof e === 'string') return e;
   if (!e || typeof e !== 'object') return '';
-  if (e.type === 'clock') return '当前时间：' + String(e.value || '');
-  const who = e.taskId ? '任务「' + e.taskId + '」' : '事项';
-  return who + ' 的 ' + String(e.field || '状态') + ' 为 ' + String(e.value || '');
+  // 时钟等内部度量不直接展示；只有 ageDays 翻成「已经悬置 N 天」。
+  if (e.type === 'clock' && e.field !== 'ageDays') return '';
+  const name = e.taskId ? (titleOf(e.taskId) || '有一件事') : '';
+  const task = name ? '「' + name + '」' : '';
+  switch (e.field) {
+    case 'state': return task ? task + (e.value === 'deferred' ? ' 被延后了' : ' 的状态有变化') : '';
+    case 'deferredUntil': { const when = humanClock(e.value); return task && when ? task + ' 的延后到 ' + when + ' 结束' : ''; }
+    case 'createdAt': { const when = humanClock(e.value); return task && when ? task + ' 是 ' + when.slice(0, when.indexOf(' ') > -1 ? when.indexOf(' ') : when.length) + ' 记下的' : ''; }
+    case 'disposition': return task ? task + (e.value === 'pending' ? ' 还没处置' : ' 已经处置过了') : '';
+    case 'status': return task ? task + (e.value === 'needs_reconciliation' ? ' 的结果还没核对' : ' 的状态需要你核对一下') : '';
+    case 'name': return ''; // 名称已在「…」里，不重复
+    case 'ageDays': return '已经悬置 ' + Number(e.value || 0) + ' 天';
+    case 'pendingCount': return '待处置的事现在有 ' + Number(e.value || 0) + ' 件';
+    case 'threshold': return '你设的提醒线是 ' + Number(e.value || 0) + ' 件';
+    default: return task ? task + ' 有一项情况需要你留意' : '';
+  }
 }
-function risksMuseItems(warnings) {
+export function risksMuseItems(warnings, tasks = []) {
+  const byId = new Map();
+  for (const t of Array.isArray(tasks) ? tasks : []) if (t && typeof t.id === 'string') {
+    byId.set(t.id, (t.result && typeof t.result.title === 'string' && t.result.title.trim()) || (typeof t.name === 'string' ? t.name.trim() : '') || '');
+  }
+  const titleOf = (id) => byId.get(id) || '';
+  // 同一风险的重复依据去重，保持原顺序；去空。
   return (Array.isArray(warnings) ? warnings : []).map((w) => ({
-    t: RISK_TITLE_MUSE[w && w.risk] || (w && w.statement ? String(w.statement).slice(0, 40) : '风险提示'),
-    basis: (w && Array.isArray(w.evidence) ? w.evidence : []).map(riskBasisString).filter(Boolean),
-  }));
+    t: RISK_TITLE_MUSE[w && w.risk] || '有件事想请你看一眼',
+    basis: [...new Set((w && Array.isArray(w.evidence) ? w.evidence : []).map((e) => riskBasisString(e, titleOf)).filter(Boolean))],
+  })).filter((x) => x.basis.length > 0);
 }
 
 export async function GET(request) {
@@ -65,7 +96,7 @@ export async function GET(request) {
     confidence: RISK_CONFIDENCE,
     defaults: { ...RISK_DEFAULTS },
     warnings: detected.warnings,
-    muse: risksMuseItems(detected.warnings),
+    muse: risksMuseItems(detected.warnings, tasks),
     counts: detected.counts,
     empty: detected.warnings.length === 0,
     l4: { supported: L4_SUPPORTED, attempted: false, note: 'L4 替他决策永不做（B1:496/1433/1445）' },
