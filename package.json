@@ -601,6 +601,8 @@
     "server/tomorrow/voiceHttp.test.mjs",
     "server/tomorrow/voiceNotes.test.mjs",
     "server/tomorrow/wire-audit.test.mjs",
+    "server/tomorrow/work-generation.test.mjs",
+    "server/tomorrow/work-routing.test.mjs",
     "server/tomorrow/worker-heartbeat.test.mjs",
     "server/tomorrow/write-limit.test.mjs",
     "server/tomorrow/x9Store.test.mjs"

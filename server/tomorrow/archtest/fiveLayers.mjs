@@ -15,6 +15,12 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 // Files introduced since 6174355 outside its mapped directories. Each entry is
 // reviewed by responsibility. Pure code dictionaries are the only shared exclusions.
 const additions = new Map();
+// 2026-12-14 工作闭环（后端优先·工作与生成）：工作域时间解析（纯函数，shared-contract）+ 工作动作应用服务（L4）
+// + 产物登记表（L3）+ 生成管线（L4）。L2 chat/reply 不直接依赖 workActions：执行器由 L5 聊天入口以 toolContext 注入。
+additions.set('server/tomorrow/workTime.js','shared-contract');
+additions.set('server/tomorrow/application/workActions.js',4);
+additions.set('server/tomorrow/workArtifactStore.js',3);
+additions.set('server/tomorrow/generate/workPipeline.js',4);
 // Application gateway ports; existing rule evaluation is read via its L3 model.
 additions.set('server/tomorrow/application/proactiveGateway.js',4);
 additions.set('server/tomorrow/application/dynamicsGateway.js',4);

@@ -1,12 +1,13 @@
 // 例程时间表（纯函数 · shared-contract）：无 import、无状态、不读写存储。
 // 时间口径：一律按服务器本地时区解释（生产 custom server 设置 process.env.TZ='Asia/Shanghai'）。
-// 支持三种时间表：
+// 支持四种时间表：
 //   { type: 'daily',  at: 'HH:mm' }                        每天 HH:mm
 //   { type: 'weekly', at: 'HH:mm', days: [0..6] }          每周 days 里的 HH:mm（0=周日）
 //   { type: 'once',   at: 'HH:mm', date: 'YYYY-MM-DD' }    指定日期 HH:mm 一次性
+//   { type: 'monthly', at: 'HH:mm', day: 1..31 }           每月 day 号 HH:mm（2026-12-14 工作域契约新增）
 // nextRunAt 统一用 epoch ms 计算，落库时由 store 转 ISO 字符串。
 
-export const SCHEDULE_TYPES = Object.freeze(['daily', 'weekly', 'once']);
+export const SCHEDULE_TYPES = Object.freeze(['daily', 'weekly', 'once', 'monthly']);
 const AT_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -35,12 +36,17 @@ export function atParts(schedule) {
 export function validateSchedule(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return fail('时间表必须是对象');
   const type = value.type;
-  if (!SCHEDULE_TYPES.includes(type)) return fail('时间表 type 只能是 daily/weekly/once');
+  if (!SCHEDULE_TYPES.includes(type)) return fail('时间表 type 只能是 daily/weekly/once/monthly');
   if (typeof value.at !== 'string' || !AT_PATTERN.test(value.at)) return fail("时间表 at 必须是 'HH:mm'（00:00–23:59）");
-  const allowed = type === 'weekly' ? ['type', 'at', 'days'] : type === 'once' ? ['type', 'at', 'date'] : ['type', 'at'];
+  const allowed = type === 'weekly' ? ['type', 'at', 'days'] : type === 'once' ? ['type', 'at', 'date']
+    : type === 'monthly' ? ['type', 'at', 'day'] : ['type', 'at'];
   const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
   if (unknown.length) return fail('时间表包含不支持的字段：' + unknown.join(','));
   if (type === 'daily') return { ok: true, schedule: { type, at: value.at } };
+  if (type === 'monthly') {
+    if (!parseIntInRange(value.day, 1, 31)) return fail('monthly 例程需要 day：1–31 的整数');
+    return { ok: true, schedule: { type, at: value.at, day: value.day } };
+  }
   if (type === 'weekly') {
     const days = value.days;
     if (!Array.isArray(days) || days.length < 1 || days.length > 7 || !days.every((day) => parseIntInRange(day, 0, 6))) {
@@ -80,6 +86,20 @@ export function computeNextRunAt(schedule, fromMs) {
     const candidate = new Date(year, month - 1, day, parts.hour, parts.minute, 0, 0);
     return candidate.getTime() > from ? candidate.getTime() : null;
   }
+  if (schedule.type === 'monthly') {
+    const day = Number(schedule.day);
+    if (!Number.isInteger(day) || day < 1 || day > 31) return null;
+    const base = new Date(from);
+    for (let offset = 0; offset <= 12; offset += 1) {
+      const year = base.getFullYear();
+      const month = base.getMonth() + offset;
+      const lastDay = new Date(year, month + 1, 0).getDate();
+      if (day > lastDay) continue; // 当月没有这一天 → 跳过该月（不挪到月末）
+      const candidate = new Date(year, month, day, parts.hour, parts.minute, 0, 0);
+      if (candidate.getTime() > from) return candidate.getTime();
+    }
+    return null;
+  }
   return null;
 }
 
@@ -106,5 +126,6 @@ export function describeSchedule(schedule) {
     return '每周 ' + names + ' ' + schedule.at;
   }
   if (schedule.type === 'once') return schedule.date + ' ' + schedule.at;
+  if (schedule.type === 'monthly') return '每月 ' + schedule.day + ' 号 ' + schedule.at;
   return '';
 }

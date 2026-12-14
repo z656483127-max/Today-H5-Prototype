@@ -15,7 +15,7 @@ import { chatBudget, estimateTextTokens, fitInputBudget } from '../../ports/cont
 export const historyCharCap = () => Math.floor(chatBudget().inputBudget / 0.6);
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
-import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement } from '../intentRouter.js';
+import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement, workArtifactSpec } from '../intentRouter.js';
 import { autoLookupPlan } from './lookupDispatch.js';
 import { suiteIntentFor, suiteGuidanceText, isStrongWebQuery } from './suiteIntent.js';
 import { documentPart } from '../memory/dsFiles.js';
@@ -415,6 +415,20 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
     /* A-K8：任务/记忆/文档路由的执行结果回执带上 handoff 标识（routeId + 目标/时间戳/hop），
        与 intent.route 事件同 routeId 关联；普通聊天（无 handoff）时字段不出现，既有契约不变。 */
     emit('tool.result', { tool: name, ok: result.ok, preview: String(result.text || '').slice(0, 200), demo: true, ...(handoff ? { handoff } : {}) });
+    /* 2026-12-14 工作闭环：工作域工具成功回执的领域事件（加性；前端旧版忽略未知事件，下一批接卡片/回执行）。 */
+    if (result && result.ok) {
+      try {
+        if (name === 'event_create' && result.data && result.data.event) emit('event.created', { object: 'event', event: result.data.event });
+        if (name === 'routine_create' && result.data && result.data.routine) emit('routine.created', { object: 'routine', routine: result.data.routine });
+        if (name === 'artifact_generate' && result.data && result.data.hash) {
+          emit('artifact.created', {
+            object: 'artifact', hash: result.data.hash, template: result.data.template || null, title: result.data.title || null,
+            downloadUrl: result.data.downloadUrl || null, previewUrl: result.data.previewUrl || null, gaps: result.data.gaps || [],
+            ...(result.data.docId ? { docId: result.data.docId, docVersion: result.data.docVersion } : {}),
+          });
+        }
+      } catch { /* 领域事件失败不阻断回执 */ }
+    }
     // hint 只给模型（回填），text 是给人看的回执——e2e 实测模型会把工具 text 原样转述，指示语不能放在 text 里
     const artifact = result.ok ? artifactOf(name, result.data) : null; // 生成的文件/页面：收尾时由服务端补一行下载卡标记（不靠模型转述链接）
     // task_create 的实体（标题/状态）留给收尾对账：模型说「草案/点确认」时按真实结果更正回执。
@@ -674,7 +688,7 @@ export function messageText(content) {
   return '';
 }
 
-export function prepareReply({ changesText = '', memoryTools = false, agentTools = false, calcTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareReply({ changesText = '', memoryTools = false, agentTools = false, calcTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, workMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -711,6 +725,33 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       toolContext,
       thinking,
       routeReceipt: { ...intent.handoff, routeId: intent.routeId, reasonCode: intent.reasonCode, reason: intent.reason, message: receiptText },
+    };
+  }
+  /* 2026-12-14 工作闭环（确定性执行，不交给模型自由裁量）：Event / Routine / 显式禁忌。
+     回执=落库：generateReply 在规则分支里同步调用 application/workActions 落库，再发 event.created/reminder.created/
+     routine.created/memory.updated 事件与规则文案；失败如实报错，不假承诺。replay（回放）不产生新写入。 */
+  if (!replay && intent && intent.ok !== false
+      && (intent.intent === 'event' || intent.intent === 'routine'
+        || (intent.intent === 'document' && workArtifactSpec(messageText(lastUser && lastUser.content), intent.formatHint))
+        || (intent.intent === 'memory' && intent.memoryKind === 'taboo'))) {
+    const waKind = intent.intent === 'memory' ? 'taboo'
+      : intent.intent === 'document' ? 'artifact' : intent.intent;
+    return {
+      ok: true,
+      intent,
+      model: { ...model, requestMode: 'rule' },
+      tools: undefined,
+      questions: [],
+      asks: [],
+      toolContext,
+      thinking,
+      workAction: {
+        kind: waKind,
+        text: messageText(lastUser && lastUser.content) || String((lastUser && lastUser.content) || ''),
+        ...(intent.intent === 'document' ? { formatHint: intent.formatHint || null } : {}),
+        turnId: workMeta && workMeta.turnId ? String(workMeta.turnId) : null,
+        conversationId: workMeta && workMeta.conversationId ? String(workMeta.conversationId) : 'main',
+      },
     };
   }
   const { text: guidance, firstScopedTurn, questions, asks, priorTurns } = judgmentGuidance(history, taskTurns, memory, intent);
@@ -1059,7 +1100,8 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       try { emit('chat.claim', { claim: 'task_capability_denied', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
     }
     // 本轮服务端已按原话标完成（spokenDone）也算真执行过，「标好了」不是空口声明
-    const ran = (Array.isArray(result.tools) && result.tools.length > 0) || !!reply.spokenDone;
+    const ran = (Array.isArray(result.tools) && result.tools.length > 0) || !!reply.spokenDone
+      || !!(result && result.work && result.work.ok);
     const claim = ran ? null : unbackedActionClaim(finalText);
     if (claim) {
       deliver(UNBACKED_CLAIM_NOTE);
@@ -1088,6 +1130,41 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     }
     return true;
   };
+  /* 2026-12-14 工作闭环：Event/Routine/显式禁忌的确定性执行分支（回执=落库，失败如实说）。
+     放在 G7 守卫/规则分支之前：落库 → 发事件 → 规则文案（经 deliver 走守卫）→ closeWith 对账。 */
+  if (reply.workAction && !signal.aborted) {
+    const wa = reply.workAction;
+    let worked;
+    try {
+      // 执行器由聊天入口（L5）注入：L2 不直接依赖 L4 应用服务，也不跨层 import。
+      const run = reply.toolContext && typeof reply.toolContext.runWorkAction === 'function' ? reply.toolContext.runWorkAction : null;
+      worked = run
+        ? await run({ kind: wa.kind, text: wa.text, formatHint: wa.formatHint || null, turnId: wa.turnId, conversationId: wa.conversationId })
+        : { ok: false, code: 'work.unavailable', message: '这类事目前没接通，稍后再试。' };
+    } catch (error) {
+      worked = { ok: false, code: 'work.failed', message: '这次没办成，稍后再试。' };
+    }
+    if (signal.aborted) return { cancelled: true };
+    const ok = !!(worked && worked.ok);
+    for (const ev of (worked && worked.events) || []) {
+      try {
+        if (ev.event === 'reminder.created') {
+          // 提醒挂 Event.reminders：一次提醒事件（字面量 emit 便于运行事件名表静态扫描对齐）
+          emit('reminder.created', { ...ev.data, ...(wa.turnId ? { turnId: wa.turnId } : {}) });
+          continue;
+        }
+        const data = ev.event === 'memory.updated'
+          ? { ...ev.data, turnId: wa.turnId || undefined, conversationId: wa.conversationId || 'main', via: ev.data.via || 'explicit' }
+          : { ...ev.data, ...(wa.turnId ? { turnId: wa.turnId } : {}) };
+        emit(ev.event, data);
+      } catch { /* 观察事件失败不阻断回执 */ }
+    }
+    const text = ok
+      ? String(worked.receiptText || '好了。')
+      : String((worked && worked.message) || '没办成，稍后再试。');
+    deliver(text);
+    return closeWith({ ok: true, tools: [], mode: 'rule', work: { kind: wa.kind, ok } });
+  }
   if (model.requestMode === 'rule') {
     if (signal.aborted) return { cancelled: true };
     /* P1 自然说法自动派活（2026-12-10）：不加模型自由裁量——直接执行 agent_task_create，

@@ -17,6 +17,8 @@
 //      handoff.status:'refused'）；聊天链路必须把它“说出口”（reply.js 转规则模式文案 +
 //      route.failed 事件），绝不静默。
 //   契约不回归：不传 meta 时输出与 A-K7 完全一致（同 shape、同确定性）。
+import { parseWorkTime } from './workTime.js';
+
 const SAFE = (text) => String(text ?? '').trim().slice(0, 500);
 
 // 文档：产出动词 + 文档制品词（跟随前端 wantsDoc 与系统提示「产出类请求」口径，但去掉「要」等
@@ -52,12 +54,38 @@ const CALL_ME_RE = /(?:叫|喊)(?:醒)?我(?:一下|一声|起床|起来)?[。�
 // “记住：X”与 memoryExtract 模板同口径 → fact；“别推荐/别再提/以后别” → taboo。
 const MEMORY_STATEMENT_RE = /(?:我(?:家|们家)?(?:养了?|养)|我(?:是|住在?)|我(?:很|特别|比较|最|挺|还蛮|就)?(?:喜欢|爱(?:吃|喝|看|听)?|讨厌|怕|烦)|我(?:不|别)(?:喜欢|爱|吃|喝)|我(?:对[^，。！？,!?]{1,8})?过敏|我忌口|我吃素|我(?:老家|籍贯|家乡)在)/u;
 const MEMORY_KEEP_RE = /记住[：:，,]?\s*/u;
+// 显式存储意图词（与 application/explicitMemory.js KEEP_RE 同口径）：记一下/记一笔/记下来/存下来/写下来…
+// 手册：碳基的存储意图不可被覆盖 → 这些说法直接走 Memory 直写，不再反问「建提醒还是记进备忘」。
+const MEMORY_KEEP_CMD_RE = /(?:记住|记一下|记一笔|记下来|记下|存下来|存一下|写下来)/u;
 const MEMORY_TABOO_RE = /(?:别再提|不要再提|别推荐|不要推荐|别(?:给我|跟我)?(?:推|推送|发)|不要(?:给我|跟我)?(?:推|推送|发)|以后(?:都|也)?(?:别|不要|不用|少)(?:推荐|推|推送|发|提|打扰|提醒)|别(?:打扰|提醒)我)/u;
+
+// 显式禁忌指令（「别再提X / 以后别提醒我X」）：2026-12-14 工作闭环起由主控确定性自动生效（记忆 taboo + 屏蔽规则），
+// 不进待确认队列；回忆/质疑句（「你还记得…吗」）不算。纯函数供 chat 层与 admission 共用。
+export function explicitTabooIntent(text) {
+  const s = SAFE(text);
+  if (!s) return false;
+  if (/(?:还|是否|是不是)记得/.test(s)) return false;
+  return MEMORY_TABOO_RE.test(s);
+}
 
 // 整句只有时间 → 反问（歧义不硬走）。必须整句匹配，避免把“早上好”“我不干了，下周去新公司报到”误判为纯时间。
 const TIME_ONLY_RE = /^(?:请(?:你|帮我)?|帮我|麻烦(?:你)?)?(?:在)?(?:明天|后天|大后天|今晚|明早|明晚|(?:今天|明天)?(?:上午|中午|下午|傍晚|晚上|凌晨|早上)?\s*[0-9０-９一二三四五六七八九十]{1,2}\s*[点时半](?:\s*[0-9０-９一二三四五六七八九十]{1,2}\s*分?)?|周[一二三四五六日天]|下周|这周|周末|下个?月|月底|月末)\s*(?:的?时候|前|之前|以前)?[。！？!?]?$/u;
 
 const INTENT_PHRASE = { task: '建个提醒/待办', memory: '记进备忘', document: '生成一份文档' };
+
+// 2026-12-14 工作闭环（对齐 3.0 手册 / Today）：一次性时间+事件 → Event；每天/每周/… → Routine；显式「提醒我」→ Event(reminders)。
+// 与 workTime.js（shared-contract 纯函数）共用同一套时间解析，路由可解释、不猜。
+const EVENT_VERB_RE = /(?:上课|开会|开周会|开例会|会议|吃饭|聚餐|聚会|约饭|约见|见面|拜访|看病|复诊|体检|出差|面试|培训|讲座|婚礼|生日|看电影|健身|游泳|上班|值班|家长会|接机|送机|接站|送站|考试|答辩|汇报|路演|团建|年会|活动|课程|补课|试讲|分享会|看房|搬家|入住|剪彩|出游|旅游|出行)/u;
+// 截止/待办类动作（交报告/提交/缴费/还款…）仍是 Task，不被一次性时间规则抢走（「明天要交报告」= 到点动作）
+const TODO_DEADLINE_RE = /(?:交报告|交材料|交作业|交方案|交水电费|交费|交钱|交表|交税|交保险|交稿|交论文|提交|上交|截止|上线|完成|还钱|还款|缴费|付钱|付款|报销|转账|续费|充值|报名|预约|挂号|取快递|取件|取东西)/u;
+// 显式「建任务/加待办」命令压过一次性事件规则（「建个任务：明天开会」仍是任务）
+const TASK_NOUN_RE = /(?:建|加|新建|创建|记|列|做|整)(?:个|一个)?(?:任务|待办)/u;
+// 复合/查询请求（查天气再说提醒、查一下再写成报告）与取消/改期/否定陈述：不抢跑为 Event/Routine，
+// 仍交既有 task/document/chat 链路（「复合请求不抢跑」审计口径）。`提醒我…` 被查/取消词修饰时也不进提醒路由。
+const SKIP_WORK_RE = /(?:查一下|查查|查天气|搜一下|搜索|帮我查|对比一下|研究一下)/u;
+const SKIP_EVENT_RE = /(?:取消|删(?:掉|除|了)|撤销|改到|改成|推迟|挪到|提前到|不去了|不想去|不用了|不办了|不用提醒|别提醒)/u;
+// 询问/回忆/情绪陈述不是「要建日程」：疑问句（除非显式提醒命令）、过去时、情绪/叹息句都留给聊天/既有链路。
+const SKIP_EVENT_STATEMENT_RE = /(?:昨天|前天|上周|上次|之前|刚才|刚刚|去年)|(?:好无聊|好累|好紧张|好烦|开心|难过|紧张|心情|唉)|又要.{0,8}了/u;
 
 function formatOf(text) {
   if (PAGE_RE.test(text) && !/PPT|ppt|幻灯片|表格|Excel|excel|PDF|pdf|Word|word|文档/.test(text)) return 'page';
@@ -124,9 +152,30 @@ export function routeIntent(text) {
   // 要的是一张页（「做个可视化页面看看这周的安排」）：页不会是提醒，「安排」这类词不再撞成任务去反问
   const task = !(PAGE_RE.test(s) && !TASK_EXPLICIT_RE.test(s)) && composerRoute(s).route === 'plan';
   const memory = MEMORY_STATEMENT_RE.test(s) || MEMORY_KEEP_RE.test(s) || MEMORY_TABOO_RE.test(s);
+  /* 2026-12-14 工作闭环：Routine（每天/每周/…+时间）与 Event（一次性时间+事件 / 显式提醒我）优先于「一刀切建任务」。
+     记一下/记住（memory）与文档产出（doc）仍优先；待办/截止类动作（交报告/提交/缴费）仍走 Task。 */
+  const workSkip = SKIP_WORK_RE.test(s) || SKIP_EVENT_RE.test(s) || SKIP_EVENT_STATEMENT_RE.test(s)
+    || (QUESTION_RE.test(s) && !explicitCommand(s));
+  if (!doc && !memory && !TASK_NOUN_RE.test(s) && !workSkip) {
+    const work = parseWorkTime(s, { nowMs: Date.now() });
+    if (work && work.ok && work.kind === 'routine') {
+      return base({ intent: 'routine', target: 'routines.create', reasonCode: 'ak7-routine-create',
+        reason: '命中规则 ak7-routine-create（每天/每周/每月 + 时间 → 建定时任务例程，不建 N 条任务）' });
+    }
+    if (work && work.ok && work.kind === 'event') {
+      if (work.hasReminderWord) {
+        return base({ intent: 'event', target: 'events.create', reasonCode: 'ak7-event-reminder',
+          reason: '命中规则 ak7-event-reminder（提醒我 + 可解析时间 → 建日程并挂提醒）' });
+      }
+      if (EVENT_VERB_RE.test(s) && !TODO_DEADLINE_RE.test(s)) {
+        return base({ intent: 'event', target: 'events.create', reasonCode: 'ak7-event-time',
+          reason: '命中规则 ak7-event-time（一次性时间 + 事件动作 → 建日程，不建任务）' });
+      }
+    }
+  }
   // 「帮我记一下，我喜欢猫」：输入框按记忆规则走 chat，但聊天层仍要保留"建提醒还是记进备忘"的结构化反问
   // （显式"帮我记"+自述事实 = 两可；这是反问而非开工具，不违反单一判断）。
-  if (!doc && !task && explicitCommand(s) && memory) return ask(s, ['task', 'memory'], 'ak7-ask-conflict');
+  if (!doc && !task && explicitCommand(s) && memory && !MEMORY_KEEP_CMD_RE.test(s)) return ask(s, ['task', 'memory'], 'ak7-ask-conflict');
   const hits = [doc && 'document', task && 'task', memory && 'memory'].filter(Boolean);
   if (hits.length > 1) return ask(s, hits, 'ak7-ask-conflict');
   if (hits.length === 1) {
@@ -136,6 +185,32 @@ export function routeIntent(text) {
   }
   if (TIME_ONLY_RE.test(s)) return ask(s, [], 'ak7-ask-time-only', 'low');
   return chatFallback();
+}
+
+// 2026-12-14 工作闭环：文档/页面意图 → 结构化产物模板（纯规则；不匹配走旧工具链，返回 null）。
+// 模板映射：提案→proposal；周报/月报→weekly；评审/复盘→review；方案/计划→plan；
+// 可视化：时间线/日程→timeline；复盘→retro；对比→compare；数据/报告→data-report；默认 project-status。
+export function workArtifactSpec(text, formatHint = null) {
+  const s = String(text || '');
+  if (!s) return null;
+  // 必须有「产出动词」：「帮我看看这个方案」是审阅咨询，不是生成（留给模型走旧聊天路径）
+  if (!/(?:生成|做|写|出|整|弄|准备|来|导|转成)/.test(s)) return null;
+  const isVisual = formatHint === 'page' || /(?:可视化|报告页|页面|看板|时间线|仪表盘|一张图)/.test(s);
+  if (isVisual) {
+    let template = 'project-status';
+    if (/时间线|日程|安排/.test(s)) template = 'timeline';
+    else if (/复盘/.test(s)) template = 'retro';
+    else if (/对比/.test(s)) template = 'compare';
+    else if (/数据|周报|月报|指标/.test(s)) template = 'data-report';
+    return { kind: 'visual', template };
+  }
+  if (formatHint && formatHint !== 'docx') return null; // pptx/xlsx/pdf 仍走旧 generate_document 工具链
+  let template = null;
+  if (/提案/.test(s)) template = 'proposal';
+  else if (/周报|月报|周总结|本周总结/.test(s)) template = 'weekly';
+  else if (/评审|复盘/.test(s)) template = 'review';
+  else if (/方案|计划|规划/.test(s)) template = 'plan';
+  return template ? { kind: 'document', template } : null;
 }
 
 // —— A-K8 handoff 回执（OpenBot 四不变量）：部署端盖戳 + depth 防环 + 显式失败回执 ——

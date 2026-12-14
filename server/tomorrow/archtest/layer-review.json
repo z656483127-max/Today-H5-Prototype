@@ -1479,7 +1479,7 @@
     "file": "server/tomorrow/intentRouter.js",
     "layer": "shared-contract",
     "responsibility": "// A-K7 规则意图路由：纯函数零依赖判定聊天输入意图（task/memory/document/chat，歧义 ask 反问）， // 被 chat/reply（L2 判定引导与工具开关）与聊天入口链消费——同 dueTime 归 shared-contract。",
-    "evidenceLine": 20,
+    "evidenceLine": 22,
     "evidence": "const SAFE = (text) => String(text ?? '').trim().slice(0, 500);"
   },
   {
@@ -2327,8 +2327,8 @@
     "file": "server/tomorrow/routines/schedule.js",
     "layer": "shared-contract",
     "responsibility": "// 例程时间表（纯函数 · shared-contract）：无 import、无状态、不读写存储。 // 时间口径：一律按服务器本地时区解释（生产 custom server 设置 process.env.TZ='Asia/Shanghai'）。 // 支持三种时间表：",
-    "evidenceLine": 9,
-    "evidence": "export const SCHEDULE_TYPES = Object.freeze(['daily', 'weekly', 'once']);"
+    "evidenceLine": 10,
+    "evidence": "export const SCHEDULE_TYPES = Object.freeze(['daily', 'weekly', 'once', 'monthly']);"
   },
   {
     "file": "server/tomorrow/routines/service.js",
@@ -2525,5 +2525,33 @@
     "responsibility": "自动记忆清扫（2026-12-14 用户拍板，对齐 Today 自动记）：抽取候选由后台定时走「确认入库」同一写入原语直接落库，不再等用户点「对」；禁忌(type=taboo)保留待确认；供 loopScheduler.auto_memory_sweep 调用",
     "evidenceLine": 9,
     "evidence": "export function extractAutoApplyEnabled(env = process.env) {"
+  },
+  {
+    "file": "server/tomorrow/workTime.js",
+    "layer": "shared-contract",
+    "responsibility": "工作域时间解析（2026-12-14 工作闭环，纯函数零 IO）：相对日/周X/下周X/每天/每周X/每月N号 + 时刻 + 提醒提前量；解析不了返回原因，不猜；被 intentRouter、application/workActions 共用。",
+    "evidenceLine": 151,
+    "evidence": "export function parseWorkTime(text, { nowMs = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/workActions.js",
+    "layer": 4,
+    "responsibility": "工作域动作应用服务（2026-12-14，L4）：Event/Reminder（createEventFor，幂等）/Routine（createRoutine，幂等）/显式禁忌（记忆 taboo + 屏蔽规则自动生效）的确定性落库与回执；工具入口同口径。",
+    "evidenceLine": 72,
+    "evidence": "export function performEvent({ actor, text, nowMs = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/workArtifactStore.js",
+    "layer": 3,
+    "responsibility": "工作产物登记表（2026-12-14，L3 owner 域 JSON 存储）：文件锁 + 原子写；按 owner 列/查（requestKey 幂等/挂 projectId/taskId）；只登记元数据，字节在 generate/service 内容寻址目录。",
+    "evidenceLine": 62,
+    "evidence": "export function registerWorkArtifact(entry, { env = process.env } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/generate/workPipeline.js",
+    "layer": 4,
+    "responsibility": "工作域生成管线（2026-12-14，L4，六步不跳）：Resolve 真实来源→模板模型（sourceRefs/gaps）→校验（数字必须可回溯来源）→渲染（docx / 模板驱动自包含 HTML）→落盘+entity 版本+登记（requestKey 幂等）→回执；不编造数字。",
+    "evidenceLine": 426,
+    "evidence": "export async function generateWorkArtifact({ actor, request, env = process.env, nowMs = Date.now() } = {}) {"
   }
 ]

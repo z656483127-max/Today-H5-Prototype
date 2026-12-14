@@ -18,6 +18,7 @@ import { ensureSummary } from '../memory/summaryService.js';
 import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { MAX_LABELS_PER_CALL, MAX_REVIEWS_PER_CALL } from '../memory/steward.js';
 import { untopicedFacts } from '../memory/topics.js';
+import { explicitTabooIntent } from '../intentRouter.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
 import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE, ONE_OFF_REQUEST } from '../memory/autoCommit.js';
@@ -323,6 +324,11 @@ function reconcileInBackground(args) {
 
 // Candidate admissions carry a stable origin and may be retried after replay.
 export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt, signal, replay, assistantText = '' }) {
+  // 2026-12-14 工作闭环：显式禁忌（「别再提X」）已由本轮主控确定性自动生效（workActions.applyExplicitTaboo：
+  // 记忆 taboo + 屏蔽规则），不再走候选抽取/待确认队列（否则队列里会堆 explicit taboo）。只跳过这一句，其余抽取不变。
+  if (explicitTabooIntent(text)) {
+    return { ok: true, via: 'explicit_taboo', skipped: true };
+  }
   // 2026-12-12 侧聊→主对话（加性：开关关完全不变）：侧聊里用户说的话写一条带 source=side:<id> 的记忆，
   // 主对话注入按 source 过滤后带出来（见 memory/inject.js 的 sideSummaries 段）。
   // 放在函数最前面：候选管线（admitChatMemory）与 legacy 分支都要覆盖，且不受「是否事实」提前 return 影响。

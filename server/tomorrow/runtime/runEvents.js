@@ -37,6 +37,11 @@ export const RUN_EVENTS = Object.freeze({
   'memory.updated': { run: 'chat', phase: 'after', note: '记忆已更新回执' },
   'memory.admission': { run: 'chat', phase: 'after', note: '记忆候选' },
   'task.completed': { run: 'chat', phase: 'after', note: '聊天里标完成' },
+  // —— 2026-12-14 工作闭环（Event/Reminder/Routine/Artifact）——
+  'event.created': { run: 'chat', phase: 'after', note: '日程已建（Event 落库回执）' },
+  'reminder.created': { run: 'chat', phase: 'after', note: '提醒已设（挂 Event.reminders）' },
+  'routine.created': { run: 'chat', phase: 'after', note: '定时例程已建（Routine 落库回执）' },
+  'artifact.created': { run: 'chat', phase: 'after', note: '产物已生成（docx/可视化页，含来源与缺口）' },
   'agent.auto_dispatch': { run: 'agent', phase: 'start', note: '自动派后台任务' },
   // —— 传输层（续传）——
   'heartbeat': { run: 'transport', phase: 'transport', note: 'SSE 保活帧，不进对话' },

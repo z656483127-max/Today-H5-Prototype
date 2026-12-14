@@ -36,23 +36,23 @@ test('P0-4 同一判断：非文档/记忆/反问句上，聊天层 task ⇔ 输
   for (const t of cases) {
     const c = composerRoute(t).route;
     const r = routeIntent(t);
-    if (r.intent === 'document' || r.intent === 'memory' || r.decision === 'ask') continue;
+    if (r.intent === 'document' || r.intent === 'memory' || r.intent === 'event' || r.intent === 'routine' || r.decision === 'ask') continue;
     assert.equal(r.intent === 'task', c === 'plan', t + ' → 输入框 ' + c + ' / 聊天层 ' + r.intent + '/' + r.reasonCode);
   }
 });
 
-test('P0-4 审计复现句：帮我记一件事不再反向建任务；帮我记一下，我喜欢猫仍结构化反问', () => {
+test('P0-4 审计复现句：帮我记一件事不再反向建任务；「记一下」是显式存储意图 → 直接记忆（2026-12-14 手册口径）', () => {
   const r1 = routeIntent('帮我记一件事。');
   assert.equal(r1.intent, 'chat', '输入框 chat 的句子聊天层不得判 task');
   assert.equal(r1.target, 'chat.plain');
   assert.notEqual(r1.decision, 'ask');
   assert.equal(composerRoute('帮我记一件事。').route, 'chat');
   const r2 = routeIntent('帮我记一下，我喜欢猫');
-  assert.equal(r2.decision, 'ask', '显式"帮我记"+自述事实是两可 → 先反问，不硬走');
-  assert.equal(r2.intent, 'chat');
-  assert.equal(r2.target, null);
-  assert.equal(r2.reasonCode, 'ak7-ask-conflict');
-  assert.match(r2.asks[0], /提醒|备忘/);
+  // 手册（3.0）：「记一下/记住/记一笔」是显式存储意图，不可被覆盖 → 直接走记忆，不再反问「建提醒还是记进备忘」。
+  assert.equal(r2.decision, 'route');
+  assert.equal(r2.intent, 'memory');
+  assert.equal(r2.memoryKind, 'fact');
+  assert.equal(r2.target, 'memory.append');
 });
 
 test('P0-4 前端降级：composerRouteOf 不再用本地词表猜，超时/失败 showToast 明确提示并按 chat 处理', () => {
@@ -82,12 +82,15 @@ test('P0-4 聊天层 prepareReply 同口径：「帮我记一件事」即使前�
     assert.equal(record.tools, undefined, '聊天层不得因本地 explicitTask 词表开任务工具');
     assert.doesNotMatch(record.messages[0].content, /意图路由·任务/);
     // 输入框判 plan 的句子，聊天层按同一判断开工具（不再出现"输入框出草案、聊天层不建任务"的两层口径差）。
-    const task = replyOf('明天中午跟老张吃饭');
+    // 2026-12-14：一次性时间+事件（吃饭）归 Event（规则模式确定性执行）；"要交报告"这类到点动作仍是 Task
+    const task = replyOf('明天要交报告');
     assert.equal(task.intent.intent, 'task');
     assert.ok(Array.isArray(task.tools) && task.tools.some((x) => x.function.name === 'task_create'), '任务意图即使 noTools 也要开工具');
     assert.match(task.messages[0].content, /意图路由·任务/);
     const planReminder = replyOf('明天下午三点提醒我开会');
-    assert.equal(planReminder.intent.intent, 'task');
+    assert.equal(planReminder.intent.intent, 'event');
+    assert.equal(planReminder.model.requestMode, 'rule');
+    assert.equal(planReminder.workAction.kind, 'event');
     const cancel = replyOf('明天的会我不想去');
     assert.equal(cancel.intent.intent, 'chat');
     assert.equal(cancel.tools, undefined);

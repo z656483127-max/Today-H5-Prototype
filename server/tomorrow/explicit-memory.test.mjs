@@ -81,7 +81,9 @@ test('路由：「帮我记住 X」直接走记忆，不再被「帮我记」当
     assert.equal(r.intent, 'memory', t + ' → ' + r.reasonCode);
     assert.equal(r.decision, 'route', t);
   }
-  for (const t of ['帮我记一下明天交房租', '帮我记下周三开会']) assert.equal(routeIntent(t).intent, 'task', t);
+  // 2026-12-14：一次性时间+事件（周三开会）归 Event；待办/交费类仍是 Task
+  for (const t of ['帮我记一下明天交房租', '帮我记下周六要交房租']) assert.equal(routeIntent(t).intent, 'task', t);
+  assert.equal(routeIntent('帮我记下周三开会').intent, 'event');
 });
 
 test('回忆型提问走聊天：不建任务、不反问文档还是提醒；输入框分流同口径；正常的提醒命令不受影响', async () => {
@@ -91,8 +93,10 @@ test('回忆型提问走聊天：不建任务、不反问文档还是提醒；�
     assert.equal(routeIntent(t).decision, 'route', t);
     assert.equal(composerRoute(t).route, 'chat', t);
   }
-  assert.equal(routeIntent('提醒我明天交报告').intent, 'task');
-  assert.equal(composerRoute('提醒我明天交报告').route, 'plan');
+  // 2026-12-14：提醒我 + 时间 → Event(reminders)；纯截止动作仍 Task（输入框 plan 同口径）
+  assert.equal(routeIntent('提醒我明天交报告').intent, 'event');
+  assert.equal(routeIntent('明天要交报告').intent, 'task');
+  assert.equal(composerRoute('明天要交报告').route, 'plan');
   const { trackTaskGaps } = await import('./application/gapDetect.js');
   assert.equal(trackTaskGaps(['给我安排工作时要注意什么？']).questions.length, 0, '问注意事项不追问验收人/预算');
   assert.ok(trackTaskGaps(['帮我把客厅装一下吧']).questions.length > 0, '派活照旧追问');

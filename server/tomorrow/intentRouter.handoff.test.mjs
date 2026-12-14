@@ -21,7 +21,8 @@ const FIXED = 1750000000000;
 const META = (extra = {}) => ({ turnId: 'turn-1', conversationId: 'conv-1', hop: 0, maxHops: ROUTE_HANDOFF_LIMIT, via: [], nowMs: FIXED, ...extra });
 
 test('A-K8 部署端盖戳：meta 存在时输出 routeId + handoff（路由目标/时间戳/hop 计数），且确定性、无 meta 不回退', () => {
-  const task = routeIntentStamped('明天下午三点提醒我开会', META());
+  // 2026-12-14：一次性时间+事件/提醒 → Event（events.create）；显式建任务仍是 Task（tasks.create）
+  const task = routeIntentStamped('建个任务：周三前把方案定稿', META());
   assert.equal(task.ok, true);
   assert.equal(task.intent, 'task');
   assert.equal(task.target, 'tasks.create');
@@ -33,7 +34,16 @@ test('A-K8 部署端盖戳：meta 存在时输出 routeId + handoff（路由目�
     target: 'tasks.create', hop: 0, maxHops: ROUTE_HANDOFF_LIMIT, stampedAt: FIXED, via: [], status: 'stamped',
   }, 'handoff = 部署端盖戳（目标+时间戳+hop 计数），模型不可自定');
   // 纯函数确定性：同一 meta 两次结果完全一致（含盖戳）。
-  assert.deepEqual(routeIntentStamped('明天下午三点提醒我开会', META()), task);
+  assert.deepEqual(routeIntentStamped('建个任务：周三前把方案定稿', META()), task);
+
+  // 提醒类 → 建日程并挂提醒（events.create），handoff 同样盖戳
+  const ev = routeIntentStamped('明天下午三点提醒我开会', META());
+  assert.equal(ev.ok, true);
+  assert.equal(ev.intent, 'event');
+  assert.equal(ev.target, 'events.create');
+  assert.equal(ev.handoff.target, 'events.create');
+  assert.equal(ev.handoff.status, 'stamped');
+  assert.equal(ev.routeId, routeIdOf(META(), 'events.create'));
 
   const doc = routeIntentStamped('生成一份PPT', META({ hop: 2 }));
   assert.equal(doc.target, 'documents.generate');
@@ -169,7 +179,7 @@ test('A-K8 聊天流程：prepareReply 收到 hop 超上限/回环判定 → 显
   assert.match(loop.questions[0], /路由失败回执/);
 
   // 正常 hop 0：不产生回执，任务意图照常开工具且带盖戳。
-  const normal = prepareReply({ ...base, history: [{ role: 'user', content: '明天下午三点提醒我开会' }],
+  const normal = prepareReply({ ...base, history: [{ role: 'user', content: '建个任务：周三前把方案定稿' }],
     routeMeta: { hop: 0, nowMs: FIXED } });
   assert.equal(normal.routeReceipt, undefined);
   assert.equal(normal.intent.ok, true);
@@ -246,7 +256,7 @@ test('A-K8 执行结果回执：路由到任务/文档/记忆的执行回执带�
 
   // —— 任务：intent.route / tool.result / 最终结果同 routeId，handoff 标识一路随行 ——
   const task = prepareReply({
-    ...base, history: [{ role: 'user', content: '明天下午三点提醒我开会' }],
+    ...base, history: [{ role: 'user', content: '建个任务：周三前把方案定稿' }],
     toolContext: { createTask: async (args) => ({ ok: true, task: { id: 't1', title: args.title } }) },
     routeMeta: { turnId: 't-task', conversationId: 'c-task', hop: 1, via: [], nowMs: FIXED },
   });

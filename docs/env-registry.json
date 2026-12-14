@@ -2287,6 +2287,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_WORK_ARTIFACTS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "工作域产物登记表（默认 <STORE_DATA_DIR>/work-artifacts.json；2026-12-14 工作闭环：产物模板/来源数/缺口/归属/幂等 key；注销清除与校验走数据地图）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_X9FEED_PATH",
       "category": "storage-path",
       "default": null,

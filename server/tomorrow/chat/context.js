@@ -286,7 +286,7 @@ function sideSummariesOf(facts) {
     && f.source.startsWith('side:'));
 }
 
-export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, turnId = null, spokenDone = null, earlier = null, remembered = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text, conversationId);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
   const learnedStyle = replay ? '' : readLearnedStyle(actor);
@@ -319,5 +319,5 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
     try { const snap = createMemoryStore().profileSnapshot(actor); if (snap.ok) changesText = recentChanges(snap.state.facts.filter((f) => f.actor === actor)).text; } catch { changesText = ''; }
   }
   const attachmentContext = toolContext && toolContext.attachments ? toolContext.attachments : null; // 对话附件（chatFiles.js；同轮重试也带）
-  return prepareReply({ changesText, memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+  return prepareReply({ changesText, memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, workMeta: { turnId, conversationId }, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }

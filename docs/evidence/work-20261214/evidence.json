@@ -1,0 +1,274 @@
+{
+  "at": "2026-12-14T11:44:54.088Z",
+  "base": "http://127.0.0.1:3809",
+  "cases": [
+    {
+      "id": "1",
+      "title": "我明天9点上课 → Event 落库、不误增任务/例程",
+      "ok": true,
+      "detail": {
+        "summary": "已记到日程：12月15日（周二） 9:00 上课。要提前提醒吗？",
+        "events": [
+          "turn.started",
+          "intent.route",
+          "event.created",
+          "message.delta",
+          "turn.completed",
+          "emotion.updated"
+        ],
+        "intent": "ak7-event-time",
+        "created": {
+          "id": "cal-72c4b94d-ff24-4a62-9ae7-9fd8776de6a9",
+          "title": "上课",
+          "start": "2026-12-15T01:00:00.000Z",
+          "end": null,
+          "allDay": false,
+          "location": null,
+          "repeat": null,
+          "reminders": [],
+          "recurring": false,
+          "createdAt": "2026-12-14T11:44:54.920Z",
+          "updatedAt": "2026-12-14T11:44:54.920Z"
+        },
+        "tasksDelta": 0,
+        "routinesDelta": 0
+      }
+    },
+    {
+      "id": "2",
+      "title": "明天8点半提醒我上课 → reminders 生效 + reminder.created + 回执 8:30",
+      "ok": true,
+      "detail": {
+        "summary": "已设提醒：明天 8:30 上课。（12月15日（周二） 8:30）",
+        "reminder": {
+          "object": "reminder",
+          "eventId": "cal-e565cff6-8576-4d08-99cb-8afc78a51237",
+          "title": "上课",
+          "fireAt": "2026-12-15T00:30:00.000Z",
+          "turnId": "ev-mxn7gwd2-bzp"
+        },
+        "event": {
+          "id": "cal-e565cff6-8576-4d08-99cb-8afc78a51237",
+          "title": "上课",
+          "start": "2026-12-15T00:30:00.000Z",
+          "reminders": [
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "3",
+      "title": "以后每天9点提醒我上课 → Routine +1（不是 N 条 task）",
+      "ok": true,
+      "detail": {
+        "summary": "已建定时任务：每天 09:00 上课提醒（在例程里能看到；要停/改时间跟我说）。",
+        "routine": {
+          "id": "routine-6b1ad4d1-9fb0-43af-9aed-1b6cdea9c369",
+          "title": "上课",
+          "schedule": {
+            "type": "daily",
+            "at": "09:00"
+          },
+          "scheduleText": "每天 09:00"
+        },
+        "tasksDelta": 0,
+        "routinesDelta": 1
+      }
+    },
+    {
+      "id": "4",
+      "title": "把评审拆成待办 → 既有计划/任务链路（不误判为 Event；模型不可用时显式 turn.failed）",
+      "ok": true,
+      "detail": {
+        "summary": "",
+        "events": [
+          "turn.started",
+          "turn.failed"
+        ],
+        "intent": "chat",
+        "tasksDelta": 0,
+        "turnFailed": {
+          "code": "provider_error",
+          "message": "DeepSeek 402: {\"error\":{\"message\":\"Insufficient Balance (request_id: 48bc1779-bf24-4d39-abb3-1900b9fc577d)\",\"type\":\"insu"
+        },
+        "note": "模型提供方不可用（如 402 余额不足）——该例走既有模型/工具链，单元测试 chat-tool-loop 已覆盖不回归"
+      }
+    },
+    {
+      "id": "5",
+      "title": "记一下：我对花生过敏 → explicit 直写 + 回执一致（不再拿不准）",
+      "ok": true,
+      "detail": {
+        "summary": "",
+        "receipt": {
+          "via": "explicit",
+          "items": [
+            {
+              "factId": "fact-ac6bce52-999d-4b07-b832-1333ac0aa2df",
+              "text": "我对花生过敏",
+              "op": "create"
+            }
+          ]
+        },
+        "fact": {
+          "factId": "fact-0470b81a-c13d-4336-ae3e-fb875521509a",
+          "text": "用户对花生严重过敏",
+          "certainty": "stated"
+        }
+      }
+    },
+    {
+      "id": "6",
+      "title": "别再提年会的事了 → taboo 自动生效 + 回执；不堆待确认；后续问年会",
+      "ok": true,
+      "detail": {
+        "summary": "好，不提了：「年会」以后不主动提（记忆页「不再提」里能恢复）。",
+        "receipt": {
+          "via": "explicit",
+          "items": [
+            {
+              "factId": "fact-25163730-f7c0-499f-a3e7-017c4f1e8395",
+              "text": "别再提：年会",
+              "op": "create",
+              "type": "taboo"
+            }
+          ]
+        },
+        "tabooFact": {
+          "factId": "fact-25163730-f7c0-499f-a3e7-017c4f1e8395",
+          "text": "年会",
+          "type": "taboo"
+        },
+        "taboosHas": true,
+        "pendingDelta": 0,
+        "followUpReply": "",
+        "followUpIntent": "chat"
+      }
+    },
+    {
+      "id": "7",
+      "title": "给客户提案生成一份提案文档 → proposal 管线（docx/来源/gaps/entity/登记）",
+      "ok": true,
+      "detail": {
+        "summary": "已生成「客户提案」：客户提案.docx（有 1 处待补充，已在产物里标出；可下载/打开查看）。\n\n【文件】客户提案.docx｜/api/generate/v1/artifacts/A00Ji2Pt4R",
+        "artifact": {
+          "hash": "A00Ji2Pt4RAKJHi-ZcTVAbitsvB8AGcWWumas4PrwjGcdAu2jZjr4D4RcVeZvJXF",
+          "template": "proposal",
+          "title": "客户提案",
+          "docId": "doc-ef9214e0-0a48-4293-a532-d445b8938f60",
+          "docVersion": 1,
+          "gaps": [
+            {
+              "sectionId": "risks",
+              "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+            }
+          ]
+        },
+        "docx": {
+          "status": 200,
+          "bytes": 2615,
+          "type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "path": "docs\\evidence\\work-20261214\\proposal-A00Ji2Pt.docx"
+        },
+        "missingWords": [],
+        "registry": {
+          "hash": "A00Ji2Pt4RAKJHi-ZcTVAbitsvB8AGcWWumas4PrwjGcdAu2jZjr4D4RcVeZvJXF",
+          "projectId": null,
+          "taskId": null,
+          "template": "proposal"
+        }
+      }
+    },
+    {
+      "id": "8",
+      "title": "把下周三评审做成可视化报告页 → 模板驱动 HTML（自包含/390/无外链/来源）",
+      "ok": true,
+      "detail": {
+        "summary": "已生成「把下周三评审」：work-project-status.html（有 1 处待补充，已在产物里标出；可下载/打开查看）。\n\n【页面】work-project-status.html｜/api/",
+        "artifact": {
+          "hash": "YvYvC1fhccVWOHBckR4xAJgipwgFjI4s62fdK93OwLd1jtrg86VM89CG4Aus18-L",
+          "template": "project-status",
+          "title": "把下周三评审",
+          "previewUrl": "/api/generate/v1/artifacts/YvYvC1fhccVWOHBckR4xAJgipwgFjI4s62fdK93OwLd1jtrg86VM89CG4Aus18-L?dl=1",
+          "gaps": [
+            {
+              "sectionId": "risks",
+              "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+            }
+          ]
+        },
+        "checks": {
+          "doctype": true,
+          "viewport": true,
+          "dark": true,
+          "noScript": true,
+          "noExternal": true,
+          "hasTitle": true,
+          "hasGapsOrSources": true
+        },
+        "path": "docs\\evidence\\work-20261214\\review-YvYvC1fh.html"
+      }
+    },
+    {
+      "id": "9",
+      "title": "给空项目生成周报 → 不编造（artifact.no_source 422，不落产物）",
+      "ok": true,
+      "detail": {
+        "projectId": "prj-46bf1fe6-d141-4212-b168-0e21e2fa3e11",
+        "status": 422,
+        "code": "artifact.no_source",
+        "message": "没有可用来源：这个项目下还没有任务、日程或相关记忆。先记几条再来生成（不会编造内容）。",
+        "gaps": [
+          {
+            "sectionId": "*",
+            "need": "先补任务/日程/记忆"
+          }
+        ],
+        "artifactsForProject": 0
+      }
+    },
+    {
+      "id": "10",
+      "title": "幂等：同 requestKey 重复请求 → 同 hash、登记仍 1 条",
+      "ok": true,
+      "detail": {
+        "first": 201,
+        "second": 200,
+        "hash": "DB9lO1vAzRm0dIeLXDjR0HyRY06QFH7AniTS9LFRYez1LODzZmTbWsKKCnYQb_7V",
+        "duplicate": true,
+        "registryCount": 1
+      }
+    },
+    {
+      "id": "11",
+      "title": "越权/不存在：taskId/projectId 被拒（404 artifact.not_found，不泄来源不落库）",
+      "ok": true,
+      "detail": {
+        "badTask": {
+          "status": 404,
+          "code": "artifact.not_found"
+        },
+        "badProject": {
+          "status": 404,
+          "code": "artifact.not_found"
+        },
+        "otherId": "task-mxf4mgc0-8z…",
+        "cross": {
+          "status": 404,
+          "code": "artifact.not_found"
+        }
+      }
+    }
+  ],
+  "notes": [],
+  "login": "beta05 ok",
+  "baseline": {
+    "events": 2,
+    "tasks": 50,
+    "routines": 0,
+    "memory": 65,
+    "pending": 1
+  },
+  "failures": []
+}

@@ -223,6 +223,38 @@ export async function POST(req) {
         return { ok: false, code: 'visual.render_failed', message: String((e && e.message) || e) };
       }
     },
+    // 2026-12-14 工作闭环：日程/提醒、定时例程、结构化产物（工具执行器注入；落库走 application/generate 服务，
+    // 与应用路由同一套幂等/归属/回执口径；失败如实返回 code）。
+    createEvent: async (input) => {
+      try {
+        const { createEventFromTool } = await import('@/server/tomorrow/application/workActions');
+        return createEventFromTool({ actor: session.actor, input });
+      } catch (e) { return { ok: false, code: 'event.create_failed', message: String((e && e.message) || e).slice(0, 200) }; }
+    },
+    createRoutine: async (input) => {
+      try {
+        const { createRoutineFromTool } = await import('@/server/tomorrow/application/workActions');
+        return createRoutineFromTool({ actor: session.actor, input });
+      } catch (e) { return { ok: false, code: 'routine.create_failed', message: String((e && e.message) || e).slice(0, 200) }; }
+    },
+    generateWorkArtifact: async (input) => {
+      try {
+        const { generateWorkArtifact } = await import('@/server/tomorrow/generate/workPipeline');
+        return await generateWorkArtifact({
+          actor: session.actor,
+          request: { ...(input || {}), conversationId: input && input.conversationId ? input.conversationId : (conversationId || 'main') },
+        });
+      } catch (e) { return { ok: false, code: 'artifact.failed', message: String((e && e.message) || e).slice(0, 200) }; }
+    },
+    // 工作闭环确定性执行器（Event/Routine/显式禁忌）：由入口注入给 L2 chat/reply（避免 L2→L4 跨层 import）。
+    runWorkAction: async ({ kind, text, formatHint = null } = {}) => {
+      try {
+        const mod = await import('@/server/tomorrow/application/workActions');
+        if (kind === 'taboo') return mod.applyExplicitTaboo({ actor: session.actor, text, nowMs: Date.now() });
+        if (kind === 'artifact') return mod.performArtifactFromText({ actor: session.actor, text, formatHint, nowMs: Date.now() });
+        return mod.performWorkAction({ actor: session.actor, kind, text, nowMs: Date.now() });
+      } catch (e) { return { ok: false, code: 'work.failed', message: String((e && e.message) || e).slice(0, 200) }; }
+    },
     // 11b QA 卡 v2（工具路径注入，QA_CARD_V2=1 才生效）：
     //   qaCardV2() —— 开关口径（工具层据此走 v2 规范化）；
     //   recordAsk() —— L4 编排：规范化 + 服务端 askId + 落 pending 记录（存储失败返回 ok:false，不阻断提问展示）。
