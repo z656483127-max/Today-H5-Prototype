@@ -1,0 +1,18 @@
+{
+  "taskWork": {
+    "status": 404,
+    "code": "work.not_found"
+  },
+  "traceArtifact": {
+    "status": 404,
+    "code": "work.not_found"
+  },
+  "anchors": {
+    "status": 404,
+    "code": "memory.not_found"
+  },
+  "projectWork": {
+    "status": 404,
+    "code": "work.not_found"
+  }
+}

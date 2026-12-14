@@ -22,6 +22,9 @@ import { autoLookupPlan } from './lookupDispatch.js';
 import { suiteIntentFor, suiteGuidanceText, isStrongWebQuery } from './suiteIntent.js';
 import { documentPart } from '../memory/dsFiles.js';
 import { recordLoopWarn, recordLoopHardStop } from './loopMetrics.js';
+// P1-E 判断留痕：route/claim/artifact → judgments.json（L3 存储；有界脱敏 + fail-open + 同轮去重）。
+// 只写枚举/ID/计数/短模板，不写用户原文、回复正文、产物标题/正文；不新增/不改 SSE 事件。
+import { captureChatJudgmentEvent } from '../judgmentLog.js';
 
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
@@ -383,7 +386,7 @@ function legacyClarifyAsks(data) {
   }
 }
 
-async function runTools(calls, emit, toolContext = null, handoff = null, memo = null) {
+async function runTools(calls, emit, toolContext = null, handoff = null, memo = null, onArtifact = null) {
   const notes = [];
   for (const call of calls) {
     const name = call.function?.name;
@@ -451,6 +454,16 @@ async function runTools(calls, emit, toolContext = null, handoff = null, memo = 
           });
         }
       } catch { /* 领域事件失败不阻断回执 */ }
+      /* P1-E：产物生成成功即留痕（kind=artifact）。generate_document / generate_visual_page 没有
+         artifact.created 事件，必须从真实工具结果 result.data 取 hash；artifact_generate 两条路都走，
+         capture 内部按 owner+turn+hash 去重。只传 hash/模板/文档/任务 ID/缺口计数，不传标题或正文。 */
+      if (typeof onArtifact === 'function') {
+        try {
+          if (name === 'generate_document') onArtifact(result.data, 'document');
+          else if (name === 'generate_visual_page') onArtifact(result.data, 'visual');
+          else if (name === 'artifact_generate') onArtifact(result.data, '');
+        } catch { /* 判断留痕失败不阻断工具执行 */ }
+      }
     }
     // hint 只给模型（回填），text 是给人看的回执——e2e 实测模型会把工具 text 原样转述，指示语不能放在 text 里
     const artifact = result.ok ? artifactOf(name, result.data) : null; // 生成的文件/页面：收尾时由服务端补一行下载卡标记（不靠模型转述链接）
@@ -767,6 +780,15 @@ export function messageText(content) {
 
 export function prepareReply({ changesText = '', memoryTools = false, agentTools = false, calcTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, workMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
+  /* P1-E：把真实的轮次上下文（owner + turnId + conversationId）随 reply 带回给 generateReply，
+     仅用于判断留痕 refs 与同轮去重（不改变 SSE 事件字段/顺序，也不进前端载荷）。 */
+  const workMetaOut = workMeta && typeof workMeta === 'object' && (workMeta.actor || workMeta.turnId || workMeta.conversationId)
+    ? {
+        ...(workMeta.actor ? { actor: String(workMeta.actor) } : {}),
+        ...(workMeta.turnId ? { turnId: String(workMeta.turnId) } : {}),
+        ...(workMeta.conversationId ? { conversationId: String(workMeta.conversationId) } : {}),
+      }
+    : null;
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
   }
@@ -809,6 +831,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
         } else {
         return {
           ok: true,
+          ...(workMetaOut ? { workMeta: workMetaOut } : {}),
           intent: { ...intent, intent: 'chat', decision: 'followup', reasonCode: 'ak7-followup-' + fu.kind,
             reason: '命中规则 ak7-followup-' + fu.kind + '（回应上一条日程的「要提前提醒吗？」→ 只改该日程 reminders，不新建事件）' },
           model: { ...model, requestMode: 'rule' },
@@ -832,6 +855,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       '请直接重述要求，我不会继续自动转发。';
     return {
       ok: true,
+      ...(workMetaOut ? { workMeta: workMetaOut } : {}),
       intent,
       model: { ...model, requestMode: 'rule' },
       tools: undefined,
@@ -857,6 +881,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       : intent.reasonCode === 'ak7-ask-date' ? 'clarify' : intent.intent;
     return {
       ok: true,
+      ...(workMetaOut ? { workMeta: workMetaOut } : {}),
       intent,
       model: { ...model, requestMode: 'rule' },
       tools: undefined,
@@ -1058,6 +1083,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   const earlierStats = earlierText ? { kept: earlier.kept || 0, omitted: earlier.omitted || 0,
     injected: String(context.messages?.[0]?.content || '').includes(earlierText) } : null;
   return { ...context, ...(earlierStats ? { memories: { ...context.memories, earlier: earlierStats } } : {}),
+    ...(workMetaOut ? { workMeta: workMetaOut } : {}),
     model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}), ...(autoDispatch ? { autoDispatch } : {}), ...(suite ? { suite, fallbackTools: normalTools } : {}) };
 }
 
@@ -1138,6 +1164,36 @@ function chatProviderFailure(result, dispatch) {
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
   const { messages, maxTokens, model, included, questions, toolContext, thinking } = reply;
+  /* P1-E 判断留痕（route/claim/artifact → judgments.json）：
+     · 只在真实聊天轮生效（prepareReply 带回 workMeta.turnId；离线直接调用/质检重写草稿无 turnId → 不写盘，
+       避免把重写尝试重复计入/污染真实 owner）；
+     · 只在 emit 成功之后捕获对应真实事件；不改事件顺序/字段、不新增 SSE 事件、不调用模型；
+     · actor 取 generateReply 入参（回退 workMeta.actor）；refs 里只放枚举/ID，不读用户原文/回复正文；
+     · captureChatJudgmentEvent 内部有界、脱敏、同轮去重、fail-open；这里再套一层 try/catch。 */
+  const judgmentWorkMeta = reply && typeof reply.workMeta === 'object' && reply.workMeta ? reply.workMeta : null;
+  const judgmentActor = (typeof actor === 'string' && actor.trim() ? actor : '')
+    || (judgmentWorkMeta && typeof judgmentWorkMeta.actor === 'string' ? judgmentWorkMeta.actor : '');
+  const judgmentWork = judgmentWorkMeta && typeof judgmentWorkMeta.turnId === 'string' && judgmentWorkMeta.turnId.trim()
+    ? {
+        turnId: judgmentWorkMeta.turnId.slice(0, 80),
+        conversationId: typeof judgmentWorkMeta.conversationId === 'string' ? judgmentWorkMeta.conversationId.slice(0, 80) : '',
+        routeId: reply.intent && typeof reply.intent.routeId === 'string' ? reply.intent.routeId.slice(0, 80) : '',
+      }
+    : null;
+  const judgmentOn = !!(judgmentWork && judgmentActor);
+  const onToolArtifact = judgmentOn ? (data, artifactKind) => {
+    try { captureChatJudgmentEvent(judgmentActor, 'artifact.generated', data, { ...judgmentWork, artifactKind: artifactKind || '' }); } catch { /* fail-open */ }
+  } : null;
+  if (judgmentOn) {
+    const rawEmit = emit;
+    emit = (event, data) => {
+      const out = rawEmit(event, data);
+      if (event === 'intent.route' || event === 'route.failed' || event === 'chat.claim' || event === 'chat.guard' || event === 'artifact.created') {
+        try { captureChatJudgmentEvent(judgmentActor, event, data, judgmentWork); } catch { /* fail-open：留痕失败不阻断生成 */ }
+      }
+      return out;
+    };
+  }
   // ② 官方联网轮次：本轮普通 tools 为空（suite 为真），失败回退时换回 fallbackTools（普通工具集）。
   let tools = reply.tools;
   /* A-K7 路由结果可解释：intent.route 事件携带 decision/reasonCode/reason（规则 id + 中文理由）。
@@ -1274,6 +1330,14 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
        否则收尾 artifactClaimCorrection 会把回执里的真下载卡当成「假链接/没生成成功」并追加更正。 */
     if (ok && worked && worked.artifact && worked.artifact.hash) {
       const art = worked.artifact;
+      /* P1-E：确定性产物（工作闭环 artifact 分支）成功即留痕。直接取 worked.artifact（含 sourcesCount/
+         template/docId/docVersion/gaps），比随后的 artifact.created 事件字段更全；事件到达时同轮同 hash
+         已在去重 Set 中，不会重复记。只写枚举/ID/计数，不写标题/正文。 */
+      if (judgmentOn) {
+        try {
+          captureChatJudgmentEvent(judgmentActor, 'artifact.created', art, { ...judgmentWork, artifactKind: art.kind === 'visual' ? 'visual' : 'document' });
+        } catch { /* fail-open：留痕失败不阻断回执 */ }
+      }
       const isPage = art.kind === 'visual';
       const url = isPage ? (art.previewUrl || art.downloadUrl) : art.downloadUrl;
       if (typeof url === 'string' && url) artifactsMade.push({ kind: isPage ? 'page' : 'document', filename: art.filename, url });
@@ -1550,7 +1614,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
         try { emit('handoff', { from: curTarget, to: verdict.target, routeId: verdict.routeId, ...verdict.handoff, round: rounds + 1 }); } catch { /* 观察事件失败不阻断生成 */ }
       }
     } else {
-      notes = await runTools(latest.toolCalls, emit, toolContext, routeHandoff, loop.enabled ? callMemo : null);
+      notes = await runTools(latest.toolCalls, emit, toolContext, routeHandoff, loop.enabled ? callMemo : null, onToolArtifact);
       const freshNotes = notes.filter((n) => n && !n.reused);
       const reusedNow = notes.filter((n) => n && n.reused);
       toolNotes.push(...freshNotes);

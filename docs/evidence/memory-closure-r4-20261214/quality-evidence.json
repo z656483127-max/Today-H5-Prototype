@@ -1,0 +1,178 @@
+{
+  "at": "2026-12-14T16:07:33.102Z",
+  "base": "http://127.0.0.1:3819",
+  "cases": [],
+  "before": {
+    "facts": 65,
+    "beta05": 8,
+    "pending": 0,
+    "pendingTexts": []
+  },
+  "questionPhase": {
+    "newFacts": [],
+    "newFactCount": 0,
+    "pendingAfter": [
+      "我是做什么工作的"
+    ],
+    "newPending": [
+      {
+        "text": "我是做什么工作的",
+        "source": "对话抽取（规则判定 · 待确认）"
+      }
+    ],
+    "runs": [
+      {
+        "kind": "q-main",
+        "text": "我睡得好不好",
+        "conv": "r4q-mxnguq1d-0",
+        "status": 200,
+        "reply": "我只能说出我记着的，睡没睡好这件事本身我没数据。 12月3日你说过那周睡得差，每天不到5小时；你平时是11点前睡、早上7点起。现在是凌晨12点多，已经过了你自己定的点。 真要看睡得怎么样，得有连续几天的入睡时间和起床时间——你要愿意，每天跟我说一句，我帮你记着看趋势。",
+        "events": [
+          "loop.round"
+        ],
+        "ms": 7720
+      },
+      {
+        "kind": "q-main",
+        "text": "你好",
+        "conv": "r4q-mxnguq1d-1",
+        "status": 200,
+        "reply": "你好。这会儿快十二点半了，怎么还没睡？ 有要办的事就说，没有的话早点休息——明早七点还得起。",
+        "events": [],
+        "ms": 1341
+      },
+      {
+        "kind": "q-main",
+        "text": "我是做什么工作的",
+        "conv": "r4q-mxnguq1d-2",
+        "status": 200,
+        "reply": "你是产品经理。12月3日你说过自己在杭州做产品经理，最近在忙产品评审和客户提案。",
+        "events": [
+          "intent.route"
+        ],
+        "ms": 1695
+      },
+      {
+        "kind": "q-side",
+        "text": "我睡得好不好",
+        "conv": "lead-r3-verify-quality-mxnguq1d",
+        "status": 200,
+        "reply": "你12月3日说过：那周睡眠很差，每天不到5小时。之后就没再提过。我这儿没有你的睡眠数据，所以说不准现在好不好。 现在能看到的是：23:36你还在跟我说话，00:04又建了个任务。按你自己定的十一点前睡，今晚已经超过时间了。 是躺下了睡不着，还是根本还没躺下？",
+        "events": [],
+        "ms": 3526
+      },
+      {
+        "kind": "q-side",
+        "text": "你好",
+        "conv": "lead-r3-verify-quality-mxnguq1d",
+        "status": 200,
+        "reply": "在。 凌晨了，还不睡？",
+        "events": [],
+        "ms": 1145
+      }
+    ]
+  },
+  "controlPhase": {
+    "controls": [
+      {
+        "kind": "declarative",
+        "text": "我养了一只叫团子的柴犬",
+        "status": 200,
+        "reply": "团子，柴犬。现在身边是豆包、豆丁，再加一个团子。 柴犬挺有主意的，豆包粘人的话，它俩相处不容易冷场。",
+        "factsNow": 66,
+        "addedTexts": [
+          "我养了一只叫团子的柴犬"
+        ]
+      },
+      {
+        "kind": "explicit",
+        "text": "记住：我喜欢喝乌龙茶",
+        "status": 200,
+        "reply": "记住了，乌龙茶。",
+        "factsNow": 68,
+        "addedTexts": [
+          "我养了一只叫团子的柴犬",
+          "我喜欢喝乌龙茶",
+          "记住：我喜欢喝乌龙茶"
+        ]
+      },
+      {
+        "kind": "declarative2",
+        "text": "我家的门牌号是松林路 18 号",
+        "status": 200,
+        "reply": "松林路 18 号，我记着了。以后填地址、要寄东西的时候，直接给你带上这份。",
+        "factsNow": 69,
+        "addedTexts": [
+          "我养了一只叫团子的柴犬",
+          "我喜欢喝乌龙茶",
+          "记住：我喜欢喝乌龙茶",
+          "我家的门牌号是松林路 18 号"
+        ]
+      }
+    ],
+    "newFactsTotal": [
+      {
+        "text": "我养了一只叫团子的柴犬",
+        "source": "side:r4c-mxnguq1d-0",
+        "certainty": "stated",
+        "createdAt": "2026-12-14T16:08:08.157Z"
+      },
+      {
+        "text": "我喜欢喝乌龙茶",
+        "source": "对话 · 你说的",
+        "certainty": "stated",
+        "createdAt": "2026-12-14T16:08:12.348Z"
+      },
+      {
+        "text": "记住：我喜欢喝乌龙茶",
+        "source": "side:r4c-mxnguq1d-1",
+        "certainty": "stated",
+        "createdAt": "2026-12-14T16:08:13.598Z"
+      },
+      {
+        "text": "我家的门牌号是松林路 18 号",
+        "source": "side:r4c-mxnguq1d-2",
+        "certainty": "stated",
+        "createdAt": "2026-12-14T16:08:19.169Z"
+      }
+    ]
+  },
+  "qualityAfter": {
+    "status": 200,
+    "total": 70,
+    "themed": 68,
+    "unlabeled": 2
+  },
+  "pendingAfterAll": [
+    {
+      "text": "我是做什么工作的",
+      "source": "对话抽取（规则判定 · 待确认）"
+    }
+  ],
+  "afterAll": {
+    "quality": {
+      "total": 74,
+      "themed": 69,
+      "unlabeled": 5
+    },
+    "globalFacts": 72
+  },
+  "mainDeclarativeControl": {
+    "text": "我最喜欢的颜色是墨绿色",
+    "conversationId": "main",
+    "status": 200,
+    "reply": "记下了：最喜欢的颜色是墨绿色。",
+    "events": [
+      "intent.route",
+      "memory.updated"
+    ],
+    "added": [
+      {
+        "text": "用户最喜欢的颜色是墨绿色。",
+        "source": "对话 · 你说的",
+        "certainty": "stated"
+      }
+    ]
+  },
+  "controlNote": "controls 中 declarative/explicit/declarative2 用了非 main 的 conversationId（r4c-*），在 SIDE_MEMORY=1 下侧聊分支同时写入了一条 source=side:r4c-* 的原文（既有侧聊记忆行为；明说「记住：…」还额外由 autoCommit 写入 source=对话·你说的 的剥离版「我喜欢喝乌龙茶」）；questions 阶段主对话 3 问 + 侧聊 2 问新增 fact=0；另在 conversationId=main 补测「我最喜欢的颜色是墨绿色」→ memory.updated + 新增 source=对话·你说的 事实（陈述性自述照常），见 mainDeclarativeControl。"
+}

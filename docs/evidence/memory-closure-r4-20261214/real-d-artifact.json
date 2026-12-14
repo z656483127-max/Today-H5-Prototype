@@ -1,0 +1,166 @@
+{
+  "at": "2026-12-14T16:12:30.817Z",
+  "taskId": "task-mxngzy1x-3xbz",
+  "conv": "r4d-main-mxngzua1",
+  "postStatus": 201,
+  "post": {
+    "ok": true,
+    "hash": "pslIXWQbt9hqdZ2NQDR4yRZjYlT_HBRVAtkK7tNNDTjCZreYUZ6ldUId3ik2ekLy",
+    "template": "proposal",
+    "title": "豆包周末洗澡照护清单",
+    "taskId": "task-mxngzy1x-3xbz",
+    "projectId": null,
+    "sourcesCount": 9,
+    "storedSources": 0,
+    "sampleSources": [],
+    "gaps": 4
+  },
+  "taskWork": {
+    "status": 200,
+    "memoryRefs": 8,
+    "artifacts": [
+      {
+        "hash": "pslIXWQbt9hq",
+        "taskId": "task-mxngzy1x-3xbz",
+        "sourceDetailsCount": 9,
+        "sourceDetails": 9
+      }
+    ]
+  },
+  "trace": {
+    "status": 200,
+    "sources": 9,
+    "memoryRefs": 8,
+    "artifacts": [
+      {
+        "hash": "pslIXWQbt9hq",
+        "sources": {
+          "stored": false,
+          "detailsStored": true,
+          "detailsCount": 9
+        }
+      }
+    ],
+    "sampleSources": [
+      {
+        "ref": "task-mxngzy1x-3xbz",
+        "type": "task",
+        "origins": [
+          "linkage",
+          "sectionRef",
+          "storedSource"
+        ]
+      },
+      {
+        "ref": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "type": "memory",
+        "origins": [
+          "sectionRef",
+          "storedSource"
+        ]
+      },
+      {
+        "ref": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "type": "memory",
+        "origins": [
+          "sectionRef",
+          "storedSource"
+        ]
+      },
+      {
+        "ref": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+        "type": "memory",
+        "origins": [
+          "sectionRef",
+          "storedSource"
+        ]
+      },
+      {
+        "ref": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "type": "memory",
+        "origins": [
+          "sectionRef",
+          "storedSource"
+        ]
+      }
+    ]
+  },
+  "anchor": {
+    "factId": {
+      "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "text": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+      "topic": "工作",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    "status": 404,
+    "workRefs": []
+  },
+  "artifactsByTask": {
+    "status": 200,
+    "n": 1,
+    "first": {
+      "hash": "pslIXWQbt9hq",
+      "sources": 9,
+      "taskId": "task-mxngzy1x-3xbz"
+    }
+  },
+  "anchorsFixed": [
+    {
+      "fid": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "workRefs": [
+        {
+          "kind": "task",
+          "id": "task-mxngzy1x-3xbz",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "artifact",
+          "id": "pslIXWQbt9hqdZ2NQDR4yRZjYlT_HBRVAtkK7tNNDTjCZreYUZ6ldUId3ik2ekLy",
+          "via": "artifact.sourceRefs"
+        }
+      ]
+    },
+    {
+      "fid": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "workRefs": [
+        {
+          "kind": "task",
+          "id": "task-mxngzy1x-3xbz",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "artifact",
+          "id": "pslIXWQbt9hqdZ2NQDR4yRZjYlT_HBRVAtkK7tNNDTjCZreYUZ6ldUId3ik2ekLy",
+          "via": "artifact.sourceRefs"
+        }
+      ]
+    },
+    {
+      "fid": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+      "workRefs": [
+        {
+          "kind": "task",
+          "id": "task-mxngzy1x-3xbz",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "artifact",
+          "id": "pslIXWQbt9hqdZ2NQDR4yRZjYlT_HBRVAtkK7tNNDTjCZreYUZ6ldUId3ik2ekLy",
+          "via": "artifact.sourceRefs"
+        }
+      ]
+    },
+    {
+      "fid": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+      "workRefs": [
+        {
+          "kind": "artifact",
+          "id": "pslIXWQbt9hqdZ2NQDR4yRZjYlT_HBRVAtkK7tNNDTjCZreYUZ6ldUId3ik2ekLy",
+          "via": "artifact.sourceRefs"
+        }
+      ]
+    }
+  ]
+}

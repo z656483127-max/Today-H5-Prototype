@@ -54,6 +54,10 @@ const suppression = await imp('server/tomorrow/suppression.js');
 const replyMod = await imp('server/tomorrow/chat/reply.js');
 
 const NOW = Date.parse('2026-12-14T10:00:00+08:00');
+// 2026-12-14 第四轮：本文件 NOW 固定 12-14 10:00(+08)，但 humanWhen() 与「明天」相对判断走真实 Date.now()；
+// 一旦真实时钟跨过 Asia/Shanghai 零点（本次集成时恰为 12-15 00:1x），「明天8:30」会显示成「今天 8:30」、
+// #4623 的 Date.now() 也会把 10:00 排到 12-16 → 两条旧断言假红。测试内冻结 Date.now=NOW 保持时间窗稳定（仅测试文件）。
+Date.now = () => NOW;
 const ACTOR = 'work-tester-1';
 const OTHER = 'work-tester-2';
 const eventList = (actor) => scheduleEvents.listEventsFor(actor, { limit: 500 });

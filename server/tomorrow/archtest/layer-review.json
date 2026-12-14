@@ -332,7 +332,7 @@
     "file": "server/tomorrow/agentTasks/store.js",
     "layer": 3,
     "responsibility": "后台任务存储：agent-tasks.json 按人建/列/补充/状态推进/步骤/回报标记/中断兜底",
-    "evidenceLine": 99,
+    "evidenceLine": 105,
     "evidence": "export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => new Date().toISOString(), id = () => 'at-' + randomBytes(6).toString('hex'), mode = agentTaskStoreMode(), dbPath = null } = {}) {"
   },
   {
@@ -1066,7 +1066,7 @@
     "file": "server/tomorrow/chat/reply.js",
     "layer": 2,
     "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
-    "evidenceLine": 137,
+    "evidenceLine": 140,
     "evidence": "export function guardChatText(text) {"
   },
   {
@@ -1773,7 +1773,7 @@
     "file": "server/tomorrow/memory/sideSemanticGate.js",
     "layer": "shared-contract",
     "responsibility": "侧聊写入语义闸：只放行用户陈述的事实/结论，拦问句与错误回复（纯函数、零 IO，被 L4 admission 调用）",
-    "evidenceLine": 34,
+    "evidenceLine": 37,
     "evidence": "export function sideSemanticGate(text) {"
   },
   {
@@ -2558,14 +2558,14 @@
     "file": "server/tomorrow/workArtifactStore.js",
     "layer": 3,
     "responsibility": "工作产物登记表（2026-12-14，L3 owner 域 JSON 存储）：文件锁 + 原子写；按 owner 列/查（requestKey 幂等/挂 projectId/taskId）；只登记元数据，字节在 generate/service 内容寻址目录。",
-    "evidenceLine": 62,
+    "evidenceLine": 134,
     "evidence": "export function registerWorkArtifact(entry, { env = process.env } = {}) {"
   },
   {
     "file": "server/tomorrow/generate/workPipeline.js",
     "layer": 4,
     "responsibility": "工作域生成管线（2026-12-14，L4，六步不跳）：Resolve 真实来源→模板模型（sourceRefs/gaps）→校验（数字必须可回溯来源）→渲染（docx / 模板驱动自包含 HTML）→落盘+entity 版本+登记（requestKey 幂等）→回执；不编造数字。",
-    "evidenceLine": 428,
+    "evidenceLine": 445,
     "evidence": "export async function generateWorkArtifact({ actor, request, env = process.env, nowMs = Date.now() } = {}) {"
   },
   {
@@ -2614,21 +2614,21 @@
     "file": "server/tomorrow/application/judgments.js",
     "layer": 4,
     "responsibility": "W3 判断留痕只读归集（2026-12-14，L4）：从 memory changelog/tasks/task_events/runs/agent-tasks/run-ledger/schedule events/work-artifacts/verifier-log/judgments.json 归集真实判断与依据，按时间倒序、owner 隔离，取不到写 limitations。",
-    "evidenceLine": 66,
+    "evidenceLine": 68,
     "evidence": "export function collectJudgments(actor, opts = {}) {"
   },
   {
     "file": "server/tomorrow/judgmentLog.js",
     "layer": 3,
-    "responsibility": "W3 判断留痕可选新记录（2026-12-14，L3 owner 域 JSON 存储）：judgments.json 文件锁+原子写；recordJudgment() 独立 hook 点（本批未接聊天管线）/readJudgmentLog 按 actor 隔离；ownerPurge 按 actor 剥除。",
-    "evidenceLine": 60,
+    "responsibility": "判断留痕 L3 存储（2026-12-14 第三轮接线）：recordJudgment/readJudgmentLog + captureChatJudgmentEvent（route/claim/guard/artifact 归一、有界脱敏、fail-open、进程内幂等去重）；owner 隔离 500/actor。",
+    "evidenceLine": 67,
     "evidence": "export function recordJudgment(actor, entry, { env = process.env, now = Date.now(), filePath = judgmentLogPath(env) } = {}) {"
   },
   {
     "file": "server/tomorrow/application/workMemory.js",
     "layer": 4,
     "responsibility": "W2 工作记忆聚合读口（2026-12-14，L4 只读）：任务 work / 项目 work / 审核追溯 trace 聚合（tasks/work-artifacts/memory/agentTasks/runLedger/verifier-log/project/documents/calendar）；owner 隔离，取不到如实 limitations，不写存储不调模型。",
-    "evidenceLine": 611,
+    "evidenceLine": 655,
     "evidence": "export function getTaskWork(actor, taskId, { limit, env = process.env } = {}) {"
   },
   {
@@ -2665,5 +2665,19 @@
     "responsibility": "P0-A 工具循环观测（2026-12-14）：loop.warn / loop.hard_stop 计数（进程内、只增、无用户原文），供 health?detail=1 的 loop 字段；纯内存 → shared-contract。",
     "evidenceLine": 19,
     "evidence": "export function recordLoopWarn(reason) {"
+  },
+  {
+    "file": "server/tomorrow/application/workMemoryLinks.js",
+    "layer": 4,
+    "responsibility": "P1-D 记忆↔工作写入侧链接（2026-12-14）：selectRelevantMemoryRefs（与 searchOwnerMemory 词面同口径取 factId topN，仅 active 本人 fact/goal）、任务/项目上下文确定性解析、任务 memoryRefs 落盘 helpers；纯读 + 确定性，零模型；被 chat route/workPipeline/workMemory/tasks 消费。",
+    "evidenceLine": 34,
+    "evidence": "export function selectRelevantMemoryRefs(actor, { query, limit = TASK_MEMORY_REFS_MAX, now = Date.now(), store = null } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/relationProfile.js",
+    "layer": 4,
+    "responsibility": "P1-F 关系人按人聚合（2026-12-14，L4 纯读 read model）：buildRelationProfile/relationProfileFor 按关系节点+别名聚合 subject=other 的 active 非敏感非屏蔽事实；owner 隔离/有界（≤20 人/每人 ≤8 条/≤200 字）；prompt 不变、不常驻。",
+    "evidenceLine": 156,
+    "evidence": "export function buildRelationProfile({ facts = [], persons = [], suppressionRules = [], now = Date.now() } = {}) {"
   }
 ]

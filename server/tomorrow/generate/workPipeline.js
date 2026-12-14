@@ -11,11 +11,13 @@ import { createHash } from 'node:crypto';
 import { getProject, listProjects } from '../projects/projectStore.js';
 import { boardTasks, getTaskGraph } from '../projects/taskGraphStore.js';
 import { listScheduleEvents } from '../calendar/eventStore.js';
-import { createMemoryStore } from '../memory.js';
+import { createMemoryStore, currentAffirmedFacts } from '../memory.js';
+import { isPollutionFact } from '../memory/conceptLexicon.js';
 import { renderDocument } from '../documents/service.js';
 import { persistToEntity } from '../documents/entityService.js';
 import { persistChatArtifact, readArtifact } from './service.js';
-import { listWorkArtifacts, findWorkArtifactByRequestKey, registerWorkArtifact } from '../workArtifactStore.js';
+import { listWorkArtifacts, findWorkArtifactByRequestKey, registerWorkArtifact, sanitizeArtifactSources } from '../workArtifactStore.js';
+import { resolveWorkLink, loadTaskMemoryLinks } from '../application/workMemoryLinks.js';
 import { humanWhen } from '../workTime.js';
 
 export const WORK_TEMPLATES = Object.freeze({
@@ -54,7 +56,7 @@ function hit(text, keywords) {
   return keywords.some((k) => t.includes(k));
 }
 
-function resolveSources(actor, request) {
+function resolveSources(actor, request, nowMs = Date.now()) {
   const rawTasks = (() => { try { return boardTasks(actor) || []; } catch { return []; } })();
   const tasks = rawTasks.map((t) => ({
     id: String(t.id || ''),
@@ -70,8 +72,15 @@ function resolveSources(actor, request) {
     try {
       const snap = createMemoryStore().profileSnapshot(actor);
       const facts = (snap && snap.ok && snap.state && Array.isArray(snap.state.facts)) ? snap.state.facts : [];
-      return facts.filter((f) => f && f.actor === actor && f.type !== 'taboo').map((f) => ({
+      // P1-D：产物来源只取本人当前生效事实（排除污染/失效/被取代/过期/taboo/denied），与写入侧链接同口径。
+      const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+      let active = [];
+      try { active = currentAffirmedFacts(facts); } catch { active = []; }
+      return active.filter((f) => f && (f.actor === undefined || f.actor === actor)
+        && f.type !== 'taboo' && !isPollutionFact(f) && !f.supersededBy
+        && (f.expiresAt == null || f.expiresAt > now)).map((f) => ({
         id: String(f.factId || ''), text: String(f.text || '').slice(0, 400), type: String(f.type || 'fact'),
+        source: typeof f.source === 'string' && f.source ? f.source.slice(0, 80) : null,
       })).filter((f) => f.id && f.text);
     } catch { return []; }
   })();
@@ -117,7 +126,11 @@ function sourcesView({ tasks, events, memories, project, task }) {
     out.push({ type: 'task', id: t.id, label: t.name, excerpt: '任务：' + t.name + '（' + (t.status || '进行中') + '）' + (t.dueAt ? ' 截止 ' + new Date(t.dueAt).toISOString() : '') });
   }
   for (const e of events) out.push({ type: 'event', id: e.id, label: e.title, excerpt: '日程：' + e.title + ' ' + e.start });
-  for (const m of memories) out.push({ type: 'memory', id: m.id, label: m.text.slice(0, 40), excerpt: m.text });
+  // P1-D：来源明细带 factId/memoryId/source（只增字段；id 仍是反查主键，sections[].sourceRefs 已有 fact-* 不变）。
+  for (const m of memories) out.push({
+    type: 'memory', id: m.id, factId: m.id, memoryId: m.id, label: m.text.slice(0, 40), excerpt: m.text,
+    ...(m.source ? { source: m.source } : {}),
+  });
   return out;
 }
 
@@ -398,6 +411,8 @@ function receiptOf(entry) {
     ...(entry.docId ? { docId: entry.docId, docVersion: entry.docVersion } : {}),
     gaps: entry.gaps || [], sourcesCount: entry.sourcesCount || 0,
     projectId: entry.projectId || null, taskId: entry.taskId || null,
+    ...(entry.taskLinkBasis ? { taskLinkBasis: entry.taskLinkBasis } : {}),
+    ...(entry.projectLinkBasis ? { projectLinkBasis: entry.projectLinkBasis } : {}),
     createdAt: entry.createdAt,
   };
 }
@@ -416,21 +431,41 @@ function normalizeRequest(request) {
   const taskId = str(req.taskId, 100) || null;
   const conversationId = str(req.conversationId, 100) || null;
   const userNotes = str(req.userNotes, 2000);
+  // P1-D：本轮用户原文（chat 入口/service 调用方可带；仅用于确定性的任务/项目上下文匹配，不落库）。
+  const userText = str(req.userText, 2000);
   const sources = {};
   if (req.sources && typeof req.sources === 'object') {
     for (const key of ['memoryIds', 'taskIds', 'eventIds', 'artifactIds']) {
       if (Array.isArray(req.sources[key])) sources[key] = req.sources[key].filter((x) => typeof x === 'string' && x).slice(0, 30);
     }
   }
-  return { ok: true, kind, template, title, projectId, taskId, conversationId, userNotes, sources };
+  return { ok: true, kind, template, title, projectId, taskId, conversationId, userNotes, userText, sources };
 }
 
 export async function generateWorkArtifact({ actor, request, env = process.env, nowMs = Date.now() } = {}) {
   if (typeof actor !== 'string' || !actor) return fail(400, 'artifact.invalid', '缺少账号');
   const norm = normalizeRequest(request);
   if (!norm.ok) return fail(norm.status, norm.code, norm.message);
-  const { kind, template, title, projectId, taskId, conversationId, userNotes, sources } = norm;
+  const { kind, template, title, conversationId, userNotes, userText, sources } = norm;
+  let taskId = norm.taskId;
+  let projectId = norm.projectId;
+  const linkBasis = {};
   const nowIso = new Date(Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()).toISOString();
+
+  /* P1-D：chat/规则产物带 taskId/projectId 关联——只认确定性上下文：
+     显式传入的 taskId/projectId（仍走下面归属校验）→ 文本（本轮原文/标题/备注）里完整出现且唯一的任务标题（≥3 字）
+     → 唯一项目名。歧义/短词不猜；命中依据写入登记的 taskLinkBasis/projectLinkBasis。 */
+  if (!taskId || !projectId) {
+    const auto = resolveWorkLink(actor, { text: [userText, title, userNotes].filter(Boolean).join('\n') });
+    if (!taskId && auto.taskId && (!projectId || auto.projectId === projectId)) {
+      taskId = auto.taskId;
+      if (auto.taskLinkBasis) linkBasis.taskLinkBasis = auto.taskLinkBasis;
+    }
+    if (!projectId && auto.projectId) {
+      projectId = auto.projectId;
+      if (auto.projectLinkBasis) linkBasis.projectLinkBasis = auto.projectLinkBasis;
+    }
+  }
 
   // 归属校验：projectId/taskId 必须属于本人
   let project = null;
@@ -444,6 +479,11 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     if (!task) return fail(404, 'artifact.not_found', '任务不存在或不属于你');
     if (!project && task.projectId) project = getProject(actor, task.projectId);
   }
+  // 任务所属项目回填到登记 projectId（只增精度；显式 projectId 已被校验，不会被覆盖）。
+  if (project && projectId !== project.id) {
+    projectId = project.id;
+    if (!linkBasis.projectLinkBasis) linkBasis.projectLinkBasis = norm.projectId ? 'explicit' : 'task';
+  }
   if (Array.isArray(sources.taskIds) && sources.taskIds.length) {
     for (const id of sources.taskIds) {
       const t = (() => { try { return getTaskGraph(actor, id) || null; } catch { return null; } })();
@@ -452,9 +492,30 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
   }
 
   // ① Resolve
-  const all = resolveSources(actor, norm);
+  const all = resolveSources(actor, norm, Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now());
   const keywords = titleKeywords(title + ' ' + (project ? project.name : '') + ' ' + (task ? (task.name || task.title || '') : '') + ' ' + userNotes);
   const resolved = filterSources(all, norm, keywords);
+  /* P1-D：任务自身已落盘的 memoryLinks/memoryRefs（真实关联）并入产物来源并排到记忆来源最前——即使标题关键词没命中，
+     为这个任务生成的产物也能把任务相关记忆带进 sources（并优先进入有界的已存 sources 明细）；仍只保留当前生效的本人事实。 */
+  if (task) {
+    const linkIds = [];
+    for (const link of loadTaskMemoryLinks(actor, task.id)) {
+      if (link.factId && !linkIds.includes(link.factId)) linkIds.push(link.factId);
+    }
+    if (linkIds.length) {
+      const byResolved = new Map(resolved.memories.map((m) => [m.id, m]));
+      const allById = new Map(all.memories.map((m) => [m.id, m]));
+      const head = [];
+      for (const id of linkIds) {
+        const m = byResolved.get(id) || allById.get(id);
+        if (m && m.id && m.text) head.push({ ...m, kind: 'memory' });
+      }
+      if (head.length) {
+        const headIds = new Set(head.map((m) => m.id));
+        resolved.memories = [...head, ...resolved.memories.filter((m) => !headIds.has(m.id))];
+      }
+    }
+  }
   /* 数据类模板按项目出报告：项目下没有任何任务、也没有显式指定来源 → 就是「空项目」。
      哪怕全局记忆里碰巧有同关键词条目，也不能拿别人的记忆给空项目凑一份周报（不编造）。
      （2026-12-14 证据脚本抓到：'空项目周报' 的标题关键词「项目」误匹配了全局记忆 → 应 422 no_source。） */
@@ -524,6 +585,7 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
       if (e && e.ok) { docId = e.docId || null; docVersion = Number.isFinite(Number(e.version)) ? Number(e.version) : null; }
     } catch { /* 实体归并失败不阻断文件返回；登记表如实无 docId */ }
   }
+  const storedSources = sanitizeArtifactSources(model.sources);
   const entry = {
     owner: actor, hash: saved.artifact.hash, kind, template, title,
     projectId, taskId, conversationId, requestKey,
@@ -533,6 +595,10 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     ...(docId ? { docId, docVersion } : {}),
     gaps: model.gaps, sourcesCount: model.sources.length,
     sections: model.sections.map((s) => ({ id: s.id, kind: s.kind, title: s.title, sourceRefs: s.sourceRefs })),
+    // P1-D：有界/脱敏 sources 明细（≤20 条；label≤120 / excerpt≤200 / source≤80；写前脱敏，读端再收敛）
+    ...(storedSources.length ? { sources: storedSources } : {}),
+    ...(linkBasis.taskLinkBasis ? { taskLinkBasis: linkBasis.taskLinkBasis } : {}),
+    ...(linkBasis.projectLinkBasis ? { projectLinkBasis: linkBasis.projectLinkBasis } : {}),
     createdAt: nowIso,
   };
   const reg = registerWorkArtifact(entry, { env });
@@ -570,6 +636,9 @@ export function listOwnerArtifacts(actor, { projectId = null, taskId = null, lim
     ...(e.docId ? { docId: e.docId, docVersion: e.docVersion } : {}),
     projectId: e.projectId || null, taskId: e.taskId || null, conversationId: e.conversationId || null,
     gaps: e.gaps || [], sourcesCount: e.sourcesCount || 0, createdAt: e.createdAt,
+    ...(Array.isArray(e.sources) && e.sources.length ? { sources: sanitizeArtifactSources(e.sources) } : {}),
+    ...(e.taskLinkBasis ? { taskLinkBasis: e.taskLinkBasis } : {}),
+    ...(e.projectLinkBasis ? { projectLinkBasis: e.projectLinkBasis } : {}),
   })), count: r.items.length };
 }
 

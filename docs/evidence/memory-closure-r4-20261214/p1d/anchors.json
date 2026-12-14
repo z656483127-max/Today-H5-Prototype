@@ -1,0 +1,62 @@
+{
+  "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807": {
+    "status": 200,
+    "workRefs": [
+      {
+        "kind": "task",
+        "id": "task-mxngdod9-r92h",
+        "via": "task.result.memoryRefs"
+      },
+      {
+        "kind": "project",
+        "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "via": "task.result.memoryRefs"
+      },
+      {
+        "kind": "artifact",
+        "id": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+        "via": "artifact.sourceRefs"
+      }
+    ]
+  },
+  "fact-db731290-1d5c-4da6-830f-51f385512ad3": {
+    "status": 200,
+    "workRefs": [
+      {
+        "kind": "task",
+        "id": "task-mxngdod9-r92h",
+        "via": "task.result.memoryRefs"
+      },
+      {
+        "kind": "project",
+        "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "via": "task.result.memoryRefs"
+      },
+      {
+        "kind": "artifact",
+        "id": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+        "via": "artifact.sourceRefs"
+      }
+    ]
+  },
+  "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0": {
+    "status": 200,
+    "workRefs": [
+      {
+        "kind": "task",
+        "id": "task-mxngdod9-r92h",
+        "via": "task.result.memoryRefs"
+      },
+      {
+        "kind": "project",
+        "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "via": "task.result.memoryRefs"
+      },
+      {
+        "kind": "artifact",
+        "id": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+        "via": "artifact.sourceRefs"
+      }
+    ]
+  }
+}

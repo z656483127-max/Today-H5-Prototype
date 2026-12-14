@@ -1,0 +1,31 @@
+{
+  "at": "2026-12-14T15:53:08.620Z",
+  "taskExists": false,
+  "workArtifacts": {
+    "ok": true,
+    "count": 1,
+    "withSourcesField": 0,
+    "entries": [
+      {
+        "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+        "title": "客户提案",
+        "taskId": null,
+        "projectId": null,
+        "conversationId": null,
+        "sourcesCount": 5,
+        "hasSources": false
+      }
+    ]
+  },
+  "agentTasks": {
+    "ok": true,
+    "count": 12,
+    "withLinkedTaskId": 0
+  },
+  "anchorsProbe": {
+    "status": 200,
+    "workRefs": [],
+    "coverage": "complete",
+    "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+  }
+}

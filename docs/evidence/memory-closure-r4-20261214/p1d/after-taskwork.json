@@ -1,0 +1,486 @@
+{
+  "object": "taskWork",
+  "task": {
+    "object": "task",
+    "id": "task-p1d-drill-1",
+    "conversationId": "p1d-drill-conv-1",
+    "name": "周末带豆包去洗澡",
+    "description": "",
+    "status": "succeeded",
+    "taskType": "plan",
+    "threadId": null,
+    "labels": [],
+    "outputFiles": [],
+    "createdAt": "2026-12-14T03:59:55.000Z",
+    "version": 3,
+    "updatedAt": "2026-12-14T15:53:08.652Z",
+    "attempt": 1,
+    "leaseUntil": null,
+    "leaseToken": null,
+    "workerId": null,
+    "disposition": "pending",
+    "sourceKind": null,
+    "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+    "parentId": null,
+    "priority": null,
+    "tags": [],
+    "dependsOn": [],
+    "boardStatus": "todo",
+    "boardOrder": 0,
+    "checkpoint": null,
+    "result": {
+      "title": "周末带豆包去洗澡",
+      "items": [],
+      "uncertainties": [],
+      "mode": "chat",
+      "modeLabel": "聊天里记下",
+      "sourceText": "周末带豆包去洗澡",
+      "progress": 100,
+      "memoryRefs": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d"
+      ],
+      "memoryLinks": [
+        {
+          "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "excerpt": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "topic": "工作",
+          "type": "fact",
+          "source": "对话抽取 · 你确认的",
+          "matchedBy": "memory_search_lexical"
+        },
+        {
+          "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "label": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "excerpt": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "topic": "其他",
+          "type": "fact",
+          "source": "对话抽取 · 你确认的",
+          "matchedBy": "memory_search_lexical"
+        },
+        {
+          "factId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+          "label": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+          "excerpt": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+          "topic": "家人朋友",
+          "type": "fact",
+          "source": null,
+          "matchedBy": "memory_search_lexical"
+        }
+      ]
+    },
+    "title": "周末带豆包去洗澡",
+    "executionStatus": "succeeded",
+    "summary": "周末带豆包去洗澡",
+    "progress": 100,
+    "freshUntil": null,
+    "salience": {
+      "phase": "open",
+      "label": "",
+      "cls": "point",
+      "importance": "normal",
+      "overdueDays": 0,
+      "weight": 0.3
+    },
+    "memoryRefs": [
+      "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d"
+    ]
+  },
+  "project": {
+    "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+    "name": "验收项目1797108966"
+  },
+  "artifacts": [
+    {
+      "hash": "NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP",
+      "filename": "豆包照护清单.docx",
+      "template": "proposal",
+      "title": "豆包照护清单",
+      "kind": "document",
+      "createdAt": "2026-12-14T04:00:00.000Z",
+      "downloadUrl": "/api/generate/v1/artifacts/NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP?dl=1",
+      "previewUrl": null,
+      "gaps": [
+        {
+          "sectionId": "pricing",
+          "need": "需要你确认报价（来源里没有可核对的数字/内容）"
+        },
+        {
+          "sectionId": "cases",
+          "need": "需要你确认案例（来源里没有可核对的数字/内容）"
+        }
+      ],
+      "sourcesCount": 25,
+      "docId": "doc-d2f8641f-0720-449d-b11f-c925385927d5",
+      "docVersion": 1,
+      "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+      "taskId": "task-p1d-drill-1",
+      "sourceDetails": [
+        {
+          "type": "project",
+          "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+          "label": "验收项目1797108966",
+          "excerpt": "项目：验收项目1797108966"
+        },
+        {
+          "type": "task",
+          "id": "task-p1d-drill-1",
+          "label": "周末带豆包去洗澡",
+          "excerpt": "任务：周末带豆包去洗澡"
+        },
+        {
+          "type": "task",
+          "id": "plan-7b60115962334d82",
+          "label": "行动清单（2 项）",
+          "excerpt": "任务：行动清单（2 项）（succeeded）"
+        },
+        {
+          "type": "task",
+          "id": "plan-94a2d307c64d922f",
+          "label": "行动清单（4 项）",
+          "excerpt": "任务：行动清单（4 项）（succeeded）"
+        },
+        {
+          "type": "task",
+          "id": "task-mxa5s3tj-jvxh",
+          "label": "验收任务a5be3a（开会）",
+          "excerpt": "任务：验收任务a5be3a（开会）（queued） 截止 2026-12-06T07:00:00.000Z"
+        },
+        {
+          "type": "task",
+          "id": "task-mx8fvftc-ifkr",
+          "label": "回归验证任务355817",
+          "excerpt": "任务：回归验证任务355817（queued）"
+        },
+        {
+          "type": "task",
+          "id": "plan-a8e483e550eb928f",
+          "label": "下周行动清单（2 项）",
+          "excerpt": "任务：下周行动清单（2 项）（succeeded） 截止 2026-12-13T15:59:00.000Z"
+        },
+        {
+          "type": "event",
+          "id": "cal-c3704fb5-12fd-4fec-92ae-697a1285130c",
+          "label": "验收日程1797108966",
+          "excerpt": "日程：验收日程1797108966 2026-12-13T10:00:00.000Z"
+        },
+        {
+          "type": "event",
+          "id": "cal-b4f42622-c758-4d47-8645-943b2bc12416",
+          "label": "风险一验证1797109302",
+          "excerpt": "日程：风险一验证1797109302 2026-12-13T14:00:00.000Z"
+        },
+        {
+          "type": "memory",
+          "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "memoryId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "excerpt": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "source": "对话抽取 · 你确认的"
+        },
+        {
+          "type": "memory",
+          "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "memoryId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "label": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "excerpt": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "source": "对话抽取 · 你确认的"
+        },
+        {
+          "type": "memory",
+          "id": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+          "factId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+          "memoryId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+          "label": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+          "excerpt": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。"
+        },
+        {
+          "type": "memory",
+          "id": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+          "factId": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+          "memoryId": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+          "label": "用户养的柯基犬豆包很粘人。",
+          "excerpt": "用户养的柯基犬豆包很粘人。",
+          "source": "对话抽取 · 你确认的"
+        },
+        {
+          "type": "memory",
+          "id": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+          "factId": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+          "memoryId": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+          "label": "虚构事实验收-04bf7b88",
+          "excerpt": "虚构事实验收-04bf7b88"
+        },
+        {
+          "type": "memory",
+          "id": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+          "factId": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+          "memoryId": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+          "label": "虚构事实验收-ca557803",
+          "excerpt": "虚构事实验收-ca557803"
+        },
+        {
+          "type": "memory",
+          "id": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+          "factId": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+          "memoryId": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+          "label": "虚构事实验收-zzz62630b",
+          "excerpt": "虚构事实验收-zzz62630b"
+        },
+        {
+          "type": "memory",
+          "id": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+          "factId": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+          "memoryId": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+          "label": "虚构事实验收-260af02a",
+          "excerpt": "虚构事实验收-260af02a"
+        },
+        {
+          "type": "memory",
+          "id": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+          "factId": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+          "memoryId": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+          "label": "虚构事实验收-24d03c4e",
+          "excerpt": "虚构事实验收-24d03c4e"
+        },
+        {
+          "type": "memory",
+          "id": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+          "factId": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+          "memoryId": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+          "label": "用户同事老张最近总加班，项目挺赶",
+          "excerpt": "用户同事老张最近总加班，项目挺赶",
+          "source": "对话抽取 · 你确认的"
+        },
+        {
+          "type": "memory",
+          "id": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+          "factId": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+          "memoryId": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+          "label": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+          "excerpt": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+          "source": "对话抽取 · 你确认的"
+        }
+      ],
+      "sourceDetailsCount": 20,
+      "taskLinkBasis": "task_title_match",
+      "projectLinkBasis": "task"
+    }
+  ],
+  "memoryRefs": [
+    {
+      "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "text": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+      "topic": "工作",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+      "topic": "其他",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+      "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+      "topic": "家人朋友",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+      "text": "用户养的柯基犬豆包很粘人。",
+      "topic": "居住生活",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+      "text": "虚构事实验收-04bf7b88",
+      "topic": "其他",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+      "text": "虚构事实验收-ca557803",
+      "topic": "其他",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+      "text": "虚构事实验收-zzz62630b",
+      "topic": "其他",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+      "text": "虚构事实验收-260af02a",
+      "topic": "其他",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+      "text": "虚构事实验收-24d03c4e",
+      "topic": "其他",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+      "text": "用户同事老张最近总加班，项目挺赶",
+      "topic": "工作",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    },
+    {
+      "factId": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+      "text": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+      "topic": "饮食",
+      "goal": false,
+      "type": "fact",
+      "available": true
+    }
+  ],
+  "process": [
+    {
+      "at": "2026-12-14T15:53:08.736Z",
+      "type": "agent_task",
+      "summary": "派发后台任务「豆包照护资料调研」（当前：已完成）",
+      "refs": {
+        "agentTaskId": "at-4581ba3b866d"
+      }
+    },
+    {
+      "at": "2026-12-14T15:53:08.653Z",
+      "type": "execution",
+      "summary": "任务执行：执行完成",
+      "refs": {
+        "taskId": "task-p1d-drill-1",
+        "attemptId": "att-2c11f1d3-7595-435e-a27a-82a43a767397",
+        "eventId": "evt-c959b74e-a6f9-401e-a532-1b28429ce04e",
+        "kind": "finished"
+      }
+    },
+    {
+      "at": "2026-12-14T15:53:08.652Z",
+      "type": "execution",
+      "summary": "任务执行：开始执行",
+      "refs": {
+        "taskId": "task-p1d-drill-1",
+        "attemptId": "att-2c11f1d3-7595-435e-a27a-82a43a767397",
+        "eventId": "evt-04f1d307-4bf1-4b35-815a-9b79f04755b7",
+        "kind": "started"
+      }
+    },
+    {
+      "at": "2026-12-14T15:53:08.651Z",
+      "type": "execution",
+      "summary": "任务执行：认领任务",
+      "refs": {
+        "taskId": "task-p1d-drill-1",
+        "attemptId": "att-2c11f1d3-7595-435e-a27a-82a43a767397",
+        "eventId": "evt-eba64842-4680-4a32-9ff2-ba92eb849a9e",
+        "kind": "claimed"
+      }
+    },
+    {
+      "at": "2026-12-14T04:00:00.000Z",
+      "type": "artifact",
+      "summary": "生成材料「豆包照护清单」（模板：proposal）",
+      "refs": {
+        "artifactId": "NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP",
+        "taskId": "task-p1d-drill-1",
+        "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24"
+      }
+    },
+    {
+      "at": "2026-12-14T03:59:55.000Z",
+      "type": "memory",
+      "summary": "关联记忆：用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+      "refs": {
+        "factId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d"
+      }
+    },
+    {
+      "at": "2026-12-14T03:59:55.000Z",
+      "type": "memory",
+      "summary": "关联记忆：我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+      "refs": {
+        "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+      }
+    },
+    {
+      "at": "2026-12-14T03:59:55.000Z",
+      "type": "memory",
+      "summary": "关联记忆：我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+      "refs": {
+        "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+      }
+    },
+    {
+      "at": "2026-12-14T03:59:55.000Z",
+      "type": "created",
+      "summary": "创建任务「周末带豆包去洗澡」",
+      "refs": {
+        "taskId": "task-p1d-drill-1"
+      }
+    }
+  ],
+  "agentTasks": [
+    {
+      "taskId": "at-4581ba3b866d",
+      "name": "豆包照护资料调研",
+      "status": "succeeded",
+      "createdAt": "2026-12-14T15:53:08.736Z",
+      "updatedAt": "2026-12-14T15:53:08.748Z",
+      "resultPreview": "整理了豆包照护要点（副本演练脚本结果）"
+    }
+  ],
+  "audit": [],
+  "trace": {
+    "endpoint": "/api/tomorrow/work/trace",
+    "query": {
+      "taskId": "task-p1d-drill-1",
+      "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24"
+    },
+    "href": "/api/tomorrow/work/trace?taskId=task-p1d-drill-1&projectId=prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+    "artifactIds": [
+      "NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP"
+    ],
+    "auditCount": 0,
+    "hint": "审核/运行明细、产物来源与文档版本请读 trace 接口"
+  },
+  "updatedAt": "2026-12-14T15:53:08.748Z",
+  "limitations": [
+    "任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。",
+    "memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、任务自身落盘的 memoryRefs（result.memoryRefs / result.memoryLinks，写入时来自本轮原文的本人生效记忆检索命中或产物来源，最多 3 条）、计划运行 runs.memoryRefs、以及产物 sources 明细 / sections[].sourceRefs 中的 fact-* 引用；读口不按关键词猜配。",
+    "agentTasks 与用户任务/项目没有外键：按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上显式 userTaskId/linkedTaskId/workTaskId/projectId 字段（P1-D 起写入，仅由写入侧确定性上下文匹配或显式传入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。",
+    "chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。",
+    "产物登记表（work-artifacts.json）只保存 sourcesCount 与 sections[].sourceRefs（旧条目 / 未带明细的条目），不保存 ArtifactModel.sources 的完整明细（label/excerpt/memoryId）：来源由 projectId/taskId + sourceRefs 反查；未被任何 section 引用的来源无法枚举（sourcesCount 可能大于可解析来源数）。",
+    "P1-D 起新登记的产物另存有界 sources 明细（sources[]，最多 20 条；label≤120字 / excerpt≤200字；写入时脱敏截断）：trace.sources 会同时用明细反查，旧条目与超出上限/未保存的来源仍按 projectId/taskId + sections[].sourceRefs 反查（sourcesCount 可能大于可解析条数）。",
+    "agentTask.originTurnId 当前未包含在 agentTasks store 的公开投影（list/get 返回恒为 null）：父轮聊天运行/quality 摘要无法按 originTurnId 关联；后台任务自身运行仍按 runId=agentTaskId 关联，聊天 quality 摘要仅按 conversationId 关联。",
+    "本次没有取到审核记录：无关联后台任务的 verifier 抽查，且无按 conversationId 关联到的 runLedger quality 摘要。"
+  ]
+}

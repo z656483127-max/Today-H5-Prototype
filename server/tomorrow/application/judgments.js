@@ -5,8 +5,9 @@
 //   task     ← tasks（创建 + done/cancelled 完成态）、task_events(kind=finished)（后台执行完成）、runs（计划预览/待办）、
 //              agent-tasks.json（后台任务结果）、run-ledger（有实际步骤/失败/费用的运行；纯 quality:true 通过轮次不刷屏）
 //   event    ← tomorrow_schedule_events（建了日程）
-//   artifact ← work-artifacts.json（产物生成：模板/来源数/缺口/版本）
-//   claim    ← judgments.json（可选留痕，recordJudgment 写入；chat.claim/chat.guard 当前只走 SSE 未落盘 → 0 条 + limitations）
+//   artifact ← work-artifacts.json（产物生成：模板/来源数/缺口/版本）+ judgments.json（聊天产物成功留痕：hash/模板/文档/缺口计数，source=chat.artifact）
+//   claim    ← judgments.json（chat.claim/chat.guard 真实事件留痕：claim code/corrected/kind 等枚举摘要，source=chat.claim）
+//   route    ← judgments.json（intent.route / route.failed 路由判定留痕：target/decision/reasonCode/routeId/置信/短理由，source=chat.route）
 //   verifier ← verifier-log.json（检查员抽查结论）
 // 契约见 docs/plan/2026-12-14-记忆锚点与判断留痕-契约.md
 import fs from 'node:fs';
@@ -27,8 +28,9 @@ const clip = (v, n) => { const s = String(v == null ? '' : v).replace(/\s+/g, ' 
 const iso = (v) => { const t = typeof v === 'number' ? v : Date.parse(v); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
 
 export const JUDGMENT_LIMITATIONS = Object.freeze([
-  'chat.claim / chat.guard 只在对话流 SSE 实时下发，服务端无历史存储（application/adminMetrics.js 亦注明）→ 本读口 claim 0 条；已提供 server/tomorrow/judgmentLog.js 的 recordJudgment() 作为后续接线 hook（本批未改聊天管线）。',
-  '意图路由 reasonCode（ak7-*）等路由判定未落盘，不在归集中；如需留痕请在路由/开关处调用 recordJudgment()。',
+  'chat.claim / chat.guard 仍在对话流 SSE 实时下发；本批起聊天管线（chat/reply.js）同时把真实事件经 recordJudgment(kind=claim) 写入 judgments.json（只记 claim code/corrected/kind 等枚举摘要，不存用户原文/回复正文）。接线前的历史轮次仍无留痕，claim 只覆盖新轮次；同一 owner+轮/claim 去重。',
+  '意图路由本批起在 SSE 实际下发 intent.route / route.failed 时记 kind=route（target/decision/reasonCode/routeId/置信/短理由，不存用户原文）；普通聊天未发 intent.route 不单独记；每条 route 按 owner+轮/routeId 去重，接线前的历史轮次无留痕。',
+  '聊天里成功生成的产物另记 kind=artifact（source=chat.artifact，judgments.json；只记 hash/模板/文档/任务 ID/缺口计数/版本，不存标题正文）；work-artifacts.json 的既有归集不变，工具结果未回传 sourcesCount 时不列来源数。',
   '任务改期无独立历史表（tasks.updated_at 只保留最后值）；本读口列任务创建与完成/取消态、task_events 后台执行完成事件，改期历史未单列。',
   'runLedger 只列有实际能力步骤或失败/有费用的运行（纯 quality:true 通过轮次不逐条列，避免刷屏）；按 refs.runId 可在运行账查完整步骤。',
   'nightlyRuns 不单独成条（nightly 版本变更已由 memory.changeLog 的 nightly 项体现）；模型判定的合并/过时依赖模型，本批未验证。',
@@ -304,7 +306,7 @@ export function collectJudgments(actor, opts = {}) {
       refs: { ...(row.taskId ? { agentTaskId: String(row.taskId) } : {}), ...(row.target ? { target: String(row.target) } : {}) }, basis: b, source: 'verifier-log.json' }, 'verifier-log.json');
   }
 
-  // ── judgments.json：可选新留痕（recordJudgment hook）────────────────────────────────────────
+  // ── judgments.json：聊天管线真实判断留痕（route/claim/artifact，captureChatJudgmentEvent）+ 通用 recordJudgment ──
   let logEntries = opts.logEntries;
   if (logEntries === undefined) { const r = readJudgmentLog(actor, { env }); logEntries = r.ok ? r.items : (errors.push('judgments.json 不可读'), []); }
   else logEntries = filterOwner(logEntries, actor);
