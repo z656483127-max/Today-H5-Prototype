@@ -1,7 +1,7 @@
 # 任务卡 · Muse（前端）· Today 对齐收尾批：今日首屏 B / 我的页分组 E / 卡片视觉 G / token + 断点（2026-12-14 下一批）
 
-**背景**：PR#33（前端补位：P0-R Codex 四条 + 通知中心 + 审核追溯 + 历史回执）已合入部署并真机验收（master `6828a0c4`，3803 PID 6728，p5 4641/4640/0/1 绿）。**Muse 当前无欠账。** 本批回到《产品复审-对照Today-20261214》里"内测后"的 Today 前端对齐项：**B 今日页首屏信息层级（P0）→ E 我的页分组（P1）→ G 卡片视觉（P1）→ token 收敛 + 375/768/1280 断点回归（P2）**。目标是让"明天 / 我的 / 信息流卡"第一眼更像 Today——首屏干净、设置成族、卡片有主次；**不是再加功能，更不是删功能换整洁**。
-**基线**：`git fetch origin && git checkout -b muse/frontend-today-align-20261214 origin/master`（不低于 `6828a0c4`；已含 PR#30/#31/#32/#33 + 热修 0e9e8198；本卡文档提交后可再 fetch 取最新）。
+**背景**：PR#33（前端补位：P0-R Codex 四条 + 通知中心 + 审核追溯 + 历史回执）已合入部署并真机验收（master `fbd6cd9e`，3803 PID 6728，p5 4672/4640/0/1 绿）。**Muse 当前无欠账。** 本批回到《产品复审-对照Today-20261214》里"内测后"的 Today 前端对齐项：**B 今日页首屏信息层级（P0）→ E 我的页分组（P1）→ G 卡片视觉（P1）→ token 收敛 + 375/768/1280 断点回归（P2）**。目标是让"明天 / 我的 / 信息流卡"第一眼更像 Today——首屏干净、设置成族、卡片有主次；**不是再加功能，更不是删功能换整洁**。
+**基线**：`git fetch origin && git checkout -b muse/frontend-today-align-20261214 origin/master`（不低于 `fbd6cd9e`；已含 PR#30/#31/#32/#33 + 热修 0e9e8198 + 创造模式第四轮（P0-quality/P1-D/E/F）+ 热修 ea08687f；本卡文档提交后可再 fetch 取最新）。
 **边界**：只改 `public/**`（+ 前端静态测试/`scripts/p5-manifest.json` 如必需）；**不改 server/lib/app/api/scripts 业务逻辑、不碰主页 `Desktop\Today-H5-Prototype`、不合别人、不部署 3803、不写生产数据**；测试读写用隔离副本/gen-e2e，3803 只读截图（beta05）。
 **必读**：`docs/plan/产品复审-对照Today-20261214.md` 的 B/E/G 三行（原文见下）；`public/tomorrow.html`（page-today L180–370、page-mine L476–730）、`public/js/tomorrow-today.js`、`public/tomorrow-v4.js`、`public/tomorrow-core.css`、`public/tomorrow-share.js`、`public/js/tomorrow-chat.js`（回执卡/分享 hooks）、`public/js/tomorrow-tasks.js`、`public/tomorrow-memory-anchors.js`、`public/tomorrow-notifications.js`。
 **产品复审原文**：
@@ -64,7 +64,7 @@
 
 ## 交付 / 门禁 / 顺序
 - **顺序**：先交审计（before 截图 + 旧→新映射）→ **P0-B** → **P1-E** → **P1-G** → **P2-F**（可分批 commit/push，P0-B/P1-E 可先 PR 让 lead 先部署；每批都可独立验收）。
-- **门禁**：`node scripts/run-p5.cjs` 全绿（**基线 4641 tests / 4640 pass / 1 skip**；如新增/调整静态测试：登记 `package.json.p5TestFiles` + `node scripts/update-p5-manifest.cjs <新总数>`，**不削弱既有断言**；`tests` 总数如仅测试调整而变，回报说明）；`npx tsc --noEmit` 0；`npm run build` 通过；改的 JS `node --check` OK。
+- **门禁**：`node scripts/run-p5.cjs` 全绿（**基线 4672 tests / 4640 pass / 1 skip**；如新增/调整静态测试：登记 `package.json.p5TestFiles` + `node scripts/update-p5-manifest.cjs <新总数>`，**不削弱既有断言**；`tests` 总数如仅测试调整而变，回报说明）；`npx tsc --noEmit` 0；`npm run build` 通过；改的 JS `node --check` OK。
 - **真机**：3803 beta05 只读截图（或隔离副本做写入动作）；390 0 pageerror / 0 非 session 4xx/5xx / 0 横向溢出；W6/PR#33 核心回归：通知铃铛/抽屉能开、依据抽屉能开、审核追溯能展开、历史回执按钮可点、任务详情/项目工作记忆正常。
 - **不做什么**：不改后端/数据契约；不补 P1-D（workRefs=0/满数据空态）；不做外部层真实接入（连接器/技能/健康等只分组/如实占位）；不重写整站 CSS；不删功能；不写生产、不部署。
 - **回报格式**：
