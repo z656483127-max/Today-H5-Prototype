@@ -1,0 +1,26 @@
+{
+ "object": "memoryAboutMe",
+ "items": [
+  {
+   "factId": "fact-78905729-0670-443c-83cf-c1dd0630b61c",
+   "text": "我替你办成了：生成了文件《V2 验收周报.docx》",
+   "kind": "file_created",
+   "title": "V2 验收周报.docx",
+   "at": "2026-12-14T20:54:13.736Z"
+  },
+  {
+   "factId": "fact-304230bd-aa50-4752-9838-4ebc79245450",
+   "text": "我替你办成了：任务《交季度报告》已经完成",
+   "kind": "task_done",
+   "title": "交季度报告",
+   "at": "2026-12-14T20:54:11.723Z"
+  },
+  {
+   "factId": "fact-36d62c9a-e09c-4120-8ef7-577ad3709b3f",
+   "text": "我替你办成了：任务《把V2验收清单发给王总》已经完成",
+   "kind": "task_done",
+   "title": "把V2验收清单发给王总",
+   "at": "2026-12-14T20:54:10.529Z"
+  }
+ ]
+}

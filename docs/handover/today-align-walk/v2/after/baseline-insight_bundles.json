@@ -1,0 +1,20 @@
+{
+ "object": "insight-bundles",
+ "bundles": [
+  {
+   "key": "被检索的记忆",
+   "person": "",
+   "topic": "被检索的记忆",
+   "count": 32,
+   "lastAt": 1797275342268,
+   "channels": [
+    "system"
+   ],
+   "relationReason": "这些记录都围绕「被检索的记忆」，可按共同主题一起查看"
+  }
+ ],
+ "suggestions": [
+  "「被检索的记忆」32 件事可以并成一条看看"
+ ],
+ "note": "近 24h 内 1 个候选捆，按人物/主题聚合"
+}

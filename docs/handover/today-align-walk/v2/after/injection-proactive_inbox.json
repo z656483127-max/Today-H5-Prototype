@@ -1,0 +1,38 @@
+{
+ "object": "proactive-inbox",
+ "items": [
+  {
+   "id": "pq-mxnr35k8-i7wdi",
+   "key": "proactive|nudge|fact-595d8d05-ef31-48bd-80ac-6f9924f48e3f|1797281646056",
+   "actor": "own-0f18ed04-7257-4e05-84ff-d5eb94a87e71",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-595d8d05-ef31-48bd-80ac-6f9924f48e3f）：我最近在准备产品评审，周三前要交评审材料，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797281646056,
+   "read": true
+  },
+  {
+   "id": "pq-mxnr35k8-oyf7e",
+   "key": "proactive|nudge|fact-cb7d97e4-29c4-4534-a110-bff677d364dc|1797281646056",
+   "actor": "own-0f18ed04-7257-4e05-84ff-d5eb94a87e71",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-cb7d97e4-29c4-4534-a110-bff677d364dc）：我养了一只叫豆包的柯基，下周三要带它去宠物店洗澡，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797281646056,
+   "read": true
+  },
+  {
+   "id": "pq-mxnr35k8-tz40f",
+   "key": "proactive|nudge|fact-7040534f-a089-4958-863f-70f797a222be|1797281646056",
+   "actor": "own-0f18ed04-7257-4e05-84ff-d5eb94a87e71",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-7040534f-a089-4958-863f-70f797a222be）：虚构事实：我住在火星的陨石坑，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797281646056,
+   "read": true
+  }
+ ],
+ "count": 3,
+ "unread": 0,
+ "rule": "主动开口（App 内）：来自心跳判断的「该说的话」，不是系统推送"
+}

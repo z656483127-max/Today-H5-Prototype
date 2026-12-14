@@ -1,0 +1,16 @@
+{
+ "object": "list",
+ "items": [],
+ "guards": {
+  "version": 1,
+  "enabled": true,
+  "checked": 0,
+  "kept": 0,
+  "dropped": 0,
+  "sourcesRemoved": 0,
+  "guards": {
+   "G5": 0
+  }
+ },
+ "rule": "事实回溯（规则版）· 仅事实与出处，不做预测"
+}
