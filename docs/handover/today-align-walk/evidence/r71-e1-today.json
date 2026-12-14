@@ -1,0 +1,5347 @@
+{
+  "at": "2026-12-14T21:22:52.304Z",
+  "base": "http://127.0.0.1:3835",
+  "tag": "r71-e1",
+  "note": "R7.1 E1 快速复验（只读，生产同款 env）",
+  "shots": [
+    "docs/handover/today-align-walk/shots/r71-e1/10-today-390.png",
+    "docs/handover/today-align-walk/shots/r71-e1/11-today-390-full.png",
+    "docs/handover/today-align-walk/shots/r71-e1/40-tasks-390.png"
+  ],
+  "network": {
+    "bad": [
+      {
+        "status": 403,
+        "method": "POST",
+        "url": "/api/tomorrow/session"
+      },
+      {
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/habits"
+      },
+      {
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/goals"
+      },
+      {
+        "status": 403,
+        "method": "POST",
+        "url": "/api/tomorrow/session"
+      }
+    ],
+    "pageErrors": []
+  },
+  "api": {
+    "/api/tomorrow/feed/batches?limit=5": {
+      "status": 200,
+      "json": {
+        "object": "feed-batches",
+        "batches": [
+          {
+            "batchId": "day-2026-12-15",
+            "dayKey": "2026-12-15",
+            "label": "今天",
+            "items": [
+              {
+                "id": "task-mxni1e6k-bjt1",
+                "behavior": "",
+                "behaviorLabel": "",
+                "behaviorBasis": "没有明显的行为特征（不硬猜）",
+                "behaviorSource": null,
+                "deliveryAction": "present",
+                "calendarRelation": "unknown",
+                "calendarDayOffset": null,
+                "calendarLabel": "",
+                "decision": "give_brief",
+                "reason": "容量已满 —— 只留要点，细节收进入口",
+                "executionStatus": "succeeded",
+                "disposition": "pending",
+                "taskState": "pending",
+                "deferredUntil": null,
+                "feedbackKinds": [],
+                "shadow": {
+                  "version": 2,
+                  "downgraded": false,
+                  "reason": "no_topic",
+                  "matchedFeedbackIds": [],
+                  "expiresAt": null
+                },
+                "feedbackPolicy": {
+                  "version": 1,
+                  "applied": false,
+                  "previousDecision": "give_brief",
+                  "reason": "no_feedback_adjustment",
+                  "feedbackIds": [],
+                  "expiresAt": null
+                },
+                "brake": {
+                  "blocked": false,
+                  "hold": false,
+                  "code": "eligible",
+                  "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                  "timing": {
+                    "decision": "unknown",
+                    "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                    "hour": 5,
+                    "rule": "规则基线时机判断（真实模型路径禁用，unknown 不猜）"
+                  }
+                },
+                "judgment": {
+                  "importance": "not_important",
+                  "order": {
+                    "window": "none",
+                    "windowLabel": "无期限",
+                    "dueAt": null,
+                    "duePrecision": null,
+                    "dueWhen": null,
+                    "bumped": false,
+                    "leaning": 0,
+                    "why": "无期限，排在有期限的后面"
+                  },
+                  "engine": "judge4",
+                  "version": "v1",
+                  "verdict": "reform",
+                  "decision": "give_brief",
+                  "form": "one",
+                  "code": "CAP_TIGHT",
+                  "group": null,
+                  "woken": false,
+                  "reasons": [
+                    {
+                      "code": "CAP_TIGHT",
+                      "role": "main",
+                      "text": "容量已满 —— 只留要点，细节收进入口",
+                      "revocable": true
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "key": "relation",
+                      "status": "pass",
+                      "text": "此刻关系范围未设，不按关系筛"
+                    },
+                    {
+                      "key": "timing",
+                      "status": "pass",
+                      "text": "此刻时机：合适"
+                    },
+                    {
+                      "key": "capacity",
+                      "status": "pass",
+                      "text": "需要容量低，此刻容量满了"
+                    },
+                    {
+                      "key": "context",
+                      "status": "pass",
+                      "text": "适合「工作」，此刻在工作"
+                    },
+                    {
+                      "key": "tight",
+                      "status": "decide",
+                      "text": "容量满了，重要度低"
+                    },
+                    {
+                      "key": "later",
+                      "status": "skip",
+                      "text": "未判到（前一步已决定）"
+                    }
+                  ],
+                  "params": {
+                    "capacity": "full",
+                    "context": "work",
+                    "relation": null,
+                    "timing": "yes",
+                    "source": {
+                      "context": "explicit",
+                      "capacity": "inferred",
+                      "relation": "default",
+                      "timing": "default"
+                    },
+                    "samples": {
+                      "capacity": 33
+                    }
+                  },
+                  "tags": {
+                    "imp": "low",
+                    "cap": "low",
+                    "ctx": [
+                      "工作"
+                    ],
+                    "rel": "core",
+                    "origin": "mine",
+                    "tagSource": "rule",
+                    "tagWhy": [
+                      "重要度 低 ← 未命中关键词",
+                      "所需容量 低 ← 短动作",
+                      "适合情境 工作 ← 未命中，默认工作",
+                      "关系 核心 ← 你自己的事（恒为核心层）"
+                    ]
+                  },
+                  "selection": "selected",
+                  "importanceDeferralCount": 0,
+                  "importancePendingSince": null
+                },
+                "title": "带豆包去洗澡",
+                "source": "原文依据：",
+                "brief": {
+                  "conclusion": "带豆包去洗澡",
+                  "evidence": [],
+                  "evidenceRefs": [],
+                  "proposal": false,
+                  "uncertainties": [],
+                  "uncertaintyRecorded": true,
+                  "source": {
+                    "taskId": "task-mxni1e6k-bjt1",
+                    "runId": null,
+                    "type": "user_input",
+                    "text": "带豆包去洗澡",
+                    "refs": [],
+                    "url": null,
+                    "occurredAt": null,
+                    "freshUntil": null
+                  }
+                },
+                "taskVersion": 2,
+                "createdAt": "2026-12-14T16:40:47.372Z",
+                "feedbackItems": [],
+                "presentationForm": "one",
+                "deliveryState": "push",
+                "actOutcome": "push",
+                "actReasonCode": "CAP_TIGHT",
+                "importance": "not_important",
+                "selection": "selected",
+                "plannedRelay": {
+                  "title": "带豆包去洗澡",
+                  "body": "带豆包去洗澡",
+                  "pushedAt": "2026-12-14T21:23:03.601Z",
+                  "form": "one"
+                },
+                "delivery": {
+                  "deliveryId": "delivery-295046ad78a7567c",
+                  "status": "pending",
+                  "outcome": null,
+                  "handedOffAt": null,
+                  "settledAt": null,
+                  "quarantineCode": null,
+                  "visibleMessages": []
+                },
+                "card": {
+                  "object": "card",
+                  "schemaVersion": 2,
+                  "manifestVersion": 3,
+                  "id": "task-mxni1e6k-bjt1",
+                  "version": 1,
+                  "kind": "task",
+                  "name": "带豆包去洗澡",
+                  "summary": "带豆包去洗澡",
+                  "type": "feed",
+                  "engines": {
+                    "abi": "json-card/v2"
+                  },
+                  "sizes": [
+                    "fill-auto"
+                  ],
+                  "defaultSize": "fill-auto",
+                  "defaultState": {},
+                  "locale": {
+                    "default": "zh-Hans",
+                    "supported": [
+                      "zh-Hans"
+                    ]
+                  },
+                  "surface": {
+                    "variant": "default"
+                  },
+                  "sections": [
+                    {
+                      "role": "title",
+                      "children": [
+                        {
+                          "id": "migrated-title",
+                          "type": "text",
+                          "text": "带豆包去洗澡"
+                        }
+                      ]
+                    },
+                    {
+                      "role": "body",
+                      "children": [
+                        {
+                          "id": "migrated-brief",
+                          "type": "expandable",
+                          "summary": "带豆包去洗澡",
+                          "initialExpanded": false,
+                          "children": [
+                            {
+                              "id": "migrated-conclusion",
+                              "type": "text",
+                              "text": "带豆包去洗澡"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "reply",
+                      "label": "回应这件事",
+                      "action": "chat.composer.fill",
+                      "payload": {
+                        "text": "带豆包去洗澡"
+                      },
+                      "variant": "secondary",
+                      "color": "sky"
+                    }
+                  ],
+                  "slots": {
+                    "actions": {
+                      "defaultValue": [
+                        {
+                          "id": "reply",
+                          "label": "回应这件事",
+                          "action": "chat.composer.fill",
+                          "payload": {
+                            "text": "带豆包去洗澡"
+                          },
+                          "variant": "secondary",
+                          "color": "sky"
+                        }
+                      ]
+                    },
+                    "updatedAt": {
+                      "defaultValue": null
+                    }
+                  },
+                  "evidence": {
+                    "basis": [],
+                    "uncertainty": {
+                      "recorded": true,
+                      "items": []
+                    },
+                    "sources": [
+                      {
+                        "taskId": "task-mxni1e6k-bjt1",
+                        "runId": null,
+                        "type": "user_input",
+                        "text": "带豆包去洗澡",
+                        "refs": [],
+                        "url": null,
+                        "occurredAt": null,
+                        "freshUntil": null
+                      }
+                    ]
+                  },
+                  "unknown": [],
+                  "migration": {
+                    "dialect": "feed/v1",
+                    "notes": [
+                      "brief_keeps_full_content_collapsed",
+                      "task_id_is_not_artifact_hash",
+                      "feed_contract_version_not_business_version",
+                      "initial_migration_version_not_source_semver"
+                    ],
+                    "feedbackActions": [],
+                    "sourceVersion": null,
+                    "timing": {
+                      "label": null,
+                      "freshUntil": null
+                    }
+                  }
+                },
+                "text": "带豆包去洗澡",
+                "textBasis": "template",
+                "suppressed": false
+              }
+            ],
+            "count": 1,
+            "hasMore": false
+          },
+          {
+            "batchId": "day-2026-12-12",
+            "dayKey": "2026-12-12",
+            "label": "更早",
+            "items": [
+              {
+                "id": "task-mxkh0l06-1yyj",
+                "behavior": "",
+                "behaviorLabel": "",
+                "behaviorBasis": "没有明显的行为特征（不硬猜）",
+                "behaviorSource": null,
+                "deliveryAction": "present",
+                "calendarRelation": "unknown",
+                "calendarDayOffset": null,
+                "calendarLabel": "",
+                "decision": "give_brief",
+                "reason": "容量已满 —— 只留要点，细节收进入口",
+                "executionStatus": "succeeded",
+                "disposition": "pending",
+                "taskState": "pending",
+                "deferredUntil": null,
+                "feedbackKinds": [],
+                "shadow": {
+                  "version": 2,
+                  "downgraded": false,
+                  "reason": "no_topic",
+                  "matchedFeedbackIds": [],
+                  "expiresAt": null
+                },
+                "feedbackPolicy": {
+                  "version": 1,
+                  "applied": false,
+                  "previousDecision": "give_brief",
+                  "reason": "no_feedback_adjustment",
+                  "feedbackIds": [],
+                  "expiresAt": null
+                },
+                "brake": {
+                  "blocked": false,
+                  "hold": false,
+                  "code": "eligible",
+                  "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                  "timing": {
+                    "decision": "unknown",
+                    "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                    "hour": 5,
+                    "rule": "规则基线时机判断（真实模型路径禁用，unknown 不猜）"
+                  }
+                },
+                "judgment": {
+                  "importance": "not_important",
+                  "order": {
+                    "window": "none",
+                    "windowLabel": "无期限",
+                    "dueAt": null,
+                    "duePrecision": null,
+                    "dueWhen": null,
+                    "bumped": false,
+                    "leaning": 0,
+                    "why": "无期限，排在有期限的后面"
+                  },
+                  "engine": "judge4",
+                  "version": "v1",
+                  "verdict": "reform",
+                  "decision": "give_brief",
+                  "form": "one",
+                  "code": "CAP_TIGHT",
+                  "group": null,
+                  "woken": false,
+                  "reasons": [
+                    {
+                      "code": "CAP_TIGHT",
+                      "role": "main",
+                      "text": "容量已满 —— 只留要点，细节收进入口",
+                      "revocable": true
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "key": "relation",
+                      "status": "pass",
+                      "text": "此刻关系范围未设，不按关系筛"
+                    },
+                    {
+                      "key": "timing",
+                      "status": "pass",
+                      "text": "此刻时机：合适"
+                    },
+                    {
+                      "key": "capacity",
+                      "status": "pass",
+                      "text": "需要容量低，此刻容量满了"
+                    },
+                    {
+                      "key": "context",
+                      "status": "pass",
+                      "text": "适合「工作」，此刻在工作"
+                    },
+                    {
+                      "key": "tight",
+                      "status": "decide",
+                      "text": "容量满了，重要度低"
+                    },
+                    {
+                      "key": "later",
+                      "status": "skip",
+                      "text": "未判到（前一步已决定）"
+                    }
+                  ],
+                  "params": {
+                    "capacity": "full",
+                    "context": "work",
+                    "relation": null,
+                    "timing": "yes",
+                    "source": {
+                      "context": "explicit",
+                      "capacity": "inferred",
+                      "relation": "default",
+                      "timing": "default"
+                    },
+                    "samples": {
+                      "capacity": 33
+                    }
+                  },
+                  "tags": {
+                    "imp": "low",
+                    "cap": "low",
+                    "ctx": [
+                      "工作"
+                    ],
+                    "rel": "core",
+                    "origin": "mine",
+                    "tagSource": "rule",
+                    "tagWhy": [
+                      "重要度 低 ← 未命中关键词",
+                      "所需容量 低 ← 短动作",
+                      "适合情境 工作 ← 未命中，默认工作",
+                      "关系 核心 ← 你自己的事（恒为核心层）"
+                    ]
+                  },
+                  "selection": "selected",
+                  "importanceDeferralCount": 0,
+                  "importancePendingSince": null
+                },
+                "title": "睡觉",
+                "source": "原文依据：",
+                "brief": {
+                  "conclusion": "睡觉",
+                  "evidence": [],
+                  "evidenceRefs": [],
+                  "proposal": false,
+                  "uncertainties": [],
+                  "uncertaintyRecorded": true,
+                  "source": {
+                    "taskId": "task-mxkh0l06-1yyj",
+                    "runId": null,
+                    "type": "user_input",
+                    "text": "睡觉",
+                    "refs": [],
+                    "url": null,
+                    "occurredAt": null,
+                    "freshUntil": null
+                  }
+                },
+                "taskVersion": 4,
+                "createdAt": "2026-12-12T13:48:51.414Z",
+                "feedbackItems": [],
+                "presentationForm": "one",
+                "deliveryState": "push",
+                "actOutcome": "push",
+                "actReasonCode": "CAP_TIGHT",
+                "importance": "not_important",
+                "selection": "selected",
+                "plannedRelay": {
+                  "title": "睡觉",
+                  "body": "睡觉",
+                  "pushedAt": "2026-12-14T21:23:03.601Z",
+                  "form": "one"
+                },
+                "delivery": {
+                  "deliveryId": "delivery-3a7d6ebfa423bedf",
+                  "status": "pending",
+                  "outcome": null,
+                  "handedOffAt": null,
+                  "settledAt": null,
+                  "quarantineCode": null,
+                  "visibleMessages": []
+                },
+                "card": {
+                  "object": "card",
+                  "schemaVersion": 2,
+                  "manifestVersion": 3,
+                  "id": "task-mxkh0l06-1yyj",
+                  "version": 1,
+                  "kind": "task",
+                  "name": "睡觉",
+                  "summary": "睡觉",
+                  "type": "feed",
+                  "engines": {
+                    "abi": "json-card/v2"
+                  },
+                  "sizes": [
+                    "fill-auto"
+                  ],
+                  "defaultSize": "fill-auto",
+                  "defaultState": {},
+                  "locale": {
+                    "default": "zh-Hans",
+                    "supported": [
+                      "zh-Hans"
+                    ]
+                  },
+                  "surface": {
+                    "variant": "default"
+                  },
+                  "sections": [
+                    {
+                      "role": "title",
+                      "children": [
+                        {
+                          "id": "migrated-title",
+                          "type": "text",
+                          "text": "睡觉"
+                        }
+                      ]
+                    },
+                    {
+                      "role": "body",
+                      "children": [
+                        {
+                          "id": "migrated-brief",
+                          "type": "expandable",
+                          "summary": "睡觉",
+                          "initialExpanded": false,
+                          "children": [
+                            {
+                              "id": "migrated-conclusion",
+                              "type": "text",
+                              "text": "睡觉"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "reply",
+                      "label": "回应这件事",
+                      "action": "chat.composer.fill",
+                      "payload": {
+                        "text": "睡觉"
+                      },
+                      "variant": "secondary",
+                      "color": "sky"
+                    }
+                  ],
+                  "slots": {
+                    "actions": {
+                      "defaultValue": [
+                        {
+                          "id": "reply",
+                          "label": "回应这件事",
+                          "action": "chat.composer.fill",
+                          "payload": {
+                            "text": "睡觉"
+                          },
+                          "variant": "secondary",
+                          "color": "sky"
+                        }
+                      ]
+                    },
+                    "updatedAt": {
+                      "defaultValue": null
+                    }
+                  },
+                  "evidence": {
+                    "basis": [],
+                    "uncertainty": {
+                      "recorded": true,
+                      "items": []
+                    },
+                    "sources": [
+                      {
+                        "taskId": "task-mxkh0l06-1yyj",
+                        "runId": null,
+                        "type": "user_input",
+                        "text": "睡觉",
+                        "refs": [],
+                        "url": null,
+                        "occurredAt": null,
+                        "freshUntil": null
+                      }
+                    ]
+                  },
+                  "unknown": [],
+                  "migration": {
+                    "dialect": "feed/v1",
+                    "notes": [
+                      "brief_keeps_full_content_collapsed",
+                      "task_id_is_not_artifact_hash",
+                      "feed_contract_version_not_business_version",
+                      "initial_migration_version_not_source_semver"
+                    ],
+                    "feedbackActions": [],
+                    "sourceVersion": null,
+                    "timing": {
+                      "label": null,
+                      "freshUntil": null
+                    }
+                  }
+                },
+                "text": "睡觉",
+                "textBasis": "template",
+                "suppressed": false
+              },
+              {
+                "id": "task-mxkbsr15-ntqa",
+                "behavior": "",
+                "behaviorLabel": "",
+                "behaviorBasis": "没有明显的行为特征（不硬猜）",
+                "behaviorSource": null,
+                "deliveryAction": "present",
+                "calendarRelation": "unknown",
+                "calendarDayOffset": null,
+                "calendarLabel": "",
+                "decision": "give_brief",
+                "reason": "容量已满 —— 只留要点，细节收进入口",
+                "executionStatus": "succeeded",
+                "disposition": "pending",
+                "taskState": "pending",
+                "deferredUntil": null,
+                "feedbackKinds": [],
+                "shadow": {
+                  "version": 2,
+                  "downgraded": false,
+                  "reason": "no_topic",
+                  "matchedFeedbackIds": [],
+                  "expiresAt": null
+                },
+                "feedbackPolicy": {
+                  "version": 1,
+                  "applied": false,
+                  "previousDecision": "give_brief",
+                  "reason": "no_feedback_adjustment",
+                  "feedbackIds": [],
+                  "expiresAt": null
+                },
+                "brake": {
+                  "blocked": false,
+                  "hold": false,
+                  "code": "eligible",
+                  "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                  "timing": {
+                    "decision": "unknown",
+                    "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                    "hour": 5,
+                    "rule": "规则基线时机判断（真实模型路径禁用，unknown 不猜）"
+                  }
+                },
+                "judgment": {
+                  "importance": "not_important",
+                  "order": {
+                    "window": "none",
+                    "windowLabel": "无期限",
+                    "dueAt": null,
+                    "duePrecision": null,
+                    "dueWhen": null,
+                    "bumped": false,
+                    "leaning": 0,
+                    "why": "无期限，排在有期限的后面"
+                  },
+                  "engine": "judge4",
+                  "version": "v1",
+                  "verdict": "reform",
+                  "decision": "give_brief",
+                  "form": "one",
+                  "code": "CAP_TIGHT",
+                  "group": null,
+                  "woken": false,
+                  "reasons": [
+                    {
+                      "code": "CAP_TIGHT",
+                      "role": "main",
+                      "text": "容量已满 —— 只留要点，细节收进入口",
+                      "revocable": true
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "key": "relation",
+                      "status": "pass",
+                      "text": "此刻关系范围未设，不按关系筛"
+                    },
+                    {
+                      "key": "timing",
+                      "status": "pass",
+                      "text": "此刻时机：合适"
+                    },
+                    {
+                      "key": "capacity",
+                      "status": "pass",
+                      "text": "需要容量低，此刻容量满了"
+                    },
+                    {
+                      "key": "context",
+                      "status": "pass",
+                      "text": "适合「工作」，此刻在工作"
+                    },
+                    {
+                      "key": "tight",
+                      "status": "decide",
+                      "text": "容量满了，重要度低"
+                    },
+                    {
+                      "key": "later",
+                      "status": "skip",
+                      "text": "未判到（前一步已决定）"
+                    }
+                  ],
+                  "params": {
+                    "capacity": "full",
+                    "context": "work",
+                    "relation": null,
+                    "timing": "yes",
+                    "source": {
+                      "context": "explicit",
+                      "capacity": "inferred",
+                      "relation": "default",
+                      "timing": "default"
+                    },
+                    "samples": {
+                      "capacity": 33
+                    }
+                  },
+                  "tags": {
+                    "imp": "low",
+                    "cap": "low",
+                    "ctx": [
+                      "工作"
+                    ],
+                    "rel": "core",
+                    "origin": "mine",
+                    "tagSource": "rule",
+                    "tagWhy": [
+                      "重要度 低 ← 未命中关键词",
+                      "所需容量 低 ← 短动作",
+                      "适合情境 工作 ← 未命中，默认工作",
+                      "关系 核心 ← 你自己的事（恒为核心层）"
+                    ]
+                  },
+                  "selection": "selected",
+                  "importanceDeferralCount": 0,
+                  "importancePendingSince": null
+                },
+                "title": "睡觉",
+                "source": "原文依据：",
+                "brief": {
+                  "conclusion": "睡觉",
+                  "evidence": [],
+                  "evidenceRefs": [],
+                  "proposal": false,
+                  "uncertainties": [],
+                  "uncertaintyRecorded": true,
+                  "source": {
+                    "taskId": "task-mxkbsr15-ntqa",
+                    "runId": null,
+                    "type": "user_input",
+                    "text": "睡觉",
+                    "refs": [],
+                    "url": null,
+                    "occurredAt": null,
+                    "freshUntil": null
+                  }
+                },
+                "taskVersion": 2,
+                "createdAt": "2026-12-12T11:22:47.897Z",
+                "feedbackItems": [],
+                "presentationForm": "one",
+                "deliveryState": "push",
+                "actOutcome": "push",
+                "actReasonCode": "CAP_TIGHT",
+                "importance": "not_important",
+                "selection": "selected",
+                "plannedRelay": {
+                  "title": "睡觉",
+                  "body": "睡觉",
+                  "pushedAt": "2026-12-14T21:23:03.601Z",
+                  "form": "one"
+                },
+                "delivery": {
+                  "deliveryId": "delivery-a0e3f91e71df019f",
+                  "status": "pending",
+                  "outcome": null,
+                  "handedOffAt": null,
+                  "settledAt": null,
+                  "quarantineCode": null,
+                  "visibleMessages": []
+                },
+                "card": {
+                  "object": "card",
+                  "schemaVersion": 2,
+                  "manifestVersion": 3,
+                  "id": "task-mxkbsr15-ntqa",
+                  "version": 1,
+                  "kind": "task",
+                  "name": "睡觉",
+                  "summary": "睡觉",
+                  "type": "feed",
+                  "engines": {
+                    "abi": "json-card/v2"
+                  },
+                  "sizes": [
+                    "fill-auto"
+                  ],
+                  "defaultSize": "fill-auto",
+                  "defaultState": {},
+                  "locale": {
+                    "default": "zh-Hans",
+                    "supported": [
+                      "zh-Hans"
+                    ]
+                  },
+                  "surface": {
+                    "variant": "default"
+                  },
+                  "sections": [
+                    {
+                      "role": "title",
+                      "children": [
+                        {
+                          "id": "migrated-title",
+                          "type": "text",
+                          "text": "睡觉"
+                        }
+                      ]
+                    },
+                    {
+                      "role": "body",
+                      "children": [
+                        {
+                          "id": "migrated-brief",
+                          "type": "expandable",
+                          "summary": "睡觉",
+                          "initialExpanded": false,
+                          "children": [
+                            {
+                              "id": "migrated-conclusion",
+                              "type": "text",
+                              "text": "睡觉"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "reply",
+                      "label": "回应这件事",
+                      "action": "chat.composer.fill",
+                      "payload": {
+                        "text": "睡觉"
+                      },
+                      "variant": "secondary",
+                      "color": "sky"
+                    }
+                  ],
+                  "slots": {
+                    "actions": {
+                      "defaultValue": [
+                        {
+                          "id": "reply",
+                          "label": "回应这件事",
+                          "action": "chat.composer.fill",
+                          "payload": {
+                            "text": "睡觉"
+                          },
+                          "variant": "secondary",
+                          "color": "sky"
+                        }
+                      ]
+                    },
+                    "updatedAt": {
+                      "defaultValue": null
+                    }
+                  },
+                  "evidence": {
+                    "basis": [],
+                    "uncertainty": {
+                      "recorded": true,
+                      "items": []
+                    },
+                    "sources": [
+                      {
+                        "taskId": "task-mxkbsr15-ntqa",
+                        "runId": null,
+                        "type": "user_input",
+                        "text": "睡觉",
+                        "refs": [],
+                        "url": null,
+                        "occurredAt": null,
+                        "freshUntil": null
+                      }
+                    ]
+                  },
+                  "unknown": [],
+                  "migration": {
+                    "dialect": "feed/v1",
+                    "notes": [
+                      "brief_keeps_full_content_collapsed",
+                      "task_id_is_not_artifact_hash",
+                      "feed_contract_version_not_business_version",
+                      "initial_migration_version_not_source_semver"
+                    ],
+                    "feedbackActions": [],
+                    "sourceVersion": null,
+                    "timing": {
+                      "label": null,
+                      "freshUntil": null
+                    }
+                  }
+                },
+                "text": "睡觉",
+                "textBasis": "template",
+                "suppressed": false
+              },
+              {
+                "id": "task-mxkb1806-fybh",
+                "behavior": "",
+                "behaviorLabel": "",
+                "behaviorBasis": "没有明显的行为特征（不硬猜）",
+                "behaviorSource": null,
+                "deliveryAction": "present",
+                "calendarRelation": "unknown",
+                "calendarDayOffset": null,
+                "calendarLabel": "",
+                "decision": "give_brief",
+                "reason": "容量已满 —— 只留要点，细节收进入口",
+                "executionStatus": "succeeded",
+                "disposition": "pending",
+                "taskState": "pending",
+                "deferredUntil": null,
+                "feedbackKinds": [],
+                "shadow": {
+                  "version": 2,
+                  "downgraded": false,
+                  "reason": "no_topic",
+                  "matchedFeedbackIds": [],
+                  "expiresAt": null
+                },
+                "feedbackPolicy": {
+                  "version": 1,
+                  "applied": false,
+                  "previousDecision": "give_brief",
+                  "reason": "no_feedback_adjustment",
+                  "feedbackIds": [],
+                  "expiresAt": null
+                },
+                "brake": {
+                  "blocked": false,
+                  "hold": false,
+                  "code": "eligible",
+                  "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                  "timing": {
+                    "decision": "unknown",
+                    "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                    "hour": 5,
+                    "rule": "规则基线时机判断（真实模型路径禁用，unknown 不猜）"
+                  }
+                },
+                "judgment": {
+                  "importance": "not_important",
+                  "order": {
+                    "window": "none",
+                    "windowLabel": "无期限",
+                    "dueAt": null,
+                    "duePrecision": null,
+                    "dueWhen": null,
+                    "bumped": false,
+                    "leaning": 0,
+                    "why": "无期限，排在有期限的后面"
+                  },
+                  "engine": "judge4",
+                  "version": "v1",
+                  "verdict": "reform",
+                  "decision": "give_brief",
+                  "form": "one",
+                  "code": "CAP_TIGHT",
+                  "group": null,
+                  "woken": false,
+                  "reasons": [
+                    {
+                      "code": "CAP_TIGHT",
+                      "role": "main",
+                      "text": "容量已满 —— 只留要点，细节收进入口",
+                      "revocable": true
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "key": "relation",
+                      "status": "pass",
+                      "text": "此刻关系范围未设，不按关系筛"
+                    },
+                    {
+                      "key": "timing",
+                      "status": "pass",
+                      "text": "此刻时机：合适"
+                    },
+                    {
+                      "key": "capacity",
+                      "status": "pass",
+                      "text": "需要容量低，此刻容量满了"
+                    },
+                    {
+                      "key": "context",
+                      "status": "pass",
+                      "text": "适合「工作」，此刻在工作"
+                    },
+                    {
+                      "key": "tight",
+                      "status": "decide",
+                      "text": "容量满了，重要度低"
+                    },
+                    {
+                      "key": "later",
+                      "status": "skip",
+                      "text": "未判到（前一步已决定）"
+                    }
+                  ],
+                  "params": {
+                    "capacity": "full",
+                    "context": "work",
+                    "relation": null,
+                    "timing": "yes",
+                    "source": {
+                      "context": "explicit",
+                      "capacity": "inferred",
+                      "relation": "default",
+                      "timing": "default"
+                    },
+                    "samples": {
+                      "capacity": 33
+                    }
+                  },
+                  "tags": {
+                    "imp": "low",
+                    "cap": "low",
+                    "ctx": [
+                      "工作"
+                    ],
+                    "rel": "core",
+                    "origin": "mine",
+                    "tagSource": "rule",
+                    "tagWhy": [
+                      "重要度 低 ← 未命中关键词",
+                      "所需容量 低 ← 短动作",
+                      "适合情境 工作 ← 未命中，默认工作",
+                      "关系 核心 ← 你自己的事（恒为核心层）"
+                    ]
+                  },
+                  "selection": "selected",
+                  "importanceDeferralCount": 0,
+                  "importancePendingSince": null
+                },
+                "title": "公司年会（苏州金鸡湖）",
+                "source": "原文依据：",
+                "brief": {
+                  "conclusion": "公司年会（苏州金鸡湖）",
+                  "evidence": [],
+                  "evidenceRefs": [],
+                  "proposal": false,
+                  "uncertainties": [],
+                  "uncertaintyRecorded": true,
+                  "source": {
+                    "taskId": "task-mxkb1806-fybh",
+                    "runId": null,
+                    "type": "user_input",
+                    "text": "公司年会（苏州金鸡湖）",
+                    "refs": [],
+                    "url": null,
+                    "occurredAt": null,
+                    "freshUntil": null
+                  }
+                },
+                "taskVersion": 2,
+                "createdAt": "2026-12-12T11:01:23.526Z",
+                "feedbackItems": [],
+                "presentationForm": "one",
+                "deliveryState": "push",
+                "actOutcome": "push",
+                "actReasonCode": "CAP_TIGHT",
+                "importance": "not_important",
+                "selection": "selected",
+                "plannedRelay": {
+                  "title": "公司年会（苏州金鸡湖）",
+                  "body": "公司年会（苏州金鸡湖）",
+                  "pushedAt": "2026-12-14T21:23:03.601Z",
+                  "form": "one"
+                },
+                "delivery": {
+                  "deliveryId": "delivery-ad9077ccb0698240",
+                  "status": "pending",
+                  "outcome": null,
+                  "handedOffAt": null,
+                  "settledAt": null,
+                  "quarantineCode": null,
+                  "visibleMessages": []
+                },
+                "card": {
+                  "object": "card",
+                  "schemaVersion": 2,
+                  "manifestVersion": 3,
+                  "id": "task-mxkb1806-fybh",
+                  "version": 1,
+                  "kind": "task",
+                  "name": "公司年会（苏州金鸡湖）",
+                  "summary": "公司年会（苏州金鸡湖）",
+                  "type": "feed",
+                  "engines": {
+                    "abi": "json-card/v2"
+                  },
+                  "sizes": [
+                    "fill-auto"
+                  ],
+                  "defaultSize": "fill-auto",
+                  "defaultState": {},
+                  "locale": {
+                    "default": "zh-Hans",
+                    "supported": [
+                      "zh-Hans"
+                    ]
+                  },
+                  "surface": {
+                    "variant": "default"
+                  },
+                  "sections": [
+                    {
+                      "role": "title",
+                      "children": [
+                        {
+                          "id": "migrated-title",
+                          "type": "text",
+                          "text": "公司年会（苏州金鸡湖）"
+                        }
+                      ]
+                    },
+                    {
+                      "role": "body",
+                      "children": [
+                        {
+                          "id": "migrated-brief",
+                          "type": "expandable",
+                          "summary": "公司年会（苏州金鸡湖）",
+                          "initialExpanded": false,
+                          "children": [
+                            {
+                              "id": "migrated-conclusion",
+                              "type": "text",
+                              "text": "公司年会（苏州金鸡湖）"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "reply",
+                      "label": "回应这件事",
+                      "action": "chat.composer.fill",
+                      "payload": {
+                        "text": "公司年会（苏州金鸡湖）"
+                      },
+                      "variant": "secondary",
+                      "color": "sky"
+                    }
+                  ],
+                  "slots": {
+                    "actions": {
+                      "defaultValue": [
+                        {
+                          "id": "reply",
+                          "label": "回应这件事",
+                          "action": "chat.composer.fill",
+                          "payload": {
+                            "text": "公司年会（苏州金鸡湖）"
+                          },
+                          "variant": "secondary",
+                          "color": "sky"
+                        }
+                      ]
+                    },
+                    "updatedAt": {
+                      "defaultValue": null
+                    }
+                  },
+                  "evidence": {
+                    "basis": [],
+                    "uncertainty": {
+                      "recorded": true,
+                      "items": []
+                    },
+                    "sources": [
+                      {
+                        "taskId": "task-mxkb1806-fybh",
+                        "runId": null,
+                        "type": "user_input",
+                        "text": "公司年会（苏州金鸡湖）",
+                        "refs": [],
+                        "url": null,
+                        "occurredAt": null,
+                        "freshUntil": null
+                      }
+                    ]
+                  },
+                  "unknown": [],
+                  "migration": {
+                    "dialect": "feed/v1",
+                    "notes": [
+                      "brief_keeps_full_content_collapsed",
+                      "task_id_is_not_artifact_hash",
+                      "feed_contract_version_not_business_version",
+                      "initial_migration_version_not_source_semver"
+                    ],
+                    "feedbackActions": [],
+                    "sourceVersion": null,
+                    "timing": {
+                      "label": null,
+                      "freshUntil": null
+                    }
+                  }
+                },
+                "text": "公司年会（苏州金鸡湖）",
+                "textBasis": "template",
+                "suppressed": false
+              },
+              {
+                "id": "task-mxk94tcb-7e0o",
+                "behavior": "",
+                "behaviorLabel": "",
+                "behaviorBasis": "没有明显的行为特征（不硬猜）",
+                "behaviorSource": null,
+                "deliveryAction": "present",
+                "calendarRelation": "unknown",
+                "calendarDayOffset": null,
+                "calendarLabel": "",
+                "decision": "give_brief",
+                "reason": "容量已满 —— 只留要点，细节收进入口",
+                "executionStatus": "succeeded",
+                "disposition": "pending",
+                "taskState": "pending",
+                "deferredUntil": null,
+                "feedbackKinds": [],
+                "shadow": {
+                  "version": 2,
+                  "downgraded": false,
+                  "reason": "no_topic",
+                  "matchedFeedbackIds": [],
+                  "expiresAt": null
+                },
+                "feedbackPolicy": {
+                  "version": 1,
+                  "applied": false,
+                  "previousDecision": "give_brief",
+                  "reason": "no_feedback_adjustment",
+                  "feedbackIds": [],
+                  "expiresAt": null
+                },
+                "brake": {
+                  "blocked": false,
+                  "hold": false,
+                  "code": "eligible",
+                  "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                  "timing": {
+                    "decision": "unknown",
+                    "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                    "hour": 5,
+                    "rule": "规则基线时机判断（真实模型路径禁用，unknown 不猜）"
+                  }
+                },
+                "judgment": {
+                  "importance": "not_important",
+                  "order": {
+                    "window": "none",
+                    "windowLabel": "无期限",
+                    "dueAt": null,
+                    "duePrecision": null,
+                    "dueWhen": null,
+                    "bumped": false,
+                    "leaning": 0,
+                    "why": "无期限，排在有期限的后面"
+                  },
+                  "engine": "judge4",
+                  "version": "v1",
+                  "verdict": "reform",
+                  "decision": "give_brief",
+                  "form": "one",
+                  "code": "CAP_TIGHT",
+                  "group": null,
+                  "woken": false,
+                  "reasons": [
+                    {
+                      "code": "CAP_TIGHT",
+                      "role": "main",
+                      "text": "容量已满 —— 只留要点，细节收进入口",
+                      "revocable": true
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "key": "relation",
+                      "status": "pass",
+                      "text": "此刻关系范围未设，不按关系筛"
+                    },
+                    {
+                      "key": "timing",
+                      "status": "pass",
+                      "text": "此刻时机：合适"
+                    },
+                    {
+                      "key": "capacity",
+                      "status": "pass",
+                      "text": "需要容量低，此刻容量满了"
+                    },
+                    {
+                      "key": "context",
+                      "status": "pass",
+                      "text": "适合「工作」，此刻在工作"
+                    },
+                    {
+                      "key": "tight",
+                      "status": "decide",
+                      "text": "容量满了，重要度低"
+                    },
+                    {
+                      "key": "later",
+                      "status": "skip",
+                      "text": "未判到（前一步已决定）"
+                    }
+                  ],
+                  "params": {
+                    "capacity": "full",
+                    "context": "work",
+                    "relation": null,
+                    "timing": "yes",
+                    "source": {
+                      "context": "explicit",
+                      "capacity": "inferred",
+                      "relation": "default",
+                      "timing": "default"
+                    },
+                    "samples": {
+                      "capacity": 33
+                    }
+                  },
+                  "tags": {
+                    "imp": "low",
+                    "cap": "low",
+                    "ctx": [
+                      "工作"
+                    ],
+                    "rel": "core",
+                    "origin": "mine",
+                    "tagSource": "rule",
+                    "tagWhy": [
+                      "重要度 低 ← 未命中关键词",
+                      "所需容量 低 ← 短动作",
+                      "适合情境 工作 ← 未命中，默认工作",
+                      "关系 核心 ← 你自己的事（恒为核心层）"
+                    ]
+                  },
+                  "selection": "selected",
+                  "importanceDeferralCount": 0,
+                  "importancePendingSince": null
+                },
+                "title": "睡觉提醒",
+                "source": "原文依据：",
+                "brief": {
+                  "conclusion": "睡觉提醒",
+                  "evidence": [],
+                  "evidenceRefs": [],
+                  "proposal": false,
+                  "uncertainties": [],
+                  "uncertaintyRecorded": true,
+                  "source": {
+                    "taskId": "task-mxk94tcb-7e0o",
+                    "runId": null,
+                    "type": "user_input",
+                    "text": "睡觉提醒",
+                    "refs": [],
+                    "url": null,
+                    "occurredAt": null,
+                    "freshUntil": null
+                  }
+                },
+                "taskVersion": 2,
+                "createdAt": "2026-12-12T10:08:11.915Z",
+                "feedbackItems": [],
+                "presentationForm": "one",
+                "deliveryState": "push",
+                "actOutcome": "push",
+                "actReasonCode": "CAP_TIGHT",
+                "importance": "not_important",
+                "selection": "selected",
+                "plannedRelay": {
+                  "title": "睡觉提醒",
+                  "body": "睡觉提醒",
+                  "pushedAt": "2026-12-14T21:23:03.601Z",
+                  "form": "one"
+                },
+                "delivery": {
+                  "deliveryId": "delivery-21734eba78c14f53",
+                  "status": "pending",
+                  "outcome": null,
+                  "handedOffAt": null,
+                  "settledAt": null,
+                  "quarantineCode": null,
+                  "visibleMessages": []
+                },
+                "card": {
+                  "object": "card",
+                  "schemaVersion": 2,
+                  "manifestVersion": 3,
+                  "id": "task-mxk94tcb-7e0o",
+                  "version": 1,
+                  "kind": "task",
+                  "name": "睡觉提醒",
+                  "summary": "睡觉提醒",
+                  "type": "feed",
+                  "engines": {
+                    "abi": "json-card/v2"
+                  },
+                  "sizes": [
+                    "fill-auto"
+                  ],
+                  "defaultSize": "fill-auto",
+                  "defaultState": {},
+                  "locale": {
+                    "default": "zh-Hans",
+                    "supported": [
+                      "zh-Hans"
+                    ]
+                  },
+                  "surface": {
+                    "variant": "default"
+                  },
+                  "sections": [
+                    {
+                      "role": "title",
+                      "children": [
+                        {
+                          "id": "migrated-title",
+                          "type": "text",
+                          "text": "睡觉提醒"
+                        }
+                      ]
+                    },
+                    {
+                      "role": "body",
+                      "children": [
+                        {
+                          "id": "migrated-brief",
+                          "type": "expandable",
+                          "summary": "睡觉提醒",
+                          "initialExpanded": false,
+                          "children": [
+                            {
+                              "id": "migrated-conclusion",
+                              "type": "text",
+                              "text": "睡觉提醒"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "reply",
+                      "label": "回应这件事",
+                      "action": "chat.composer.fill",
+                      "payload": {
+                        "text": "睡觉提醒"
+                      },
+                      "variant": "secondary",
+                      "color": "sky"
+                    }
+                  ],
+                  "slots": {
+                    "actions": {
+                      "defaultValue": [
+                        {
+                          "id": "reply",
+                          "label": "回应这件事",
+                          "action": "chat.composer.fill",
+                          "payload": {
+                            "text": "睡觉提醒"
+                          },
+                          "variant": "secondary",
+                          "color": "sky"
+                        }
+                      ]
+                    },
+                    "updatedAt": {
+                      "defaultValue": null
+                    }
+                  },
+                  "evidence": {
+                    "basis": [],
+                    "uncertainty": {
+                      "recorded": true,
+                      "items": []
+                    },
+                    "sources": [
+                      {
+                        "taskId": "task-mxk94tcb-7e0o",
+                        "runId": null,
+                        "type": "user_input",
+                        "text": "睡觉提醒",
+                        "refs": [],
+                        "url": null,
+                        "occurredAt": null,
+                        "freshUntil": null
+                      }
+                    ]
+                  },
+                  "unknown": [],
+                  "migration": {
+                    "dialect": "feed/v1",
+                    "notes": [
+                      "brief_keeps_full_content_collapsed",
+                      "task_id_is_not_artifact_hash",
+                      "feed_contract_version_not_business_version",
+                      "initial_migration_version_not_source_semver"
+                    ],
+                    "feedbackActions": [],
+                    "sourceVersion": null,
+                    "timing": {
+                      "label": null,
+                      "freshUntil": null
+                    }
+                  }
+                },
+                "text": "睡觉提醒",
+                "textBasis": "template",
+                "suppressed": false
+              }
+            ],
+            "count": 4,
+            "hasMore": false
+          },
+          {
+            "batchId": "day-2026-12-11",
+            "dayKey": "2026-12-11",
+            "label": "更早",
+            "items": [
+              {
+                "id": "task-mxiucn89-qkbl",
+                "behavior": "",
+                "behaviorLabel": "",
+                "behaviorBasis": "没有明显的行为特征（不硬猜）",
+                "behaviorSource": null,
+                "deliveryAction": "present",
+                "calendarRelation": "unknown",
+                "calendarDayOffset": null,
+                "calendarLabel": "",
+                "decision": "give_now",
+                "reason": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+                "executionStatus": "succeeded",
+                "disposition": "pending",
+                "taskState": "pending",
+                "deferredUntil": null,
+                "feedbackKinds": [],
+                "shadow": {
+                  "version": 2,
+                  "downgraded": false,
+                  "reason": "no_topic",
+                  "matchedFeedbackIds": [],
+                  "expiresAt": null
+                },
+                "feedbackPolicy": {
+                  "version": 1,
+                  "applied": false,
+                  "previousDecision": "give_now",
+                  "reason": "no_feedback_adjustment",
+                  "feedbackIds": [],
+                  "expiresAt": null
+                },
+                "brake": {
+                  "blocked": false,
+                  "hold": false,
+                  "code": "eligible",
+                  "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                  "timing": {
+                    "decision": "unknown",
+                    "reason": "事前时机判断真实模型路径禁用，规则基线不猜",
+                    "hour": 5,
+                    "rule": "规则基线时机判断（真实模型路径禁用，unknown 不猜）"
+                  }
+                },
+                "judgment": {
+                  "importance": "important",
+                  "order": {
+                    "window": "none",
+                    "windowLabel": "无期限",
+                    "dueAt": null,
+                    "duePrecision": null,
+                    "dueWhen": null,
+                    "bumped": false,
+                    "leaning": 0,
+                    "why": "无期限，排在有期限的后面"
+                  },
+                  "engine": "judge4",
+                  "version": "v1",
+                  "verdict": "keep",
+                  "decision": "give_now",
+                  "form": "full",
+                  "code": "ALL_FIT",
+                  "group": null,
+                  "woken": false,
+                  "reasons": [
+                    {
+                      "code": "ALL_FIT",
+                      "role": "main",
+                      "text": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+                      "revocable": false
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "key": "relation",
+                      "status": "pass",
+                      "text": "此刻关系范围未设，不按关系筛"
+                    },
+                    {
+                      "key": "timing",
+                      "status": "pass",
+                      "text": "此刻时机：合适"
+                    },
+                    {
+                      "key": "capacity",
+                      "status": "pass",
+                      "text": "需要容量低，此刻容量满了"
+                    },
+                    {
+                      "key": "context",
+                      "status": "pass",
+                      "text": "适合「工作」，此刻在工作"
+                    },
+                    {
+                      "key": "tight",
+                      "status": "pass",
+                      "text": "容量满了，但重要度高"
+                    },
+                    {
+                      "key": "later",
+                      "status": "pass",
+                      "text": "时机合适，无需延后"
+                    }
+                  ],
+                  "params": {
+                    "capacity": "full",
+                    "context": "work",
+                    "relation": null,
+                    "timing": "yes",
+                    "source": {
+                      "context": "explicit",
+                      "capacity": "inferred",
+                      "relation": "default",
+                      "timing": "default"
+                    },
+                    "samples": {
+                      "capacity": 33
+                    }
+                  },
+                  "tags": {
+                    "imp": "high",
+                    "cap": "low",
+                    "ctx": [
+                      "工作"
+                    ],
+                    "rel": "core",
+                    "origin": "mine",
+                    "tagSource": "rule",
+                    "tagWhy": [
+                      "重要度 高 ←「评审」",
+                      "所需容量 低 ← 短动作",
+                      "适合情境 工作",
+                      "关系 核心 ← 你自己的事（恒为核心层）"
+                    ]
+                  },
+                  "selection": "selected",
+                  "importanceDeferralCount": 0,
+                  "importancePendingSince": null
+                },
+                "title": "产品评审会",
+                "source": "原文依据：",
+                "brief": {
+                  "conclusion": "产品评审会",
+                  "evidence": [],
+                  "evidenceRefs": [],
+                  "proposal": false,
+                  "uncertainties": [],
+                  "uncertaintyRecorded": true,
+                  "source": {
+                    "taskId": "task-mxiucn89-qkbl",
+                    "runId": null,
+                    "type": "user_input",
+                    "text": "产品评审会",
+                    "refs": [],
+                    "url": null,
+                    "occurredAt": null,
+                    "freshUntil": null
+                  }
+                },
+                "taskVersion": 2,
+                "createdAt": "2026-12-11T10:26:36.825Z",
+                "feedbackItems": [],
+                "presentationForm": "full",
+                "deliveryState": "push",
+                "actOutcome": "push",
+                "actReasonCode": "ALL_FIT",
+                "importance": "important",
+                "selection": "selected",
+                "plannedRelay": {
+                  "title": "产品评审会",
+                  "body": "产品评审会",
+                  "pushedAt": "2026-12-14T21:23:03.601Z",
+                  "form": "full"
+                },
+                "delivery": {
+                  "deliveryId": "delivery-aeec5acfd8c30dd2",
+                  "status": "pending",
+                  "outcome": null,
+                  "handedOffAt": null,
+                  "settledAt": null,
+                  "quarantineCode": null,
+                  "visibleMessages": []
+                },
+                "card": {
+                  "object": "card",
+                  "schemaVersion": 2,
+                  "manifestVersion": 3,
+                  "id": "task-mxiucn89-qkbl",
+                  "version": 1,
+                  "kind": "task",
+                  "name": "产品评审会",
+                  "summary": "产品评审会",
+                  "type": "feed",
+                  "engines": {
+                    "abi": "json-card/v2"
+                  },
+                  "sizes": [
+                    "fill-auto"
+                  ],
+                  "defaultSize": "fill-auto",
+                  "defaultState": {},
+                  "locale": {
+                    "default": "zh-Hans",
+                    "supported": [
+                      "zh-Hans"
+                    ]
+                  },
+                  "surface": {
+                    "variant": "default"
+                  },
+                  "sections": [
+                    {
+                      "role": "title",
+                      "children": [
+                        {
+                          "id": "migrated-title",
+                          "type": "text",
+                          "text": "产品评审会"
+                        }
+                      ]
+                    },
+                    {
+                      "role": "body",
+                      "children": [
+                        {
+                          "id": "migrated-conclusion",
+                          "type": "text",
+                          "text": "产品评审会"
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "reply",
+                      "label": "回应这件事",
+                      "action": "chat.composer.fill",
+                      "payload": {
+                        "text": "产品评审会"
+                      },
+                      "variant": "secondary",
+                      "color": "sky"
+                    }
+                  ],
+                  "slots": {
+                    "actions": {
+                      "defaultValue": [
+                        {
+                          "id": "reply",
+                          "label": "回应这件事",
+                          "action": "chat.composer.fill",
+                          "payload": {
+                            "text": "产品评审会"
+                          },
+                          "variant": "secondary",
+                          "color": "sky"
+                        }
+                      ]
+                    },
+                    "updatedAt": {
+                      "defaultValue": null
+                    }
+                  },
+                  "evidence": {
+                    "basis": [],
+                    "uncertainty": {
+                      "recorded": true,
+                      "items": []
+                    },
+                    "sources": [
+                      {
+                        "taskId": "task-mxiucn89-qkbl",
+                        "runId": null,
+                        "type": "user_input",
+                        "text": "产品评审会",
+                        "refs": [],
+                        "url": null,
+                        "occurredAt": null,
+                        "freshUntil": null
+                      }
+                    ]
+                  },
+                  "unknown": [],
+                  "migration": {
+                    "dialect": "feed/v1",
+                    "notes": [
+                      "task_id_is_not_artifact_hash",
+                      "feed_contract_version_not_business_version",
+                      "initial_migration_version_not_source_semver"
+                    ],
+                    "feedbackActions": [],
+                    "sourceVersion": null,
+                    "timing": {
+                      "label": null,
+                      "freshUntil": null
+                    }
+                  }
+                },
+                "text": "产品评审会",
+                "textBasis": "template",
+                "suppressed": false
+              }
+            ],
+            "count": 1,
+            "hasMore": false
+          }
+        ],
+        "nextCursor": "2iH2EDBRblsUmTWv44RIEsVTv76RsFjbinPBWdsWDdEvZnNil668ELomN8beSOyqW9YpJE2xfLzU8wV6md5lc6t_05LYm6pOkWaH488G_bREpjrlYHq1ZGog0_iT-ZxbWkhBEvyq2CS0L0BIrrxGUXcRVbalTxxNpNf9VqA7ahyQ1088iCttahPwGGKyibnIXd_i1RkMLY2Yv0-hfFiIpoBp0y1ElL-O6jVRmjePB1UhiNE2JHiloctwB1_dJyS01x0qGSlfm0ETf1OxEKuRWnQFG1NNPVy5iZuOdbyP9E1EEhia4nBRWMvd5eDehVQFRe-wMW5vFz-Sg0sYvM_3",
+        "hasMore": true,
+        "serverTime": "2026-12-14T21:23:03.587Z"
+      }
+    },
+    "/api/tomorrow/brief": {
+      "status": 200,
+      "json": {
+        "object": "briefs",
+        "schemaVersion": 1,
+        "timeZone": "Asia/Shanghai",
+        "businessDate": "2026-12-15",
+        "asOf": "2026-12-14T21:23:03.636Z",
+        "generatedAt": "2026-12-14T21:23:03.636Z",
+        "dataVersion": "sha256:a01c5de70f216cc4d6e5ba7283a23ba10f148533656bcc1ec5a70c5d52067052",
+        "counts": {
+          "cards": 1,
+          "firstCard": {
+            "id": "task-mxni1e6k-bjt1",
+            "title": "带豆包去洗澡"
+          },
+          "pendingTasks": 28
+        },
+        "liveText": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:23）",
+        "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+        "evening": "今天完成 0 件，还有 28 件未处理。",
+        "health": "",
+        "hygiene": {
+          "version": 1,
+          "asOf": "2026-12-14T21:23:03.636Z",
+          "timeZone": "Asia/Shanghai",
+          "counts": {
+            "totalPlan": 33,
+            "open": 29,
+            "pending": 28,
+            "duplicateGroups": 0,
+            "conflictGroups": 3,
+            "groups": 3,
+            "testTasks": 2,
+            "testOpen": 2,
+            "longOverdue": 3
+          },
+          "groups": [
+            {
+              "groupId": "tg-1",
+              "kind": "conflict",
+              "key": "睡觉",
+              "title": "睡觉",
+              "taskIds": [
+                "task-mxkh0l06-1yyj",
+                "task-mxkbsr15-ntqa",
+                "task-mxk94tcb-7e0o"
+              ],
+              "count": 3,
+              "dueAts": [
+                {
+                  "ms": 1797074580000,
+                  "iso": "2026-12-12T11:23:00.000Z",
+                  "dayKey": "2026-12-12"
+                },
+                {
+                  "ms": 1797070140000,
+                  "iso": "2026-12-12T10:09:00.000Z",
+                  "dayKey": "2026-12-12"
+                }
+              ],
+              "hasConflictDue": true,
+              "allTest": false,
+              "suggestion": "review",
+              "autoMerge": false,
+              "reason": "同题不同截止：建议保留一条/合并或忽略（需用户确认，不自动合并）"
+            },
+            {
+              "groupId": "tg-2",
+              "kind": "conflict",
+              "key": "交季度报告",
+              "title": "交季度报告",
+              "taskIds": [
+                "task-mxk957ci-w5p8",
+                "task-mxinpq7v-bqf2"
+              ],
+              "count": 2,
+              "dueAts": [
+                {
+                  "ms": 1797415200000,
+                  "iso": "2026-12-16T10:00:00.000Z",
+                  "dayKey": "2026-12-16"
+                },
+                {
+                  "ms": 1797782340000,
+                  "iso": "2026-12-20T15:59:00.000Z",
+                  "dayKey": "2026-12-20"
+                }
+              ],
+              "hasConflictDue": true,
+              "allTest": false,
+              "suggestion": "review",
+              "autoMerge": false,
+              "reason": "同题不同截止：建议保留一条/合并或忽略（需用户确认，不自动合并）"
+            },
+            {
+              "groupId": "tg-3",
+              "kind": "conflict",
+              "key": "取快递",
+              "title": "去取快递",
+              "taskIds": [
+                "plan-d4483f08abaf8331",
+                "task-mxdhd1yx-dp9t"
+              ],
+              "count": 2,
+              "dueAts": [
+                {
+                  "ms": 1797782340000,
+                  "iso": "2026-12-20T15:59:00.000Z",
+                  "dayKey": "2026-12-20"
+                },
+                {
+                  "ms": 1797213600000,
+                  "iso": "2026-12-14T02:00:00.000Z",
+                  "dayKey": "2026-12-14"
+                }
+              ],
+              "hasConflictDue": true,
+              "allTest": false,
+              "suggestion": "review",
+              "autoMerge": false,
+              "reason": "同题不同截止：建议保留一条/合并或忽略（需用户确认，不自动合并）"
+            }
+          ],
+          "archiveCandidates": [
+            {
+              "taskId": "plan-190fecb48d58b1be",
+              "title": "开会",
+              "open": true,
+              "disposition": null,
+              "suggestion": "archive"
+            },
+            {
+              "taskId": "plan-94a2d307c64d922f",
+              "title": "行动清单（4 项）",
+              "open": true,
+              "disposition": null,
+              "suggestion": "archive"
+            }
+          ],
+          "longOverdue": [
+            {
+              "taskId": "task-mxa7jjbe-xeiw",
+              "title": "和李总开会",
+              "dueAt": 1796540400000,
+              "dueAtIso": "2026-12-06T07:00:00.000Z",
+              "overdueDays": 8,
+              "suggestion": "review"
+            },
+            {
+              "taskId": "task-mxa5rqr9-62y5",
+              "title": "和李总开会（明天下午3点）",
+              "dueAt": 1796540400000,
+              "dueAtIso": "2026-12-06T07:00:00.000Z",
+              "overdueDays": 8,
+              "suggestion": "review"
+            },
+            {
+              "taskId": "plan-43d325a76bc3532f",
+              "title": "跟王总开会",
+              "dueAt": 1796367600000,
+              "dueAtIso": "2026-12-04T07:00:00.000Z",
+              "overdueDays": 10,
+              "suggestion": "review"
+            }
+          ],
+          "note": "只报告与建议（merge/archive/review）；不自动合并、不删除、不改任务。合并/归档需用户或 lead 决策后走既有写口。"
+        }
+      }
+    },
+    "/api/tomorrow/briefs": {
+      "status": 200,
+      "json": {
+        "object": "briefs",
+        "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+        "evening": "今天完成 0 件，还有 1 件未处理。",
+        "health": "",
+        "generatedAt": "2026-12-14T21:23:03.684Z"
+      }
+    },
+    "/api/tomorrow/tasks?limit=100": {
+      "status": 200,
+      "json": {
+        "object": "list",
+        "items": [
+          {
+            "object": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "conversationId": "r4-tasklink-20261215",
+            "name": "带豆包去洗澡",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-14T16:40:47.372Z",
+            "version": 2,
+            "updatedAt": "2026-12-14T16:40:47.392Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797645600000,
+            "checkpoint": null,
+            "result": {
+              "title": "带豆包去洗澡",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "带豆包去洗澡",
+              "progress": 100,
+              "duePrecision": "guessed",
+              "dueFor": 1797645600000,
+              "memoryRefs": [
+                "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+                "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+                "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+              ],
+              "memoryLinks": [
+                {
+                  "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+                  "label": "用户计划在2026年12月19日至20日的周末带豆包去洗澡。",
+                  "excerpt": "用户计划在2026年12月19日至20日的周末带豆包去洗澡。",
+                  "topic": "日程安排",
+                  "type": "fact",
+                  "source": "对话抽取（模型 · 待确认） · 自动记忆",
+                  "matchedBy": "memory_search_lexical"
+                },
+                {
+                  "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+                  "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+                  "excerpt": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+                  "topic": "工作",
+                  "type": "fact",
+                  "source": "对话抽取 · 你确认的",
+                  "matchedBy": "memory_search_lexical"
+                },
+                {
+                  "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+                  "label": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+                  "excerpt": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+                  "topic": "其他",
+                  "type": "fact",
+                  "source": "对话抽取 · 你确认的",
+                  "matchedBy": "memory_search_lexical"
+                }
+              ]
+            },
+            "title": "带豆包去洗澡",
+            "executionStatus": "succeeded",
+            "summary": "带豆包去洗澡",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "upcoming",
+              "label": "",
+              "cls": "point",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.641
+            },
+            "memoryRefs": [
+              "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+              "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+              "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+            ]
+          },
+          {
+            "object": "task",
+            "id": "task-mxkh0l06-1yyj",
+            "conversationId": null,
+            "name": "睡觉",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-12T13:48:51.414Z",
+            "version": 4,
+            "updatedAt": "2026-12-12T18:57:17.945Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "checkpoint": null,
+            "result": {
+              "title": "睡觉",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "睡觉",
+              "progress": 100,
+              "duePrecision": "minute",
+              "dueFor": 1797083340000
+            },
+            "title": "睡觉",
+            "executionStatus": "succeeded",
+            "summary": "睡觉",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "open",
+              "label": "",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.357
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxkbsr15-ntqa",
+            "conversationId": null,
+            "name": "睡觉",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-12T11:22:47.897Z",
+            "version": 2,
+            "updatedAt": "2026-12-12T11:22:47.900Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797074580000,
+            "duePrecision": "minute",
+            "checkpoint": null,
+            "result": {
+              "title": "睡觉",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "睡觉",
+              "progress": 100,
+              "duePrecision": "minute",
+              "dueFor": 1797074580000
+            },
+            "title": "睡觉",
+            "executionStatus": "succeeded",
+            "summary": "睡觉",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "overdue",
+              "label": "已过期 3 天",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 3,
+              "weight": 0.85
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxkb1806-fybh",
+            "conversationId": null,
+            "name": "公司年会（苏州金鸡湖）",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-12T11:01:23.526Z",
+            "version": 2,
+            "updatedAt": "2026-12-12T11:01:23.596Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1800234000000,
+            "checkpoint": null,
+            "result": {
+              "title": "公司年会（苏州金鸡湖）",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "公司年会（苏州金鸡湖）",
+              "progress": 100,
+              "duePrecision": "guessed",
+              "dueFor": 1800234000000
+            },
+            "title": "公司年会（苏州金鸡湖）",
+            "executionStatus": "succeeded",
+            "summary": "公司年会（苏州金鸡湖）",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "upcoming",
+              "label": "",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.212
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxk957ci-w5p8",
+            "conversationId": null,
+            "name": "交季度报告",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-12T10:08:30.066Z",
+            "version": 2,
+            "updatedAt": "2026-12-12T10:08:30.069Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797415200000,
+            "duePrecision": "day",
+            "checkpoint": null,
+            "result": {
+              "title": "交季度报告",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "交季度报告",
+              "progress": 100,
+              "duePrecision": "day",
+              "dueFor": 1797415200000
+            },
+            "title": "交季度报告",
+            "executionStatus": "succeeded",
+            "summary": "交季度报告",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "upcoming",
+              "label": "",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.769
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxk94tcb-7e0o",
+            "conversationId": null,
+            "name": "睡觉提醒",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-12T10:08:11.915Z",
+            "version": 2,
+            "updatedAt": "2026-12-12T10:08:11.921Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797070140000,
+            "duePrecision": "minute",
+            "checkpoint": null,
+            "result": {
+              "title": "睡觉提醒",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "睡觉提醒",
+              "progress": 100,
+              "duePrecision": "minute",
+              "dueFor": 1797070140000
+            },
+            "title": "睡觉提醒",
+            "executionStatus": "succeeded",
+            "summary": "睡觉提醒",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "overdue",
+              "label": "已过期 3 天",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 3,
+              "weight": 0.85
+            }
+          },
+          {
+            "object": "task",
+            "id": "plan-7b60115962334d82",
+            "conversationId": null,
+            "name": "行动清单（2 项）",
+            "description": "给我记一个定时任务，十分钟后提醒我上厕所。",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [
+              "tomorrow-plan"
+            ],
+            "outputFiles": [],
+            "createdAt": "2026-12-11T12:28:54.734Z",
+            "version": 2,
+            "updatedAt": "2026-12-11T12:53:51.622Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "done",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "completedAt": "2026-12-11T12:53:51.622Z",
+            "checkpoint": null,
+            "result": {
+              "title": "行动清单（2 项）",
+              "items": [
+                {
+                  "what": "给我记一个定时任务",
+                  "when": null,
+                  "sourceQuote": "给我记一个定时任务，十分钟后提醒我上厕所",
+                  "confirmNeeded": true,
+                  "note": "时间未提供，未编造"
+                },
+                {
+                  "what": "十分钟后提醒我上厕所",
+                  "when": null,
+                  "sourceQuote": "给我记一个定时任务，十分钟后提醒我上厕所",
+                  "confirmNeeded": true,
+                  "note": "时间未提供，未编造"
+                }
+              ],
+              "evidence": {
+                "sourceText": "给我记一个定时任务，十分钟后提醒我上厕所。",
+                "quotes": [
+                  "给我记一个定时任务，十分钟后提醒我上厕所"
+                ],
+                "refs": [
+                  "item:0"
+                ],
+                "url": null,
+                "occurredAt": "2026-12-11T12:28:39.856Z",
+                "freshUntil": "2026-12-12T12:28:39.856Z"
+              },
+              "uncertainties": [
+                "未提供具体时间点（仅到时段），未自动补出精确时间",
+                "部分事项未给出时间，已标为待确认"
+              ],
+              "mode": "rule",
+              "modeLabel": "规则演示（模拟生成）",
+              "sourceText": "给我记一个定时任务，十分钟后提醒我上厕所。",
+              "progress": 100,
+              "freshUntil": "2026-12-12T12:28:39.856Z",
+              "originalText": "给我记一个定时任务，十分钟后提醒我上厕所。",
+              "runId": "run-dc46f5551441102b",
+              "draftVersion": 1,
+              "schemaVersion": "run-draft-v1",
+              "memoryRefs": []
+            },
+            "title": "行动清单（2 项）",
+            "executionStatus": "succeeded",
+            "summary": "行动清单（2 项）",
+            "progress": 100,
+            "freshUntil": "2026-12-12T12:28:39.856Z",
+            "salience": null
+          },
+          {
+            "object": "task",
+            "id": "task-mxiucn89-qkbl",
+            "conversationId": null,
+            "name": "产品评审会",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-11T10:26:36.825Z",
+            "version": 2,
+            "updatedAt": "2026-12-11T10:26:36.832Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797058800000,
+            "duePrecision": "minute",
+            "checkpoint": null,
+            "result": {
+              "title": "产品评审会",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "产品评审会",
+              "progress": 100,
+              "duePrecision": "minute",
+              "dueFor": 1797058800000
+            },
+            "title": "产品评审会",
+            "executionStatus": "succeeded",
+            "summary": "产品评审会",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "dormant",
+              "label": "已过去",
+              "cls": "point",
+              "importance": "normal",
+              "overdueDays": 3,
+              "weight": 0.05
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxinpq7v-bqf2",
+            "conversationId": null,
+            "name": "交季度报告",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-11T07:20:49.915Z",
+            "version": 2,
+            "updatedAt": "2026-12-11T07:20:49.920Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797782340000,
+            "duePrecision": "week",
+            "checkpoint": null,
+            "result": {
+              "title": "交季度报告",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "交季度报告",
+              "progress": 100,
+              "duePrecision": "week",
+              "dueFor": 1797782340000
+            },
+            "title": "交季度报告",
+            "executionStatus": "succeeded",
+            "summary": "交季度报告",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "upcoming",
+              "label": "",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.598
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxhf82vj-9pkt",
+            "conversationId": null,
+            "name": "打球",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-10T10:35:23.407Z",
+            "version": 2,
+            "updatedAt": "2026-12-10T10:35:23.409Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796900400000,
+            "duePrecision": "slot",
+            "checkpoint": null,
+            "result": {
+              "title": "打球",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "打球",
+              "progress": 100,
+              "duePrecision": "slot",
+              "dueFor": 1796900400000
+            },
+            "title": "打球",
+            "executionStatus": "succeeded",
+            "summary": "打球",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "已过期 5 天一直没动静",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 5,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "plan-190fecb48d58b1be",
+            "conversationId": null,
+            "name": "开会",
+            "description": "明天10点提醒我开会，会议主题是GA26界面测试",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [
+              "tomorrow-plan"
+            ],
+            "outputFiles": [],
+            "createdAt": "2026-12-10T10:34:31.196Z",
+            "version": 2,
+            "updatedAt": "2026-12-10T10:34:31.198Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796954400000,
+            "duePrecision": "minute",
+            "checkpoint": null,
+            "result": {
+              "title": "开会",
+              "items": [
+                {
+                  "what": "开会",
+                  "when": "明天10点",
+                  "sourceQuote": "明天10点提醒我开会，会议主题是GA26界面测试",
+                  "confirmNeeded": false,
+                  "note": null
+                }
+              ],
+              "evidence": {
+                "sourceText": "明天10点提醒我开会，会议主题是GA26界面测试",
+                "quotes": [
+                  "明天10点提醒我开会，会议主题是GA26界面测试"
+                ],
+                "refs": [
+                  "item:0"
+                ],
+                "url": null,
+                "occurredAt": "2026-12-10T10:34:31.195Z",
+                "freshUntil": "2026-12-11T10:34:31.195Z"
+              },
+              "uncertainties": [],
+              "mode": "rule",
+              "modeLabel": "规则演示（模拟生成）",
+              "sourceText": "明天10点提醒我开会，会议主题是GA26界面测试",
+              "progress": 100,
+              "freshUntil": "2026-12-11T10:34:31.195Z",
+              "originalText": "明天10点提醒我开会，会议主题是GA26界面测试",
+              "runId": "run-f55583da4b1e1ded",
+              "draftVersion": 1,
+              "schemaVersion": "run-draft-v1",
+              "memoryRefs": []
+            },
+            "title": "开会",
+            "executionStatus": "succeeded",
+            "summary": "开会",
+            "progress": 100,
+            "freshUntil": "2026-12-11T10:34:31.195Z",
+            "salience": {
+              "phase": "dormant",
+              "label": "已过去",
+              "cls": "point",
+              "importance": "normal",
+              "overdueDays": 4,
+              "weight": 0.05
+            }
+          },
+          {
+            "object": "task",
+            "id": "plan-04a82a3d7f58afd4",
+            "conversationId": null,
+            "name": "开会",
+            "description": "明天10点提醒我开会",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [
+              "tomorrow-plan"
+            ],
+            "outputFiles": [],
+            "createdAt": "2026-12-10T01:18:55.357Z",
+            "version": 3,
+            "updatedAt": "2026-12-10T01:21:44.127Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "done",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "completedAt": "2026-12-10T01:21:44.127Z",
+            "dueAt": 1796970600000,
+            "duePrecision": "minute",
+            "checkpoint": null,
+            "result": {
+              "title": "开会",
+              "items": [
+                {
+                  "what": "开会",
+                  "when": "明天10点",
+                  "sourceQuote": "明天10点提醒我开会",
+                  "confirmNeeded": false,
+                  "note": null
+                }
+              ],
+              "evidence": {
+                "sourceText": "明天10点提醒我开会",
+                "quotes": [
+                  "明天10点提醒我开会"
+                ],
+                "refs": [
+                  "item:0"
+                ],
+                "url": null,
+                "occurredAt": "2026-12-10T01:18:12.782Z",
+                "freshUntil": "2026-12-11T01:18:12.782Z"
+              },
+              "uncertainties": [],
+              "mode": "rule",
+              "modeLabel": "规则演示（模拟生成）",
+              "sourceText": "明天10点提醒我开会",
+              "progress": 100,
+              "freshUntil": "2026-12-11T01:18:12.782Z",
+              "originalText": "明天10点提醒我开会",
+              "runId": "run-4da616be1617bb26",
+              "draftVersion": 1,
+              "schemaVersion": "run-draft-v1",
+              "memoryRefs": []
+            },
+            "title": "开会",
+            "executionStatus": "succeeded",
+            "summary": "开会",
+            "progress": 100,
+            "freshUntil": "2026-12-11T01:18:12.782Z",
+            "salience": null
+          },
+          {
+            "object": "task",
+            "id": "plan-94a2d307c64d922f",
+            "conversationId": null,
+            "name": "行动清单（4 项）",
+            "description": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [
+              "tomorrow-plan"
+            ],
+            "outputFiles": [],
+            "createdAt": "2026-12-09T13:18:12.085Z",
+            "version": 2,
+            "updatedAt": "2026-12-09T13:18:12.090Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "checkpoint": null,
+            "result": {
+              "title": "行动清单（4 项）",
+              "items": [
+                {
+                  "what": "你可以帮我",
+                  "when": null,
+                  "sourceQuote": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+                  "confirmNeeded": true,
+                  "note": "时间未提供，未编造"
+                },
+                {
+                  "what": "一分钟提醒我",
+                  "when": null,
+                  "sourceQuote": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+                  "confirmNeeded": true,
+                  "note": "时间未提供，未编造"
+                },
+                {
+                  "what": "一分钟后提醒我",
+                  "when": null,
+                  "sourceQuote": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+                  "confirmNeeded": true,
+                  "note": "时间未提供，未编造"
+                },
+                {
+                  "what": "去睡觉吗？",
+                  "when": null,
+                  "sourceQuote": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+                  "confirmNeeded": true,
+                  "note": "时间未提供，未编造"
+                }
+              ],
+              "evidence": {
+                "sourceText": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+                "quotes": [
+                  "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？"
+                ],
+                "refs": [
+                  "item:0"
+                ],
+                "url": null,
+                "occurredAt": "2026-12-09T13:17:39.097Z",
+                "freshUntil": "2026-12-10T13:17:39.097Z"
+              },
+              "uncertainties": [
+                "未提供具体时间点（仅到时段），未自动补出精确时间",
+                "部分事项未给出时间，已标为待确认"
+              ],
+              "mode": "rule",
+              "modeLabel": "规则演示（模拟生成）",
+              "sourceText": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+              "progress": 100,
+              "freshUntil": "2026-12-10T13:17:39.097Z",
+              "originalText": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+              "runId": "run-46c33f1c2e0ad531",
+              "draftVersion": 1,
+              "schemaVersion": "run-draft-v1",
+              "memoryRefs": []
+            },
+            "title": "行动清单（4 项）",
+            "executionStatus": "succeeded",
+            "summary": "行动清单（4 项）",
+            "progress": 100,
+            "freshUntil": "2026-12-10T13:17:39.097Z",
+            "salience": {
+              "phase": "open",
+              "label": "",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.471
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxfxndgr-0ejn",
+            "conversationId": null,
+            "name": "去协和医院复查",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-09T09:35:37.707Z",
+            "version": 2,
+            "updatedAt": "2026-12-09T09:35:37.714Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796882400000,
+            "duePrecision": "slot",
+            "checkpoint": null,
+            "result": {
+              "title": "去协和医院复查",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "去协和医院复查",
+              "progress": 100,
+              "duePrecision": "slot",
+              "dueFor": 1796882400000
+            },
+            "title": "去协和医院复查",
+            "executionStatus": "succeeded",
+            "summary": "去协和医院复查",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "dormant",
+              "label": "已过去",
+              "cls": "point",
+              "importance": "high",
+              "overdueDays": 5,
+              "weight": 0.05
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxfvwlph-jqmg",
+            "conversationId": null,
+            "name": "去超市买车厘子",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-09T08:46:49.061Z",
+            "version": 2,
+            "updatedAt": "2026-12-09T13:17:16.215Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "deferred",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796986800000,
+            "duePrecision": "slot",
+            "checkpoint": null,
+            "result": {
+              "title": "去超市买车厘子",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "去超市买车厘子",
+              "progress": 100,
+              "duePrecision": "slot",
+              "dueFor": 1796986800000
+            },
+            "title": "去超市买车厘子",
+            "executionStatus": "succeeded",
+            "summary": "去超市买车厘子",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "已过期 4 天一直没动静，已延后",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 4,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxfoyyfp-4hki",
+            "conversationId": null,
+            "name": "跟客户吃饭",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-09T05:32:41.557Z",
+            "version": 2,
+            "updatedAt": "2026-12-09T13:17:09.181Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "done",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "completedAt": "2026-12-09T13:17:09.181Z",
+            "dueAt": 1796831940000,
+            "duePrecision": "day",
+            "checkpoint": null,
+            "result": {
+              "title": "跟客户吃饭",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "跟客户吃饭",
+              "progress": 100,
+              "duePrecision": "day",
+              "dueFor": 1796831940000
+            },
+            "title": "跟客户吃饭",
+            "executionStatus": "succeeded",
+            "summary": "跟客户吃饭",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": null
+          },
+          {
+            "object": "task",
+            "id": "plan-88915812d3b2bee5",
+            "conversationId": null,
+            "name": "给客户回电话",
+            "description": "提醒我明天下午四点给客户回电话",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [
+              "tomorrow-plan"
+            ],
+            "outputFiles": [],
+            "createdAt": "2026-12-07T18:17:36.511Z",
+            "version": 2,
+            "updatedAt": "2026-12-08T20:13:18.329Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796803200000,
+            "duePrecision": "minute",
+            "checkpoint": null,
+            "result": {
+              "title": "给客户回电话",
+              "items": [
+                {
+                  "what": "给客户回电话",
+                  "when": "明天下午四点",
+                  "sourceQuote": "提醒我明天下午四点给客户回电话",
+                  "confirmNeeded": false,
+                  "note": null
+                }
+              ],
+              "evidence": {
+                "sourceText": "提醒我明天下午四点给客户回电话",
+                "quotes": [
+                  "提醒我明天下午四点给客户回电话"
+                ],
+                "refs": [
+                  "item:0"
+                ],
+                "url": null,
+                "occurredAt": "2026-12-07T18:17:13.805Z",
+                "freshUntil": "2026-12-08T18:17:13.805Z"
+              },
+              "uncertainties": [],
+              "mode": "rule",
+              "modeLabel": "规则演示（模拟生成）",
+              "sourceText": "提醒我明天下午四点给客户回电话",
+              "progress": 100,
+              "freshUntil": "2026-12-08T18:17:13.805Z",
+              "originalText": "提醒我明天下午四点给客户回电话",
+              "runId": "run-26c02932fa18fb06",
+              "draftVersion": 1,
+              "schemaVersion": "run-draft-v1",
+              "memoryRefs": []
+            },
+            "title": "给客户回电话",
+            "executionStatus": "succeeded",
+            "summary": "给客户回电话",
+            "progress": 100,
+            "freshUntil": "2026-12-08T18:17:13.805Z",
+            "salience": {
+              "phase": "overdue",
+              "label": "已过期 6 天",
+              "cls": "deadline",
+              "importance": "high",
+              "overdueDays": 6,
+              "weight": 0.95
+            }
+          },
+          {
+            "object": "task",
+            "id": "plan-d4483f08abaf8331",
+            "conversationId": null,
+            "name": "去取快递",
+            "description": "提醒我下周去取快递",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [
+              "tomorrow-plan"
+            ],
+            "outputFiles": [],
+            "createdAt": "2026-12-07T16:26:43.817Z",
+            "version": 2,
+            "updatedAt": "2026-12-08T20:16:01.659Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797782340000,
+            "duePrecision": "week",
+            "checkpoint": null,
+            "result": {
+              "title": "去取快递",
+              "items": [
+                {
+                  "what": "去取快递",
+                  "when": "下周",
+                  "sourceQuote": "提醒我下周去取快递",
+                  "confirmNeeded": false,
+                  "note": null
+                }
+              ],
+              "evidence": {
+                "sourceText": "提醒我下周去取快递",
+                "quotes": [
+                  "提醒我下周去取快递"
+                ],
+                "refs": [
+                  "item:0"
+                ],
+                "url": null,
+                "occurredAt": "2026-12-07T16:26:38.873Z",
+                "freshUntil": "2026-12-08T16:26:38.873Z"
+              },
+              "uncertainties": [
+                "未提供具体时间点（仅到时段），未自动补出精确时间"
+              ],
+              "mode": "rule",
+              "modeLabel": "规则演示（模拟生成）",
+              "sourceText": "提醒我下周去取快递",
+              "progress": 100,
+              "freshUntil": "2026-12-08T16:26:38.873Z",
+              "originalText": "提醒我下周去取快递",
+              "runId": "run-ec279c607c96da6e",
+              "draftVersion": 1,
+              "schemaVersion": "run-draft-v1",
+              "memoryRefs": []
+            },
+            "title": "去取快递",
+            "executionStatus": "succeeded",
+            "summary": "去取快递",
+            "progress": 100,
+            "freshUntil": "2026-12-08T16:26:38.873Z",
+            "salience": {
+              "phase": "upcoming",
+              "label": "",
+              "cls": "vague",
+              "importance": "low",
+              "overdueDays": 0,
+              "weight": 0.586
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxdhd8fy-jei1",
+            "conversationId": null,
+            "name": "交水电费",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-07T16:24:18.430Z",
+            "version": 2,
+            "updatedAt": "2026-12-07T16:24:18.438Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "checkpoint": null,
+            "result": {
+              "title": "交水电费",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "交水电费",
+              "progress": 100
+            },
+            "title": "交水电费",
+            "executionStatus": "succeeded",
+            "summary": "交水电费",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "建了 7 天没动静",
+              "cls": "deadline",
+              "importance": "high",
+              "overdueDays": 0,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxdhd1yx-dp9t",
+            "conversationId": null,
+            "name": "取快递",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-07T16:24:10.041Z",
+            "version": 2,
+            "updatedAt": "2026-12-07T16:24:10.043Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797213600000,
+            "checkpoint": null,
+            "result": {
+              "title": "取快递",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "取快递",
+              "progress": 100
+            },
+            "title": "取快递",
+            "executionStatus": "succeeded",
+            "summary": "取快递",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "overdue",
+              "label": "已过期 1 天",
+              "cls": "deadline",
+              "importance": "low",
+              "overdueDays": 1,
+              "weight": 0.7
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxdhcva8-jwm4",
+            "conversationId": null,
+            "name": "整理报价",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-07T16:24:01.376Z",
+            "version": 4,
+            "updatedAt": "2026-12-08T20:00:45.196Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796796000000,
+            "duePrecision": "minute",
+            "checkpoint": null,
+            "result": {
+              "title": "整理报价",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "整理报价",
+              "progress": 100
+            },
+            "title": "整理报价",
+            "executionStatus": "succeeded",
+            "summary": "整理报价",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "已过期 6 天一直没动静",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 6,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxdhcpms-yfkj",
+            "conversationId": null,
+            "name": "交话费",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-07T16:23:54.052Z",
+            "version": 2,
+            "updatedAt": "2026-12-07T16:23:54.053Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796731200000,
+            "duePrecision": "minute",
+            "checkpoint": null,
+            "result": {
+              "title": "交话费",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "交话费",
+              "progress": 100
+            },
+            "title": "交话费",
+            "executionStatus": "succeeded",
+            "summary": "交话费",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "已过期 7 天一直没动静",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 7,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxdhcdq9-2tnm",
+            "conversationId": null,
+            "name": "交房租",
+            "description": "",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-07T16:23:38.625Z",
+            "version": 2,
+            "updatedAt": "2026-12-07T16:23:38.630Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797382800000,
+            "duePrecision": "day",
+            "checkpoint": null,
+            "result": {
+              "title": "交房租",
+              "items": [],
+              "uncertainties": [],
+              "mode": "chat",
+              "modeLabel": "聊天里记下",
+              "sourceText": "交房租",
+              "progress": 100
+            },
+            "title": "交房租",
+            "executionStatus": "succeeded",
+            "summary": "交房租",
+            "progress": 100,
+            "freshUntil": null,
+            "salience": {
+              "phase": "upcoming",
+              "label": "",
+              "cls": "deadline",
+              "importance": "high",
+              "overdueDays": 0,
+              "weight": 0.777
+            }
+          },
+          {
+            "object": "task",
+            "id": "plan-dc71e0b9ec6c11cb",
+            "conversationId": null,
+            "name": "买牛奶",
+            "description": "提醒我明天买牛奶",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [
+              "tomorrow-plan"
+            ],
+            "outputFiles": [],
+            "createdAt": "2026-12-06T18:35:07.701Z",
+            "version": 2,
+            "updatedAt": "2026-12-09T13:31:04.003Z",
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "done",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "completedAt": "2026-12-09T13:31:04.003Z",
+            "dueAt": 1796745540000,
+            "checkpoint": null,
+            "result": {
+              "title": "买牛奶",
+              "items": [
+                {
+                  "what": "买牛奶",
+                  "when": "明天",
+                  "sourceQuote": "提醒我明天买牛奶",
+                  "confirmNeeded": false,
+                  "note": null
+                }
+              ],
+              "evidence": {
+                "sourceText": "提醒我明天买牛奶",
+                "quotes": [
+                  "提醒我明天买牛奶"
+                ],
+                "refs": [
+                  "item:0"
+                ],
+                "url": null,
+                "occurredAt": "2026-12-06T18:34:47.274Z",
+                "freshUntil": "2026-12-07T18:34:47.274Z"
+              },
+              "uncertainties": [
+                "未提供具体时间点（仅到时段），未自动补出精确时间"
+              ],
+              "mode": "rule",
+              "modeLabel": "规则演示（模拟生成）",
+              "sourceText": "提醒我明天买牛奶",
+              "progress": 100,
+              "freshUntil": "2026-12-07T18:34:47.274Z",
+              "originalText": "提醒我明天买牛奶",
+              "runId": "run-00a8c355a59cb243",
+              "draftVersion": 1,
+              "schemaVersion": "run-draft-v1",
+              "memoryRefs": []
+            },
+            "title": "买牛奶",
+            "executionStatus": "succeeded",
+            "summary": "买牛奶",
+            "progress": 100,
+            "freshUntil": "2026-12-07T18:34:47.274Z",
+            "salience": null
+          },
+          {
+            "object": "task",
+            "id": "task-mxa7jjbe-xeiw",
+            "conversationId": null,
+            "name": "和李总开会",
+            "description": "",
+            "status": "queued",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-05T09:25:57.770Z",
+            "version": 1,
+            "updatedAt": "2026-12-05T09:25:57.771Z",
+            "attempt": 0,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796540400000,
+            "checkpoint": null,
+            "result": null,
+            "title": "和李总开会",
+            "executionStatus": "queued",
+            "summary": null,
+            "progress": null,
+            "freshUntil": null,
+            "salience": {
+              "phase": "dormant",
+              "label": "已过去",
+              "cls": "point",
+              "importance": "normal",
+              "overdueDays": 9,
+              "weight": 0.05
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mxa5rqr9-62y5",
+            "conversationId": null,
+            "name": "和李总开会（明天下午3点）",
+            "description": "",
+            "status": "queued",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-05T08:36:21.429Z",
+            "version": 1,
+            "updatedAt": "2026-12-05T08:36:21.430Z",
+            "attempt": 0,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796540400000,
+            "checkpoint": null,
+            "result": null,
+            "title": "和李总开会（明天下午3点）",
+            "executionStatus": "queued",
+            "summary": null,
+            "progress": null,
+            "freshUntil": null,
+            "salience": {
+              "phase": "dormant",
+              "label": "已过去",
+              "cls": "point",
+              "importance": "normal",
+              "overdueDays": 9,
+              "weight": 0.05
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mx7rsr3f-bgeo",
+            "conversationId": null,
+            "name": "提醒：明天下午三点",
+            "description": "",
+            "status": "queued",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-03T16:29:41.547Z",
+            "version": 1,
+            "updatedAt": null,
+            "attempt": 0,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "checkpoint": null,
+            "result": null,
+            "title": "提醒：明天下午三点",
+            "executionStatus": "queued",
+            "summary": null,
+            "progress": null,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "建了 11 天没动静",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mx7rsdju-71g1",
+            "conversationId": null,
+            "name": "交材料",
+            "description": "",
+            "status": "queued",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-03T16:29:23.994Z",
+            "version": 1,
+            "updatedAt": null,
+            "attempt": 0,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "checkpoint": null,
+            "result": null,
+            "title": "交材料",
+            "executionStatus": "queued",
+            "summary": null,
+            "progress": null,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "建了 11 天没动静",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mx7ok1w9-8maa",
+            "conversationId": null,
+            "name": "检查周五要交的方案",
+            "description": "",
+            "status": "queued",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-03T14:58:56.793Z",
+            "version": 1,
+            "updatedAt": null,
+            "attempt": 0,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "checkpoint": null,
+            "result": null,
+            "title": "检查周五要交的方案",
+            "executionStatus": "queued",
+            "summary": null,
+            "progress": null,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "建了 12 天没动静",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mx7m9qec-x77m",
+            "conversationId": null,
+            "name": "把方案定稿",
+            "description": "",
+            "status": "queued",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-03T13:54:56.100Z",
+            "version": 1,
+            "updatedAt": null,
+            "attempt": 0,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "checkpoint": null,
+            "result": null,
+            "title": "把方案定稿",
+            "executionStatus": "queued",
+            "summary": null,
+            "progress": null,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "建了 12 天没动静",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "task-mx7kwvoz-5hxa",
+            "conversationId": null,
+            "name": "盘点库存",
+            "description": "",
+            "status": "queued",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [],
+            "outputFiles": [],
+            "createdAt": "2026-12-03T13:16:56.819Z",
+            "version": 1,
+            "updatedAt": null,
+            "attempt": 0,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "checkpoint": null,
+            "result": null,
+            "title": "盘点库存",
+            "executionStatus": "queued",
+            "summary": null,
+            "progress": null,
+            "freshUntil": null,
+            "salience": {
+              "phase": "confirm",
+              "label": "建了 12 天没动静",
+              "cls": "deadline",
+              "importance": "normal",
+              "overdueDays": 0,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "plan-a8e483e550eb928f",
+            "conversationId": null,
+            "name": "下周行动清单（2 项）",
+            "description": "帮我安排下周三下午三点跟李总开会，提前十分钟提醒我",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [
+              "tomorrow-plan"
+            ],
+            "outputFiles": [],
+            "createdAt": "2026-12-03T13:02:45.596Z",
+            "version": 1,
+            "updatedAt": null,
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1797177540000,
+            "checkpoint": null,
+            "result": {
+              "title": "下周行动清单（2 项）",
+              "items": [
+                {
+                  "what": "帮我安排下周三下午三点跟李总开会",
+                  "when": "下周",
+                  "sourceQuote": "帮我安排下周三下午三点跟李总开会，提前十分钟提醒我",
+                  "confirmNeeded": false,
+                  "note": null
+                },
+                {
+                  "what": "提前十分钟提醒我",
+                  "when": "下周",
+                  "sourceQuote": "帮我安排下周三下午三点跟李总开会，提前十分钟提醒我",
+                  "confirmNeeded": false,
+                  "note": null
+                }
+              ],
+              "evidence": {
+                "sourceText": "帮我安排下周三下午三点跟李总开会，提前十分钟提醒我",
+                "quotes": [
+                  "帮我安排下周三下午三点跟李总开会，提前十分钟提醒我"
+                ],
+                "refs": [
+                  "item:0"
+                ],
+                "url": null,
+                "occurredAt": "2026-12-03T13:02:45.156Z",
+                "freshUntil": "2026-12-04T13:02:45.156Z"
+              },
+              "uncertainties": [
+                "未提供具体时间点（仅到时段），未自动补出精确时间"
+              ],
+              "mode": "rule",
+              "modeLabel": "规则演示（模拟生成）",
+              "sourceText": "帮我安排下周三下午三点跟李总开会，提前十分钟提醒我",
+              "progress": 100,
+              "freshUntil": "2026-12-04T13:02:45.156Z",
+              "originalText": "帮我安排下周三下午三点跟李总开会，提前十分钟提醒我",
+              "runId": "run-d7d66ec74bbbf2be",
+              "draftVersion": 1,
+              "schemaVersion": "run-draft-v1",
+              "memoryRefs": []
+            },
+            "title": "下周行动清单（2 项）",
+            "executionStatus": "succeeded",
+            "summary": "下周行动清单（2 项）",
+            "progress": 100,
+            "freshUntil": "2026-12-04T13:02:45.156Z",
+            "salience": {
+              "phase": "confirm",
+              "label": "说的时间段已过去",
+              "cls": "vague",
+              "importance": "normal",
+              "overdueDays": 2,
+              "weight": 0.35
+            }
+          },
+          {
+            "object": "task",
+            "id": "plan-43d325a76bc3532f",
+            "conversationId": null,
+            "name": "跟王总开会",
+            "description": "明天下午三点跟王总开会",
+            "status": "succeeded",
+            "taskType": "plan",
+            "threadId": null,
+            "labels": [
+              "tomorrow-plan"
+            ],
+            "outputFiles": [],
+            "createdAt": "2026-12-03T12:22:30.676Z",
+            "version": 1,
+            "updatedAt": null,
+            "attempt": 1,
+            "leaseUntil": null,
+            "leaseToken": null,
+            "workerId": null,
+            "disposition": "pending",
+            "sourceKind": null,
+            "projectId": null,
+            "parentId": null,
+            "priority": null,
+            "tags": [],
+            "dependsOn": [],
+            "boardStatus": "todo",
+            "boardOrder": 0,
+            "dueAt": 1796367600000,
+            "checkpoint": null,
+            "result": {
+              "title": "跟王总开会",
+              "items": [
+                {
+                  "what": "跟王总开会",
+                  "when": "明天下午三点",
+                  "sourceQuote": "明天下午三点跟王总开会",
+                  "confirmNeeded": false,
+                  "note": null
+                }
+              ],
+              "evidence": {
+                "sourceText": "明天下午三点跟王总开会",
+                "quotes": [
+                  "明天下午三点跟王总开会"
+                ],
+                "refs": [
+                  "item:0"
+                ],
+                "url": null,
+                "occurredAt": "2026-12-03T12:22:30.035Z",
+                "freshUntil": "2026-12-04T12:22:30.035Z"
+              },
+              "uncertainties": [],
+              "mode": "rule",
+              "modeLabel": "规则演示（模拟生成）",
+              "sourceText": "明天下午三点跟王总开会",
+              "progress": 100,
+              "freshUntil": "2026-12-04T12:22:30.035Z",
+              "originalText": "明天下午三点跟王总开会",
+              "runId": "run-88df15814def4a38",
+              "draftVersion": 1,
+              "schemaVersion": "run-draft-v1",
+              "memoryRefs": []
+            },
+            "title": "跟王总开会",
+            "executionStatus": "succeeded",
+            "summary": "跟王总开会",
+            "progress": 100,
+            "freshUntil": "2026-12-04T12:22:30.035Z",
+            "salience": {
+              "phase": "dormant",
+              "label": "已过去",
+              "cls": "point",
+              "importance": "normal",
+              "overdueDays": 11,
+              "weight": 0.05
+            }
+          }
+        ],
+        "hygiene": {
+          "version": 1,
+          "asOf": "2026-12-14T21:23:03.708Z",
+          "timeZone": "Asia/Shanghai",
+          "counts": {
+            "totalPlan": 33,
+            "open": 29,
+            "pending": 28,
+            "duplicateGroups": 0,
+            "conflictGroups": 3,
+            "groups": 3,
+            "testTasks": 2,
+            "testOpen": 2,
+            "longOverdue": 3
+          },
+          "groups": [
+            {
+              "groupId": "tg-1",
+              "kind": "conflict",
+              "key": "睡觉",
+              "title": "睡觉",
+              "taskIds": [
+                "task-mxkh0l06-1yyj",
+                "task-mxkbsr15-ntqa",
+                "task-mxk94tcb-7e0o"
+              ],
+              "count": 3,
+              "dueAts": [
+                {
+                  "ms": 1797074580000,
+                  "iso": "2026-12-12T11:23:00.000Z",
+                  "dayKey": "2026-12-12"
+                },
+                {
+                  "ms": 1797070140000,
+                  "iso": "2026-12-12T10:09:00.000Z",
+                  "dayKey": "2026-12-12"
+                }
+              ],
+              "hasConflictDue": true,
+              "allTest": false,
+              "suggestion": "review",
+              "autoMerge": false,
+              "reason": "同题不同截止：建议保留一条/合并或忽略（需用户确认，不自动合并）"
+            },
+            {
+              "groupId": "tg-2",
+              "kind": "conflict",
+              "key": "交季度报告",
+              "title": "交季度报告",
+              "taskIds": [
+                "task-mxk957ci-w5p8",
+                "task-mxinpq7v-bqf2"
+              ],
+              "count": 2,
+              "dueAts": [
+                {
+                  "ms": 1797415200000,
+                  "iso": "2026-12-16T10:00:00.000Z",
+                  "dayKey": "2026-12-16"
+                },
+                {
+                  "ms": 1797782340000,
+                  "iso": "2026-12-20T15:59:00.000Z",
+                  "dayKey": "2026-12-20"
+                }
+              ],
+              "hasConflictDue": true,
+              "allTest": false,
+              "suggestion": "review",
+              "autoMerge": false,
+              "reason": "同题不同截止：建议保留一条/合并或忽略（需用户确认，不自动合并）"
+            },
+            {
+              "groupId": "tg-3",
+              "kind": "conflict",
+              "key": "取快递",
+              "title": "去取快递",
+              "taskIds": [
+                "plan-d4483f08abaf8331",
+                "task-mxdhd1yx-dp9t"
+              ],
+              "count": 2,
+              "dueAts": [
+                {
+                  "ms": 1797782340000,
+                  "iso": "2026-12-20T15:59:00.000Z",
+                  "dayKey": "2026-12-20"
+                },
+                {
+                  "ms": 1797213600000,
+                  "iso": "2026-12-14T02:00:00.000Z",
+                  "dayKey": "2026-12-14"
+                }
+              ],
+              "hasConflictDue": true,
+              "allTest": false,
+              "suggestion": "review",
+              "autoMerge": false,
+              "reason": "同题不同截止：建议保留一条/合并或忽略（需用户确认，不自动合并）"
+            }
+          ],
+          "archiveCandidates": [
+            {
+              "taskId": "plan-190fecb48d58b1be",
+              "title": "开会",
+              "open": true,
+              "disposition": null,
+              "suggestion": "archive"
+            },
+            {
+              "taskId": "plan-94a2d307c64d922f",
+              "title": "行动清单（4 项）",
+              "open": true,
+              "disposition": null,
+              "suggestion": "archive"
+            }
+          ],
+          "longOverdue": [
+            {
+              "taskId": "task-mxa7jjbe-xeiw",
+              "title": "和李总开会",
+              "dueAt": 1796540400000,
+              "dueAtIso": "2026-12-06T07:00:00.000Z",
+              "overdueDays": 8,
+              "suggestion": "review"
+            },
+            {
+              "taskId": "task-mxa5rqr9-62y5",
+              "title": "和李总开会（明天下午3点）",
+              "dueAt": 1796540400000,
+              "dueAtIso": "2026-12-06T07:00:00.000Z",
+              "overdueDays": 8,
+              "suggestion": "review"
+            },
+            {
+              "taskId": "plan-43d325a76bc3532f",
+              "title": "跟王总开会",
+              "dueAt": 1796367600000,
+              "dueAtIso": "2026-12-04T07:00:00.000Z",
+              "overdueDays": 10,
+              "suggestion": "review"
+            }
+          ],
+          "note": "只报告与建议（merge/archive/review）；不自动合并、不删除、不改任务。合并/归档需用户或 lead 决策后走既有写口。"
+        }
+      }
+    },
+    "/api/tomorrow/insights": {
+      "status": 200,
+      "json": {
+        "object": "list",
+        "items": [],
+        "guards": {
+          "version": 1,
+          "enabled": true,
+          "checked": 0,
+          "kept": 0,
+          "dropped": 0,
+          "sourcesRemoved": 0,
+          "guards": {
+            "G5": 0
+          }
+        },
+        "rule": "事实回溯（规则版）· 仅事实与出处，不做预测"
+      }
+    },
+    "/api/tomorrow/insight-board": {
+      "status": 200,
+      "json": {
+        "object": "insight-board",
+        "mode": "rule",
+        "gridTypes": [
+          "盲区",
+          "惯性",
+          "拉扯",
+          "苗头"
+        ],
+        "gridLayers": [
+          "思考层",
+          "行为层",
+          "规划层"
+        ],
+        "stageZones": [
+          "懂你",
+          "助你",
+          "成就你",
+          "延续你"
+        ],
+        "outcomes": [
+          "对",
+          "不是",
+          "先放着",
+          "没反应"
+        ],
+        "grid": [
+          {
+            "key": "盲区·思考层",
+            "type": "盲区",
+            "layer": "思考层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "盲区·行为层",
+            "type": "盲区",
+            "layer": "行为层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "盲区·规划层",
+            "type": "盲区",
+            "layer": "规划层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "惯性·思考层",
+            "type": "惯性",
+            "layer": "思考层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "惯性·行为层",
+            "type": "惯性",
+            "layer": "行为层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "惯性·规划层",
+            "type": "惯性",
+            "layer": "规划层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "拉扯·思考层",
+            "type": "拉扯",
+            "layer": "思考层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "拉扯·行为层",
+            "type": "拉扯",
+            "layer": "行为层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "拉扯·规划层",
+            "type": "拉扯",
+            "layer": "规划层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "苗头·思考层",
+            "type": "苗头",
+            "layer": "思考层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "苗头·行为层",
+            "type": "苗头",
+            "layer": "行为层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          },
+          {
+            "key": "苗头·规划层",
+            "type": "苗头",
+            "layer": "规划层",
+            "empty": true,
+            "note": "暂无记录（不编造）",
+            "records": []
+          }
+        ],
+        "muse": [],
+        "counts": {
+          "cells": 12,
+          "filled": 0,
+          "ignored": 0
+        },
+        "ignored": []
+      }
+    },
+    "/api/health?detail=1": {
+      "status": 200,
+      "json": {
+        "version": "e3eabd3",
+        "flags": {
+          "TOMORROW_CHAT_RULE_CLARIFICATIONS": false,
+          "TOMORROW_CHAT_LONG_TASK_CONTEXT": false,
+          "TOMORROW_CHAT_NATIVE_STREAM": false,
+          "FEED_BATCHES": true,
+          "CARD_SCHEMA_V2": true,
+          "MANAGE_BYPASS": false,
+          "JUDGE_IMPORTANCE_V2": false
+        },
+        "storage": {
+          "backend": "sqlite",
+          "feedBatchesCursorSecret": false
+        },
+        "scheduling": {
+          "schedulerEnabled": true,
+          "manageRecoveryPolling": false
+        },
+        "loops": [
+          {
+            "name": "push_guardian",
+            "label": "推送守护",
+            "gate": "always",
+            "status": "stale",
+            "ageMinutes": 44,
+            "lastRunAt": "2026-12-14T20:38:47.238Z",
+            "lastOk": true,
+            "lastOkAt": "2026-12-14T20:38:47.238Z",
+            "consecutiveFailures": 0,
+            "runs": 2207,
+            "note": "HTTP 200"
+          },
+          {
+            "name": "bundle_loop",
+            "label": "分钟级打捆（只写建议）",
+            "gate": "TOMORROW_BUNDLE_LOOP",
+            "status": "ok",
+            "ageMinutes": 2,
+            "lastRunAt": "2026-12-14T21:21:15.653Z",
+            "lastOk": true,
+            "lastOkAt": "2026-12-14T21:21:15.653Z",
+            "consecutiveFailures": 0,
+            "runs": 923,
+            "note": "actors=19 bundles=0 new=0"
+          },
+          {
+            "name": "threshold_tune",
+            "label": "天级调阈（影子/生效）",
+            "gate": "TOMORROW_THRESHOLD_TUNE / TOMORROW_THRESHOLD_APPLY",
+            "status": "ok",
+            "ageMinutes": 83,
+            "lastRunAt": "2026-12-14T20:00:09.205Z",
+            "lastOk": true,
+            "lastOkAt": "2026-12-14T20:00:09.205Z",
+            "consecutiveFailures": 0,
+            "runs": 4,
+            "note": "day=2026-12-15 actors=19 new=19 shadow=true"
+          },
+          {
+            "name": "nightly_rebuild",
+            "label": "夜间记忆重建",
+            "gate": "always",
+            "status": "ok",
+            "ageMinutes": 143,
+            "lastRunAt": "2026-12-14T19:00:10.565Z",
+            "lastOk": true,
+            "lastOkAt": "2026-12-14T19:00:10.565Z",
+            "consecutiveFailures": 0,
+            "runs": 9,
+            "note": "HTTP 200"
+          },
+          {
+            "name": "brief_jobs",
+            "label": "早晚简报",
+            "gate": "MANAGE_BYPASS / BRIEF_JOBS",
+            "status": "ok",
+            "ageMinutes": 1,
+            "lastRunAt": "2026-12-14T21:22:15.516Z",
+            "lastOk": true,
+            "lastOkAt": "2026-12-14T21:22:15.516Z",
+            "consecutiveFailures": 0,
+            "runs": 6513,
+            "note": "out_of_window"
+          },
+          {
+            "name": "tck_pregen",
+            "label": "今日卡预生成",
+            "gate": "TCK_CARD + TCK_PREGEN",
+            "status": "ok",
+            "ageMinutes": 1,
+            "lastRunAt": "2026-12-14T21:22:16.524Z",
+            "lastOk": true,
+            "lastOkAt": "2026-12-14T21:22:16.524Z",
+            "consecutiveFailures": 0,
+            "runs": 22872,
+            "note": "out_of_window"
+          },
+          {
+            "name": "routines",
+            "label": "例程驱动",
+            "gate": "MANAGE_BYPASS / ROUTINES_TICK",
+            "status": "ok",
+            "ageMinutes": 1,
+            "lastRunAt": "2026-12-14T21:22:16.523Z",
+            "lastOk": true,
+            "lastOkAt": "2026-12-14T21:22:16.523Z",
+            "consecutiveFailures": 0,
+            "runs": 11479,
+            "note": ""
+          },
+          {
+            "name": "task_reaper",
+            "label": "任务租约回收",
+            "gate": "MANAGE_BYPASS / TASK_REAPER_TICK",
+            "status": "ok",
+            "ageMinutes": 1,
+            "lastRunAt": "2026-12-14T21:22:16.525Z",
+            "lastOk": true,
+            "lastOkAt": "2026-12-14T21:22:16.525Z",
+            "consecutiveFailures": 0,
+            "runs": 11486,
+            "note": ""
+          },
+          {
+            "name": "manage_recover",
+            "label": "管理队列恢复",
+            "gate": "MANAGE_BYPASS + GUARDIAN_TOKEN",
+            "status": "stale",
+            "ageMinutes": 10983,
+            "lastRunAt": "2026-12-07T06:19:42.731Z",
+            "lastOk": true,
+            "lastOkAt": "2026-12-07T06:19:42.731Z",
+            "consecutiveFailures": 0,
+            "runs": 407,
+            "note": "HTTP 200"
+          }
+        ],
+        "scheduler": {
+          "started": true,
+          "stopped": false,
+          "tickMs": 1000,
+          "startedAt": "2026-12-14T21:21:15.445Z",
+          "updatedAt": "2026-12-14T21:23:03.064Z",
+          "loops": [
+            {
+              "name": "push_guardian",
+              "everyMs": 300000,
+              "nextDueAt": "2026-12-14T21:26:15.446Z",
+              "lastRunAt": null,
+              "runs": 0,
+              "errors": 0,
+              "running": false,
+              "busy": "skip"
+            },
+            {
+              "name": "nightly_rebuild",
+              "everyMs": 60000,
+              "nextDueAt": "2026-12-14T21:23:15.514Z",
+              "lastRunAt": "2026-12-14T21:22:15.514Z",
+              "runs": 2,
+              "errors": 0,
+              "running": false,
+              "busy": "skip"
+            },
+            {
+              "name": "loop_watch",
+              "everyMs": 600000,
+              "nextDueAt": "2026-12-14T21:31:15.448Z",
+              "lastRunAt": null,
+              "runs": 0,
+              "errors": 0,
+              "running": false,
+              "busy": "allow"
+            },
+            {
+              "name": "brief_jobs",
+              "everyMs": 60000,
+              "nextDueAt": "2026-12-14T21:23:15.514Z",
+              "lastRunAt": "2026-12-14T21:22:15.514Z",
+              "runs": 2,
+              "errors": 0,
+              "running": false,
+              "busy": "allow"
+            },
+            {
+              "name": "tck_pregen",
+              "everyMs": 60000,
+              "nextDueAt": "2026-12-14T21:23:15.514Z",
+              "lastRunAt": "2026-12-14T21:22:15.514Z",
+              "runs": 2,
+              "errors": 0,
+              "running": false,
+              "busy": "skip"
+            },
+            {
+              "name": "task_reaper",
+              "everyMs": 60000,
+              "nextDueAt": "2026-12-14T21:23:16.519Z",
+              "lastRunAt": "2026-12-14T21:22:16.519Z",
+              "runs": 2,
+              "errors": 0,
+              "running": false,
+              "busy": "allow"
+            },
+            {
+              "name": "bundle_loop",
+              "everyMs": 300000,
+              "nextDueAt": "2026-12-14T21:26:15.653Z",
+              "lastRunAt": "2026-12-14T21:21:15.653Z",
+              "runs": 1,
+              "errors": 0,
+              "running": false,
+              "busy": "allow"
+            },
+            {
+              "name": "threshold_tune",
+              "everyMs": 60000,
+              "nextDueAt": "2026-12-14T21:23:16.519Z",
+              "lastRunAt": "2026-12-14T21:22:16.519Z",
+              "runs": 2,
+              "errors": 0,
+              "running": false,
+              "busy": "allow"
+            },
+            {
+              "name": "auto_memory_sweep",
+              "everyMs": 30000,
+              "nextDueAt": "2026-12-14T21:23:24.959Z",
+              "lastRunAt": "2026-12-14T21:22:54.959Z",
+              "runs": 4,
+              "errors": 0,
+              "running": false,
+              "busy": "allow"
+            },
+            {
+              "name": "work_delivery",
+              "everyMs": 30000,
+              "nextDueAt": "2026-12-14T21:23:18.906Z",
+              "lastRunAt": "2026-12-14T21:22:48.906Z",
+              "runs": 4,
+              "errors": 0,
+              "running": false,
+              "busy": "allow"
+            },
+            {
+              "name": "routines",
+              "everyMs": 60000,
+              "nextDueAt": "2026-12-14T21:23:16.519Z",
+              "lastRunAt": "2026-12-14T21:22:16.519Z",
+              "runs": 2,
+              "errors": 0,
+              "running": false,
+              "busy": "allow"
+            }
+          ]
+        },
+        "alerts": {
+          "updatedAt": "2026-12-14T20:02:05.004Z",
+          "cap": 200,
+          "count": 77,
+          "webhookConfigured": false,
+          "items": [
+            {
+              "id": "manage_recover@2026-12-14T20:02:05.004Z",
+              "at": "2026-12-14T20:02:05.004Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10902 分钟没跑（上限 20）",
+              "ageMin": 10902,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T19:18:32.530Z",
+              "at": "2026-12-14T19:18:32.530Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10859 分钟没跑（上限 20）",
+              "ageMin": 10859,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T18:44:00.476Z",
+              "at": "2026-12-14T18:44:00.476Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10824 分钟没跑（上限 20）",
+              "ageMin": 10824,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T18:08:53.588Z",
+              "at": "2026-12-14T18:08:53.588Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10789 分钟没跑（上限 20）",
+              "ageMin": 10789,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T17:45:03.109Z",
+              "at": "2026-12-14T17:45:03.109Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10765 分钟没跑（上限 20）",
+              "ageMin": 10765,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T16:57:02.966Z",
+              "at": "2026-12-14T16:57:02.966Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10717 分钟没跑（上限 20）",
+              "ageMin": 10717,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T16:30:27.013Z",
+              "at": "2026-12-14T16:30:27.013Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10691 分钟没跑（上限 20）",
+              "ageMin": 10691,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T15:45:53.111Z",
+              "at": "2026-12-14T15:45:53.111Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10646 分钟没跑（上限 20）",
+              "ageMin": 10646,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T14:59:40.235Z",
+              "at": "2026-12-14T14:59:40.235Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10600 分钟没跑（上限 20）",
+              "ageMin": 10600,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T14:16:34.636Z",
+              "at": "2026-12-14T14:16:34.636Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10557 分钟没跑（上限 20）",
+              "ageMin": 10557,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T14:02:44.497Z",
+              "at": "2026-12-14T14:02:44.497Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10543 分钟没跑（上限 20）",
+              "ageMin": 10543,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T12:53:17.946Z",
+              "at": "2026-12-14T12:53:17.946Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10474 分钟没跑（上限 20）",
+              "ageMin": 10474,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T11:50:01.750Z",
+              "at": "2026-12-14T11:50:01.750Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10410 分钟没跑（上限 20）",
+              "ageMin": 10410,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T10:41:43.788Z",
+              "at": "2026-12-14T10:41:43.788Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10342 分钟没跑（上限 20）",
+              "ageMin": 10342,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T09:58:15.239Z",
+              "at": "2026-12-14T09:58:15.239Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10299 分钟没跑（上限 20）",
+              "ageMin": 10299,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T09:42:21.531Z",
+              "at": "2026-12-14T09:42:21.531Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10283 分钟没跑（上限 20）",
+              "ageMin": 10283,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T09:05:43.069Z",
+              "at": "2026-12-14T09:05:43.069Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10246 分钟没跑（上限 20）",
+              "ageMin": 10246,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T08:43:38.242Z",
+              "at": "2026-12-14T08:43:38.242Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10224 分钟没跑（上限 20）",
+              "ageMin": 10224,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T08:20:11.888Z",
+              "at": "2026-12-14T08:20:11.888Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10200 分钟没跑（上限 20）",
+              "ageMin": 10200,
+              "staleAfterMin": 20
+            },
+            {
+              "id": "manage_recover@2026-12-14T07:51:18.748Z",
+              "at": "2026-12-14T07:51:18.748Z",
+              "name": "manage_recover",
+              "status": "stale",
+              "message": "manage_recover 10172 分钟没跑（上限 20）",
+              "ageMin": 10172,
+              "staleAfterMin": 20
+            }
+          ]
+        },
+        "storeParity": {
+          "messages": {
+            "reads": 9,
+            "writes": 0,
+            "mismatches": 0,
+            "last": null
+          },
+          "agent_tasks": {
+            "reads": 1,
+            "writes": 0,
+            "mismatches": 0,
+            "last": null
+          }
+        },
+        "work": {
+          "events": 4,
+          "eventsDue": 4,
+          "routines": 1,
+          "routinesDue": 1,
+          "artifacts": 3,
+          "reminderDeliveries": 2,
+          "reminderDeliveryFailures": 0,
+          "modelErrors": 0,
+          "pendingExtraction": 1
+        },
+        "loop": {
+          "warnTotal": 0,
+          "hardStopTotal": 0,
+          "warns": {},
+          "hardStops": {},
+          "fallbacks": {},
+          "lastAt": null
+        }
+      }
+    }
+  },
+  "health": {
+    "status": 200,
+    "keys": [
+      "status",
+      "backend",
+      "db",
+      "dbError",
+      "probe",
+      "stores",
+      "readOnly",
+      "node",
+      "uptimeSec",
+      "startedAt",
+      "ts"
+    ],
+    "readOnly": true,
+    "uptimeSec": 97,
+    "flags": null,
+    "release": null,
+    "raw": "{\"status\":\"ok\",\"backend\":\"sqlite\",\"db\":\"ok\",\"dbError\":null,\"probe\":{\"select1\":true,\"tables\":65},\"stores\":{\"tomorrow\":{\"ok\":true,\"counts\":{\"tm_messages\":2480,\"tm_memory\":0,\"tm_usage\":1702,\"tm_agent_tasks\":13}},\"memory\":{\"ok\":true},\"messages\":{\"ok\":true},\"usage\":{\"ok\":true}},\"readOnly\":true,\"node\":\"v24.14.0\",\"uptimeSec\":97,\"startedAt\":null,\"ts\":\"2026-12-14T21:22:52.340Z\"}"
+  },
+  "login": {
+    "url": "http://127.0.0.1:3835/tomorrow.html",
+    "at": "2026-12-14T21:22:58.396Z"
+  },
+  "onboarding": {
+    "visible": true,
+    "skipCenterElement": "ntf-entry",
+    "hiddenAfter": true
+  },
+  "today": {
+    "batchWaitMs": 0,
+    "heroDate": "12 月 15 日 · 星期二",
+    "heroTitle": "夜深了。",
+    "heroLede": "今天有 1 张卡片需要你知道，最上面是「带豆包去洗澡」，压下的在下面留痕。",
+    "briefText": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:23）",
+    "batchMeta": "更新于 05:22 · 共 6 张卡片",
+    "batchLabels": [
+      "今天",
+      "12月15日周二",
+      "1 张",
+      "更早",
+      "12月12日周六",
+      "4 张",
+      "更早",
+      "12月11日周五",
+      "1 张"
+    ],
+    "batchSlots": 6,
+    "batchSlotsText": [
+      "带豆包去洗澡 ⋯ 带豆包去洗澡 来源 用户输入：带豆包去洗澡 回应这件事 问问明天 有用 不感兴趣 调整 反馈问题",
+      "睡觉 ⋯ 睡觉 来源 用户输入：睡觉 回应这件事 问问明天 有用 不感兴趣 调整 反馈问题",
+      "睡觉 ⋯ 睡觉 来源 用户输入：睡觉 回应这件事 问问明天 有用 不感兴趣 调整 反馈问题",
+      "公司年会（苏州金鸡湖） ⋯ 公司年会（苏州金鸡湖） 来源 用户输入：公司年会（苏州金鸡湖） 回应这件事 问问明天 有用 不感兴趣 调整 反馈问题",
+      "睡觉提醒 ⋯ 睡觉提醒 来源 用户输入：睡觉提醒 回应这件事 问问明天 有用 不感兴趣 调整 反馈问题",
+      "产品评审会 ⋯ 产品评审会 来源 用户输入：产品评审会 回应这件事 问问明天 有用 不感兴趣 调整 反馈问题"
+    ],
+    "batchText": "今天 / 12月15日周二 / 1 张 / 带豆包去洗澡 / ⋯ / 带豆包去洗澡 / 来源 / 用户输入：带豆包去洗澡 / 回应这件事 / 问问明天 / 有用 / 不感兴趣 / 调整 / 反馈问题 / 更早 / 12月12日周六 / 4 张 / 睡觉 / ⋯ / 睡觉 / 来源 / 用户输入：睡觉 / 回应这件事 / 问问明天 / 有用 / 不感兴趣 / 调整 / 反馈问题 / 睡觉 / ⋯ / 睡觉 / 来源 / 用户输入：睡觉 / 回应这件事 / 问问明天 / 有用 / 不感兴趣 / 调整 / 反馈问题 / 公司年会（苏州金鸡湖） / ⋯ / 公司年会（苏州金鸡湖） / 来源 / 用户输入：公司年会（苏州金鸡湖） / 回应这件事 / 问问明天 / 有用 / 不感兴趣 / 调整 / 反馈问题 / 睡觉提醒 / ⋯ / 睡觉提醒 / 来源 / 用户输入：睡觉提醒 / 回应这件事 / 问问明天 / 有用 / 不感兴趣 / 调整 / 反馈问题 / 更早 / 12月11日周五 / 1 张 / 产品评审会 / ⋯ / 产品评审会 / 来源 / 用户输入：产品评审会 / 回应这件事 / 问问明天 / 有用 / 不感兴趣 / 调整 / 反馈问题",
+    "batchVisible": true,
+    "batchEmptyVisible": false,
+    "batchErrorVisible": false,
+    "tckVisible": true,
+    "tckText": "展开这张重点",
+    "todaySched": "今天没有日程。",
+    "quick": [
+      "离「交季度报告」还有 1 天，做一条准备时间线",
+      "离「交房租」还有 1 天，做一条准备时间线",
+      "离「带豆包去洗澡」还有 4 天，做一条准备时间线",
+      "基于《带豆包去洗澡 · 照护清单》，帮我列个更新检查清单"
+    ],
+    "aboveFold": "12 月 15 日 · 星期二 | 夜深了。 | 今日简报 | 今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:23） | 查看 › | 展开这张重点 | 今天 | 12月15日周二 | 1 张 | 带豆包去洗澡 | ⋯ | 带豆包去洗澡 | 带豆包去洗澡 | 来源 | 用户输入：带豆包去洗澡 | 回应这件事 | 问问明天 | 有用 | 不感兴趣 | 调整 | 反馈问题 | 更早 | 12月12日周六 | 4 张 | 睡觉 | ⋯",
+    "pageText": "12 月 15 日 · 星期二\n\n夜深了。\n今日简报\n今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:23）\n查看 ›\n展开这张重点\n今天\n12月15日周二\n1 张\n\n带豆包去洗澡\n\n⋯\n带豆包去洗澡\n来源\n用户输入：带豆包去洗澡\n回应这件事\n问问明天\n有用\n不感兴趣\n调整\n反馈问题\n更早\n12月12日周六\n4 张\n\n睡觉\n\n⋯\n睡觉\n来源\n用户输入：睡觉\n回应这件事\n问问明天\n有用\n不感兴趣\n调整\n反馈问题\n\n睡觉\n\n⋯\n睡觉\n来源\n用户输入：睡觉\n回应这件事\n问问明天\n有用\n不感兴趣\n调整\n反馈问题\n\n公司年会（苏州金鸡湖）\n\n⋯\n公司年会（苏州金鸡湖）\n来源\n用户输入：公司年会（苏州金鸡湖）\n回应这件事\n问问明天\n有用\n不感兴趣\n调整\n反馈问题\n\n睡觉提醒\n\n⋯\n睡觉提醒\n来源\n用户输入：睡觉提醒\n回应这件事\n问问明天\n有用\n不感兴趣\n调整\n反馈问题\n更早\n12月11日周五\n1 张\n\n产品评审会\n\n⋯\n\n产品评审会\n\n来源\n用户输入：产品评审会\n回应这件事\n问问明天\n有用\n不感兴趣\n调整\n反馈问题\n加载更早批次\n\n内容由 AI 整理生成，可能不准确或已过时，重要的事请以原始来源为准。\n\n我注意到\n×\n\n你刚记下一条重要发现：你计划在2026年12月19日至20日的周末带豆包去洗澡。，要不要展开看看？\n\n展开看看\n现在不用\n这个时候提醒你，合适吗？\n合适\n不合适\n今日简报\n今天\n今日简报\n一句话\n三句\n展开\n\n今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:23）\n\n早报与晚报\n今日日程\n查看全部 →\n\n今天没有日程。\n\n离「交季度报告」还有 1 天，做一条准备时间线\n离「交房租」还有 1 天，做一条准备时间线\n离「带豆包去洗澡」还有 4 天，做一条准备时间线\n基于《带豆包去洗澡 · 照护清单》，帮我列个更新检查清单\n往期简报\n昨天 · 晚间简报\n3 张\n季度报告周三前交，还有 2 天 · 下周产品评审，准备步骤待拆 · 房租16日上午9点截止，还有不到两天\n昨天 · 早间简报\n3 张\n18 号周五出完整版，案例缺两个客户 · 发布会12月20日在杭州西溪，还有6天 · 房租12月16日上午9点截止，还有2天\n前天 · 晚间简报\n3 张\n周五出提案完整版，案例缺两个客户 · 今天问了八次，把产品评审拆成待办步骤 · 取快递周一 10:00 截止\n前天 · 早间简报\n3 张\n昨天说要给今天评审做可视化网页 · 下周五客户提案，先理材料 · 发布会 12/20 在西溪，还剩 7 天\n12 月 12 日 · 周六 · 晚间简报\n3 张\n买牛奶 · 给客户回电话 · 会议主题是GA26界面测试\n12 月 12 日 · 周六 · 早间简报\n3 张\n产品评审会今天 15:00 截止 · 房租 12-16 上午 9 点截止，还有 4 天 · 取快递周一 10:00 截止，隔着一个周日\n更早的简报\n更多：每天的记录、发现与资料、此刻情境、判断与回顾",
+    "state": {
+      "htmlTab": "today",
+      "scrollW": 390,
+      "innerW": 390,
+      "scrollH": 4297
+    },
+    "shot": "docs/handover/today-align-walk/shots/r71-e1/10-today-390.png",
+    "shotFull": "docs/handover/today-align-walk/shots/r71-e1/11-today-390-full.png"
+  },
+  "checks": {
+    "heroHas1Card": true,
+    "heroMentionsDaodoubao": true,
+    "briefHas1Card": true,
+    "briefMentionsDaodoubao": true,
+    "briefNoError": true,
+    "batchSlot1": false,
+    "firstBatchIsDaodoubao": true,
+    "dotComma": 1,
+    "dotCommaSamples": [
+      "26年12月19日至20日的周末带豆包去洗澡。，要不要展开看看？"
+    ],
+    "loadingMeta": false
+  },
+  "batches": {
+    "status": 200,
+    "keys": [
+      "object",
+      "batches",
+      "nextCursor",
+      "hasMore",
+      "serverTime"
+    ],
+    "topKeys": [
+      "object",
+      "batches",
+      "nextCursor",
+      "hasMore",
+      "serverTime"
+    ],
+    "list": [
+      {
+        "dayKey": "2026-12-15",
+        "label": "今天",
+        "count": 1,
+        "itemCount": 1,
+        "items": [
+          {
+            "id": "task-mxni1e6k-bjt1",
+            "title": "带豆包去洗澡",
+            "keys": [
+              "id",
+              "behavior",
+              "behaviorLabel",
+              "behaviorBasis",
+              "behaviorSource",
+              "deliveryAction",
+              "calendarRelation",
+              "calendarDayOffset",
+              "calendarLabel",
+              "decision",
+              "reason",
+              "executionStatus"
+            ]
+          }
+        ]
+      },
+      {
+        "dayKey": "2026-12-12",
+        "label": "更早",
+        "count": 4,
+        "itemCount": 4,
+        "items": [
+          {
+            "id": "task-mxkh0l06-1yyj",
+            "title": "睡觉",
+            "keys": [
+              "id",
+              "behavior",
+              "behaviorLabel",
+              "behaviorBasis",
+              "behaviorSource",
+              "deliveryAction",
+              "calendarRelation",
+              "calendarDayOffset",
+              "calendarLabel",
+              "decision",
+              "reason",
+              "executionStatus"
+            ]
+          },
+          {
+            "id": "task-mxkbsr15-ntqa",
+            "title": "睡觉",
+            "keys": [
+              "id",
+              "behavior",
+              "behaviorLabel",
+              "behaviorBasis",
+              "behaviorSource",
+              "deliveryAction",
+              "calendarRelation",
+              "calendarDayOffset",
+              "calendarLabel",
+              "decision",
+              "reason",
+              "executionStatus"
+            ]
+          },
+          {
+            "id": "task-mxkb1806-fybh",
+            "title": "公司年会（苏州金鸡湖）",
+            "keys": [
+              "id",
+              "behavior",
+              "behaviorLabel",
+              "behaviorBasis",
+              "behaviorSource",
+              "deliveryAction",
+              "calendarRelation",
+              "calendarDayOffset",
+              "calendarLabel",
+              "decision",
+              "reason",
+              "executionStatus"
+            ]
+          },
+          {
+            "id": "task-mxk94tcb-7e0o",
+            "title": "睡觉提醒",
+            "keys": [
+              "id",
+              "behavior",
+              "behaviorLabel",
+              "behaviorBasis",
+              "behaviorSource",
+              "deliveryAction",
+              "calendarRelation",
+              "calendarDayOffset",
+              "calendarLabel",
+              "decision",
+              "reason",
+              "executionStatus"
+            ]
+          }
+        ]
+      },
+      {
+        "dayKey": "2026-12-11",
+        "label": "更早",
+        "count": 1,
+        "itemCount": 1,
+        "items": [
+          {
+            "id": "task-mxiucn89-qkbl",
+            "title": "产品评审会",
+            "keys": [
+              "id",
+              "behavior",
+              "behaviorLabel",
+              "behaviorBasis",
+              "behaviorSource",
+              "deliveryAction",
+              "calendarRelation",
+              "calendarDayOffset",
+              "calendarLabel",
+              "decision",
+              "reason",
+              "executionStatus"
+            ]
+          }
+        ]
+      }
+    ],
+    "today": {
+      "dayKey": "2026-12-15",
+      "label": "今天",
+      "count": 1,
+      "itemCount": 1,
+      "items": [
+        {
+          "id": "task-mxni1e6k-bjt1",
+          "title": "带豆包去洗澡",
+          "keys": [
+            "id",
+            "behavior",
+            "behaviorLabel",
+            "behaviorBasis",
+            "behaviorSource",
+            "deliveryAction",
+            "calendarRelation",
+            "calendarDayOffset",
+            "calendarLabel",
+            "decision",
+            "reason",
+            "executionStatus"
+          ]
+        }
+      ]
+    }
+  },
+  "briefApi": {
+    "status": 200,
+    "counts": {
+      "cards": 1,
+      "firstCard": {
+        "id": "task-mxni1e6k-bjt1",
+        "title": "带豆包去洗澡"
+      },
+      "pendingTasks": 28
+    },
+    "liveText": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:23）",
+    "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+    "evening": "今天完成 0 件，还有 28 件未处理。",
+    "timeZone": "Asia/Shanghai",
+    "businessDate": "2026-12-15"
+  },
+  "tasksApi": {
+    "items": 33,
+    "hygiene": {
+      "counts": {
+        "totalPlan": 33,
+        "open": 29,
+        "pending": 28,
+        "duplicateGroups": 0,
+        "conflictGroups": 3,
+        "groups": 3,
+        "testTasks": 2,
+        "testOpen": 2,
+        "longOverdue": 3
+      },
+      "groups": [
+        {
+          "kind": "conflict",
+          "key": "睡觉",
+          "count": 3
+        },
+        {
+          "kind": "conflict",
+          "key": "交季度报告",
+          "count": 2
+        },
+        {
+          "kind": "conflict",
+          "key": "取快递",
+          "count": 2
+        }
+      ]
+    },
+    "byTitle": {
+      "带豆包去洗澡": 1,
+      "睡觉": 2,
+      "公司年会（苏州金鸡湖）": 1,
+      "交季度报告": 2,
+      "睡觉提醒": 1,
+      "行动清单（2 项）": 1,
+      "产品评审会": 1,
+      "打球": 1,
+      "开会": 2,
+      "行动清单（4 项）": 1,
+      "去协和医院复查": 1,
+      "去超市买车厘子": 1,
+      "跟客户吃饭": 1,
+      "给客户回电话": 1,
+      "去取快递": 1,
+      "交水电费": 1,
+      "取快递": 1,
+      "整理报价": 1,
+      "交话费": 1,
+      "交房租": 1,
+      "买牛奶": 1,
+      "和李总开会": 1,
+      "和李总开会（明天下午3点）": 1,
+      "提醒：明天下午三点": 1,
+      "交材料": 1,
+      "检查周五要交的方案": 1,
+      "把方案定稿": 1,
+      "盘点库存": 1,
+      "下周行动清单（2 项）": 1,
+      "跟王总开会": 1
+    }
+  },
+  "insightsApi": {
+    "status": 200,
+    "items": 0,
+    "text": "[]"
+  },
+  "healthFromPage": {
+    "keys": [
+      "version",
+      "flags",
+      "storage",
+      "scheduling",
+      "loops",
+      "scheduler",
+      "alerts",
+      "storeParity",
+      "work",
+      "loop"
+    ],
+    "flags": {
+      "TOMORROW_CHAT_RULE_CLARIFICATIONS": false,
+      "TOMORROW_CHAT_LONG_TASK_CONTEXT": false,
+      "TOMORROW_CHAT_NATIVE_STREAM": false,
+      "FEED_BATCHES": true,
+      "CARD_SCHEMA_V2": true,
+      "MANAGE_BYPASS": false,
+      "JUDGE_IMPORTANCE_V2": false
+    },
+    "raw": "{\"version\":\"e3eabd3\",\"flags\":{\"TOMORROW_CHAT_RULE_CLARIFICATIONS\":false,\"TOMORROW_CHAT_LONG_TASK_CONTEXT\":false,\"TOMORROW_CHAT_NATIVE_STREAM\":false,\"FEED_BATCHES\":true,\"CARD_SCHEMA_V2\":true,\"MANAGE_BYPASS\":false,\"JUDGE_IMPORTANCE_V2\":false},\"storage\":{\"backend\":\"sqlite\",\"feedBatchesCursorSecret\":false},\"scheduling\":{\"schedulerEnabled\":true,\"manageRecoveryPolling\":false},\"loops\":[{\"name\":\"push_guardian\",\"label\":\"推送守护\",\"gate\":\"always\",\"status\":\"stale\",\"ageMinutes\":44,\"lastRunAt\":\"2026-12-14T20:38:47.238Z\",\"lastOk\":true,\"lastOkAt\":\"2026-12-14T20:38:47.238Z\",\"consecutiveFailures\":0,\"runs\":2207,\"note\":\"HTTP 200\"},{\"name\":\"bundle_loop\",\"label\":\"分钟级打捆（只写建议）\",\"gate\":\"TOMORROW_BUNDLE_LOOP\",\"status\":\"ok\",\"ageMinutes\":2,\"lastRunAt\":\"2026-12-14T21:21:15.653Z\",\"lastOk\":true,\"lastOkAt\":\"2026-12-14T21:21:15.653Z\",\"consecutiveFailures\":0,\"runs\":923,\"note\":\"actors=19 bundles=0 new=0\"},{\"name\":\"threshold_tune\",\"label\":\"天级调阈（影子/生效）\",\"gate\":\"TOMORROW_THRESHOLD_TUNE / TOMORROW_THRESHOLD_APPLY\",\"status\":\"ok\",\"ageMinutes\":83,\"lastRunAt\":\"2026-12-14T20:00:09.205Z\",\"lastOk\":true,\"lastOkAt\":\"2026-12-14T20:00:09.205Z\",\"consecutiveFailures\":0,\"runs\":4,\"note\":\"day=2026-12-15 actors=19 new=19 shadow=true\"},{\"name\":\"nightly_rebuild\",\"label\":\"夜间记忆重建\",\"gate\":\"always\",\"status\":\"ok\",\"ageMinutes\":143,\"lastRunAt\":\"2026-12-14T19:00:10.565Z\",\"lastOk\":true,\"lastOkAt\":\"2026-12-14T19:00:10.565Z\",\"consecutiveFailures\":0,\"runs\":9,\"note\":\"HTTP 200\"},{\"name\":\"brief_jobs\",\"label\":\"早晚简报\",\"gate\":\"MANAGE_BYPASS / BRIEF_JOBS\",\"status\":\"ok\",\"ageMinutes\":1,\"lastRunAt\":\"2026-12-14T21:22:15.516Z\",\"lastOk\":true,\"lastOkAt\":\"2026-12-14T21:22:15.516Z\",\"consecutiveFailures\":0,\"runs\":6513,\"note\":\"out_of_window\"},{\"name\":\"tck_pregen\",\"label\":\"今日卡预生成\",\"gate\":\"TCK_CARD + TCK_PREGEN\",\"status\":\"ok\",\"ageMinutes\":1,\"lastRunAt\":\"2026-12-14T21:22:16.524Z\",\"lastOk\":true,\"lastOkAt\":\"2026-12-14T21:22:16.524Z\",\"consecutiveFailures\":0,\"runs\":22872,\"note\":\"out_of_window\"},{\"name\":\"routines\",\"label\":\"例程驱动\",\"gate\":\"MANAGE_BYPASS / ROUTINES_TICK\",\"status\":\"ok\",\"ageMinutes\":1,\"lastRunAt\":\"2026-12-14T21:22:16.523Z\",\"lastOk\":true,\"lastOkAt\":\"2026-12-14T21:22:16.523Z\",\"consecutiveFailures\":0,\"runs\":11479,\"note\":\"\"},{\"name\":\"task_reaper\",\"label\":\"任务租约回收\",\"gate\":\"MANAGE_BYPASS / TASK_REAPER_TICK\",\"status\":\"ok\",\"ageMinutes\":1,\"lastRunAt\":\"2026-12-14T21:22:16.525Z\",\"lastOk\":true,\"lastOkAt\":\"2026-12-14T21:22:16.525Z\",\"consecutiveFailures\":0,\"runs\":11486,\"note\":\"\"},{\"name\":\"manage_recover\",\"label\":\"管理队列恢复\",\"gate\":\"MANAGE_BYPASS + GUARDIAN_TOKE"
+  },
+  "tasksUi": {
+    "cards": 20,
+    "groups": [
+      {
+        "title": "今天 / 逾期还能补",
+        "n": 4
+      },
+      {
+        "title": "接下来",
+        "n": 7
+      },
+      {
+        "title": "问一句",
+        "n": 3
+      },
+      {
+        "title": "已过期 / 较早 · 6 条",
+        "n": 6
+      }
+    ],
+    "conflictCue": false,
+    "len": 1195,
+    "textHead": "任务 / 待办 / 看板 / 列表 / 看板 / 全部项目 / 今天 / 逾期还能补 / 睡觉 / 已过 2 天 10 小时 / 已过期 3 天 / 到期 12月12日 19:23 / 完成 / 延后 / 改时间 / 取消 / 查看 / 睡觉提醒 / 已过 2 天 11 小时 / 已过期 3 天 / 到期 12月12日 18:09 / 完成 / 延后 / 改时间 / 取消 / 查看 / 给客户回电话 / 已过 5 天 13 小时 / 已过期 6 天 / 到期 12月9日 16:00 · 明天下午四点 / 完成 / 延后 / 改时间 / 取消 / 查看 / 取快递 / 已过 19 小时 23 分 / 已过期 1 天 / 到期 12月14日 10:00 / 完成 / 延后 / 改时间 / 取消 / 查看 / 这个时候提醒你，合适吗？ / 合适 / 不合适 / 接下来 / 带豆包去洗澡 / 还有 4 天 5 小时 / 到期 12月19日 10:00 / 完成 / 延后 / 改时间 / 取消 / 查看 / 睡觉 / 建了 12 月 12 日 / 到期 时间待确认 / 完成 / 延后 / 改时间 / 取消 / 查看 / 公司年会（苏州金鸡湖） / 还有 34 天 4 小时 / 到期 1月18日 09:00 / 完成 / 延后 / 改时间 / 取消 / 查看 / 交季度报告 / 明天 / 到期 12月16日 · 全天 / 完成 / 延后 / 改时间 / 取消 / 查看 / 交季度报告 / 还有 5 天 / 到期 本周（截止 12月20日） / 完成 / 延后 / 改时间 / 取消 / 查看 / 行动清单（4 项） / 建了 12 月 9 日 / 到期 时间待确认 · 你可以帮我；一分钟提醒我；一分钟后提醒我 等 4 项 / 完成 / 延后 / 改时间 / 取消 / 查看 / 去取快递 / 还有 5 天 / 到期 本周（截止 12月20日） · 下周 / 完成 / 延后 / 改时间 / 取消 / 查看 / 问一句 / 打球 / 已过 5 天 / 已过期 5 天一直没动静 / 到期 12月10日 · 晚上 / 完成 / 延后 / 改时间 / 取消 / 查看 / 去超市买车厘子 / 已过 4 天 / 已过期 4 天一直没动静，已延后 / 到期 12月11日 · 晚上 / 恢复 / 改时间 / 取消 / 查看 / 交水电费 / 建了 12 月 8 日 / 建了 7 天没动静 / 到期 时间待确认 / 完成 / 延后 / 改时间 / 取消 / 查看 / 已过期 / 较早 · 6 条 / 行动清单（2 项） / 建了 12 月 11 日 / 到期 时间待确认 · 给我记一个定时任务；十分钟后提醒我上厕所 / 恢复 / 删除 / 查看 / 产品评审会 / 已过 2 天 14 小时 /",
+    "counts": {
+      "quarter": 2,
+      "sleep": 3
+    },
+    "shot": "docs/handover/today-align-walk/shots/r71-e1/40-tasks-390.png"
+  },
+  "countsCompare": {
+    "heroLede": "今天有 1 张卡片需要你知道，最上面是「带豆包去洗澡」，压下的在下面留痕。",
+    "briefText": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:23）",
+    "briefPendingTasks": 28,
+    "tasksUiCards": 20,
+    "tasksUiGroups": [
+      {
+        "title": "今天 / 逾期还能补",
+        "n": 4
+      },
+      {
+        "title": "接下来",
+        "n": 7
+      },
+      {
+        "title": "问一句",
+        "n": 3
+      },
+      {
+        "title": "已过期 / 较早 · 6 条",
+        "n": 6
+      }
+    ],
+    "tasksApiItems": 33,
+    "tasksHygienePending": 28,
+    "tasksHygieneOpen": 29
+  },
+  "finishedAt": "2026-12-14T21:23:06.497Z"
+}
