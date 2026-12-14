@@ -92,7 +92,7 @@
     /* lead 真机修正（beta05 390×844）：TCK 两张卡就有 900px+，简报卡原本排在它们后面（y≈1388），首屏完全看不到简报入口；
        而整张简报卡（284px）搬到 TCK 前又会把第一张 TCK 卡挤出首屏（bottom≈920）。折中：hero 之后放一条 44px「今日简报」入口
        （一行摘要 + 查看，点击滚到完整简报卡），首屏 = hero + 简报入口 + 第一张 TCK 卡完整可见；完整简报卡留在原位。 */
-    var tod = $('page-today'), tck = $('tckToday');
+    var tod = $('page-today'), tck = $('todayBatches') || $('tckToday');
     if (tod && tck && tck.parentNode === tod && !$('briefEntry')) {
       var be = document.createElement('button');
       be.id = 'briefEntry'; be.type = 'button'; be.className = 'brief-entry';
@@ -138,13 +138,14 @@
   /* ---------- 2) 首次引导：沿用现有三步引导（可「先逛逛」）+ 对话页问候与示例句，不再另加卡（交叉验证：重复）。
      「我注意到」主动卡属于第一层：被折叠进「更多」时搬回卡片下方。 */
   function keepProactive() {
-    var more = $('todayMore'); if (!more) return;
-    var lift = function () {
-      var pc = $('proactiveCard'), anchor = $('todayBatches');
-      if (pc && more.contains(pc) && anchor) anchor.parentNode.insertBefore(pc, anchor);
+    /* P0-A：「我注意到」是系统回执，后置到批次+TCK 之后（briefCard 前），不占首屏 C 位；动作原样保留 */
+    var page = $('page-today'); if (!page) return;
+    var sink = function () {
+      var pc = $('proactiveCard'), anchor = $('briefCard');
+      if (pc && anchor && anchor.parentNode === page && pc.nextSibling !== anchor) page.insertBefore(pc, anchor);
     };
-    lift();
-    new MutationObserver(lift).observe(more, { childList: true, subtree: true });
+    sink();
+    new MutationObserver(sink).observe(page, { childList: true, subtree: true });
   }
 
   /* ---------- 3) 今天的记录 ---------- */
@@ -322,20 +323,56 @@
   function todayTidy() {
     var tck = $('tckToday'), tb = $('todayBatches'), page = $('page-today');
     if (!page) return;
-    /* 按正式任务卡：往期简报 #tckHistory 保留自身折叠入口（旧断言：不被折进「更多」），不在此搬移。 */
-    var hasTck = !!(tck && !tck.hidden && tck.querySelector('.tck-card'));
+    /* P0-A Today 折中版（运行时重排，静态 HTML 顺序不动、旧断言绿）：
+       hero → briefEntry → todayBatches 直接展开 → TCK 精简重点 → proactive → briefCard…；
+       往期简报 #tckHistory 保留自身折叠入口（旧断言：不被折进「更多」），不在此搬移。 */
     var slots = tb ? tb.querySelectorAll('#todayBatchesList .tb-slot').length : 0;
+    if (tb && tck && tb.parentNode === page && tck.parentNode === page) {
+      var be = $('briefEntry');
+      if (be && be.parentNode === page && be.nextSibling !== tb) page.insertBefore(be, tb);
+      if (tb.nextSibling !== tck) page.insertBefore(tb, tck);
+    }
     if (tb) {
+      /* 批次不再收成「还有 N 件事」：首卡直接可见；旧 bar 元素保留但隐藏（兼容旧引用） */
+      if (tb.classList.contains('v4-fold')) tb.classList.remove('v4-fold');
+      if (tb.classList.contains('v4-open')) tb.classList.remove('v4-open');
       var bar = $('v4TbBar');
-      var fold = hasTck && slots > 0;
-      tb.classList.toggle('v4-fold', fold);
-      if (fold && !bar) {
-        bar = document.createElement('button');
-        bar.type = 'button'; bar.id = 'v4TbBar'; bar.className = 'v4-tb-bar';
-        bar.addEventListener('click', function () { tb.classList.toggle('v4-open'); paintBar(); });
-        tb.parentNode.insertBefore(bar, tb);
+      if (bar && !bar.hidden) bar.hidden = true;
+    }
+    if (tck) {
+      var cards = Array.prototype.slice.call(tck.querySelectorAll(':scope > .tck-card'));
+      if (cards.length) {
+        var first = cards[0];
+        if (!first.classList.contains('tck-compact')) first.classList.add('tck-compact');
+        if (!first.querySelector('.tck-compact-btn')) {
+          var eb = document.createElement('button');
+          eb.type = 'button'; eb.className = 'tck-compact-btn'; eb.textContent = '展开这张重点';
+          eb.setAttribute('aria-expanded', 'false');
+          eb.addEventListener('click', function () {
+            var open = first.classList.toggle('tck-expanded');
+            eb.textContent = open ? '收起这张重点' : '展开这张重点';
+            eb.setAttribute('aria-expanded', open ? 'true' : 'false');
+          });
+          var actRow = first.querySelector('.tck-card-actions');
+          if (actRow) first.insertBefore(eb, actRow); else first.appendChild(eb);
+        }
+        var rest = cards.slice(1);
+        if (rest.length) {
+          var foldD = tck.querySelector(':scope > .tck-more-fold');
+          if (!foldD) {
+            foldD = document.createElement('details');
+            foldD.className = 'tck-more-fold';
+            foldD.innerHTML = '<summary></summary><div class="tck-more-body"></div>';
+            var hiddenRow = tck.querySelector(':scope > .tck-hidden, :scope > .tck-resolved');
+            if (hiddenRow) tck.insertBefore(foldD, hiddenRow); else tck.appendChild(foldD);
+          }
+          var body = foldD.querySelector('.tck-more-body');
+          rest.forEach(function (c) { if (c.parentNode !== body) body.appendChild(c); });
+          var sum = foldD.querySelector('summary');
+          var label = '还有 ' + body.querySelectorAll('.tck-card').length + ' 张今日重点，点开看';
+          if (sum && sum.textContent !== label) sum.textContent = label;
+        }
       }
-      if (bar) { bar.hidden = !fold; bar.dataset.n = slots; paintBar(); }
     }
     if (tck) Array.prototype.forEach.call(tck.querySelectorAll('.tck-card-actions'), function (row) {
       if (row.querySelector('.v4-dots')) return;

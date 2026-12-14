@@ -2363,3 +2363,52 @@ summary{min-height:44px}
 #reviewCard.review-folded:not(.review-open){max-height:300px;overflow:hidden;position:relative}
 #reviewCard .review-fold-btn{display:block;width:100%;min-height:44px;margin-top:10px;border:0;border-radius:10px;background:var(--surface-muted,#f2f2f4);color:var(--text,#111);font-size:15px;cursor:pointer}
 #reviewCard.review-folded:not(.review-open) .review-fold-btn{position:absolute;left:16px;right:16px;bottom:12px;width:auto;box-shadow:0 -18px 24px var(--surface,#fff)}
+
+/* P0-A Today 折中版：批次上首屏 + TCK 精简 + 我注意到后置弱化 */
+#page-today>#todayBatches{margin-top:4px}
+#page-today .tck-card.tck-compact .tck-slot{max-height:228px;overflow:hidden;position:relative}
+#page-today .tck-card.tck-compact.tck-expanded .tck-slot{max-height:none}
+#page-today .tck-compact-btn{display:block;width:100%;min-height:44px;margin-top:6px;border:0;border-radius:10px;background:var(--color-fill,#f2f2f4);color:var(--color-ink-1,#111);font:inherit;font-size:14px;cursor:pointer}
+#page-today .tck-compact-btn:focus-visible{outline:2px solid var(--color-brand-solid,#0a84ff);outline-offset:2px}
+#page-today .tck-more-fold{border:1px solid var(--color-line,rgba(0,0,0,.08));border-radius:16px;background:var(--color-surface,#fff);padding:0 16px}
+#page-today .tck-more-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:48px;font-size:14px;color:var(--color-ink-2)}
+#page-today .tck-more-fold>summary::-webkit-details-marker{display:none}
+#page-today .tck-more-body{display:flex;flex-direction:column;gap:12px;padding:0 0 14px}
+#page-today>#proactiveCard{opacity:.92}
+@media (min-width:768px){
+  #page-today>#todayBatches,#page-today>#tckToday,#page-today>#proactiveCard{grid-column:1/-1}
+/* P0-B 真卡换肤（Today 对齐收尾2）：真实 card-v2 批次卡 + TCK 重点卡
+   层级：色条/tag → 标题 → 正文 → 主按钮实心 > 次 ghost > 问问明天 > ⋯/反馈低频。
+   只加呈现，不改 hooks/动作；旧 feed 卡 fallback 规则（overflow:visible/菜单下移）不回退。 */
+#todayBatchesList .tb-slot .card-v2{padding:18px 18px 16px 22px;gap:10px;border-radius:18px}
+#todayBatchesList .tb-slot .card-v2::before{left:0;top:0;bottom:0;width:4px;border-radius:18px 0 0 18px;background:var(--cv-accent,var(--cv-brand,#0a84ff))}
+#todayBatchesList .card-v2-header{text-transform:none;letter-spacing:0}
+#todayBatchesList .card-v2-header .card-v2-text{display:inline-flex;align-items:center;min-height:24px;padding:2px 9px;border-radius:999px;color:var(--cv-accent,var(--cv-brand,#0a84ff));background:color-mix(in srgb,var(--cv-accent,var(--cv-brand,#0a84ff)) 10%,transparent);font-size:12px;font-weight:650}
+#todayBatchesList .card-v2-title{font-size:19px;line-height:1.35;font-weight:680}
+#todayBatchesList .card-v2-subtitle{font-size:13px;color:var(--cv-ink-3);line-height:1.45}
+#todayBatchesList .card-v2-body .card-v2-text{font-size:15px;line-height:1.6;color:var(--cv-ink-2)}
+#todayBatchesList .card-v2-actions{gap:8px;margin-top:2px}
+#todayBatchesList .card-v2-action{min-height:44px;padding:9px 16px;border-radius:12px;font-size:14px}
+#todayBatchesList .card-v2-action.is-primary{font-weight:700;box-shadow:0 4px 14px color-mix(in srgb,var(--cv-brand-btn,#0071e3) 28%,transparent)}
+#todayBatchesList .card-v2-action:not(.is-primary):not(.tb-ask){background:transparent;border-color:var(--cv-line-strong);color:var(--cv-ink-2)}
+#todayBatchesList .tb-ask-wrap{justify-content:flex-start;margin-top:0}
+#todayBatchesList .tb-ask{min-height:44px;background:transparent;border-color:transparent;color:var(--cv-brand,#0071e3);font-weight:650;padding-left:4px;padding-right:10px}
+#todayBatchesList .tb-ask:hover{background:var(--cv-brand-soft,rgba(0,113,227,.08))}
+#todayBatchesList .tb-more{border-radius:10px}
+#todayBatchesList .tb-more:focus-visible{outline:2px solid var(--cv-brand,#0a84ff);outline-offset:2px}
+#todayBatchesList .tb-more-menu{min-width:176px;padding:6px;border-radius:14px;box-shadow:0 10px 32px rgba(0,0,0,.16)}
+#todayBatchesList .tb-more-menu button{min-height:44px;padding:9px 12px;border-radius:9px;font-size:14px}
+#todayBatchesList .tb-more-menu button:focus-visible{outline:2px solid var(--cv-brand,#0a84ff);outline-offset:-2px;background:var(--color-fill)}
+#todayBatchesList .card-v2-feedback{padding-top:10px;border-top:1px solid var(--cv-line-soft)}
+#todayBatchesList .card-v2-feedback-btn{min-height:44px;padding:8px 13px;border-radius:999px}
+#todayBatchesList .card-v2-evidence summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+/* TCK 重点卡：卡下反馈行升为 44px ghost，正向动作（已处理/办了）accent 描边，不抢卡内主按钮 */
+#tckToday .tck-card-actions{gap:8px;padding:2px 4px 0}
+#tckToday .tck-card-actions .tck-mini-btn{min-height:44px;padding:8px 14px;border-radius:999px;font-size:13px;background:transparent}
+#tckToday .tck-card-actions .tck-mini-btn:nth-child(2){border-color:var(--color-brand,#0a84ff);color:var(--color-brand,#0a84ff);font-weight:650}
+#tckToday .tck-card-actions .tck-mini-btn:focus-visible{outline:2px solid var(--color-brand,#0a84ff);outline-offset:2px}
+#tckToday .tck-slot{border-radius:18px}
+@media (max-width:374px){
+  #todayBatchesList .tb-slot .card-v2{padding:16px 14px 14px 18px}
+  #todayBatchesList .card-v2-action{padding:9px 12px}
+}
