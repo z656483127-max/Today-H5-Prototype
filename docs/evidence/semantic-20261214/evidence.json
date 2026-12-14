@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T13:19:42.066Z",
+  "generatedAt": "2026-12-14T13:41:38.911Z",
   "node": "v24.14.0",
   "platform": "win32",
   "note": "全部为合成数据 + 临时目录；不写生产数据；密钥不落盘、不打印。",
@@ -53,7 +53,7 @@
         "updated": 0
       },
       "cachedHitIds": [
-        "fact-0f4361ac-f300-4229-ba19-2618760987a9"
+        "fact-909f50ad-8faf-400c-8628-fe3f48cbca7f"
       ],
       "r6": {
         "triggered": true,
@@ -63,13 +63,13 @@
         },
         "items": [
           {
-            "factId": "fact-0f4361ac-f300-4229-ba19-2618760987a9",
+            "factId": "fact-909f50ad-8faf-400c-8628-fe3f48cbca7f",
             "text": "已经搬家到西安",
             "reason": "R6-语义相关"
           }
         ]
       },
-      "ms": 1
+      "ms": 2
     },
     "stats": {
       "queries": 1,
@@ -80,7 +80,7 @@
       "failures": 0,
       "timeouts": 0,
       "notConfigured": 0,
-      "lastLatencyMs": 1,
+      "lastLatencyMs": 0,
       "lastTopSimilarity": 1
     }
   },
@@ -90,13 +90,13 @@
     "prefetch": {
       "ok": false,
       "code": "embed.upstream_error",
-      "elapsedMs": 155
+      "elapsedMs": 221
     },
     "rawProbe": {
       "ok": false,
       "code": "embed.upstream_error",
       "message": "embedding HTTP 403",
-      "detail": "{\"code\":\"AccessDenied\",\"message\":\"Access denied by API-Key restrictions.\",\"request_id\":\"62529a81-9fb5-9a3d-b07a-b9dd4da55fa9\"}"
+      "detail": "{\"code\":\"AccessDenied\",\"message\":\"Access denied by API-Key restrictions.\",\"request_id\":\"5fcf926c-3f3f-9b93-b45f-b8d89e8142dd\"}"
     },
     "stats": {
       "failures": 1,
