@@ -17,6 +17,7 @@
 | **A5 质量/简报/任务/动态/数据源** | `dsh/ta-a5-quality` / `D:\r3tmp\wt-ta-a5-quality` | `server/tomorrow/application/brief*`、`server/tomorrow/insights*`/`application/insights*`、任务去重/冲突服务端新模块、`server/tomorrow/x9Feed.js`、`server/tomorrow/collect/**`、`public/js/tomorrow-today.js`（简报/日程渲染片段）、相关新测试、`docs/evidence/today-align-r7-20261214/a5/**` | P1-C 核心 slice：brief/日期/计数同源实时的最高优先（G1/G8）；照见/重要发现过滤 question/greeting/meta/test/system（可先在读口用纯 helper，A2 合并后接 `eligibleUserFacts`）；任务重复/冲突检测报告+提示；动态 feed 诚实（非 AI 指示/标签）与数据源 active 真实状态；测试/证据；做多少标多少 | 与 A1 audit 域对齐；无测试题/助手自夸进洞察；brief 数字一致；不改 UI 设计系统；未做写明 |
 | **V1 独立用户走查（fresh-eyes）** | `dsh/ta-v1-walk` / `D:\r3tmp\wt-ta-v1-walk` | **只读产品**；`scripts/today-align/e2e/user-walk.cjs`（或等价）、`docs/handover/today-align-walk/user-walk-report.md`、截图目录 `docs/handover/today-align-walk/shots/**`（其分支内） | **从登录页开始**真走 U1–U7（390×844 主，补 768/1280/深浅）；先对 before（3831）走一遍留底；集成后对 after（3832）正式走查+对比；记录步骤/截图/卡点/6 项体感分 1–5 理由/S0/S1/S2；不改产品代码；发现问题 `send_message` lead/owner | 至少 U1+U2 实际走查 + 必测探针；S0/S1 列出；after 每项≥4 且不低于 before；fresh-eyes 不先看实现者解释 |
 | **V2 红队/交叉验证** | `dsh/ta-v2-redteam` / `D:\r3tmp\wt-ta-v2-redteam` | **只读产品**；`scripts/today-align/verify-*.mjs`、`docs/handover/today-align-walk/cross-validation.md`、截图/证据 `docs/handover/today-align-walk/v2/**` | 干净副本/独立实例数据注入（GA26/验收/我替你办成了/新重复冲突任务/新记忆/改任务→Today/记忆/照见/重要发现/灵感/材料是否符合）、提示词探针、owner 越权/admin、时区、审计 allowlist 复核（不许蒙混）；before/after 各验证；结果报告 | 至少注入/探针/越权/allowlist 复核；数据变→读口变；污染不泄；无 S0/S1；发现立即报 lead |
+| **P0 全来源关联（lead 增派）** | `dsh/ta-p0-coverage` / `D:\r3tmp\wt-ta-p0` | `scripts/today-align/coverage-scan.mjs`、`scripts/today-align/p0-backfill.mjs`、`app/api/tomorrow/work/overview/route.js`、`server/tomorrow/application/workOverview.js`、`docs/evidence/today-align-r7-20261214/p0/**` | 只读 coverage-scan 基线真实缺口；可核实回填 dry-run/副本 apply（不伪造/不写生产）；overview additive（如时间）；如实报 P0 未完成项 | 不装完成；数字可复核；demo 链保留；生产未触 |
 
 ## 2. 共享契约 / 接口
 - **Today-Align v1**：总控 §1 八条 T1–T8；审计域名字/阈值以总控 §3/§5 为准（A1 实现，A2–A5 对齐；不自行放宽）。
@@ -25,6 +26,12 @@
 - **写范围锁定**：一个文件只归一个 agent（上表）；共享文件冲突由 lead 合并解决；`public/**` 各只动授权片段（A3 仅 `tomorrow-tasks.js`；A4 仅 `tomorrow-inspiration.js`/指定片段；A5 仅 `tomorrow-today.js` 简报渲染片段）；不碰 `public/tomorrow-core.css`/设计系统；不碰演示链数据。
 - **审计 allowlist**：A1 只能明示豁免（旧 PROMPTS 路由回归、OB_DEMO/OB_IDENTITIES 演示、布局示例、标「演示/示例」），每条写原因；V2 复核不得覆盖未修项；修复优先，不允许改规则/allowlist 让 after 假绿。
 - **分支纪律**：各 agent 只在自己 worktree/分支 commit（`git add -A && git commit`），`git push -u origin <branch>`；不改 lead 集成分支/main worktree；报告分支+commit；未完成/半成品不合并。V1/V2 不写产品代码；如需修问题由 owner/lead 改后复验。
+
+### 2.1 Lead 批准的写范围补充（2026-12-14）
+- **A5**（`a5-quality`）额外最小 additive 闭环文件（原文清单之外、与 A1/A2/A3/A4 不重叠）：`public/js/tomorrow-memory.js`（仅 composeBrief/S.brief/brief3 fetch 片段）、`app/api/tomorrow/briefs/route.js`、`server/tomorrow/application/insightCandidates.js`、`application/insights.js`、新 `application/insightQuality.js`、`application/proactiveGateway.js`、`proactiveSpeak.js`、`app/api/tomorrow/collect/sources|status/route.js`、`app/api/tomorrow/x9/feed/route.js`；不碰 A4 的 `tomorrow-chat.js` 标签文件（G6 改为真按指示关键词筛选，使标签变真）。
+- **A3**（`a3-materials`）允许按新契约更新旧测试中「聊天关键词→规则模板」断言（不削断言、等价强度，须报告列明）；任务面板 public 仅 `public/js/tomorrow-tasks.js` 授权片段。
+- **A2**（`a2-data`）契约：`server/tomorrow/memory/factKind.js`（FACT_KINDS/classifyFactKind/classifyFactKindDetailed/eligibleUserFacts/explainFactEligibility）；A2 接 memory/profile.js、summary.js、chatContext.js；A5 合并后接 insights/proactive/ideas 读口；A2 写入侧 autoCommit system_outcome/meta_test 不进 facts/pending。
+- **P0**（`p0-coverage`）独占 `coverage-scan.mjs`/`p0-backfill.mjs`；A1 不创建这两个文件，audit `cross_reads` 可调用/兼容。
 
 ## 3. 波次 / 当前状态（rollup）
 - **Wave0（进行中）**：lead 建 worktree/任务板/ownership；基线副本/端口 3831 就绪；A1–A5/V1/V2 启动。
