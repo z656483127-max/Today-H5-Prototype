@@ -481,6 +481,7 @@
   var todayBatchesCursor = null;
   var todayBatchesHasMore = false;
   var todayBatchesLoading = false;
+var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（首屏偶发「连不上服务」假错误） */
   var todayBatchesLoaded = false;
   var todayBatchesGroups = [];
   var todayBatchesServerTime = null;
@@ -858,7 +859,9 @@
     todayBatchesShow('todayBatchesSkeleton', true);
     var meta = document.getElementById('todayBatchesMeta');
     if(meta){ meta.textContent = '正在加载批次…'; }
-    return todayBatchesFetch(null).then(function(result){
+    var seq = ++todayBatchesLoadSeq;
+    function settle(result){
+      if(seq !== todayBatchesLoadSeq){ return true; } /* 已被更新的一次加载取代，旧响应不覆盖新状态 */
       todayBatchesLoading = false;
       if(result.ok && result.data && Array.isArray(result.data.batches)){
         todayBatchesMerge(result.data.batches, false);
@@ -873,6 +876,15 @@
       if(todayBatchesErrorKind(result) === 'disabled'){ todayBatchesFallback(); return false; }
       todayBatchesShowError(todayBatchesFailText(result));
       return false;
+    }
+    return todayBatchesFetch(null).then(function(result){
+      /* 2026-12-14：网络中断/5xx 属瞬时错误，自动重试一次再显示"连不上服务"（首屏别吓用户） */
+      if(!result.ok && (result.status === 0 || result.status >= 500)){
+        return new Promise(function(resolve){ setTimeout(resolve, 700); })
+          .then(function(){ if(seq !== todayBatchesLoadSeq){ return true; } return todayBatchesFetch(null); })
+          .then(function(retry){ return settle(retry); });
+      }
+      return settle(result);
     });
   }
   function todayBatchesLoadMore(trigger){

@@ -327,8 +327,9 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
   // 主对话注入按 source 过滤后带出来（见 memory/inject.js 的 sideSummaries 段）。
   // 放在函数最前面：候选管线（admitChatMemory）与 legacy 分支都要覆盖，且不受「是否事实」提前 return 影响。
   if (process.env.TOMORROW_SIDE_MEMORY === '1' && conversationId && conversationId !== 'main') {
-    const sideText = String(text || '').trim().slice(0, 120)
-      + (assistantText ? ' → ' + String(assistantText).trim().slice(0, 160) : '');
+    // 2026-12-14 产品修复（对照 Today）：记忆里只放"你说的话"，不把助手回复拼进去。
+    // 之前存成「原话 → 回复」整段，记忆页出现长条污染（如「记住：女儿生日… → 记住了…要提醒吗？」）。
+    const sideText = String(text || '').trim().slice(0, 120);
     // 2026-12-12 语义闸（A 方案）：侧聊只沉淀"用户陈述的事实/结论"。
     // 问句、助手"没听你提过/没有记录"类错误回复一律跳过——否则注入后模型看到"问句"更困惑。
     if (!sideSemanticGate(sideText)) {
