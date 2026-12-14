@@ -1,5 +1,6 @@
 import { relationCostOf } from './application/relationCost.js';
 import { evaluateCondition } from './conditionEngine.js';
+import { insightNoiseOf } from './insightQuality.js';
 // proactiveSpeak.js — A2 主动涌现式呈现（M3/O10）的评估层（纯判断：不写盘、不派发、不 bump 配额）。
 //
 // 依据（冻结反例 ds-post-proactive.test.mjs 文件头契约）：
@@ -120,6 +121,9 @@ function memoryCandidates(facts, now) {
     if ((fact.type || 'fact') === 'taboo') continue;
     // 只有「不衰减=重要」的记忆才算重要发现；弱记忆（decay 有限数字）不主动说。
     if (fact.decay !== null) continue;
+    // A5/G2-G4：系统结果（「我替你办成了…」/生成文件）、测试/验收/元事实、问句/寒暄不是重要发现，
+    // 不进「我注意到」（A2 分型合并后 kind=system_outcome|meta_test 也会在此被排除；读口另有过滤）。
+    if (insightNoiseOf(fact.text) !== null) continue;
     const createdAt = typeof fact.createdAt === 'string' ? Date.parse(fact.createdAt) : NaN;
     if (!Number.isFinite(createdAt)) continue;
     if (createdAt < now - FRESH_MS || createdAt > now) continue;

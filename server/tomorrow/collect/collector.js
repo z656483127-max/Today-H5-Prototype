@@ -54,10 +54,43 @@ export function validateCollector(c) {
 }
 
 // 注册表快照（含统计位；lastCollectedAt/itemCount 由采集状态模块回填）
-export function snapshotSources(stats = {}) {
-  return SOURCES.map(s => ({
-    ...s,
-    lastCollectedAt: stats[s.id]?.lastCollectedAt ?? null,
-    itemCount: stats[s.id]?.itemCount ?? 0,
-  }));
+// A5/G7：`active` 只给「真 probe 成功且拿得出真实证据（今日计数>0 或 30 天内有最近采集时间）」的源；
+// 未接的 device/MCP、探测失败、或读面可用但今日 0 条且无采集时间 → 不再冒充 active。
+// native 仍 reserved；mock（健康·演示）按原标注保留（不参与真实采集声明）。
+const EVIDENCE_WINDOW_MS = 30 * 86400000;
+export function snapshotSources(stats = {}, probes = {}) {
+  const now = Date.now();
+  return SOURCES.map(s => {
+    const st = stats && typeof stats === 'object' ? (stats[s.id] || {}) : {};
+    const p = probes && typeof probes === 'object' ? probes[s.id] : null;
+    const itemCount = Number(p && p.itemCountToday !== undefined ? p.itemCountToday : (st.itemCount ?? 0)) || 0;
+    const lastCollectedAt = (p && p.lastCollectedAt) ?? st.lastCollectedAt ?? null;
+    const lastMs = lastCollectedAt ? Date.parse(lastCollectedAt) : NaN;
+    const hasEvidence = itemCount > 0 || (Number.isFinite(lastMs) && now - lastMs <= EVIDENCE_WINDOW_MS);
+    let status = s.status;
+    let note = s.note || '';
+    if (s.kind === 'reserved' || s.status === 'reserved') {
+      status = 'reserved';
+    } else if (s.kind === 'mock') {
+      status = s.status === 'active' ? 'active' : (s.status || 'unavailable');
+    } else if (p && typeof p === 'object') {
+      if (p.status && p.status !== 'active') status = p.status;
+      else status = hasEvidence ? 'active' : 'unavailable';
+      if (p.note) note = p.note;
+    } else {
+      // 没有 probe 结果：不按静态声明报 active（sources 路由必须真 probe 后再传入 probes）。
+      status = 'unavailable';
+      note = note ? note + '；未经本次真实探测，不标 active' : '未经本次真实探测，不标 active';
+    }
+    if (s.kind !== 'mock' && status === 'unavailable' && p && p.status === 'active' && !hasEvidence) {
+      note = (note ? note + '；' : '') + '读面可用但今日 0 条且无最近采集时间，不标 active';
+    }
+    return {
+      ...s,
+      status,
+      note,
+      lastCollectedAt,
+      itemCount,
+    };
+  });
 }

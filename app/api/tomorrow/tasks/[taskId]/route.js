@@ -4,6 +4,8 @@ import { verifyOwnerRequest, gateOwnerRequest, ownerWriteSession } from '@/serve
 import { getTaskDetail, changeTaskDisposition, changeTaskDueAt, deleteTask } from '@/server/tomorrow/application/tasks';
 import { moveTaskOnBoard, updateTaskOrganization } from '@/server/tomorrow/application/taskBoard';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
+import { analyzeTasks, hygieneMarkOf } from '@/server/tomorrow/taskQuality';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +15,17 @@ export async function GET(request, { params }) {
   const g = gateOwnerRequest(v);
   if (!g.ok) return NextResponse.json(errorBody(g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), g.error), { status: g.status });
   const result=await getTaskDetail(v.actor,String(taskId||''),request.headers.get('x-tomorrow-state'));
-  return NextResponse.json(result.body,{status:result.status,headers:{'Cache-Control':'private, no-store'}});
+  let body = result.body;
+  // A5/G5：任务详情 additive 的重复/冲突标记（只提示，不自动合并/删除）。
+  if (result.status === 200 && body && typeof body === 'object') {
+    try {
+      const report = analyzeTasks(storeForOwner(v.actor).tasks.list({ limit: -1 }));
+      const mark = hygieneMarkOf(report, String(taskId || ''));
+      const groups = mark ? report.groups.filter((g) => mark.groupIds.includes(g.groupId)) : [];
+      body = { ...body, hygiene: mark ? { ...mark, groups } : null };
+    } catch (_) { /* 质量报告失败不影响详情读取 */ }
+  }
+  return NextResponse.json(body,{status:result.status,headers:{'Cache-Control':'private, no-store'}});
 
 }
 
