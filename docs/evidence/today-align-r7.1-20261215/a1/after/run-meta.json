@@ -1,0 +1,60 @@
+﻿{
+    "schemaVersion":  "today-align-run-v1",
+    "startedAt":  "2026-12-14T21:33:48.4017403Z",
+    "finishedAt":  "2026-12-14T21:33:53.0445996Z",
+    "argv":  [
+                 "-Data",
+                 "D:\\r3tmp\\run7\\r71-final2-data",
+                 "-Base",
+                 "http://127.0.0.1:3837",
+                 "-Root",
+                 "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype",
+                 "-EnvPs1",
+                 "D:\\r3tmp\\start-r71-final.ps1",
+                 "-Out",
+                 "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after"
+             ],
+    "config":  {
+                   "owner":  "beta05",
+                   "data":  "D:\\r3tmp\\run7\\r71-final2-data",
+                   "base":  "http://127.0.0.1:3837",
+                   "authn":  null,
+                   "out":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after",
+                   "root":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype",
+                   "envSnapshot":  null,
+                   "envPs1":  "D:\\r3tmp\\start-r71-final.ps1",
+                   "skipEnvCheck":  false,
+                   "strict":  false,
+                   "trend":  false
+               },
+    "steps":  {
+                  "audit":  {
+                                "exitCode":  0,
+                                "log":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\audit-summary.txt"
+                            },
+                  "red-proofs":  {
+                                     "exitCode":  0,
+                                     "log":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\red-proofs.log"
+                                 },
+                  "audit-self-test":  {
+                                          "exitCode":  0,
+                                          "log":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\audit-self-test.txt"
+                                      },
+                  "coverage-scan":  {
+                                        "exitCode":  0,
+                                        "log":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\coverage-scan.log"
+                                    },
+                  "p5":  {
+                             "exitCode":  null,
+                             "skipped":  true
+                         }
+              },
+    "outputs":  {
+                    "audit":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\audit.json",
+                    "redProofs":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\red-proofs.json",
+                    "auditSelfTest":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\audit-self-test.txt",
+                    "coverageScan":  "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\coverage-scan.json"
+                },
+    "exitCode":  0,
+    "note":  "Read-only gate; never writes production data or view-data/view-authn; temp red-proof workspace removed."
+}

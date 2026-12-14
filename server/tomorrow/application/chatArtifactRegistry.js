@@ -31,6 +31,8 @@ import {
   registerWorkArtifact, sanitizeArtifactSources,
 } from '../workArtifactStore.js';
 import { resolveWorkLink, selectRelevantMemoryRefs, loadTaskMemoryLinks } from './workMemoryLinks.js';
+// R7.1 V2 发现：产物被保留 fact 引用时，必须把真实引用投影成 fact.workRefs（否则正常用一次 materials 后 coverage 必达边掉红）。
+import { projectFactWorkRefs } from './tasks.js';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { getProject } from '../projects/projectStore.js';
 
@@ -222,6 +224,12 @@ export function registerChatArtifact(input = {}) {
     if (!reg || reg.ok !== true) {
       return { ok: false, code: (reg && reg.code) || 'artifact.storage_error', message: (reg && reg.message) || '产物登记失败' };
     }
+    // R7.1 D1 写侧：只把本产物真实引用且同 owner 存在的 fact 投影到 fact.workRefs（no-op/不造引用；失败 fail-open）。
+    try {
+      const refIds = [...new Set([...(Array.isArray(refs) ? refs : []), ...(Array.isArray(sources) ? sources.map((s) => s && (s.factId || s.id)) : [])])]
+        .filter((x) => typeof x === 'string' && x.startsWith('fact-'));
+      if (refIds.length) projectFactWorkRefs(actor, refIds, { type: 'artifact', id: (reg.entry && reg.entry.hash) || hash, basis: 'artifact_sources' });
+    } catch { /* 投影失败不阻断产物登记/下载 */ }
     if (reg.duplicate) {
       return { ok: true, registered: false, duplicate: true, dedupe: 'requestKey', entry: reg.entry,
         taskId: reg.entry.taskId || null, projectId: reg.entry.projectId || null,

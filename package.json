@@ -529,6 +529,7 @@
     "server/tomorrow/qa-multi-answer-injection.test.mjs",
     "server/tomorrow/quality-live.test.mjs",
     "server/tomorrow/quality/quality.test.mjs",
+    "server/tomorrow/r71-a5-quality.test.mjs",
     "server/tomorrow/read-model-regression.test.mjs",
     "server/tomorrow/recover-takeover.test.mjs",
     "server/tomorrow/relation-grow.test.mjs",

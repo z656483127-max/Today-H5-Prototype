@@ -734,6 +734,17 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     if (reg.code === 'artifact.limit') return fail(409, 'artifact.limit', reg.message || '产物数量已达上限，先清理旧产物');
     return fail(503, 'artifact.storage_error', reg.message || '产物登记失败');
   }
+  // R7.1 D1 写侧：产物真实引用的 fact → fact.workRefs（与 chatArtifactRegistry 同口径；只投影真实存在 fact、不造引用）。
+  try {
+    const factIds = [...new Set([
+      ...(storedSources || []).map((s) => s && (s.factId || s.id)),
+      ...((entry.sections || []).flatMap((s) => (Array.isArray(s.sourceRefs) ? s.sourceRefs : []))),
+    ])].filter((x) => typeof x === 'string' && x.startsWith('fact-'));
+    if (factIds.length) {
+      const { projectFactWorkRefs } = await import('../application/tasks.js');
+      projectFactWorkRefs(actor, factIds, { type: 'artifact', id: (reg.entry && reg.entry.hash) || saved.artifact.hash, basis: 'artifact_sources' });
+    }
+  } catch { /* 投影失败不阻断产物登记/回执 */ }
   if (reg.duplicate) {
     const rb = readArtifact(actor, reg.entry.hash);
     if (rb.ok) return receiptOf({ ...reg.entry, __duplicate: true });
