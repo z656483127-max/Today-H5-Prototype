@@ -331,6 +331,36 @@ test('tasks_hygiene: clean=0；重复/冲突/测试/长期逾期 各自命中；
   assert.ok(d.violations.some((v) => v.rule === 'conflict_due_group' && /交季度报告/.test(v.title)));
 });
 
+test('tasks test detection: 与产品 isTestTask 同口径（标题+描述+result.sourceText）→ 标题正常的测试任务不能漏报（防假绿）', async () => {
+  const { analyzeTasks, isTestTaskLike } = await import('./lib/tasks.mjs');
+  const tasks = [
+    // 标题像正常任务，但描述是 GA26 测试 → 产品 isTestTask=true（R7.1 V2 实测漏报样例）
+    { id: 't-ga26', name: '开会', title: '开会', description: '会议主题是GA26界面测试', status: 'succeeded', taskType: 'plan', disposition: null, dueAt: null, ownerId: OWNER },
+    // 标题正常，描述带「一分钟后提醒我」→ 测试
+    { id: 't-min', name: '行动清单（4 项）', title: '行动清单（4 项）', description: '明天10点提醒我开会…一分钟后提醒我…', status: 'succeeded', taskType: 'plan', disposition: null, dueAt: null, ownerId: OWNER },
+    // 标题+描述都正常 → 不是测试
+    { id: 't-legit', name: '跟李总开会', title: '跟李总开会', description: '明天下午三点和李总开会', status: 'succeeded', taskType: 'plan', disposition: null, dueAt: null, ownerId: OWNER },
+    { id: 't-src', name: '整理材料', title: '整理材料', description: '普通任务', status: 'succeeded', taskType: 'plan', disposition: null, dueAt: null, ownerId: OWNER, result: { sourceText: '帮我跑一下验收清单' } },
+  ];
+  assert.equal(isTestTaskLike(tasks[0]), true, 'GA26 in description must be test');
+  assert.equal(isTestTaskLike(tasks[1]), true, '一分钟后 in description must be test');
+  assert.equal(isTestTaskLike(tasks[2]), false);
+  assert.equal(isTestTaskLike(tasks[3]), true, 'result.sourceText test marker must be test');
+  const a = analyzeTasks(tasks, NOW);
+  assert.deepEqual(a.testTasks.map((t) => t.id).sort(), ['t-ga26', 't-min', 't-src']);
+  const d = evaluateTasks({ tasks, fixtureMode: true, coverage: { tasks: { complete: true } } }, { now: NOW });
+  const tv = d.violations.filter((v) => v.rule === 'test_or_seed_tasks');
+  assert.equal(tv.length, 1);
+  assert.equal(tv[0].count, 3);
+  assert.ok(tv[0].evidence.items.some((i) => i.id === 't-ga26' && /GA26界面测试/.test(i.description)));
+  assert.ok(tv[0].evidence.items.some((i) => i.id === 't-min' && /一分钟后/.test(i.description)));
+  // 清理这两类测试任务后 → test=0（与 final3 同样场景）
+  const cleaned = tasks.filter((t) => !['t-ga26', 't-min', 't-src'].includes(t.id));
+  const d2 = evaluateTasks({ tasks: cleaned, fixtureMode: true, coverage: { tasks: { complete: true } } }, { now: NOW });
+  assert.equal(d2.total, 0);
+  assert.equal(d2.stats.testOrSeed, 0);
+});
+
 // ---------- materials ----------
 test('materials_quality: spec 截胡探针（stub 返回 proposal → 红）；clean 产物 0；重复来源/空节/无关源/缺口>3/未列 manifest 分别红', () => {
   const fx = cleanFx();

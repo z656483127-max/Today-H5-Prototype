@@ -46,12 +46,14 @@ node scripts\today-align\red-proofs.mjs --out <out>\red-proofs.json
 node --test scripts\today-align\audit.test.mjs
 ```
 
-## 最终 after（r71-final2-data + 独立冻结副本实例 3837）
+## 最终 after（v2：r71-final3-data + 审计实例 3842）
 
-**gate=PASS · score=100 · violations=0 · 10/10 域绿 · envGate=pass · coverage-scan PASS(exit 0) · red-proofs 9/9 · audit 自测 22/22 · run 退出码 0**。
+**gate=PASS · score=100 · violations=0 · 10/10 域绿 · envGate=pass · coverage-scan PASS(exit 0) · red-proofs 9/9 · audit 自测 23/23 · run 退出码 0**。
 证据在 main `docs/evidence/today-align-r7.1-20261215/a1/after/`（`after.json`/`after-summary.md`/`README.md`/`env-snapshot.json`/`env-gate.json`/`coverage-scan.json`/`red-proofs.json`/`audit-self-test.txt`/`run-meta.json`）。
 
-- 最终数据 `D:\r3tmp\run7\r71-final2-data`（1 个保留 artifact「照护清单」sourcesCount=5；已清 3 个无关源、保留 legacy fact-9046；tasks 41/facts 97）；审计实例 3837 = 该数据冻结副本（`D:\r3tmp\a1-r71\final2-live`，独立端口；**未重启/未写 3836**）。`r71-final-data` 复核期间被 V1 并发写入（artifacts 1→10），故最终 hybrid 用 final2 数据+其冻结副本；详见 after/README。
-- D3 legacy `fact-9046` 单列（facts/materials 条件化，仅被存活 artifact 引用；未引用污染照报、引用移除即恢复违规）；D1 `required 5/covered 5/informational 41/dangling 0/verified true`；`long_overdue` 1 条（跟王总开会）为 advisory（§5 非 Gate 红线，仍在 warnings/stats 明示）。
-- 新增/调整测试：`audit.test.mjs` 22/22（E1 env gate、D1 workRefs、D3 legacy facts/materials、tasks advisory）。
-- 最新 A1 改动（D3 legacy + advisory + docs/evidence）在本分支 HEAD，待 lead merge；E1/D1 代码已在前序 commit（a55aa60a/802e53ec/a23c82cf）。
+- 最终数据 **`D:\r3tmp\run7\r71-final3-data`**（final2 干净副本删 2 条 test-like 任务：tasks 41→39；清 2 条 tck GA26/brief-schedule GA26 文案；照护清单 1 artifact sources=5、fact-9046 保留、facts 97）；审计实例 **3842**（final3 冻结副本，prod-like env `start-r71-final-audit.ps1`；A1 未重启/未写 3842，也未再触碰 3836）。`after.json.version = v1-17a99d4be060550387daef327ba237da`。
+- **v2 取代 final2 旧结论**：V2 发现 final2 残留 2 条 test-like 任务（`plan-190fecb` 开会 desc=会议主题是GA26界面测试；`plan-94a2` 行动清单（4 项） desc=…一分钟后提醒我…）被 A1 旧 `isTestTitle(title)` 漏报 → **已修：tasks_hygiene 复用产品 `taskQuality.isTestTask`（标题+name+description+result.sourceText+result.title）**；`dataMode.taskQualityProbe.productIsTestTaskReused=true`；final3 删除后 `testOrSeed=0`，`testTaskDetails=[]`，`duplicateGroups=0, conflictGroups=0, overdue=1 advisory`。单测新增正反用例（标题正常但 desc/sourceText 命中→必报；清理→0）。
+- D3 legacy `fact-9046` 单列（facts/materials 条件化，仅被存活 artifact 引用；未引用污染照报、引用移除即恢复违规）；D1 `required 5/covered 5/informational 41/dangling 0/verified true`；P0 coverage `152 required nodes / orphan 0 / 100% requiredEdges / legacy 26`（fact.workRefs 7/7 conditional）；`long_overdue` 1 条（跟王总开会）为 advisory（§5 非 Gate 红线，仍在 warnings/stats 明示）。
+- 新增/调整测试：`audit.test.mjs` **23/23**（E1 env gate、D1 workRefs、D3 legacy facts/materials、tasks advisory、tasks 产品同口径 test 判定）。
+- 最新 A1 改动（tasks 产品同口径 + docs/evidence）在本分支 HEAD，待 lead merge；E1/D1/D3/advisory 在前序 commit（a55aa60a/802e53ec/a23c82cf/998613b7）。
+- 数据卫生：`r71-final-data` 期间被 V1/其他 walker 并发写入 10 artifacts；最终以 `r71-final3-data`/3842 为准，不再以 final-data 或 final2 的旧 test=0 下结论。
