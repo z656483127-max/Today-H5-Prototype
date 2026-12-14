@@ -128,6 +128,12 @@ const stable = (v) => JSON.stringify(v);
 
 // 双写：JSON 是真相（返回它的结果）；同一操作再在 SQLite 上做一遍；读时两边比一次
 // 时间戳只取一次再交给两边（真机双写抓到：两边各自 now() 差几毫秒 → 读对账全是「不一致」）
+// SQLite rowids can change during migration. Resolve cross-thread ties before applying limit.
+function episodeOrder(a, b) {
+  return Date.parse(b.ts) - Date.parse(a.ts) ||
+    (a.conversationId < b.conversationId ? -1 : a.conversationId > b.conversationId ? 1 : 0);
+}
+
 function dualStore(json, sql, now = () => new Date().toISOString()) {
   const writeOps = ['append', 'setGloss', 'setInterrupted', 'redactUserUtterances', 'removeConversation'];
   const readOps = ['list', 'userEpisodes', 'sideConversations'];
@@ -136,6 +142,7 @@ function dualStore(json, sql, now = () => new Date().toISOString()) {
     const args = op === 'append' && input && input.ts === undefined ? { ...input, ts: now() }
       : op === 'setInterrupted' && input && input.interrupted === true && input.at === undefined ? { ...input, at: now() } : input;
     const a = json[op](args);
+    if (!a || a.ok === false) return a;
     let b = null;
     try { b = sql[op](args); } catch (e) { noteMismatch(op, 'sqlite 抛错：' + (e && e.message)); return a; }
     noteWrite('messages');
@@ -190,7 +197,7 @@ function createMessageSqliteStore({ dbPath, now = () => new Date().toISOString()
           if (c.conversation_id === excludeConversationId) continue;
           for (const item of itemsOf(actor, c.conversation_id)) if (item.role === 'user' && !isRedacted(item) && item.private !== true) out.push({ conversationId: c.conversation_id, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
         }
-        return out.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, limit);
+        return out.sort(episodeOrder).slice(0, limit);
       } catch { return []; }
     },
     setGloss({ actor, conversationId = MAIN_CONVERSATION, text, gloss } = {}) {
@@ -441,7 +448,7 @@ function createMessageJsonStore({ filePath = fileOf(), now = () => new Date().to
         if (row.actor !== actor || row.conversationId === excludeConversationId) continue;
         for (const item of row.items) if (item.role === 'user' && !isRedacted(item) && item.private !== true) out.push({ conversationId: row.conversationId, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
       }
-      return out.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, limit);
+      return out.sort(episodeOrder).slice(0, limit);
     },
 
     // M2 检索注（memory/gloss.js）：写到该会话里最近一条同原文、还没注的用户原话上。只改 gloss，不动序号/原文。

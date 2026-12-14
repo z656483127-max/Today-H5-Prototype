@@ -71,3 +71,24 @@ export function goalFactType(type, goal) {
   if (type === 'taboo') return 'taboo';
   return type === 'goal' || goal === true ? 'goal' : 'fact';
 }
+
+// Conservative fallback when extraction did not supply a topic. Scope is independent.
+const topicRules = [
+  ['工作', /工作|项目|客户|公司|报告|产品评审|同事|面试/],
+  ['学习成长', /学习|学会|备考|考研|考证|考试|读书|英语|课程/],
+  ['健康运动', /健康|运动|健身|跑步|游泳|减重|减肥|过敏|睡眠|戒烟/],
+  ['饮食', /饮食|吃|喝|咖啡|口味|香菜/],
+  ['出行旅行', /出差|旅行|旅游|机票|高铁|酒店/],
+  ['钱和消费', /存钱|攒钱|预算|还清|消费|房贷/],
+  ['家人朋友', /妈妈|爸爸|父亲|母亲|夫人|老婆|女儿|儿子|朋友/],
+  ['兴趣爱好', /爱好|摄影|钓鱼|电影|音乐|绘画/],
+  ['居住生活', /住在|搬家|租房|买房|家里/],
+  ['日程安排', /每周|周[一二三四五六日天]|明天|日程|生日/],
+];
+export function inferLabels(text, subject = 'self') {
+  const topic = topicRules.find(([, pattern]) => pattern.test(text))?.[0];
+  const goal = subject === 'self' && !/不想|不再|放弃|不是|没有|别再|取消|他要|她要/.test(text)
+    && /^(?:我(?:的)?(?:目标|计划|想|要|希望|打算|决定|今年|明年)|目标是)/.test(text)
+    && refineGoal(false, text).goal;
+  return { topic, goal };
+}
