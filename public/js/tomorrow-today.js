@@ -487,13 +487,15 @@
     if(askBtn){ askBtn.addEventListener('click', function(){ todayBatchesAsk({ title: c.title || '' }); }); }
     var moreBtn = el.querySelector('[data-fc-more]'), moreMenu = el.querySelector('.fc-more-menu');
     if(moreBtn && moreMenu){
-      function closeMore(){ moreMenu.hidden = true; moreBtn.setAttribute('aria-expanded','false'); }
+      var moreCard = moreBtn.closest('.jcard.feed-card');
+      function closeMore(){ moreMenu.hidden = true; moreBtn.setAttribute('aria-expanded','false'); if(moreCard) moreCard.classList.remove('fc-menu-open'); }
       moreBtn.addEventListener('click', function(ev){
         ev.stopPropagation();
         var willOpen = moreMenu.hidden;
         $$('.fc-more-menu:not([hidden])').forEach(function(m){ m.hidden = true; });
         $$('[data-fc-more]').forEach(function(b){ b.setAttribute('aria-expanded','false'); });
-        if(willOpen){ moreMenu.hidden = false; moreBtn.setAttribute('aria-expanded','true'); }
+        $$('.fc-menu-open').forEach(function(c){ c.classList.remove('fc-menu-open'); });
+        if(willOpen){ moreMenu.hidden = false; moreBtn.setAttribute('aria-expanded','true'); if(moreCard) moreCard.classList.add('fc-menu-open'); }
       });
       moreMenu.addEventListener('keydown', function(ev){
         if(ev.key === 'Escape'){ closeMore(); moreBtn.focus(); }
@@ -726,11 +728,13 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
       if(t && t.closest && t.closest('.fc-more-wrap, .tb-more, .tb-more-menu')){ return; }
       $$('.fc-more-menu:not([hidden]), .tb-more-menu:not([hidden])').forEach(function(m){ m.hidden = true; });
       $$('[data-fc-more], .tb-more').forEach(function(b){ b.setAttribute('aria-expanded','false'); });
+      $$('.fc-menu-open').forEach(function(c){ c.classList.remove('fc-menu-open'); });
     });
     document.addEventListener('keydown', function(ev){
       if(ev.key !== 'Escape'){ return; }
       $$('.fc-more-menu:not([hidden]), .tb-more-menu:not([hidden])').forEach(function(m){ m.hidden = true; });
       $$('[data-fc-more], .tb-more').forEach(function(b){ b.setAttribute('aria-expanded','false'); });
+      $$('.fc-menu-open').forEach(function(c){ c.classList.remove('fc-menu-open'); });
     });
   }
   function todayBatchesDecorateCard(slot, view, item){

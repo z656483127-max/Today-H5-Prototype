@@ -688,7 +688,7 @@
     "server/tck/store/store-batches.test.mjs": "66995f18bd5f1d7642a38b8856e9ba2225907a4c2446344161835b6b9c029580",
     "server/tck/store/store.test.mjs": "b293eed60702a6284de9ee80c70ca782741a1ad440683a1b4d0565a004203420",
     "server/tck/tck-batches-route.test.mjs": "28e9afee8f844b214d33833f407a2abdee81ac230b2bab00e7ab6558f7f45eec",
-    "server/tck/tck-history.test.mjs": "176a052786e08a04c3490588cdd89c47e256f863f487ef52d899444cc0171018",
+    "server/tck/tck-history.test.mjs": "bc035180a0de06702e30a97526bae09e0941edbd810fd66531d20a3f5d5e30bd",
     "server/tck/tck-routes.test.mjs": "66d59b2e285209074c4fd0a26595cfa54ebeb6cd78f8a220545009b8e4530eff",
     "server/tck/tck-series.test.mjs": "8dc5f886c0c55b1dcda772962d017b4552c99ccd6fbfc4cd7fa6d9115f9317f9",
     "server/tck/tck.test.mjs": "7ba15e0f8696b64e4a0d5fa7a08a052950e989b1dd8de131050665f94b1e492c",

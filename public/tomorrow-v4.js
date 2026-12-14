@@ -84,11 +84,34 @@
     });
     p.appendChild(d);
   }
-  var TODAY_KEEP = ['relationLine', 'tckToday', 'todayBatches', 'briefCard', 'todaySched', 'todayQuick', 'askHost', 'tckHistory']; /* P0-B 首屏只留卡片流+简报+日程/快捷；往期简报自身是 details 折叠（点开才挂载）保留可见入口，每天记录沉入折叠 */
+  var TODAY_KEEP = ['relationLine', 'tckToday', 'todayBatches', 'briefCard', 'todaySched', 'todayQuick', 'askHost']; /* P0-B 首屏只留卡片流+简报+日程/快捷；往期简报(tckHistory)与每日记录等一起收进「更多」折叠（lead 真机修正：tckHistory 584px 不应留在主滚动流） */
   function foldPages() {
     fold('page-today', 'todayMore', '更多：每天的记录、往期简报、发现与资料、此刻情境、判断与回顾', function (el) {
       return TODAY_KEEP.indexOf(el.id) >= 0 || el.classList.contains('page-topbar') || el.classList.contains('hero');
     });
+    /* lead 真机修正（beta05 390×844）：TCK 两张卡就有 900px+，简报卡原本排在它们后面（y≈1388），首屏完全看不到简报入口；
+       而整张简报卡（284px）搬到 TCK 前又会把第一张 TCK 卡挤出首屏（bottom≈920）。折中：hero 之后放一条 44px「今日简报」入口
+       （一行摘要 + 查看，点击滚到完整简报卡），首屏 = hero + 简报入口 + 第一张 TCK 卡完整可见；完整简报卡留在原位。 */
+    var tod = $('page-today'), tck = $('tckToday');
+    if (tod && tck && tck.parentNode === tod && !$('briefEntry')) {
+      var be = document.createElement('button');
+      be.id = 'briefEntry'; be.type = 'button'; be.className = 'brief-entry';
+      be.setAttribute('aria-label', '今日简报：查看完整简报');
+      be.innerHTML = '<span class="brief-entry-tag">今日简报</span><span class="brief-entry-text">看看今天的一句话简报</span><span class="brief-entry-go">查看 ›</span>';
+      be.addEventListener('click', function () {
+        var b = $('briefCard'); if (!b) return;
+        if (b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      tod.insertBefore(be, tck);
+      var bt = $('briefText');
+      var syncEntry = function () {
+        var tx = be.querySelector('.brief-entry-text');
+        if (tx && bt) { var s = (bt.innerText || '').replace(/\s+/g, ' ').trim(); if (s) tx.textContent = s; }
+      };
+      syncEntry();
+      if (bt && typeof MutationObserver !== 'undefined') new MutationObserver(syncEntry).observe(bt, { childList: true, characterData: true, subtree: true });
+      setTimeout(syncEntry, 800); setTimeout(syncEntry, 2400);
+    }
     var mem = $('page-memory');
     if (mem && !$('memMore')) {
       /* Today 化：常用来源（memSourceTabs：全部/对话/语音/文档）留在卡片网格上方；
@@ -299,6 +322,10 @@
   function todayTidy() {
     var tck = $('tckToday'), tb = $('todayBatches'), page = $('page-today');
     if (!page) return;
+    /* lead 真机修正：往期简报 #tckHistory 由 tck/today-tck.js 异步创建（晚于 foldPages），不会自动进 todayMore；
+       每次 todayTidy 把它收进「更多」折叠（含首次异步出现；childList observer 兜底）。 */
+    var hist = $('tckHistory'), tm = $('todayMore');
+    if (hist && tm && hist.parentNode === page && !tm.contains(hist)) (tm.querySelector('.v4-more-body') || tm).appendChild(hist);
     var hasTck = !!(tck && !tck.hidden && tck.querySelector('.tck-card'));
     var slots = tb ? tb.querySelectorAll('#todayBatchesList .tb-slot').length : 0;
     if (tb) {
@@ -1495,6 +1522,8 @@
       arm(); new MutationObserver(arm).observe(pg, { attributes: true, attributeFilter: ['class'] });
     });
     ['tckToday', 'todayBatchesList'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { childList: true, subtree: true }); });
+    /* lead 修正：往期简报/日记等异步插入 page-today 时补跑 todayTidy（把 tckHistory 收进 todayMore） */
+    var ptToday = $('page-today'); if (ptToday) new MutationObserver(function () { todayTidy(); }).observe(ptToday, { childList: true });
     ['todayBatchesSkeleton', 'todayBatchesError', 'page-today'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { attributes: true, attributeFilter: ['hidden', 'class'] }); });
     var dl = $('dimList'); if (dl) new MutationObserver(mineTidy).observe(dl, { childList: true });
     var cb = $('chatBody'); if (cb) new MutationObserver(function () { skillEntries(); agentCards(); }).observe(cb, { childList: true, subtree: true });

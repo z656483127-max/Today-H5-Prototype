@@ -2310,10 +2310,24 @@ summary{min-height:44px}
 #page-today .brief-card{padding:12px 14px;margin-top:12px}
 #page-today .brief-card h3{margin:4px 0}
 #page-today #briefText{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:4px 0 8px}
+/* lead 真机/Codex P2 修正：选「展开」后不能被 3 行 clamp 截掉全文（class 由 chat.js 按当前档位切换；:has 兜底） */
+#page-today #briefText.brief-full{display:block;-webkit-line-clamp:unset;overflow:visible}
+#page-today #briefCard:has([data-brief-len="l"].on) #briefText{display:block;-webkit-line-clamp:unset;overflow:visible}
 #page-today .today-sched{padding:12px 14px;margin-top:12px}
 #page-today .today-quick{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;margin-top:12px;padding-bottom:2px;scrollbar-width:none}
 #page-today .today-quick::-webkit-scrollbar{display:none}
 #page-today .today-quick .btn{flex:none;min-height:44px}
+#page-today .brief-entry{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:6px 0 6px;padding:9px 12px;border:1px solid var(--color-line,rgba(0,0,0,.08));border-radius:14px;background:var(--color-surface,#fff);color:var(--color-ink-1,#111);text-align:left;font:inherit;cursor:pointer}
+/* 768+ / 1024+ 的 page-today 是两列 grid：入口条必须跨整行，否则会打乱 tckToday/proactive 等成对排布并把首列挤爆（lead 768 实测 overflow 90 → 0） */
+#page-today > .brief-entry{grid-column:1/-1}
+/* 768+ / 1024+ 双列 grid 下，TCK 区自身在 ≥768 是两列卡片（tck.css），必须整行跨列；否则被挤进 333px 单列内再分两列 → 每张卡 ~160px，中文 4 字一折（lead 768/1280 视觉走查发现） */
+#page-today > #tckToday{grid-column:1/-1}
+/* TCK 区 ≥768 自身是两列网格：标题/刷新行跨整行，两张 TCK 卡并排（否则首行左格只剩「刷新」，第一张卡飘到右格） */
+#page-today #tckToday .tck-head{grid-column:1/-1}
+#page-today .brief-entry:focus-visible{outline:2px solid var(--color-brand-solid,#0a84ff);outline-offset:2px}
+#page-today .brief-entry-tag{flex:none;font-size:12px;font-weight:650;color:var(--color-brand-solid,#0a84ff);background:var(--color-fill,#f2f2f4);border-radius:8px;padding:3px 7px}
+#page-today .brief-entry-text{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--color-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#page-today .brief-entry-go{flex:none;font-size:13px;color:var(--color-brand-solid,#0a84ff)}
 #page-today .v4-more{margin-top:12px}
 #page-today .v4-more > summary{min-height:44px;display:flex;align-items:center}
 /* ============ P1-E 我的页设置族分组（2026-12-14） ============ */
@@ -2326,6 +2340,8 @@ summary{min-height:44px}
 }
 /* P1-G 卡片视觉：左侧色条（按 decision 类型色）+ 主/次/⋯层级 + 问问明天 */
 .jcard.feed-card{padding-left:22px}
+/* lead 真机/Codex P2 修正：⋯ 菜单向上弹出会被卡片 overflow:hidden 裁掉（短卡顶项点不到）；展开菜单时允许溢出并抬层级 */
+.jcard.feed-card.fc-menu-open{overflow:visible;z-index:30}
 .jcard.feed-card::before{left:0;right:auto;top:0;bottom:0;width:4px;height:auto;background:linear-gradient(180deg,#0a84ff,#64d2ff)}
 .jcard.feed-card.card--reform::before{background:linear-gradient(180deg,#7C4DFF,#B9A6FF)}
 .jcard.feed-card.card--later::before{background:linear-gradient(180deg,#E9A100,#FFD98A)}
