@@ -231,6 +231,7 @@
         return;
       }
       showToast("已移到「" + (BOARD_COLUMN_TITLE[status] || status) + "」");
+      invalidateWorkCaches(taskId, (S.tasks.filter(function(x){ return x.id === taskId; })[0] || {}).projectId);
       for(var i=0;i<S.tasks.length;i++){
         if(S.tasks[i].id === taskId){
           S.tasks[i].boardStatus = status;
@@ -774,8 +775,7 @@
       var aliveMsg = document.getElementById("taskMatMsg");
       if(!currentDetail || currentDetail.id !== task.id){ return; }
       if(r.ok && r.data && r.data.hash){
-        delete matCache[matKey("task", task.id)];
-        if(task.projectId){ delete matCache[matKey("project", task.projectId)]; }
+        invalidateWorkCaches(task.id, task.projectId); /* R2/R3:材料+项目工作记忆+任务工作记忆一起失效 */
         if(aliveMsg){ aliveMsg.textContent = r.data.duplicate ? "今天已经生成过这份了，就是下面这一份。" : "生成好了，在下面，点开就能看。"; }
         showToast(r.data.duplicate ? "已生成过" : "材料生成好了");
         /* 成功条目先插顶部，再失效重拉对齐登记表 */
@@ -850,7 +850,7 @@
   }
   function twAgentHtml(list){
     return list.map(function(a){
-      var meta = [TW_AGENT_STATUS[a && a.status] || "", twTimeText(a && a.updatedAt)].filter(Boolean).join(" · ");
+      var meta = [TW_AGENT_STATUS[a && a.status] || (a && a.statusLabel) || "", twTimeText(a && a.updatedAt)].filter(Boolean).join(" · ");
       return '<div class="tw-mem"><span class="tw-main"><span class="tw-sum">' + esc(twScrub(a && a.name) || "后台任务") + '</span>' +
         (meta ? '<span class="tw-when">' + esc(meta) + '</span>' : "") +
         (a && a.resultPreview ? '<span class="tw-when">' + esc(twScrub(a.resultPreview)) + '</span>' : "") + '</span></div>';
@@ -893,7 +893,10 @@
     if(agents.length){ html += '<p class="tw-lab">后台任务</p>' + twAgentHtml(agents); }
     html += '<button class="btn btn-ghost tw-more" type="button" id="twAuditToggle" aria-expanded="' + (state.auditOpen ? "true" : "false") + '">' +
       (state.auditOpen ? "收起审核/追溯" : ("审核/追溯" + (audit.length ? ("（" + audit.length + " 条）") : ""))) + '</button>';
-    if(state.auditOpen){ html += '<div id="twAuditBody">' + twAuditHtml(audit, limitations) + '</div>'; }
+    if(state.auditOpen){
+      html += '<div id="twAuditBody">' + twAuditHtml(audit, limitations) +
+        '<p class="tw-lab">追溯</p><div id="twTraceBody"><p class="small" style="margin:0">正在读这件事的追溯记录…</p></div></div>';
+    }
     else if(limitations.length){ html += '<p class="small tw-limit">部分记录未持久化，展开审核/追溯能看到说明。</p>'; }
     return html;
   }
@@ -907,6 +910,7 @@
     if(more){ more.addEventListener("click", function(){ box.__twState.expanded = !box.__twState.expanded; twRender(task, data); }); }
     var toggle = document.getElementById("twAuditToggle");
     if(toggle){ toggle.addEventListener("click", function(){ box.__twState.auditOpen = !box.__twState.auditOpen; twRender(task, data); }); }
+    if(box.__twState.auditOpen){ fillTaskTrace(task); }
     $$("[data-tw-fact]", box).forEach(function(b){
       b.addEventListener("click", function(){
         var factId = b.getAttribute("data-tw-fact");
@@ -951,27 +955,160 @@
       if(retry){ retry.addEventListener("click", function(){ fillTaskWork(task, true); }); }
     });
   }
+  /* ---------- 审核追溯(P1-B:GET /api/tomorrow/work/trace,只读,展开时懒加载) ---------- */
+  var TW_SOURCE_LABEL = { memory: "记忆", task: "任务", project: "项目", event: "日程", metric: "数据", artifact: "材料" };
+  function twTraceRow(title, detail){
+    return '<div class="tw-mem"><span class="tw-main"><span class="tw-sum">' + esc(title) + '</span>' +
+      (detail ? '<span class="tw-when">' + esc(detail) + '</span>' : "") + '</span></div>';
+  }
+  function twTraceHtml(d){
+    var html = "";
+    var actions = Array.isArray(d.taskActions) ? d.taskActions : [];
+    actions.forEach(function(a){
+      var parts = [];
+      var att = Array.isArray(a.attempts) ? a.attempts.length : 0;
+      var evs = Array.isArray(a.events) ? a.events : [];
+      var rec = Array.isArray(a.receipts) ? a.receipts.length : 0;
+      var rns = Array.isArray(a.runs) ? a.runs.length : 0;
+      if(att){ parts.push("执行 " + att + " 次"); }
+      if(evs.length){ parts.push("事件 " + evs.length); }
+      if(rec){ parts.push("回执 " + rec); }
+      if(rns){ parts.push("运行 " + rns); }
+      html += twTraceRow("任务动作" + (parts.length ? "：" + parts.join(" · ") : "：还没有执行记录"),
+        evs.slice(0, 5).map(function(e){ return twScrub(e && (e.title || e.detail)); }).filter(Boolean).join("；"));
+    });
+    var runs = Array.isArray(d.runs) ? d.runs : [];
+    if(runs.length){
+      html += '<p class="tw-lab">运行</p>' + runs.slice(0, 8).map(function(r){
+        var bits = [];
+        if(Number.isFinite(r.ok) || Number.isFinite(r.fail)){ bits.push("成 " + (r.ok || 0) + " · 败 " + (r.fail || 0)); }
+        if(Number.isFinite(r.ms) && r.ms > 0){ bits.push("用了约 " + Math.max(1, Math.round(r.ms / 1000)) + " 秒"); }
+        if(Number.isFinite(r.costYuan) && r.costYuan > 0){ bits.push("用量约 ¥" + r.costYuan.toFixed(2)); }
+        var when = twTimeText(r.startedAt || r.updatedAt);
+        if(when){ bits.push(when); }
+        return twTraceRow("一次运行", bits.join(" · "));
+      }).join("");
+    }
+    var agents = Array.isArray(d.agentTasks) ? d.agentTasks : [];
+    if(agents.length){ html += '<p class="tw-lab">后台任务</p>' + twAgentHtml(agents); }
+    var arts = Array.isArray(d.artifacts) ? d.artifacts : [];
+    if(arts.length){
+      html += '<p class="tw-lab">产物</p>' + arts.slice(0, 8).map(function(a){
+        var bits = [MAT_TEMPLATE_LABEL[a.template] || a.template || ""];
+        var doc = a.document;
+        if(doc && doc.available){
+          bits.push("文档第 " + (doc.currentVersion || a.docVersion || 1) + " 版" +
+            (Array.isArray(doc.versions) && doc.versions.length > 1 ? "（共 " + doc.versions.length + " 版）" : ""));
+        } else if(doc && doc.available === false){ bits.push("文档实体已不可用"); }
+        else if(a.docVersion){ bits.push("第 " + a.docVersion + " 版"); }
+        var srcItems = a.sources && Array.isArray(a.sources.items) ? a.sources.items : [];
+        if(srcItems.length){
+          var avail = srcItems.filter(function(x){ return x && x.available !== false; }).length;
+          bits.push("来源 " + avail + "/" + srcItems.length + " 还在");
+        } else if(Number(a.sourcesCount) > 0){ bits.push("依据 " + a.sourcesCount + " 条来源"); }
+        var when = twTimeText(a.createdAt);
+        if(when){ bits.push(when); }
+        return twTraceRow(twScrub(a.filename || a.title) || "一份材料", bits.filter(Boolean).join(" · "));
+      }).join("");
+    }
+    var sources = Array.isArray(d.sources) ? d.sources : [];
+    if(sources.length){
+      html += '<p class="tw-lab">来源</p>' + sources.slice(0, 10).map(function(x){
+        var label = (TW_SOURCE_LABEL[x.type] || "来源") + "：" + (twScrub(x.label) || "（未命名）");
+        var detail = x.available === false ? "来源已不可用" : twScrub(x.excerpt);
+        return twTraceRow(label, detail);
+      }).join("");
+    }
+    var audit = Array.isArray(d.audit) ? d.audit : [];
+    if(audit.length){ html += '<p class="tw-lab">审核记录</p>' + twAuditHtml(audit, []); }
+    if(!html){ html = '<p class="small" style="margin:0">这件事还没有可追溯的记录。</p>'; }
+    var limits = Array.isArray(d.limitations) ? d.limitations : [];
+    if(limits.length){
+      html += '<details class="tw-trace-limits"><summary>数据说明</summary>' +
+        '<p class="small tw-limit">有些记录没有持久化，上面只列能核对到的，不补写。</p></details>';
+    }
+    return html;
+  }
+  function twTraceFetch(task, force){
+    var hit = traceCache[task.id];
+    if(!force && hit && Date.now() - hit.at < 60000){ return Promise.resolve({ ok: true, data: hit.data }); }
+    if(traceInflight[task.id]){ return traceInflight[task.id]; }
+    var path = "/api/tomorrow/work/trace?taskId=" + encodeURIComponent(task.id) + "&limit=50";
+    var p;
+    if(typeof apiSend === "function"){
+      p = apiSend("GET", path).then(function(r){
+        if(r.ok && r.data && r.data.object === "workTrace"){ traceCache[task.id] = { at: Date.now(), data: r.data }; return { ok: true, data: r.data }; }
+        return { ok: false, status: r.status };
+      });
+    } else if(window.TomorrowAPI && TomorrowAPI.get){
+      p = TomorrowAPI.get(path).then(function(d){
+        if(d && d.object === "workTrace"){ traceCache[task.id] = { at: Date.now(), data: d }; return { ok: true, data: d }; }
+        return { ok: false, status: 0 };
+      });
+    } else {
+      return Promise.resolve({ ok: false, status: 0 });
+    }
+    traceInflight[task.id] = p.then(function(res){ delete traceInflight[task.id]; return res; },
+      function(){ delete traceInflight[task.id]; return { ok: false, status: 0 }; });
+    return traceInflight[task.id];
+  }
+  function fillTaskTrace(task, force){
+    var box = document.getElementById("twTraceBody");
+    if(!box || !task.remote){ return; }
+    twTraceFetch(task, force).then(function(res){
+      var alive = document.getElementById("twTraceBody");
+      if(!alive || !currentDetail || currentDetail.id !== task.id){ return; }
+      if(res.ok){ matSetHtml(alive, twTraceHtml(res.data)); return; }
+      matSetHtml(alive, '<p class="small" style="margin:0">' +
+        (res.status === 404 ? "这件事的追溯记录读不到，可能已经不在了。" : "追溯记录暂时读不到，不影响你操作这个任务。") + '</p>' +
+        '<button class="btn btn-ghost mat-act" type="button" id="twTraceRetry" style="margin-top:8px">重试</button>');
+      var retry = document.getElementById("twTraceRetry");
+      if(retry){ retry.addEventListener("click", function(){ fillTaskTrace(task, true); }); }
+    });
+  }
   /* 项目材料入口：选中项目时在筛选条下给入口，点开列该项目材料（不改造看板结构） */
   /* 项目工作记忆（W6 P0-2）：选中项目时在筛选条下展示面板，点开拉
      GET /api/tomorrow/projects/:id/work（只读）。在 W5「查看材料」入口上升级：
      材料区沿用 matItemHtml/下载拦截；work 读不到时回落旧材料列表，不丢能力。 */
   var matProjectPanel = null, matProjectOpenFor = "";
-  var pwCache = {}; /* projectId → projectWork body；重试时失效 */
+  var pwCache = {}; /* projectId → {at, data}；30 秒 TTL + 动作成功失效（R3） */
   var pwInflight = {};
+  /* ---------- 缓存失效(R2/R3):聊天生成产物/任务操作/生成材料后,材料与工作记忆不能停在旧快照 ---------- */
+  var traceCache = {}; /* taskId → {at, data} 审核追溯(P1-B) */
+  var traceInflight = {};
+  function invalidateWorkCaches(taskId, projectId){
+    if(!taskId && !projectId){ matCache = {}; pwCache = {}; twCache = {}; traceCache = {}; return; }
+    if(taskId){ delete matCache[matKey("task", taskId)]; delete twCache[taskId]; delete traceCache[taskId]; }
+    if(projectId){ delete matCache[matKey("project", projectId)]; delete pwCache[projectId]; }
+  }
+  /* 聊天 artifact.created 侧调用:清对应缓存;正在看的详情/项目面板顺手重拉 */
+  window.__tmInvalidateMaterials = function(taskId, projectId){
+    invalidateWorkCaches(taskId || null, projectId || null);
+    if(currentDetail && (!taskId || currentDetail.id === taskId) && document.getElementById("taskMatList")){
+      fillTaskMaterials(currentDetail); fillTaskWork(currentDetail);
+    }
+    var pwList = document.getElementById("projectWorkList");
+    if(pwList && !pwList.hidden && taskProjectFilter && (!projectId || taskProjectFilter === projectId)){
+      pwFill(taskProjectFilter);
+    }
+  };
+  /* 任务完成/取消/延后/改期/删除等写操作成功后 afterWrite 会广播 data-changed:工作记忆缓存全清,下次打开重拉 */
+  if(typeof document !== "undefined" && document.addEventListener){ document.addEventListener("tomorrow:data-changed", function(){ pwCache = {}; twCache = {}; traceCache = {}; }); }
   var PW_TASK_STATE = { done: "已完成", in_progress: "进行中", cancelled: "已取消", todo: "待办" };
   function pwFetch(pid, force){
-    if(!force && pwCache[pid]){ return Promise.resolve({ ok: true, data: pwCache[pid] }); }
+    var pwHit = pwCache[pid];
+    if(!force && pwHit && Date.now() - pwHit.at < 30000){ return Promise.resolve({ ok: true, data: pwHit.data }); }
     if(pwInflight[pid]){ return pwInflight[pid]; }
     var path = "/api/tomorrow/projects/" + encodeURIComponent(pid) + "/work";
     var p;
     if(typeof apiSend === "function"){
       p = apiSend("GET", path).then(function(r){
-        if(r.ok && r.data && r.data.object === "projectWork"){ pwCache[pid] = r.data; return { ok: true, data: r.data }; }
+        if(r.ok && r.data && r.data.object === "projectWork"){ pwCache[pid] = { at: Date.now(), data: r.data }; return { ok: true, data: r.data }; }
         return { ok: false, status: r.status, data: r.data };
       });
     } else if(window.TomorrowAPI && TomorrowAPI.get){
       p = TomorrowAPI.get(path).then(function(d){
-        if(d && d.object === "projectWork"){ pwCache[pid] = d; return { ok: true, data: d }; }
+        if(d && d.object === "projectWork"){ pwCache[pid] = { at: Date.now(), data: d }; return { ok: true, data: d }; }
         return { ok: false, status: 0, data: {} };
       });
     } else {
@@ -1087,6 +1224,16 @@
         if(taskProjectFilter){ pwFill(taskProjectFilter); }
         return;
       }
+      if(closest("[data-pw-refresh]")){
+        if(taskProjectFilter){
+          invalidateWorkCaches(null, taskProjectFilter);
+          var rlist = document.getElementById("projectWorkList");
+          var rtoggle = document.getElementById("projectWorkToggle");
+          if(rlist && rlist.hidden){ rlist.hidden = false; if(rtoggle){ rtoggle.textContent = "收起"; } }
+          pwFill(taskProjectFilter);
+        }
+        return;
+      }
       if(closest("[data-pw-retry]")){
         if(taskProjectFilter){ delete pwCache[taskProjectFilter]; delete matCache[matKey("project", taskProjectFilter)]; pwFill(taskProjectFilter); }
         return;
@@ -1111,6 +1258,33 @@
       }
     });
   }
+  /* R4:依据「关联的工作」定位——打开对应任务详情 / 选中对应项目并展开工作记忆 */
+  window.__tmOpenTask = function(taskId){
+    if(!taskId){ return false; }
+    if(typeof goTab === "function"){ goTab("tasks"); }
+    if(taskProjectFilter){ taskProjectFilter = ""; renderTaskProjectFilter(); }
+    if(taskView === "board"){ renderTaskBoard(); } else { renderTasks(); }
+    openBoardTask({ id: String(taskId) }); /* 本地有直接开;没有走详情读口,读不到有 toast */
+    return true;
+  };
+  window.__tmOpenProject = function(projectId){
+    if(!projectId){ return false; }
+    if(typeof goTab === "function"){ goTab("tasks"); }
+    if(TASK_PROJECTS.length && !taskProjectById(projectId)){
+      showToast("这个项目已经不在了，先给你看全部任务");
+      taskProjectFilter = ""; renderTaskProjectFilter(); renderTasks();
+      return false;
+    }
+    taskProjectFilter = String(projectId);
+    renderTaskProjectFilter();
+    if(taskView === "board"){ renderTaskBoard(); } else { renderTasks(); }
+    renderProjectMaterialsEntry();
+    var list = document.getElementById("projectWorkList");
+    var toggle = document.getElementById("projectWorkToggle");
+    if(list){ list.hidden = false; if(toggle){ toggle.textContent = "收起"; } pwFill(taskProjectFilter); }
+    if(matProjectPanel && matProjectPanel.scrollIntoView){ matProjectPanel.scrollIntoView({ block: "start" }); }
+    return true;
+  };
   function renderProjectMaterialsEntry(){
     if(!taskProjectFilterEl || !taskProjectFilterEl.parentNode){ return; }
     if(!matProjectPanel){
@@ -1130,11 +1304,16 @@
     var project = taskProjectById(taskProjectFilter);
     var name = project ? project.name : "这个项目";
     if(matProjectPanel.hidden){ matProjectPanel.hidden = false; }
-    if(matProjectOpenFor === taskProjectFilter){ return; }
+    if(matProjectOpenFor === taskProjectFilter){
+      var openList = document.getElementById("projectWorkList");
+      if(openList && !openList.hidden){ pwFill(taskProjectFilter); } /* pwFetch 内 30 秒 TTL 决定是否真重拉 */
+      return;
+    }
     matProjectOpenFor = taskProjectFilter;
     matSetHtml(matProjectPanel,
       '<div class="mat-item"><div class="mat-main"><p class="mat-name">「' + esc(name) + '」的工作记忆</p>' +
       '<p class="small" style="margin:2px 0 0">过程、材料、任务和相关记忆都在这里。</p></div>' +
+      '<button class="btn btn-ghost mat-act" type="button" data-pw-refresh>刷新</button>' +
       '<button class="btn btn-ghost mat-act" type="button" id="projectWorkToggle">查看工作记忆</button></div>' +
       '<div id="projectWorkList" hidden></div>');
   }
