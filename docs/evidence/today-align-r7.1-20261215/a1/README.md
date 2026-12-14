@@ -45,3 +45,13 @@ node scripts\today-align\env-snapshot.mjs --from-ps1 D:\r3tmp\start-r71-gate.ps1
 node scripts\today-align\red-proofs.mjs --out <out>\red-proofs.json
 node --test scripts\today-align\audit.test.mjs
 ```
+
+## 最终 after（r71-final2-data + 独立冻结副本实例 3837）
+
+**gate=PASS · score=100 · violations=0 · 10/10 域绿 · envGate=pass · coverage-scan PASS(exit 0) · red-proofs 9/9 · audit 自测 22/22 · run 退出码 0**。
+证据在 main `docs/evidence/today-align-r7.1-20261215/a1/after/`（`after.json`/`after-summary.md`/`README.md`/`env-snapshot.json`/`env-gate.json`/`coverage-scan.json`/`red-proofs.json`/`audit-self-test.txt`/`run-meta.json`）。
+
+- 最终数据 `D:\r3tmp\run7\r71-final2-data`（1 个保留 artifact「照护清单」sourcesCount=5；已清 3 个无关源、保留 legacy fact-9046；tasks 41/facts 97）；审计实例 3837 = 该数据冻结副本（`D:\r3tmp\a1-r71\final2-live`，独立端口；**未重启/未写 3836**）。`r71-final-data` 复核期间被 V1 并发写入（artifacts 1→10），故最终 hybrid 用 final2 数据+其冻结副本；详见 after/README。
+- D3 legacy `fact-9046` 单列（facts/materials 条件化，仅被存活 artifact 引用；未引用污染照报、引用移除即恢复违规）；D1 `required 5/covered 5/informational 41/dangling 0/verified true`；`long_overdue` 1 条（跟王总开会）为 advisory（§5 非 Gate 红线，仍在 warnings/stats 明示）。
+- 新增/调整测试：`audit.test.mjs` 22/22（E1 env gate、D1 workRefs、D3 legacy facts/materials、tasks advisory）。
+- 最新 A1 改动（D3 legacy + advisory + docs/evidence）在本分支 HEAD，待 lead merge；E1/D1 代码已在前序 commit（a55aa60a/802e53ec/a23c82cf）。

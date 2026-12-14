@@ -247,6 +247,30 @@ test('facts_hygiene: clean=0；system_outcome/test 事实 + profile/proactive/in
   assert.equal(d.violations.find((v) => v.id.endsWith('system_outcome')).count, 1);
 });
 
+test('facts_hygiene D3/D1 legacy source: 被存活 artifact 引用的 meta_test 事实单列不报；引用移除后照报；未引用污染照报', () => {
+  const fx = cleanFx();
+  const meta = { factId: 'fact-accept-legacy', actor: OWNER, text: '验收任务a5be3a开会', type: 'fact' };
+  const facts = [...fx.facts, meta];
+  const art = clone(fx.artifacts[0]);
+  art.sources = [...art.sources, { type: 'memory', id: 'fact-accept-legacy', factId: 'fact-accept-legacy', label: '验收任务a5be3a开会' }];
+  art.sourcesCount = 3;
+  art.sections[0].sourceRefs = [...art.sections[0].sourceRefs, 'fact-accept-legacy'];
+  const mk = (arts) => ({ facts, profiles: fx.profiles, proactive: fx.proactive, x9: fx.x9, insights: fx.insights, artifacts: arts, tasks: fx.tasks, fixtureMode: true, coverage: { facts: { complete: true } } });
+  const d1 = evaluateFacts(mk([art]), { now: NOW });
+  assert.equal(d1.violations.filter((v) => v.rule === 'polluted_fact').length, 0, 'referenced legacy meta fact not reported as polluted');
+  assert.equal(d1.stats.legacySourceFacts.length, 1);
+  assert.equal(d1.stats.legacySourceFacts[0].factId, 'fact-accept-legacy');
+  // 引用移除 → 恢复违规
+  const d2 = evaluateFacts(mk(fx.artifacts), { now: NOW });
+  assert.equal(d2.violations.filter((v) => v.rule === 'polluted_fact').length, 1);
+  assert.equal(d2.stats.legacySourceFacts.length, 0);
+  // 未被引用的污染事实（system_outcome）照报
+  const facts3 = [...fx.facts, meta, { factId: 'fact-sys-x', actor: OWNER, text: '我替你办成了：生成了文件《x.docx》', type: 'fact' }];
+  const d3 = evaluateFacts({ facts: facts3, profiles: fx.profiles, proactive: fx.proactive, x9: fx.x9, insights: fx.insights, artifacts: [art], tasks: fx.tasks, fixtureMode: true, coverage: { facts: { complete: true } } }, { now: NOW });
+  assert.equal(d3.stats.legacySourceFacts.length, 1);
+  assert.ok(d3.violations.some((v) => v.id.endsWith('system_outcome') && v.count === 1));
+});
+
 // ---------- insights ----------
 test('insights_quality: clean=0；question/greeting/meta 噪声 + 测试来源 + 缺类型 → 红', () => {
   const fx = cleanFx();
@@ -297,7 +321,12 @@ test('tasks_hygiene: clean=0；重复/冲突/测试/长期逾期 各自命中；
   assert.equal(a.overdueCount, 1);
   const d = evaluateTasks({ tasks, fixtureMode: true, coverage: { tasks: { complete: true } } }, { now: NOW });
   const rules = new Set(d.violations.map((v) => v.rule));
-  for (const r of ['test_or_seed_tasks', 'duplicate_task_group', 'conflict_due_group', 'long_overdue_tasks']) assert.ok(rules.has(r), 'missing ' + r);
+  for (const r of ['test_or_seed_tasks', 'duplicate_task_group', 'conflict_due_group']) assert.ok(rules.has(r), 'missing ' + r);
+  assert.ok(!rules.has('long_overdue_tasks'), 'long overdue is advisory per §5 threshold, not a gate violation');
+  assert.equal(d.warnings.length, 1);
+  assert.equal(d.warnings[0].rule, 'long_overdue_tasks');
+  assert.equal(d.stats.overdueAdvisory.gateRequired, false);
+  assert.equal(d.stats.overdue, 1);
   assert.ok(d.violations.some((v) => v.rule === 'duplicate_task_group' && /交季度报告/.test(v.title)));
   assert.ok(d.violations.some((v) => v.rule === 'conflict_due_group' && /交季度报告/.test(v.title)));
 });
@@ -345,6 +374,29 @@ test('materials_quality: spec 截胡探针（stub 返回 proposal → 红）；c
   assert.ok(d.violations.some((v) => v.rule === 'unlisted_source_ref'));
   assert.ok(d.violations.some((v) => v.rule === 'source_manifest_mismatch'));
   assert.ok(overlaps('我周五要交方案', bigramSet('带豆包去洗澡 · 周报')) === 0);
+});
+
+test('materials D3/D1 legacy: 被存活 artifact 引用保留的 meta_test 来源（fact-9046 类）不按普通无关源报；其他无关源照报', () => {
+  const fx = cleanFx();
+  const meta = { factId: 'fact-accept-legacy', actor: OWNER, text: '验收任务a5be3a开会', type: 'fact' };
+  const facts = [...fx.facts, meta];
+  const art = clone(fx.artifacts[0]);
+  art.sources = [...art.sources, { type: 'memory', id: 'fact-accept-legacy', factId: 'fact-accept-legacy', label: '验收任务a5be3a开会' }];
+  art.sourcesCount = 3;
+  art.sections[0].sourceRefs = [...art.sections[0].sourceRefs, 'fact-accept-legacy'];
+  const cleanRouter = { workArtifactSpec: () => null };
+  const d = evaluateMaterials({ artifacts: [art], tasks: fx.tasks, facts, fixtureMode: true }, { router: cleanRouter, now: NOW });
+  assert.equal(d.violations.filter((v) => v.rule === 'unrelated_source').length, 0);
+  assert.equal(d.stats.legacySourceSkipped.length, 1);
+  // 再加一个真正无关的普通 memory 源 → 仍报 unrelated
+  const art2 = clone(art);
+  art2.sources.push({ type: 'memory', id: 'fact-clean-1', label: '我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下' });
+  art2.sourcesCount = 4;
+  const d2 = evaluateMaterials({ artifacts: [art2], tasks: fx.tasks, facts, fixtureMode: true }, { router: cleanRouter, now: NOW });
+  const un = d2.violations.filter((v) => v.rule === 'unrelated_source');
+  assert.equal(un.length, 1);
+  assert.ok(un[0].evidence.unrelated.some((u) => /周五要交方案/.test(u.label)));
+  assert.ok(!un[0].evidence.unrelated.some((u) => u.id === 'fact-accept-legacy'));
 });
 
 // ---------- feed ----------
