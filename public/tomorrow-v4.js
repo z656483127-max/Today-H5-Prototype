@@ -398,23 +398,47 @@
     if (empty && !qs) {
       qs = document.createElement('div');
       qs.id = 'v4Quick'; qs.className = 'v4-quick';
-      qs.innerHTML = '<p class="v4-q-t">可以先从这几件开始</p>' +
-        '<button type="button" class="v4-q" data-q="note"><b>记一件事</b><span>说一句，我帮你记着、到点提醒</span></button>' +
-        '<button type="button" class="v4-q" data-q="routine"><b>设个定时提醒</b><span>每天 / 工作日固定时间提醒你</span></button>' +
-        '<button type="button" class="v4-q" data-v4-skills="1"><b>我还能做什么</b><span>纪要、周报、拆待办、写消息…</span></button>';
-      qs.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-q]'); if (!b) return;
-        if (b.dataset.q === 'note') {
-          var c = document.querySelector('[data-tab="chat"]'); if (c) c.click();
-          var i = $('composerInput'); if (i) { i.value = '帮我记一下：'; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
-        } else {
-          var t = document.querySelector('[data-tab="tasks"]'); if (t) t.click();
-          var r = $('v4Routines'); if (r) r.dataset.open = '1';
-          setTimeout(function () { var d = document.querySelector('#v4Routines details'); if (d) { d.open = true; var f = d.querySelector('input[name=title]'); if (f) f.focus(); } }, 300);
+      qs.innerHTML = '<p class="v4-q-t">正在读取你现在的安排…</p>';
+      /* S5（A4）：空态起步不再写死三件套——复用同一动态建议服务（surface=today，limit=3）：
+         空账号 → 诚实通用起步；有记忆/材料/项目但今天无安排 → 与此刻相关的真实建议。点一下只填输入框、不自动发。 */
+      var paintQuick = function (items, mode, error) {
+        if (!qs) { return; }
+        while (qs.firstChild) { qs.removeChild(qs.firstChild); }
+        var head = document.createElement('p'); head.className = 'v4-q-t';
+        head.textContent = error ? '可以先从这几件开始 · 通用起步（不是个性化推荐）'
+          : (mode === 'starter' ? '还没有足够的你的数据 · 可以先从这几件开始'
+            : (mode === 'mixed' ? '可以先从这几件开始（部分来自你现在的安排）' : '根据你现在的安排，可以先做这几件'));
+        qs.appendChild(head);
+        (items || []).slice(0, 3).forEach(function (it) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'v4-q';
+          b.setAttribute('data-tmn-v4q-text', it.text || '');
+          if (it.id) { b.setAttribute('data-tmn-v4q-id', it.id); }
+          b.title = it.starter ? '通用起步（不基于你的数据）' : (it.reason || '来自你的真实数据');
+          var bt = document.createElement('b'); bt.textContent = it.text || '';
+          var sp = document.createElement('span'); sp.textContent = it.starter ? '通用起步 · 点一下填进输入框' : (it.reason || '点一下填进输入框，改完再发');
+          b.appendChild(bt); b.appendChild(sp);
+          qs.appendChild(b);
+        });
+      };
+      var loadQuick = function (tries) {
+        if (typeof window.__tmnQuickFetch !== 'function') {
+          if (tries < 16) { setTimeout(function () { loadQuick(tries + 1); }, 250); }
+          return;
         }
+        window.__tmnQuickFetch('today', 3).then(function (res) {
+          paintQuick((res && res.items) || [], (res && res.mode) || 'live', !!(res && res.error));
+        });
+      };
+      qs.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-tmn-v4q-text]'); if (!b) return;
+        var id = b.getAttribute('data-tmn-v4q-id') || '';
+        if (id && typeof window.__tmnCoolAdd === 'function') { try { window.__tmnCoolAdd(id); } catch (e2) {} }
+        var c = document.querySelector('[data-tab="chat"]'); if (c) c.click();
+        var i = $('composerInput'); if (i) { i.value = b.getAttribute('data-tmn-v4q-text') || ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
       });
       var anchor = $('todayBatches') || $('v4Diary');
       if (anchor) anchor.parentNode.insertBefore(qs, anchor);
+      loadQuick(0);
     }
     if (qs) qs.hidden = !empty;
     page.classList.toggle('v4-quick-on', !!qs && !qs.hidden); // 起步项在时，批次自带的空状态卡不再重复

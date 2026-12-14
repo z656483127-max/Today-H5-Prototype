@@ -899,7 +899,7 @@
     };
     recog.onend = function(){
       listening = false; micBtn.classList.remove("listening");
-      composerInput.placeholder = "发消息给 Tomorrow";
+      composerInput.placeholder = (typeof window.__tmnComposerPlaceholder === "function") ? window.__tmnComposerPlaceholder() : "";
       if(composerInput.value.trim()){ showToast("已转成文字，可改完再发"); }
     };
     recog.onerror = function(){ showToast("没听清，请再试一次或直接打字"); };
@@ -913,7 +913,7 @@
     ensureAudioUnlocked(); /* iOS：手势栈内解锁音频，TTS 才能出声 */
     if(!apiOn() || micUseBrowser){ browserDictate(); return; }
     if(micRec){
-      if(micPending){ var pendingRec = micRec; micRec = null; micPending = false; pendingRec.stop(); composerInput.placeholder = "发消息给 Tomorrow"; return; }
+      if(micPending){ var pendingRec = micRec; micRec = null; micPending = false; pendingRec.stop(); composerInput.placeholder = (typeof window.__tmnComposerPlaceholder === "function") ? window.__tmnComposerPlaceholder() : ""; return; }
       micStop(); return;
     }
     var rec = pcmRecorder({ silenceMs: 1500, onAuto: function(){ if(micRec === rec){ micStop(); } } });
@@ -930,7 +930,7 @@
     micBtn.classList.remove("listening");
     composerInput.placeholder = "正在识别…";
     rec.stop().then(asrSend).then(function(res){
-      composerInput.placeholder = "发消息给 Tomorrow";
+      composerInput.placeholder = (typeof window.__tmnComposerPlaceholder === "function") ? window.__tmnComposerPlaceholder() : "";
       if(res.ok){ composerInput.value = (composerInput.value ? composerInput.value + " " : "") + res.text; autoGrow(); showToast("已转成文字，可改完再发"); return; }
       if(res.status === 503){ micUseBrowser = true; showToast("后端语音识别没开启（" + res.message + "），再点麦克风将改用浏览器自带识别"); return; }
       showToast("没听清：" + res.message);
@@ -2580,12 +2580,9 @@
     }); /* 历史 innerHTML 快照里的任务草案卡：按落盘到 DOM 的 runId 重新绑定（xv6-mobile-ux ②） */ if(apiOn()){ $$(".draft-card[data-run-id]", chatBody).forEach(function(card){ if(card._planBound){ return; } var host = card.closest ? card.closest(".msg") : null; if(host){ restorePlanCard(host, card.getAttribute("data-run-id")); } }); }
   }
   function sideStarterHtml(){
+    /* P1-B A4 S2：旁聊起步不再写死 4 句；由 /tomorrow-inspiration.js 按 /api/tomorrow/suggestions?surface=side 动态填充（点一下填输入框不自动发）。 */
     return '<div class="conv-note-msg">旁聊 · 和主对话分开记，专门聊一件事；主对话那边不受影响。</div>' +
-      '<div class="chips" role="group" aria-label="快捷提问">' +
-      '<button class="chip" type="button" data-chip="今天还有什么安排？">今天还有什么安排？</button>' +
-      '<button class="chip" type="button" data-chip="帮我记一件事">帮我记一件事</button>' +
-      '<button class="chip" type="button" data-chip="帮我回一条消息">帮我回消息</button>' +
-      '<button class="chip" type="button" data-vizchip="1">生成可视化页</button></div>';
+      '<div class="chips" role="group" aria-label="快捷提问（动态建议）" data-tmn-quick="side" aria-live="polite"></div>';
   }
   function switchConv(id, focus){
     var target = convById(id); if(!target){ return; }

@@ -43,3 +43,4 @@
 
 ## 明细
 - 完整 JSON：`api-proof.json`（含 routeChecks 逐句、allBatches、dataChange、emptyAccount、sourceRefsCheck）。
+- 注：本证据是 API/服务层实测；同一分支后续 commit 追加 S2 主/旁聊快捷、S3 Today 快捷、S5 v4Quick、S7 主输入框 placeholder 的**前端**动态化（不改 API 形状/候选逻辑，本证据继续适用）。前端增量静态/源码断言见 `test-suggestions-live.txt`（16/16）与 `regression-targeted.txt`（25/25）；未做 S4/S6/S7 余项见设计说明 §10。
