@@ -129,11 +129,25 @@
       var t = document.querySelector('.tab[data-tab="tasks"]'); if (t) t.click();
       setTimeout(function () {
         var r = document.getElementById('v4Routines');
-        if (r) { r.dataset.open = '1'; r.scrollIntoView({ block: 'start' }); }
+        if (!r && typeof window.__v4RefreshRoutines === 'function') { try { window.__v4RefreshRoutines(); } catch (_) {} }
+        setTimeout(function () {
+          var box = document.getElementById('v4Routines');
+          if (!box) { return; }
+          box.dataset.open = '1';
+          var det = box.querySelector('details'); if (det) { det.open = true; }
+          if (box.scrollIntoView) { box.scrollIntoView({ block: 'start' }); }
+        }, 350);
       }, 350);
     } else {
-      if (typeof window.__tmOpenSchedDay === 'function' && item.fireAt) { window.__tmOpenSchedDay(item.fireAt); return; }
+      /* lead 复验修正：先真的切到「我的」日历，再定位到事件当天（用事件开始时间，跨午夜提醒不跑偏）；再滚到日程卡 */
       var m = document.querySelector('.tab[data-tab="mine"]'); if (m) m.click();
+      var start = (item.meta && (item.meta.occurrenceStart || item.meta.start)) || item.fireAt;
+      setTimeout(function () {
+        if (typeof window.__tmOpenSchedDay === 'function' && start) { try { window.__tmOpenSchedDay(start); } catch (_) {} }
+        setTimeout(function () {
+          var c = document.getElementById('schedCard'); if (c && c.scrollIntoView) { c.scrollIntoView({ block: 'start' }); }
+        }, 120);
+      }, 300);
     }
   }
   function markSeen(ids, item) {
