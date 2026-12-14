@@ -1,0 +1,321 @@
+{
+ "meta": {
+  "script": "verify-v2-r71-dynamic-offline.mjs",
+  "at": "2026-12-14T21:43:06.229Z",
+  "src": "D:\\r3tmp\\run7\\r71-final3-data",
+  "work": "D:\\r3tmp\\run7\\r71-v2-offline-dyn",
+  "codeDir": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype",
+  "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+  "task": "task-mxni1e6k-bjt1"
+ },
+ "steps": {
+  "before": {
+   "gate": true,
+   "failing": [],
+   "nodes": 152,
+   "ownerOrphan": 0,
+   "sourceOrphan": 0,
+   "crossOwner": 0,
+   "requiredEdges": "199/199",
+   "workRefs": {
+    "total": 7,
+    "covered": 7,
+    "gateRequired": true,
+    "missing": []
+   },
+   "scheduleEventSource": {
+    "total": 0,
+    "covered": 0
+   },
+   "gaps": []
+  },
+  "pickedFact": {
+   "factId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+   "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+   "version": 3,
+   "factKind": "event"
+  },
+  "generateArtifact": {
+   "ok": true,
+   "hash": "F_aDGtTME21EgQmykMCKRNTxHA5FzSnPy9N7dudp_W1OxSWCwk9OrTxf4g7XxND9",
+   "docId": "doc-af35215c-394a-45fb-bf77-8ac25271b5ca",
+   "docVersion": 1,
+   "title": "V2 动态写侧复核周报",
+   "sources": null
+  },
+  "afterArtifact": {
+   "factWorkRefs": [
+    {
+     "type": "artifact",
+     "id": "F_aDGtTME21EgQmykMCKRNTxHA5FzSnPy9N7dudp_W1OxSWCwk9OrTxf4g7XxND9",
+     "at": "2026-12-14T21:43:06.699Z",
+     "basis": "artifact_sources"
+    }
+   ],
+   "coverage": {
+    "gate": true,
+    "failing": [],
+    "nodes": 154,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdges": "203/203",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "gateRequired": true,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 0,
+     "covered": 0
+    },
+    "gaps": []
+   }
+  },
+  "afterCorrection": {
+   "corr": {
+    "ok": true
+   },
+   "fact": {
+    "version": 4,
+    "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖（已复核）",
+    "workRefs": [
+     {
+      "type": "artifact",
+      "id": "F_aDGtTME21EgQmykMCKRNTxHA5FzSnPy9N7dudp_W1OxSWCwk9OrTxf4g7XxND9",
+      "at": "2026-12-14T21:43:06.781Z",
+      "basis": "artifact_sources"
+     }
+    ]
+   },
+   "coverage": {
+    "gate": true,
+    "failing": [],
+    "nodes": 154,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdges": "203/203",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "gateRequired": true,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 0,
+     "covered": 0
+    },
+    "gaps": []
+   }
+  },
+  "performEvent": {
+   "res": "{\"ok\":true,\"duplicate\":false,\"event\":{\"id\":\"cal-c5ca3069-b48c-4dfd-a5b4-3387c59967ea\",\"title\":\"交方案\",\"start\":\"2026-12-16T06:00:00.000Z\",\"end\":null,\"allDay\":false,\"location\":null,\"repeat\":null,\"reminders\":[0],\"recurring\":false,\"createdAt\":\"2026-12-14T21:43:06.842Z\",\"updatedAt\":\"2026-12-14T21:43:06.842Z\",\"sourceKind\":\"chat\",\"sourceBasis\":\"chat_event\",\"sourceConversationId\":\"main\",\"sourceMessageId\":nu…",
+   "row": {
+    "id": "cal-c5ca3069-b48c-4dfd-a5b4-3387c59967ea",
+    "title": "交方案",
+    "source_kind": "chat",
+    "source_basis": "chat_event",
+    "source_conversation_id": "main",
+    "source_turn_id": "v2-offline-turn-mxnsu6ol",
+    "task_id": null,
+    "project_id": null,
+    "event_id": null
+   },
+   "coverage": {
+    "gate": true,
+    "failing": [],
+    "nodes": 155,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdges": "204/204",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "gateRequired": true,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 1,
+     "covered": 1
+    },
+    "gaps": []
+   }
+  },
+  "artifactsTail": [
+   {
+    "hash": "XG-ws77qrHpj",
+    "title": "带豆包去洗澡 · 照护清单",
+    "taskId": "task-mxni1e6k-bjt1",
+    "sources": [
+     "task:task-mxni1e6k-",
+     "memory:fact-3490539c-",
+     "memory:fact-db731290-",
+     "memory:fact-6416c2c3-",
+     "memory:fact-9046f246-"
+    ]
+   },
+   {
+    "hash": "F_aDGtTME21E",
+    "title": "V2 动态写侧复核周报",
+    "taskId": "task-mxni1e6k-bjt1",
+    "sources": [
+     "task:task-mxni1e6k-",
+     "metric:metric:work",
+     "memory:fact-3490539c-",
+     "memory:fact-3c4cde0e-",
+     "memory:fact-db731290-",
+     "memory:fact-dcfc16f8-"
+    ]
+   }
+  ]
+ },
+ "checks": [
+  {
+   "id": "before.clean_baseline_gate_pass",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "nodes": 152,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdges": "199/199",
+    "workRefs": {
+     "total": 7,
+     "covered": 7,
+     "gateRequired": true,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 0,
+     "covered": 0
+    },
+    "gaps": []
+   }
+  },
+  {
+   "id": "write.artifact_reference_projects_workrefs",
+   "ok": true,
+   "detail": {
+    "workRefs": [
+     {
+      "type": "artifact",
+      "id": "F_aDGtTME21EgQmykMCKRNTxHA5FzSnPy9N7dudp_W1OxSWCwk9OrTxf4g7XxND9",
+      "at": "2026-12-14T21:43:06.699Z",
+      "basis": "artifact_sources"
+     }
+    ]
+   }
+  },
+  {
+   "id": "afterArtifact.coverage_gate_pass",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "nodes": 154,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdges": "203/203",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "gateRequired": true,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 0,
+     "covered": 0
+    },
+    "gaps": []
+   }
+  },
+  {
+   "id": "write.correction_ok_and_workrefs_retained",
+   "ok": true,
+   "detail": {
+    "corrOk": true,
+    "workRefs": [
+     {
+      "type": "artifact",
+      "id": "F_aDGtTME21EgQmykMCKRNTxHA5FzSnPy9N7dudp_W1OxSWCwk9OrTxf4g7XxND9",
+      "at": "2026-12-14T21:43:06.781Z",
+      "basis": "artifact_sources"
+     }
+    ],
+    "version": 4
+   }
+  },
+  {
+   "id": "afterCorrection.coverage_gate_pass",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "nodes": 154,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdges": "203/203",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "gateRequired": true,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 0,
+     "covered": 0
+    },
+    "gaps": []
+   }
+  },
+  {
+   "id": "write.reminder_event_has_source",
+   "ok": true,
+   "detail": {
+    "row": {
+     "id": "cal-c5ca3069-b48c-4dfd-a5b4-3387c59967ea",
+     "title": "交方案",
+     "source_kind": "chat",
+     "source_basis": "chat_event",
+     "source_conversation_id": "main",
+     "source_turn_id": "v2-offline-turn-mxnsu6ol",
+     "task_id": null,
+     "project_id": null,
+     "event_id": null
+    }
+   }
+  },
+  {
+   "id": "afterEvent.coverage_gate_pass",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "nodes": 155,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdges": "204/204",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "gateRequired": true,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 1,
+     "covered": 1
+    },
+    "gaps": []
+   }
+  }
+ ],
+ "pass": true
+}

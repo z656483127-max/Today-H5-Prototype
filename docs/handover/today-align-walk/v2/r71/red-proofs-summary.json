@@ -328,11 +328,11 @@
  ],
  "isolation": {
   "mode": "isolated temp root (copied 3 modules) + synthetic clean fixture; no worktree product files modified",
-  "tempRootKept": "C:\\Windows\\TEMP\\today-align-red-AmUAdn",
-  "cleanRoot": "C:\\Windows\\TEMP\\today-align-red-AmUAdn\\clean-root",
+  "tempRootKept": "C:\\Windows\\TEMP\\today-align-red-ZouSc5",
+  "cleanRoot": "C:\\Windows\\TEMP\\today-align-red-ZouSc5\\clean-root",
   "cleanFixture": "synthetic minimal compliant store (1 task / 1 fact / 1 clean artifact / 1 clean insight / honest sources)",
   "note": "真实 spawn audit.mjs 子进程；R1/R9 通过替换 temp root 的 intentRouter.js 注入旧 bug；R2/R7 通过 publicFiles overlay 注入；其余通过 fixture store 注入。"
  },
- "tempRootKept": "C:\\Windows\\TEMP\\today-align-red-AmUAdn",
- "cleanRoot": "C:\\Windows\\TEMP\\today-align-red-AmUAdn\\clean-root"
+ "tempRootKept": "C:\\Windows\\TEMP\\today-align-red-ZouSc5",
+ "cleanRoot": "C:\\Windows\\TEMP\\today-align-red-ZouSc5\\clean-root"
 }

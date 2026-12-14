@@ -646,7 +646,8 @@ async function phaseMemoryMat(A, rtTask) {
   const factId = nf && nf.factId;
   let art = null; let tw = null; let tr = null; let anc = null;
   if (taskId) {
-    const body = { kind: 'document', template: 'weekly', title: 'V2 验收周报', taskId, conversationId: 'v2-art-' + RUN_ID, requestKey: 'v2-' + RUN_ID + '-weekly', sources: { taskIds: [taskId], ...(factId ? { memoryIds: [factId] } : {}) } };
+    // R7.1：不再给材料带合成 conversationId（不存在的会话会让 artifact.anchor 的“所有锚点可解析”失败——V2 测试假红）；仅用真实 taskId 锚定
+    const body = { kind: 'document', template: 'weekly', title: 'V2 验收周报', taskId, requestKey: 'v2-' + RUN_ID + '-weekly', sources: { taskIds: [taskId], ...(factId ? { memoryIds: [factId] } : {}) } };
     const ar = await post(A, '/api/tomorrow/artifacts', body, { timeoutMs: GEN_TIMEOUT_MS });
     art = { status: ar.status, ms: ar.ms, ok: !!(ar.json && ar.json.ok), hash: ar.json && ar.json.hash, docId: ar.json && ar.json.docId, docVersion: ar.json && ar.json.docVersion, template: ar.json && ar.json.template, kind: ar.json && ar.json.kind, title: ar.json && ar.json.title, downloadUrl: ar.json && ar.json.downloadUrl, previewUrl: ar.json && ar.json.previewUrl, gaps: ar.json && ar.json.gaps, sourcesCount: ar.json && ar.json.sourcesCount, code: ar.json && ar.json.code, message: ar.json && ar.json.message, duplicate: ar.json && ar.json.duplicate };
     if (art.ok) {

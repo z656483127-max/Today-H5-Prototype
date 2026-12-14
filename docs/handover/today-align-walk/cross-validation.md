@@ -341,7 +341,8 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 | E1 envGate（`env-snapshot.mjs`） | PASS 113 checks/0 fail | **PASS 113 checks/0 fail**（`start-r71-final-v2.ps1` → 3839；79 keys） | `v2/r71/env-gate-result.json` |
 | P0 coverage 干净基线 | gate PASS 154/203/203/7-7 | **gate PASS**（同左；legacy 26） | `coverage-r71-clean-snapshot.json` / `coverage-r71.json` |
 | P0 red-proof 变异 | 9/9（+R10 legacy allowed） | **9/9 caught + R10 PASS** | `p0-redproofs.json` |
-| **动态写侧 coverage（main 写后副本）** | — | **FAIL**：ownerOrphan 0、sourceOrphan 3、edges 253/260、workRefs 8/10、scheduleEvents 0/3 | §R7.1.6；S1 候选，已报 lead |
+| 动态写侧 coverage | — | **3839 旧 build FAIL**（ownerOrphan 0、sourceOrphan 3、edges 253/260、workRefs 8/10、scheduleEvents 0/3）→ **3b9acc4c 修复后离线复测 PASS 7/7**（§R7.1.6 后续） | 旧 build FAIL 证据保留；修复复测见 `dynamic-offline.json` |
+| final3 干净基线（lead 清 2 test 任务 + 2 历史 tck GA26） | — | gate PASS **152 nodes / 199-199 / legacy 26 / workRefs 7/7** | `r71-final3-coverage.json`；离线复测起点 |
 
 ## R7.1.3 E1 环境开关实测（PASS）
 
@@ -387,6 +388,15 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 → **结论**：P0 conditional 规则与红证是硬的；但“正常用一次（生成材料+纠正/事件/提醒）”仍会把 coverage 打红。lead 已在 `chatArtifactRegistry`+`workPipeline` 补 artifact→fact 的 workRefs 投影；仍需补：① fact 纠正版本保留/重算 workRefs；② `POST /events` 与聊天 reminder→schedule 写 source 字段。修后 V2 可用同副本再扫。**当前最终 build 的 Gate 若包含“写后 coverage 仍 100%”则不达**（静动态差）。
 >
 > **【13:39Z 后续】** main 在 `a94f23f4`（A1 最终 D3/after 归档）之后又提交 **`3b9acc4c`**：`fix(R7.1): 动态写侧补全——memory correction 保留 workRefs；scheduleEvents 来源列（迁移057）+ chat reminder/tool 写真实会话来源；EVENT view additive`。**3839 的 build（13:34:27）不含该提交**；需 rebuild + 新实例后按同一流程（主段写后/纠正/events/reminder 副本）重扫，验证通过后本节 FAIL 才可改判。**在复测前，R7.1 最终 build 仍按动态 FAIL 记录。**
+>
+> **【13:43Z 离线复测：3b9acc4c 修复已独立验证 PASS 7/7】**（不依赖模型/新 build；脚本 `scripts/today-align/verify-v2-r71-dynamic-offline.mjs`，证据 `v2/r71/dynamic-offline.json`）：在 `r71-final3-data` 的临时副本上直接调用真实写侧模块（`STORE_DATA_DIR` 副本 + `cwd=CODE_DIR`，migrate 自动应用 057），逐步骤后跑 `scanWorkCoverage`：
+> 1. **before**：clean final3 gate PASS；nodes 152；ownerOrphan 0/sourceOrphan 0；edges **199/199**；`fact.workRefs 7/7`；scheduleEvent.source 0/0。
+> 2. **① generateWorkArtifact**（`kind:document, template:weekly, title:'V2 动态写侧复核周报', taskId:task-mxni1e6k-bjt1, sources.memoryIds:[fact-…]`；不走模型）→ 被引用的 fact 获得真实 `anchors.workRefs:[{type:'artifact', id:'F_aDGtTME21…', basis:'artifact_sources'}]`；coverage **154 nodes / 203-203 / workRefs 8/8** gate PASS。
+> 3. **② ownerMemory(actor).setMode(correct)**（PATCH mode:'correct' 同路径）→ `corr.ok=true`、version 4、新文本；**workRefs 保留**（同一 artifact ref）；coverage **203/203 / workRefs 8/8** gate PASS（=旧 build 的 FAIL 点 `fact-4d9f…`/`fact-4dfe…` 已修）。
+> 4. **③ performEvent**（聊天 reminder：`{actor, text:'明天下午提醒我交方案', conversationId:'main', turnId:'v2-offline-turn-…'}`，无模型）→ `tomorrow_schedule_events` 新行 `source_kind='chat', source_basis='chat_event', source_conversation_id='main', source_turn_id='v2-offline-turn-…'`；coverage **155 nodes / 204-204 / workRefs 8/8 / scheduleEvent.source 1/1** gate PASS（=旧 build 的 FAIL 点 `cal-ddc8…` 类已修）。
+> → **独立复测结论：3b9acc4c 的两条动态写侧修复有效（离线服务层，直接跑 main 源码 + final3 副本）**；旧 build 的 FAIL 证据仍保留作回炉前对照。API `POST /events` 不带真实来源时不编造（authz 探针事件属测试数据，不做正常保留对象；新 build live 实例 3843 若起可再按主段写后流程复核一次）。
+>
+> **【13:44Z A1 任务测试判定修复（`fa2c1704`）复核 = 已修，非放水】**：`lib/tasks.mjs` 新增 `isTestTaskLike`（`PRODUCT_TEST_TASK_RE` 与产品 `taskQuality.TEST_TASK_RE` 同口径，文本=title+name+description+result.sourceText+result.title）且 `analyzeTasks(opts.isTestTask)` 可复用产品 `taskQuality.isTestTask`。**V2 独立回归**：用最新 main `audit.mjs --data r71-final2-data --owner beta05`（data-only，无 env snapshot）→ `tasks_hygiene testOrSeed=2`，以 `test_or_seed_tasks` 报出且点名 `plan-94a2d307c64d922f:行动清单（4 项）`、`plan-190fecb48d58b1be:开会`（此前误绿的两条）。`r71-final3-data`（移除这两条 + 2 历史 tck GA26）A1 `after/after.json`（13:41:34）：gate pass/100/violations 0，`tasks_hygiene total 19/open 16/testOrSeed 0/testDetection product:...isTestTask`、duplicate 0/conflict 0/overdue 1 advisory「跟王总开会」；facts 46/legacy fact-9046 单列；D1 `required 5/covered 5/informational 41/dangling 0/verified true`。→ **此前 §R7.1.6 的“audit tasks_hygiene 误绿”S1 已由 `fa2c1704` 修复并有 V2 反例验证。**
 
 ### A1 D3 legacy / advisory / test 规则复核（独立读 `scripts/today-align/lib/rules.mjs` + `after/after.json`）
 
@@ -403,21 +413,20 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 - **D8 全景/照见**：扫 `/api/tomorrow/atlas`、`/patterns`、`/risk-watch`、`/layout`、`/four-self` 的人类可见字符串（跳过 warnings/evidence/counts 等机器字段）→ `pendingCount/threshold/createdAt/disposition/当前时间/处置状态枚举/创建于YYYY/阈值N` **0 泄漏**；`/risk-watch.muse.basis` 已人话化（“提醒线/已悬置 N 天”），`warnings/evidence` 旧字段仅追溯、页面不渲染。`/insight/hot` 每项带 `topic/label`（如「提醒我交方案」「给带豆包去洗澡写周报」），`hotHasTopic=true`；`/insight/bundles` 无 `被检索的记忆/并成一条/说法变过` 元词（`keys=[]` 样本）；events 先经 `eventNoiseOf` 过滤。
 - **D9 复盘/偏好/标点**：新号 E 建 3 facts（preference「我喜欢喝热美式」+ commitment「明天下午要交季度方案给王总」+ event「我下周三要带豆包去宠物医院复查」）→ tick：`proactive_inbox` 2 条仅 commitment/event，**偏好不进重要发现**（`prefInInbox=false`）；`/api/tomorrow/stats/weekly` `scorecard.memoryAdded.count=3` == 记忆列表可见 3；`。，` 扫 10 个读口 + E proactive = **0**。
 
-## R7.1.8 残余 / 判定（V2 口径，截至 commit 时）
+## R7.1.8 残余 / 判定（V2 最终口径，含 13:43Z 修复复测）
 
 - **S0 = 0**（V2 范围：未发现鉴权绕过/跨 owner 泄漏/密钥泄漏/数据破坏；越权 19 deny/22 list/10 forged/admin/旧产物全 PASS）。
-- **S1 候选（未清，均已报 lead）**：
-  1. **动态写侧 coverage 掉红**（§R7.1.6）：纠正 fact 丢 workRefs（fact-4d9f…/fact-4dfe…）；`POST /events` 与聊天 reminder→schedule 无 source（cal-594b…/cal-1241…/cal-ddc8…）。→ Gate 仍不达（若以写后 coverage 为准）。
-  2. **audit tasks_hygiene testOrSeed 误绿**：产品 `tasks/quality testTasks=2/testOpen=2`（`plan-190fec…`「开会」desc GA26、`plan-94a2…`「行动清单（4 项）」desc 一分钟后）vs A1 audit `testOrSeed=0` → 需修审计判定或归档两条。
-- **S2 / 小残余**：
-  - 历史 `tck_batches` GA26×1（12/12 evening「会议主题是GA26界面测试」）仍在历史；`brief_ladder` GA26×2（同源旧证据）；今日 tck 正常无 GA26；
-  - 照护清单 artifact sources=5 仍含 `fact-9046 验收任务a5be3a开会` label（被读口隐藏、不进懂你层；用户展开来源仍可见）；
-  - `projects` API 仍列 1 个「验收…」项目（coverage 已 excluded/不计必达）；`tasks` GA26 命中来自上面的「开会」desc，`board` 亦然；
-  - 新号建今日 due 任务后 `tck/today` 0 items 不重生成（`realtime.tck_reflects_new_task`）；
-  - `export` 原文含归档测试数据（导出全量含 archive? 仅记录；未判 S）。
-  - 外部阻塞：3839 模型探针 11 条未跑（402）；旧 build 14/14 与 D6 证据见 §R7.1.5。
+- **S1：V2 曾报两处 → 均已由 lead/A1 修复并经 V2 独立复测通过（当前 S1=0，见下）**：
+  1. **动态写侧 coverage 掉红** → `3b9acc4c` 修（correction 保留 workRefs；scheduleEvents 来源列 057 + chat reminder/tool 来源）；V2 离线服务层复测 **7/7 PASS**（§R7.1.6 13:43Z：生成 artifact→workRefs 投影；纠正后 workRefs 保留；reminder 事件写 `source_kind=chat/source_basis=chat_event/source_conversation_id=main/source_turn_id`；每步 coverage gate PASS、requiredEdges 100%）。**唯一保留**：3839 旧 build 的 FAIL 是回炉前证据；新 build 的 live 主段端到端复测（3843）若未起，按离线复测结论记录，不冒充 live。
+  2. **audit tasks_hygiene testOrSeed 误绿** → `fa2c1704` 修（复用产品 `isTestTask`：标题+描述+result.sourceText/title）；V2 反例回归：final2 上 audit 报 `testOrSeed=2` 并点名两条；final3 after `testOrSeed=0`、10 域绿/0 违规（§R7.1.6 13:44Z）。
+- **S2 / 小残余（final3 之后；如实列，不阻塞 V2 结论）**：
+  - `fact-9046 验收任务a5be3a开会` 仍 raw 保留（为照护清单 sources=5 引用；记忆读口已隐藏、懂你层 0 命中）；照护清单展开 sources 仍见其 label；
+  - `projects` 表仍有 `验收项目1797108966`（status=archived；coverage excluded；API 若仍列属小残余）；`tomorrow_schedule_events` 仍有 4 条旧「验收/测试」标题行（旧数据，非今日；coverage 按 archived/deleted 排除）；`tck/index.json` 162 条里 1 条正文含“测试”字样的历史卡（非 GA26；GA26 历史记录已按 lead final3 清掉）；`memory.json` archive/export 仍含归档测试数据（仅归档/导出，非读口）；
+  - 新号建今日 due 任务后 `tck/today` 0 items 不重生成（`realtime.tck_reflects_new_task`；S2 既有）；
+  - **外部阻塞**：DeepSeek 402 → 3839 最终 build 的 11 条模型探针未跑（`BLOCKED-EXTERNAL(402)`，不冒充通过）；旧 build 3838 14/14 + D6 证据保留；
+  - 旧 build 3838 的 `r71-probes.json` 结构化全量被 3839 阻塞重跑覆盖 → 旧全量 JSON 缺失（日志+10 份产物原文仍在；透明记录）。
 - V1 负责的 UI 首卡排序/28vs20/任务冲突提示等以 V1 R7.1 走查为准；V2 未复走 UI。
-- **结论**：即使不计 402，R7.1 最终 build 仍有上述 §R7.1.6 写侧 coverage 与 §R7.1.6 audit test 判定两个 S1 级缺口 → 若 lead 未在收尾前修复并复测，V2 建议 **Gate 未达**（干净基线 PASS ≠ 正常使用后 PASS；audit 0/100 建在只看标题的测试判定上）。
+- **V2 最终结论**：以 `r71-final3-data`（干净 152 nodes/199-199/legacy26/workRefs 7-7）+ `3b9acc4c` + `fa2c1704` 为准，V2 范围内 **S0=0、S1=0**（两处 S1 已修并复测）；残余仅 S2/外部 402 阻塞。若 Gate 以 3839 旧 build 的写后数据或未修的 audit 规则计，则仍 FAIL；若以最新 main + final3 计，V2 复测**支持 PASS**（lead/V1/A1 最终判定为准）。
 
 ## R7.1.9 证据索引（`docs/handover/today-align-walk/v2/r71/`）
 
