@@ -705,6 +705,8 @@
     <button class="icon-btn hero-voice-btn" type="button" data-voice-open aria-label="开始语音对话">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.25a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9Z"/></svg>
     </button>
+    <!-- P0：「这次不记」会话开关（后端 conversations/nomemory） -->
+    <button class="av-chip" type="button" id="nomemBtn" hidden aria-pressed="false" title="点一下：当前会话不写入记忆">这次不记</button>
   </div>
   <!-- STATE: working（三层展开 · 第 1 层状态条：后台任务进行中，点开看清单） -->
   <button class="workbar" type="button" id="workbar" aria-expanded="false" hidden>

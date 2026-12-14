@@ -16,7 +16,7 @@
   /* ---------- 事实记忆 ---------- */
   /* 记忆按来源看（原版 C1 的「全部/对话/语音/文档/关于我」语义；关于我在画像页，这里提示过去） */
   var memSourceFilter = "全部";
-  var MEM_SOURCES = ["全部", "对话", "语音", "文档", "关于我"];
+  var MEM_SOURCES = ["全部", "对话", "语音", "文档", "关于我", "最近变了", "已过时", "不再提"];
   /* 记忆页【关于我】= 它替你办成的事（GET /api/tomorrow/memory/about-me）＋ 画像入口。
      2026-12-13 交叉验证：这个 Tab 之前只写“去画像页看”，后端 about-me 读口没有前端入口。 */
   var ABOUT_ME_CACHE = null, ABOUT_ME_LOADING = false;
@@ -52,6 +52,108 @@
     if(/文档/.test(s)) return "文档";
     return "对话";
   }
+  /* ---------- P0：记忆「最近变了 / 已过时」（后端 memory/changelog 与 memory/stale 的入口） ---------- */
+  var CHANGELOG_KIND = { create: "新记", update: "改了", nightly: "夜间整理", superseded: "过时", merged: "合并", task_done: "任务带走", restored: "恢复", topic: "归类", deleted: "删除" };
+  function memToast(t){ if(window.showToast){ try{ showToast(t, 2000); }catch(_){} } }
+  function renderChangeLog(list){
+    list.innerHTML = '<p class="empty-note">正在读这次对话记忆的变动…</p>';
+    TomorrowAPI.get("/api/tomorrow/memory/changelog?limit=50").then(function(d){
+      var items = (d && d.items) || [];
+      list.innerHTML = "";
+      if(!items.length){
+        list.innerHTML = '<p class="empty-note">还没有变更记录。记忆新建、更正、被后来的说法取代时都会记在这里。</p>';
+        return;
+      }
+      var head = document.createElement("p");
+      head.className = "small"; head.style.margin = "0 0 10px";
+      head.textContent = "最近 " + items.length + " 条变动（最新在上）。原文和当前说法不同时，说明它已经被后来的说法取代。";
+      list.appendChild(head);
+      items.forEach(function(it){
+        var kind = CHANGELOG_KIND[it.kind] || it.kind || "变动";
+        var replaced = it.current && it.text && it.current !== it.text;
+        var row = document.createElement("div"); row.className = "mem-item";
+        row.innerHTML = '<p class="txt">' + esc(it.text || "（已删除）") + '<span class="tag">' + esc(kind) + '</span></p>' +
+          '<p class="cap">' + esc(String(it.at || "").slice(0, 16).replace("T", " ")) + (it.why ? ' · ' + esc(it.why) : '') + '</p>' +
+          (replaced ? '<p class="src">现在是：' + esc(it.current) + '</p>' : '');
+        list.appendChild(row);
+      });
+    }).catch(function(){ list.innerHTML = '<p class="empty-note">变更记录暂时读不到，稍后再试。</p>'; });
+  }
+  function renderStaleList(list){
+    list.innerHTML = '<p class="empty-note">正在看有没有说过太久的事…</p>';
+    TomorrowAPI.get("/api/tomorrow/memory/stale").then(function(d){
+      var items = (d && d.items) || [];
+      list.innerHTML = "";
+      if(!items.length){
+        list.innerHTML = '<p class="empty-note">没有已经过时的记忆。说过的事放太久、或者日子已经过了，会在这里问你一句。</p>';
+        return;
+      }
+      items.forEach(function(s){
+        var row = document.createElement("div"); row.className = "mem-item";
+        row.innerHTML = '<p class="txt">' + esc(youText(s.text || "")) + '<span class="tag tag-brief">' + esc(s.mark || "可能过时") + '</span></p>' +
+          '<p class="cap">' + esc(s.reason || "") + '</p>' +
+          '<div class="row"><button class="btn btn-quiet" type="button" data-still>还在</button>' +
+          '<button class="btn btn-ghost" type="button" data-notdo>不做了</button></div>';
+        $("[data-still]", row).addEventListener("click", function(){ answerStale(s.factId, true, row); });
+        $("[data-notdo]", row).addEventListener("click", function(){ answerStale(s.factId, false, row); });
+        list.appendChild(row);
+      });
+    }).catch(function(){ list.innerHTML = '<p class="empty-note">暂时读不到，稍后再试。</p>'; });
+  }
+  function answerStale(factId, still, row){
+    TomorrowAPI.post("/api/tomorrow/memory/stale", { factId: factId, still: still }).then(function(d){
+      if(d && d.ok){
+        if(row && row.parentNode){ row.parentNode.removeChild(row); }
+        memToast(still ? "好，这事还记着" : "好，这条标成已经过去了");
+        var list = $("#factList");
+        if(list && !list.children.length){ renderStaleList(list); }
+      } else {
+        memToast("没记上，稍后再试");
+      }
+    }).catch(function(){ memToast("没记上，稍后再试"); });
+  }
+
+  /* P0：「不再提 / 延后」的恢复入口——任务页提示"在记忆页「不再提」里能恢复"，此前记忆页没有这块。
+     读 task-states（muted/deferred）+ tasks 列表补任务名；恢复走 POST /tasks/:id/state {state:'pending'}。 */
+  function renderMutedTasks(list){
+    list.innerHTML = '<p class="empty-note">正在读你让我别再提的事…</p>';
+    Promise.all([
+      TomorrowAPI.get("/api/tomorrow/task-states"),
+      TomorrowAPI.get("/api/tomorrow/tasks")
+    ]).then(function(res){
+      var st = res[0] || {}, tasks = (res[1] && res[1].items) || [];
+      var nameOf = {};
+      tasks.forEach(function(t){ if(t && t.id){ nameOf[t.id] = t.name; } });
+      var rows = (st.items || []).filter(function(x){ return x && (x.state === "muted" || x.state === "deferred"); });
+      list.innerHTML = "";
+      if(!rows.length){
+        list.innerHTML = '<p class="empty-note">没有你让我别再提的任务。任务卡的「不再提 / 延后」在这里可以恢复。</p>';
+        return;
+      }
+      rows.forEach(function(x){
+        var label = x.state === "muted" ? "不再提" : ("延后" + (x.deferredUntil ? "到 " + String(x.deferredUntil).slice(0, 10) : ""));
+        var row = document.createElement("div"); row.className = "mem-item";
+        row.innerHTML = '<p class="txt">' + esc(nameOf[x.taskId] || ("任务 " + String(x.taskId || "").slice(0, 12))) +
+          '<span class="tag">' + esc(label) + '</span></p>' +
+          '<div class="row"><button class="btn btn-quiet" type="button" data-restore>恢复提醒</button></div>';
+        $("[data-restore]", row).addEventListener("click", function(){ restoreTaskState(x.taskId, row); });
+        list.appendChild(row);
+      });
+    }).catch(function(){ list.innerHTML = '<p class="empty-note">暂时读不到，稍后再试。</p>'; });
+  }
+  function restoreTaskState(taskId, row){
+    TomorrowAPI.post("/api/tomorrow/tasks/" + encodeURIComponent(taskId) + "/state", { state: "pending" }).then(function(d){
+      if(d && d.state){
+        if(row && row.parentNode){ row.parentNode.removeChild(row); }
+        memToast("已恢复提醒");
+        var list = $("#factList");
+        if(list && !list.children.length){ renderMutedTasks(list); }
+      } else {
+        memToast("没恢复成，稍后再试");
+      }
+    }).catch(function(){ memToast("没恢复成，稍后再试"); });
+  }
+
   function renderMemSourceTabs(){
     var box = $("#memSourceTabs"); if(!box){ return; }
     if(box.children.length !== MEM_SOURCES.length){
@@ -219,6 +321,10 @@
       renderAboutMe();
       return;
     }
+    /* P0（2026-12-13）：记忆的「最近变了」与「已过时」——后端 changelog / stale 读口此前没有前端入口 */
+    if(memSourceFilter === "最近变了"){ renderChangeLog(list); return; }
+    if(memSourceFilter === "已过时"){ renderStaleList(list); return; }
+    if(memSourceFilter === "不再提"){ renderMutedTasks(list); return; }
     var shown = memSourceFilter === "全部" ? S.facts : S.facts.filter(function(f){ return memSourceOf(f) === memSourceFilter; });
     /* 目标/置顶优先展示：反复回来的目标与用户标记的重要记忆排最前（事实里已有 goal/pinned/topic，不额外请求） */
     shown = shown.slice().sort(function(a, b){ return (b.goal ? 1 : 0) - (a.goal ? 1 : 0) || (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });

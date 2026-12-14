@@ -2571,8 +2571,45 @@
     renderConvLists();
     closeSubs(); goTab("chat"); closeDrawer();
     scrollDrawer();
+    refreshNoMemBtn();
     if(focus && composerInput){ setTimeout(function(){ composerInput.focus(); }, 90); }
   }
+
+  /* P0：「这次不记」会话开关（后端 conversations/nomemory；服务端为准，前端只展示/切换当前会话） */
+  var noMemIds = {};
+  function refreshNoMemBtn(){
+    var btn = $("#nomemBtn"); if(!btn){ return; }
+    if(!window.TomorrowAPI || !TomorrowAPI.get){ btn.hidden = true; return; }
+    TomorrowAPI.get("/api/tomorrow/conversations/nomemory").then(function(d){
+      noMemIds = {};
+      ((d && d.items) || []).forEach(function(x){ if(typeof x === "string"){ noMemIds[x] = true; } });
+      paintNoMemBtn();
+    }).catch(function(){ paintNoMemBtn(); });
+  }
+  function paintNoMemBtn(){
+    var btn = $("#nomemBtn"); if(!btn){ return; }
+    var on = !!noMemIds[S.activeConv];
+    btn.hidden = false;
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = on ? "这次不记 · 开" : "这次不记";
+    btn.title = on ? "当前会话不写入记忆（点一下恢复）" : "点一下：当前会话不写入记忆";
+  }
+  function toggleNoMem(){
+    var btn = $("#nomemBtn"); if(!btn || btn.dataset.busy === "1"){ return; }
+    var next = !noMemIds[S.activeConv];
+    btn.dataset.busy = "1";
+    TomorrowAPI.post("/api/tomorrow/conversations/nomemory", { conversationId: S.activeConv, on: next }).then(function(d){
+      btn.dataset.busy = "0";
+      if(d && d.ok){
+        if(next){ noMemIds[S.activeConv] = true; } else { delete noMemIds[S.activeConv]; }
+        paintNoMemBtn();
+        if(window.showToast){ showToast(next ? "这个会话不再写入记忆" : "恢复记忆：这个会话照常记", 2200); }
+      } else if(window.showToast){ showToast("没切成功，稍后再试", 2000); }
+    }).catch(function(){ btn.dataset.busy = "0"; if(window.showToast){ showToast("没切成功，稍后再试", 2000); } });
+  }
+  var noMemBtnEl = $("#nomemBtn");
+  if(noMemBtnEl){ noMemBtnEl.addEventListener("click", toggleNoMem); }
+  if(document.readyState !== "loading"){ refreshNoMemBtn(); } else { document.addEventListener("DOMContentLoaded", refreshNoMemBtn); }
   function newSideConv(){
     var conv = { id:"side-" + Date.now().toString(36), kind:"side", title:"", html:"", updated:Date.now() };
     S.convs.push(conv); save();
