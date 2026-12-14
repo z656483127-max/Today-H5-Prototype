@@ -134,7 +134,16 @@ export async function runAudit(opts = {}) {
     router = await import(pathToFileURL(routerPath).href);
   } catch (e) { routerError = String((e && e.message) || e).slice(0, 200); }
 
-  const ctx = { root, now, strict, router, routerPath: routerError ? null : routerPath, routerError, staticScan, publicFiles, allowlist, warnings: [] };
+  // 测试/seed 任务判定必须复用产品同一口径（title+name+description+result.sourceText+result.title），避免只看标题漏报（假绿）。
+  let productIsTestTask = null, taskQualityError = null;
+  try {
+    const tqPath = path.join(root, 'server/tomorrow/taskQuality.js');
+    if (fs.existsSync(tqPath)) {
+      const tq = await import(pathToFileURL(tqPath).href);
+      if (typeof tq.isTestTask === 'function') productIsTestTask = tq.isTestTask;
+    }
+  } catch (e) { taskQualityError = String((e && e.message) || e).slice(0, 160); }
+  const ctx = { root, now, strict, router, routerPath: routerError ? null : routerPath, routerError, staticScan, publicFiles, allowlist, warnings: [], isTestTaskFn: productIsTestTask };
   const domains = await evaluateAll(store, ctx);
   const d1FactWorkRefs = computeD1FactWorkRefs(store);
   domains.cross_reads.stats.d1FactWorkRefs = d1FactWorkRefs;
@@ -215,6 +224,7 @@ export async function runAudit(opts = {}) {
       baseErrors: store.baseErrors, loadWarnings: store.loadWarnings,
       suggestionProbe: store.suggestionProbe || null,
       routerError,
+      taskQualityProbe: { productIsTestTaskReused: !!productIsTestTask, error: taskQualityError },
       trace: store.coverage.trace || null,
       tasks: store.coverage.tasks || null,
       facts: store.coverage.facts || null,

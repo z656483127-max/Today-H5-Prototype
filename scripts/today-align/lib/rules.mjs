@@ -606,14 +606,14 @@ export function evaluateInsights(store, ctx) {
 // ============================================================================
 export function evaluateTasks(store, ctx) {
   const violations = [];
-  const analysis = analyzeTasks(store.tasks || [], ctx.now);
+  const analysis = analyzeTasks(store.tasks || [], ctx.now, { isTestTask: ctx && ctx.isTestTaskFn });
   if (analysis.testTasks.length) {
     violations.push({
       id: 'tasks_hygiene:test_or_seed_tasks', domain: 'tasks_hygiene', rule: 'test_or_seed_tasks', severity: P0,
       title: `测试/验收/seed 任务仍为 open：${analysis.testTasks.length} 条`,
       message: `示例：${analysis.testTasks.slice(0, 6).map((t) => clip(taskTitle(t), 22)).join(' / ')}${analysis.testTasks.length > 6 ? ' …' : ''}`,
       count: analysis.testTasks.length,
-      evidence: { items: analysis.testTasks.slice(0, 40).map((t) => ({ id: t.id, title: taskTitle(t), disposition: t.disposition, status: t.status, dueAt: t.dueAt })) },
+      evidence: { items: analysis.testTasks.slice(0, 40).map((t) => ({ id: t.id, title: taskTitle(t), description: clip(t.description || '', 80), sourceText: clip((t.result && t.result.sourceText) || '', 60), disposition: t.disposition, status: t.status, dueAt: t.dueAt, matchedText: '产品 isTestTask 口径：title+name+description+result.sourceText+result.title' })) },
       suggestion: 'curate-baseline 归档测试/seed 任务到归档清单（保留原文可恢复）；不计入 Today 待处置/提醒',
     });
   }
@@ -650,6 +650,8 @@ export function evaluateTasks(store, ctx) {
   const cov = { mode: store.fixtureMode ? 'fixture' : (store.base && !store.coverage.tasks ? 'api' : (store.coverage.tasks?.mode || 'data')), complete: store.coverage.tasks?.complete !== false, missing: store.coverage.tasks?.missing || [] };
   return makeDomain('tasks_hygiene', violations, cov, {
     total: (store.tasks || []).length, open: analysis.openCount, testOrSeed: analysis.testTasks.length,
+    testDetection: (ctx && ctx.isTestTaskFn) ? 'product:server/tomorrow/taskQuality.isTestTask (title+name+description+result.sourceText+result.title)' : 'builtin mirror of product isTestTask (title+name+description+result.sourceText+result.title)',
+    testTaskDetails: analysis.testTasks.map((t) => ({ id: t.id, title: taskTitle(t), description: clip(t.description || '', 80), sourceText: clip((t.result && t.result.sourceText) || '', 60) })),
     duplicateGroups: analysis.duplicateGroups.length, conflictGroups: analysis.conflictGroups.length, overdue: analysis.overdueCount,
     duplicateDetails: analysis.duplicateGroups.map((g) => ({ key: g.key, title: g.title, taskIds: g.taskIds, conflict: g.conflict, dueAts: g.dueAts })),
     conflictDetails: analysis.conflictGroups.map((g) => ({ key: g.key, title: g.title, taskIds: g.taskIds, dueAts: g.dueAts })),
