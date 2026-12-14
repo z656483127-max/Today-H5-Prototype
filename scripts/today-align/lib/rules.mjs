@@ -397,9 +397,24 @@ export function evaluateFacts(store, ctx) {
   const violations = [];
   const facts = store.facts || [];
   const classified = facts.map((f) => ({ fact: f, kind: classifyFact(f) }));
-  const meta = classified.filter((x) => x.kind === 'meta_test');
-  const sys = classified.filter((x) => x.kind === 'system_outcome');
-  const pollutedIds = new Set([...meta, ...sys].map((x) => x.fact.factId));
+  const metaAll = classified.filter((x) => x.kind === 'meta_test');
+  const sysAll = classified.filter((x) => x.kind === 'system_outcome');
+  // D3/D1 conditional legacy source：仅「被存活工作对象（当前 work-artifacts 的 sources/sectionRefs、task result memoryRefs）引用而保留」
+  // 的 meta_test/system_outcome fact 允许作为 legacy source 单列（读口 eligibleUserFacts 已过滤、不进懂你层；仍检查 profile/proactive/insights 输入）。
+  // 不是放行未修污染：未被存活工作对象引用的污染事实照报；引用移除后立刻恢复违规（见 audit.test）。
+  const referencedByWork = new Set();
+  for (const a of (store.artifacts || [])) {
+    for (const s of (a.sources || [])) if ((s.type === 'memory' || s.type === 'fact') && s.id) referencedByWork.add(String(s.factId || s.id));
+    for (const sec of (a.sections || [])) for (const r of (sec.sourceRefs || [])) if (String(r).startsWith('fact-')) referencedByWork.add(String(r));
+  }
+  for (const t of (store.tasks || [])) {
+    const res = t.result || {};
+    for (const list of [res.memoryRefs, res.memoryLinks, res.memoryRefIds]) if (Array.isArray(list)) for (const x of list) { const id = typeof x === 'string' ? x : (x && (x.factId || x.id || x.ref)); if (id && String(id).startsWith('fact-')) referencedByWork.add(String(id)); }
+  }
+  const meta = metaAll.filter((x) => !referencedByWork.has(x.fact.factId));
+  const sys = sysAll.filter((x) => !referencedByWork.has(x.fact.factId));
+  const legacySourceFacts = [...metaAll, ...sysAll].filter((x) => referencedByWork.has(x.fact.factId)).map((x) => ({ factId: x.fact.factId, kind: x.kind, text: clip(x.fact.text, 110), workRef: '被存活 artifact/task 引用；D3 legacy source 保留（eligible 读口过滤、不进懂你层）' }));
+  const pollutedIds = new Set([...metaAll, ...sysAll].map((x) => x.fact.factId));
   const itemOf = (x) => ({ factId: x.fact.factId, text: clip(x.fact.text, 110), createdAt: x.fact.createdAt || null, topic: x.fact.topic || null });
 
   if (meta.length) {
@@ -491,7 +506,11 @@ export function evaluateFacts(store, ctx) {
   const covMode = store.fixtureMode ? 'fixture' : (store.base ? 'hybrid' : 'data');
   const cov = { mode: covMode, complete: (store.coverage.facts?.complete !== false), missing: [...(store.coverage.facts?.missing || []), ...x9Check] };
   return makeDomain('facts_hygiene', violations, cov, {
-    totalFacts: facts.length, metaTest: meta.length, systemOutcome: sys.length, eligibleBuiltin: facts.length - meta.length - sys.length,
+    totalFacts: facts.length, metaTest: meta.length, systemOutcome: sys.length,
+    metaTestAll: metaAll.length, systemOutcomeAll: sysAll.length,
+    legacySourceFacts,
+    legacySourcePolicy: 'D3/D1 conditional：仅被存活 work artifact sources/sectionRefs 或 task memoryRefs 引用而保留的 meta_test/system_outcome 事实作为 legacy source 单列（eligible 读口过滤、不进懂你层、profile/proactive/insights 输入仍须 0 命中）；未引用污染照报；引用移除后恢复违规；不是 allowlist。',
+    eligibleBuiltin: facts.length - meta.length - sys.length - legacySourceFacts.length,
     pollutedFactIds: [...pollutedIds], profileCount: profiles.length, badProfiles: badProfiles.length,
     proactiveTotal: pq.length, proactivePolluted: badPQ.length, ideasPolluted: badIdeas.length, insightInputPolluted: badIns.length,
     examples: [...meta, ...sys].slice(0, 12).map((x) => ({ factId: x.fact.factId, kind: x.kind, text: clip(x.fact.text, 70) })),
@@ -615,13 +634,17 @@ export function evaluateTasks(store, ctx) {
       suggestion: g.suggestion,
     });
   }
+  // 长期逾期：总控 §5 阈值只要求「输出建议（archive/merge/ignore）」；不是 Gate 红线（重复/冲突/测试 seed 才是 0）。
+  // 保留为 advisory/warning：仍完整列在报告（stats + warnings + top-level warnings），供 lead/V2 审阅，但不 gate fail。
+  const overdueWarnings = [];
   if (analysis.overdueGroups.length) {
     const og = analysis.overdueGroups[0];
-    violations.push({
-      id: 'tasks_hygiene:long_overdue_tasks', domain: 'tasks_hygiene', rule: 'long_overdue_tasks', severity: P1,
-      title: `长期逾期（>7 天）仍待处置：${og.count} 条`, message: `示例：${og.titles.slice(0, 8).join(' / ')}`,
+    overdueWarnings.push({
+      id: 'tasks_hygiene:long_overdue_advisory', domain: 'tasks_hygiene', rule: 'long_overdue_tasks', severity: P1, advisory: true,
+      title: `长期逾期（>7 天）仍待处置（advisory）：${og.count} 条`, message: `示例：${og.titles.slice(0, 8).join(' / ')}`,
       count: og.count, evidence: { taskIds: og.taskIds.slice(0, 40), titles: og.titles, suggestion: og.suggestion },
       suggestion: og.suggestion,
+      note: 'advisory：总控 §5 未把长期逾期列为 Gate 红线；仅输出归档/忽略/改期建议，不静默放过。',
     });
   }
   const cov = { mode: store.fixtureMode ? 'fixture' : (store.base && !store.coverage.tasks ? 'api' : (store.coverage.tasks?.mode || 'data')), complete: store.coverage.tasks?.complete !== false, missing: store.coverage.tasks?.missing || [] };
@@ -631,7 +654,9 @@ export function evaluateTasks(store, ctx) {
     duplicateDetails: analysis.duplicateGroups.map((g) => ({ key: g.key, title: g.title, taskIds: g.taskIds, conflict: g.conflict, dueAts: g.dueAts })),
     conflictDetails: analysis.conflictGroups.map((g) => ({ key: g.key, title: g.title, taskIds: g.taskIds, dueAts: g.dueAts })),
     overdueExamples: analysis.overdueGroups[0]?.titles || [],
-  });
+    overdueAdvisory: analysis.overdueGroups[0] ? { count: analysis.overdueGroups[0].count, taskIds: analysis.overdueGroups[0].taskIds, titles: analysis.overdueGroups[0].titles, suggestion: analysis.overdueGroups[0].suggestion, gateRequired: false, note: 'advisory（总控 §5：输出建议）' } : null,
+    advisoryCount: overdueWarnings.length,
+  }, { warnings: overdueWarnings });
 }
 
 // ============================================================================
@@ -674,6 +699,17 @@ export function evaluateMaterials(store, ctx) {
   const taskById = new Map((store.tasks || []).map((t) => [t.id, t]));
   const factIds = new Set((store.facts || []).map((f) => f.factId));
   const taskIds = new Set((store.tasks || []).map((t) => t.id));
+  // D3/D1 legacy source：被存活 work artifact 引用而保留的 meta_test/system_outcome fact（如 fact-9046）——
+  // facts_hygiene 已条件化单列；materials 的 unrelated-source 不再把它当普通无关源报（仅此条件；其余无关/测试源照报）。
+  const legacyMetaIds = new Set();
+  {
+    const metaIds = new Set((store.facts || []).filter((f) => ['meta_test', 'system_outcome'].includes(classifyFact(f))).map((f) => f.factId));
+    for (const art of (store.artifacts || [])) {
+      for (const s of art.sources || []) if ((s.type === 'memory' || s.type === 'fact') && metaIds.has(String(s.factId || s.id))) legacyMetaIds.add(String(s.factId || s.id));
+      for (const sec of art.sections || []) for (const r of sec.sourceRefs || []) if (metaIds.has(String(r))) legacyMetaIds.add(String(r));
+    }
+  }
+  stats.legacySourceSkipped = [];
   for (const a of artifacts) {
     const sections = Array.isArray(a.sections) ? a.sections : [];
     const gaps = Array.isArray(a.gaps) ? a.gaps : [];
@@ -767,6 +803,10 @@ export function evaluateMaterials(store, ctx) {
     const unrelated = [];
     for (const s of sources) {
       if (s.type === 'metric' || String(s.id).startsWith('metric:')) continue;
+      if (legacyMetaIds.has(String(s.id)) || legacyMetaIds.has(String(s.factId || ''))) {
+        stats.legacySourceSkipped.push({ artifact: a.hash.slice(0, 10), factId: s.id, reason: 'D3/D1 legacy meta source retained for surviving artifact（facts_hygiene 单列；eligible 读口过滤；非普通无关源）' });
+        continue;
+      }
       const label = s.label || s.excerpt || '';
       if (s.type === 'task') {
         if ((a.taskId && s.id === a.taskId) || overlaps(label, titleTokens) > 0) continue;
