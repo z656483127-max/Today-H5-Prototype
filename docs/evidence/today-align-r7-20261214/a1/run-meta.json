@@ -1,0 +1,51 @@
+﻿{
+    "schemaVersion":  "today-align-run-v1",
+    "startedAt":  "2026-12-14T20:41:49.3536773Z",
+    "finishedAt":  "2026-12-14T20:42:09.0125170Z",
+    "argv":  [
+                 "-Data",
+                 "D:\\r3tmp\\run7\\a1-before-data",
+                 "-Out",
+                 "docs/evidence/today-align-r7-20261214/a1"
+             ],
+    "config":  {
+                   "owner":  "beta05",
+                   "data":  "D:\\r3tmp\\run7\\a1-before-data",
+                   "base":  "http://127.0.0.1:3831",
+                   "authn":  null,
+                   "out":  "D:\\r3tmp\\wt-ta-a1-audit\\docs\\evidence\\today-align-r7-20261214\\a1",
+                   "strict":  false,
+                   "trend":  false
+               },
+    "steps":  {
+                  "audit":  {
+                                "exitCode":  1,
+                                "log":  "D:\\r3tmp\\wt-ta-a1-audit\\docs\\evidence\\today-align-r7-20261214\\a1\\audit-summary.txt"
+                            },
+                  "red-proofs":  {
+                                     "exitCode":  0,
+                                     "log":  "D:\\r3tmp\\wt-ta-a1-audit\\docs\\evidence\\today-align-r7-20261214\\a1\\red-proofs.log"
+                                 },
+                  "audit-self-test":  {
+                                          "exitCode":  0,
+                                          "log":  "D:\\r3tmp\\wt-ta-a1-audit\\docs\\evidence\\today-align-r7-20261214\\a1\\audit-self-test.txt"
+                                      },
+                  "coverage-scan":  {
+                                        "exitCode":  null,
+                                        "skipped":  true,
+                                        "note":  "coverage-scan.mjs not present in this branch or skipped"
+                                    },
+                  "p5":  {
+                             "exitCode":  null,
+                             "skipped":  true
+                         }
+              },
+    "outputs":  {
+                    "audit":  "D:\\r3tmp\\wt-ta-a1-audit\\docs\\evidence\\today-align-r7-20261214\\a1\\audit.json",
+                    "redProofs":  "D:\\r3tmp\\wt-ta-a1-audit\\docs\\evidence\\today-align-r7-20261214\\a1\\red-proofs.json",
+                    "auditSelfTest":  "D:\\r3tmp\\wt-ta-a1-audit\\docs\\evidence\\today-align-r7-20261214\\a1\\audit-self-test.txt",
+                    "coverageScan":  null
+                },
+    "exitCode":  1,
+    "note":  "Read-only gate; never writes production data or view-data/view-authn; temp red-proof workspace removed."
+}

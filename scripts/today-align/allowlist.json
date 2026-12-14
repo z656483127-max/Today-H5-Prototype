@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "note": "Today-Align v1 明示豁免清单（A1 维护；V2 复核）。原则：默认拒绝、逐条明示原因、最小范围；不允许把未修项/已修可修项塞入；任何新增静态提示/模板必须先修或先申报。requiresNotLive 表示豁免只在条件成立时生效（例如旧 PROMPTS 仅不再渲染时才允许保留作路由回归）。",
+  "entries": [
+    {
+      "id": "route-regression-old-prompts",
+      "domain": "static_surfaces",
+      "kind": "route_regression_prompts",
+      "file": "public/tomorrow-inspiration.js",
+      "requiresNotLive": true,
+      "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+    },
+    {
+      "id": "ob-demo-identities",
+      "domain": "static_surfaces",
+      "kind": "demo",
+      "file": "public/js/tomorrow-chat.js",
+      "match": "OB_DEMO / OB_IDENTITIES",
+      "reason": "Onboarding 演示身份示例（仅演示/示例用途，如小赵/上班族），不进入真实 owner 个性化建议；文案明示演示/示例。"
+    },
+    {
+      "id": "layout-form-placeholders",
+      "domain": "static_surfaces",
+      "kind": "layout_example",
+      "file": "public/tomorrow.html",
+      "match": "搜索/设置/表单输入框 placeholder（sbConvSearch、profileIdentity、schedTitle、schedLocation、gsInput、drawerSearch 等）",
+      "reason": "布局/表单示例文案，不是个性化 prompt/快捷建议；T3 静态扫描只针对 prompts/chips/TIPS/starter/聊天输入框等建议面。"
+    }
+  ]
+}
