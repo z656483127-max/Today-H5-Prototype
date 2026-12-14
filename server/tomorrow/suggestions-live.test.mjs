@@ -305,6 +305,12 @@ test('路由底线：旧 6 句只作回归仍合法；真任务/提醒仍走 pla
   assert.equal(S.checkSuggestionRoute('明天要做什么？', 'chat').ok, true);
   assert.equal(S.checkSuggestionRoute('明天开会', 'organize').ok, false, '真任务句不能标成 organize');
   assert.equal(S.checkSuggestionRoute('', 'chat').ok, false);
+  // 与 A1 audit judgeRoute 同口径的类别硬闸：真实标题带「复盘」/organizer 词时，document 句须丢弃；真任务词丢弃。
+  assert.equal(S.checkSuggestionRoute('给「周复盘会」准备一份会前清单', 'document').ok, false, '复盘类→必须 chat，document 句丢弃');
+  assert.equal(S.checkSuggestionRoute('围绕「月末复盘」，帮我列个下一步清单', 'document').ok, false);
+  assert.equal(S.checkSuggestionRoute('把「复盘」拆成待办步骤', 'chat').ok, true, '复盘问句走 chat 合法');
+  assert.equal(S.checkSuggestionRoute('给「整理任务清单」准备一份会前清单', 'document').ok, false, 'organizer 类→必须 chat，document 句丢弃');
+  assert.equal(S.checkSuggestionRoute('有 1 条待办提醒，帮我看看', 'chat').ok, false, '真任务/提醒词句不生成');
 });
 
 test('事实过滤：question/greeting/meta/test/system/敏感/禁忌/非 normal 敏感度/agent 全部丢弃', () => {

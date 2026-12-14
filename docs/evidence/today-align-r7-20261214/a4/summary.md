@@ -1,4 +1,4 @@
-# A4 动态灵感 / 此刻可做 · API 实测证据（2026-12-14T20:40:26.099Z）
+# A4 动态灵感 / 此刻可做 · API 实测证据（2026-12-14T20:47:52.665Z）
 
 - 运行方式：`authn(account) in-process route GET /api/tomorrow/suggestions`，数据为 `D:\r3tmp\run7\before-data` 的只读副本 `D:\r3tmp\a4-proof-data`（+ authn sqlite 副本；仅副本内改 beta05 测试密码/注入并删除一条任务）。
 - 账号：beta05（admin，`own-29f1a908-8be1-4369-844e-5a1c565869ec`），业务日 **2026-12-15**，时区 **Asia/Shanghai**，`version=be38c1ed3cca74c5865887d4`。
@@ -8,8 +8,8 @@
 - 换一批（exclude 首屏 ids + refresh=1）：与首屏重叠 `[]`。
 - 全候选：16 条（live 12 / starter 4；{"task":6,"artifact":2,"memory":4,"starter":4}）；逐条实跑 composerRoute/routeIntent：非法 **0**；旧 6 句/草案体泄漏 **0**。
 - sourceRefs：共 12 个引用，回查真实 owner 对象失败 **0**；越权/测试/敏感泄漏 **0**。
-- 数据变：注入任务 `a4-proof-injected-task` 后 version `be38c1ed3cca74c5865887d4` → `69efc2989559a756f1d5ef8f`（changed=true），新任务进入建议=true（离「给豆包预约周末洗澡」还有 2 天，做一条准备时间线）；删除后回到原 version=true。
-- 全新空账号（authn 真实账号 `a4-proof-empty-mxnqll6d`）：HTTP 200，mode=`starter`，count=`4`，personalized=`false`，读不到 beta05 数据=true。
+- 数据变：注入任务 `a4-proof-injected-task` 后 version `be38c1ed3cca74c5865887d4` → `138d7d0250e155b78af8329c`（changed=true），新任务进入建议=true（离「给豆包预约周末洗澡」还有 2 天，做一条准备时间线）；删除后回到原 version=true。
+- 全新空账号（authn 真实账号 `a4-proof-empty-mxnqv5qb`）：HTTP 200，mode=`starter`，count=`4`，personalized=`false`，读不到 beta05 数据=true。
 
 ## 首屏建议（默认 limit=4）
 1. **离「交季度报告」还有 1 天，做一条准备时间线**  
@@ -43,4 +43,4 @@
 
 ## 明细
 - 完整 JSON：`api-proof.json`（含 routeChecks 逐句、allBatches、dataChange、emptyAccount、sourceRefsCheck）。
-- 注：本证据是 API/服务层实测；同一分支后续 commit 追加 S2 主/旁聊快捷、S3 Today 快捷、S5 v4Quick、S7 主输入框 placeholder 的**前端**动态化（不改 API 形状/候选逻辑，本证据继续适用）。前端增量静态/源码断言见 `test-suggestions-live.txt`（16/16）与 `regression-targeted.txt`（25/25）；未做 S4/S6/S7 余项见设计说明 §10。
+- 注：本证据是 API/服务层实测；同一分支后续 commit 追加 S2 主/旁聊快捷、S3 Today 快捷、S5 v4Quick、S7 主输入框 placeholder 的**前端**动态化（不改 API 形状/候选逻辑，本证据继续适用）；并加了与 A1 audit judgeRoute 同口径的类别硬闸（复盘/organizer 类别文档句丢弃；提醒我类真任务句丢弃）。前端增量静态/源码断言见 `test-suggestions-live.txt`（16/16）与 `regression-targeted.txt`（25/25）；未做 S4/S6/S7 余项见设计说明 §10。
