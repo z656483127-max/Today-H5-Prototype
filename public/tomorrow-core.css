@@ -2223,3 +2223,57 @@ summary{min-height:44px}
 .mat-tpl{min-height:44px;min-width:44px}
 .mat-tpl:disabled{opacity:.55}
 #projectMaterials{margin-top:10px}
+
+/* 任务工作记忆（W6 P0-1） */
+.tw-lab{font-size:var(--text-sm);font-weight:600;color:var(--color-ink-2);margin:14px 0 4px}
+.tw-lab:first-child{margin-top:0}
+.tw-timeline{list-style:none;margin:0;padding:0}
+.tw-timeline li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--color-line)}
+.tw-timeline li:last-child{border-bottom:none}
+.tw-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--color-brand-solid,var(--color-ink-3));margin-top:7px}
+.tw-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.tw-sum{font-size:var(--text-md);color:var(--color-ink-1);line-height:1.45;word-break:break-word}
+.tw-when{font-size:var(--text-sm);color:var(--color-ink-3);line-height:1.45;word-break:break-word}
+.tw-mem{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--color-line)}
+.tw-mem:last-child{border-bottom:none}
+.tw-more{min-height:44px;min-width:44px;margin-top:6px}
+.tw-limit{margin:8px 0 0;color:var(--color-ink-3)}
+/* 项目工作记忆（W6 P0-2）：390 单列，沿用现有令牌 */
+.pw-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 2px}
+.pw-stat{background:var(--color-fill);border-radius:12px;padding:10px 4px;text-align:center;min-width:0}
+.pw-stat b{display:block;font-size:var(--text-lg);color:var(--color-ink-1);line-height:1.2}
+.pw-stat span{display:block;font-size:var(--text-sm);color:var(--color-ink-3);margin-top:2px}
+.pw-sec{margin-top:14px}
+.pw-sec-title{font-size:var(--text-base);color:var(--color-ink-1);margin:0 0 4px}
+.pw-timeline{list-style:none;margin:0;padding:0}
+.pw-tl-item{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--color-line);align-items:baseline}
+.pw-tl-item:last-child{border-bottom:none}
+.pw-tl-time{flex:0 0 auto;font-size:var(--text-sm);color:var(--color-ink-3);white-space:nowrap}
+.pw-tl-sum{flex:1;min-width:0;font-size:var(--text-md);color:var(--color-ink-2);word-break:break-word}
+.pw-limits{line-height:1.5;word-break:break-word}
+/* W6 批C：记忆依据抽屉 + 记忆质量（2026-12-14） */
+.anc-scrim{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:1200;display:flex;align-items:flex-end;justify-content:center}
+.anc-scrim[hidden]{display:none}
+.anc-sheet{background:var(--color-surface);color:var(--color-ink);width:100%;max-width:560px;max-height:82vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px 28px;box-shadow:0 2px 12px rgba(0,0,0,.18)}
+.anc-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.anc-title{font-size:17px;margin:0}
+.anc-close{min-height:44px;min-width:44px}
+.anc-fact{font-size:15px;line-height:1.55;margin:4px 0 14px}
+.anc-sec{margin:0 0 16px}
+.anc-sec-h{font-size:13px;color:var(--color-ink-2);margin:0 0 8px;font-weight:600}
+.anc-item{padding:10px 12px;background:var(--color-fill);border-radius:10px;margin-bottom:8px}
+.anc-quote{font-size:15px;line-height:1.55;margin:0}
+.anc-line{font-size:15px;line-height:1.55;margin:0 0 6px}
+.anc-meta{font-size:13px;color:var(--color-ink-2);margin:4px 0 0}
+.anc-note{font-size:15px;color:var(--color-ink-2);line-height:1.55;margin:0 0 10px}
+.anc-partial{font-size:13px;color:var(--color-ink-2);margin:10px 0 0}
+.anc-ref{display:flex;align-items:center;width:100%;min-height:44px;text-align:left;background:var(--color-fill);color:var(--color-ink);border:0;border-radius:10px;padding:10px 12px;font-size:15px;margin-bottom:8px;cursor:pointer}
+.anc-ref:focus-visible,.anc-close:focus-visible,.anc-retry:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}
+.anc-retry{min-height:44px;min-width:44px}
+.anc-quality{margin-top:12px}
+.anc-q-sum{min-height:44px;display:flex;align-items:center;font-size:15px;font-weight:600;cursor:pointer}
+.anc-q-body{padding-top:8px}
+.anc-q-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}
+.anc-q-cell{background:var(--color-fill);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.anc-q-n{font-size:20px;line-height:1.2}
+.anc-q-l{font-size:13px;color:var(--color-ink-2)}
