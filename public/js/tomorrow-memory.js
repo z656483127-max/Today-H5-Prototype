@@ -58,7 +58,10 @@
   function renderChangeLog(list){
     list.innerHTML = '<p class="empty-note">正在读这次对话记忆的变动…</p>';
     TomorrowAPI.get("/api/tomorrow/memory/changelog?limit=50").then(function(d){
-      var items = (d && d.items) || [];
+      var raw = (d && d.items) || [];
+      /* 2026-12-14 回归修复：删掉的记忆在变更记录里只剩「（已删除）删除」，一屏全是废行；
+         这里只保留"还活着"的变动（新建/更正/取代/合并/归类/任务带走/恢复），删除类不入展示。 */
+      var items = raw.filter(function(it){ return it && it.kind !== "deleted" && it.text; });
       list.innerHTML = "";
       if(!items.length){
         list.innerHTML = '<p class="empty-note">还没有变更记录。记忆新建、更正、被后来的说法取代时都会记在这里。</p>';
