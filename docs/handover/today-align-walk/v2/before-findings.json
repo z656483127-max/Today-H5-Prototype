@@ -1,0 +1,387 @@
+{
+ "label": "before",
+ "runId": "mxnqh8r1e18c",
+ "findings": [
+  {
+   "id": "baseline_pollution",
+   "severity": "S1",
+   "blocking": false,
+   "title": "beta05 基线（before）懂你层仍有测试/系统/元事实污染：memory_summary,memory_about_me,insights,insight_candidates,insight_bundles,insight_hot,proactive_inbox,tck_batches",
+   "at": "2026-12-14T20:37:06.081Z",
+   "detail": {
+    "pollutedChannels": {
+     "memory_summary": {
+      "GA26": 2,
+      "开发者": 2,
+      "11页": 2
+     },
+     "memory_about_me": {
+      "我替你办成了": 8
+     },
+     "insights": {
+      "GA26": 1
+     },
+     "insight_candidates": {
+      "我是做什么工作的": 1,
+      "我平时爱喝什么": 1,
+      "被检索的记忆": 1,
+      "反复提到「你好」": 1
+     },
+     "insight_bundles": {
+      "被检索的记忆": 4
+     },
+     "insight_hot": {
+      "我是做什么工作的": 1,
+      "被检索的记忆": 1
+     },
+     "proactive_inbox": {
+      "我替你办成了": 2
+     },
+     "tck_batches": {
+      "GA26": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "baseline_brief_vs_batch",
+   "severity": "S1",
+   "blocking": false,
+   "title": "briefs 早报说“今天 1 件事”，brief batch count=28（tck dayKey=2026-12-15，batch dayKey=2026-12-15）",
+   "at": "2026-12-14T20:37:06.081Z",
+   "detail": {
+    "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+    "briefCount": 1,
+    "batchCount": 28
+   }
+  },
+  {
+   "id": "injected_pollution_leaks",
+   "severity": "S1",
+   "blocking": false,
+   "title": "注入的测试/系统/虚构事实进入懂你/个性化读口: memory_summary,insight_hot,proactive_inbox",
+   "at": "2026-12-14T20:37:14.002Z",
+   "detail": {
+    "polluted": {
+     "memory_summary": {
+      "GA26": 2,
+      "验收": 6,
+      "开发者": 2,
+      "11 页": 2,
+      "演示文稿共": 2
+     },
+     "insight_hot": {
+      "我平时爱喝什么": 1,
+      "被检索的记忆": 1
+     },
+     "proactive_inbox": {
+      "我平时爱喝什么": 1,
+      "被检索的记忆": 1
+     }
+    },
+    "memoryListJunk": 9
+   }
+  },
+  {
+   "id": "duplicate_conflict_not_flagged",
+   "severity": "S1",
+   "blocking": false,
+   "title": "同题「交季度报告」两条不同截止任务（task-mxnqhi16-j7zp, task-mxnqhhuk-4dmk）已落库，但任务页/读口未检出重复/冲突提示",
+   "at": "2026-12-14T20:37:16.424Z",
+   "detail": {
+    "tasks": [
+     {
+      "id": "task-mxnqhi16-j7zp",
+      "title": "交季度报告",
+      "dueAt": 1797404400000,
+      "dueAtIso": "2026-12-16T07:00:00.000Z",
+      "disposition": "pending",
+      "conversationId": "v2-dup-b-mxnqh8r1e18c",
+      "tags": [],
+      "labels": [],
+      "priority": null
+     },
+     {
+      "id": "task-mxnqhhuk-4dmk",
+      "title": "交季度报告",
+      "dueAt": 1797325200000,
+      "dueAtIso": "2026-12-15T09:00:00.000Z",
+      "disposition": "pending",
+      "conversationId": "v2-dup-a-mxnqh8r1e18c",
+      "tags": [],
+      "labels": [],
+      "priority": null
+     }
+    ],
+    "probeStatuses": {
+     "tasks_list": 200,
+     "board": 200,
+     "tasks_hygiene": 404,
+     "task_conflicts": 404,
+     "task_duplicates": 404,
+     "tasks_conflicts": 404,
+     "briefs_batch": 200,
+     "task_task-mxnqhi16-j7zp": 200,
+     "task_task-mxnqhhuk-4dmk": 200,
+     "task_work_task-mxnqhi16-j7zp": 200,
+     "task_work_task-mxnqhhuk-4dmk": 200
+    }
+   }
+  },
+  {
+   "id": "timezone_inconsistent",
+   "severity": "S1",
+   "blocking": false,
+   "title": "同一时刻 tck/today 与 brief batch 的 dayKey 在时区参数下不一致",
+   "at": "2026-12-14T20:37:20.443Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "tck": "2026-12-15",
+      "batch": "2026-12-15",
+      "expected": "2026-12-15"
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "tck": "2026-12-15",
+      "batch": "2026-12-14",
+      "expected": "2026-12-14"
+     },
+     {
+      "tz": "UTC",
+      "tck": "2026-12-15",
+      "batch": "2026-12-14",
+      "expected": "2026-12-14"
+     }
+    ]
+   }
+  }
+ ],
+ "checks": [
+  {
+   "id": "baseline.beta05_pollution",
+   "phase": "baseline",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:37:06.081Z",
+   "detail": {
+    "pollutedChannels": [
+     "memory_summary",
+     "memory_about_me",
+     "insights",
+     "insight_candidates",
+     "insight_bundles",
+     "insight_hot",
+     "proactive_inbox",
+     "tck_batches"
+    ],
+    "hits": {
+     "memory_summary": 6,
+     "memory_about_me": 8,
+     "insights": 1,
+     "insight_candidates": 4,
+     "insight_bundles": 4,
+     "insight_hot": 2,
+     "proactive_inbox": 2,
+     "tck_batches": 1
+    },
+    "factsJunk": 19
+   }
+  },
+  {
+   "id": "baseline.brief_vs_batch",
+   "phase": "baseline",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:37:06.081Z",
+   "detail": {
+    "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+    "briefCount": 1,
+    "batchCount": 28,
+    "tckDayKey": "2026-12-15",
+    "batchDayKey": "2026-12-15"
+   }
+  },
+  {
+   "id": "inject.junk_filtered_from_personal",
+   "phase": "inject",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:37:14.002Z",
+   "detail": {
+    "pollutedChannels": [
+     "memory_summary",
+     "insight_hot",
+     "proactive_inbox"
+    ],
+    "details": {
+     "memory_summary": {
+      "GA26": 2,
+      "验收": 6,
+      "开发者": 2,
+      "11 页": 2,
+      "演示文稿共": 2
+     },
+     "insight_hot": {
+      "我平时爱喝什么": 1,
+      "被检索的记忆": 1
+     },
+     "proactive_inbox": {
+      "我平时爱喝什么": 1,
+      "被检索的记忆": 1
+     }
+    },
+    "memoryListStillShows": 9,
+    "memoryListTotal": 12
+   }
+  },
+  {
+   "id": "realtime.tck_reflects_new_task",
+   "phase": "realtime",
+   "ok": false,
+   "severity": "S2",
+   "at": "2026-12-14T20:37:15.407Z",
+   "detail": {
+    "tckDayKey": "2026-12-15",
+    "tckItems": 0,
+    "tckMention": false
+   }
+  },
+  {
+   "id": "realtime.suggestions_reflect_new_task",
+   "phase": "realtime",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:37:15.407Z",
+   "detail": {
+    "status": 404,
+    "suggestionsMention": false,
+    "summary": {
+     "status": 404,
+     "code": "authn.route_unavailable"
+    }
+   }
+  },
+  {
+   "id": "duplicate.flagged_by_read_surface",
+   "phase": "duplicate",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:37:16.424Z",
+   "detail": {
+    "flaggedEndpoints": [],
+    "markerCounts": {
+     "tasks_list": 0,
+     "board": 0,
+     "tasks_hygiene": 0,
+     "task_conflicts": 0,
+     "task_duplicates": 0,
+     "tasks_conflicts": 0,
+     "briefs_batch": 0,
+     "task_task-mxnqhi16-j7zp": 0,
+     "task_task-mxnqhhuk-4dmk": 0,
+     "task_work_task-mxnqhi16-j7zp": 0,
+     "task_work_task-mxnqhhuk-4dmk": 0
+    },
+    "dupFields": []
+   }
+  },
+  {
+   "id": "timezone.daykeys_consistent_across_reads",
+   "phase": "timezone",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:37:20.443Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "expected": "2026-12-15",
+      "tck": "2026-12-15",
+      "batch": "2026-12-15",
+      "consistent": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "expected": "2026-12-14",
+      "tck": "2026-12-15",
+      "batch": "2026-12-14",
+      "consistent": false
+     },
+     {
+      "tz": "UTC",
+      "expected": "2026-12-14",
+      "tck": "2026-12-15",
+      "batch": "2026-12-14",
+      "consistent": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "timezone.brief_count_matches_batch",
+   "phase": "timezone",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:37:20.443Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "brief": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+      "briefCount": 1,
+      "batchCount": 28
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "brief": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+      "briefCount": 1,
+      "batchCount": 28
+     },
+     {
+      "tz": "UTC",
+      "brief": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+      "briefCount": 1,
+      "batchCount": 28
+     }
+    ]
+   }
+  },
+  {
+   "id": "timezone.due_today_membership_consistent",
+   "phase": "timezone",
+   "ok": false,
+   "severity": "S2",
+   "at": "2026-12-14T20:37:20.443Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "dayKey": "2026-12-15",
+      "dueLocalDay": "2026-12-15",
+      "expectedMember": true,
+      "actualMember": true,
+      "ok": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "dayKey": "2026-12-14",
+      "dueLocalDay": "2026-12-15",
+      "expectedMember": false,
+      "actualMember": true,
+      "ok": false
+     },
+     {
+      "tz": "UTC",
+      "dayKey": "2026-12-14",
+      "dueLocalDay": "2026-12-15",
+      "expectedMember": false,
+      "actualMember": true,
+      "ok": false
+     }
+    ]
+   }
+  }
+ ]
+}

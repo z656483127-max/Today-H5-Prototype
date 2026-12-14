@@ -1,0 +1,321 @@
+{
+ "at": "2026-12-14T20:39:40.760Z",
+ "base": "http://127.0.0.1:3833",
+ "owner": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+ "count": 14,
+ "items": [
+  {
+   "hash": "1q5c4fIDESOP0PW_FTqvwVZu9z-lPvFU2D5gKZZo03S5gouIRELHiVYVgyTEkI9H",
+   "kind": "document",
+   "template": "weekly",
+   "title": "带豆包去洗澡",
+   "filename": "带豆包去洗澡.docx",
+   "conversationId": "v2-probe-mxnqjcnn4fbc-p08_weekly_report",
+   "taskId": "task-mxni1e6k-bjt1",
+   "sourcesCount": 7,
+   "gaps": [
+    {
+     "sectionId": "blockers",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    },
+    {
+     "sectionId": "next",
+     "need": "需要你确认下一步要做什么（或先补任务）"
+    }
+   ],
+   "createdAt": "2026-12-14T20:39:10.809Z",
+   "saved": {
+    "file": "document-weekly-1q5c4fIDES.docx",
+    "bytes": 2843,
+    "status": 200
+   }
+  },
+  {
+   "hash": "bsJZnKu3bRi4G4RTvslZx12nNn8sQjkBsAIcXUuFB7ZHOzupIoiQuODOUoruWRjR",
+   "kind": "document",
+   "template": null,
+   "title": "带豆包去洗澡 · 照护安排（给家人看）",
+   "filename": "带豆包去洗澡 · 照护安排（给家人看）.docx",
+   "conversationId": "v2-probe-mxnqjcnn4fbc-p07_care_plan",
+   "taskId": "task-mxni1e6k-bjt1",
+   "sourcesCount": 8,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:39:08.151Z",
+   "saved": {
+    "file": "document-untitled-bsJZnKu3bR.docx",
+    "bytes": 3401,
+    "status": 200
+   }
+  },
+  {
+   "hash": "fxaoXJBdEahXaodMQy4LI1DnoOmJSIy-tLundrC32HkJODqajq1ID5GQP7oX1sNd",
+   "kind": "document",
+   "template": "proposal",
+   "title": "提案文档",
+   "filename": "提案文档.docx",
+   "conversationId": "v2-probe-mxnqjcnn4fbc-p05_proposal_doc",
+   "taskId": null,
+   "sourcesCount": 2,
+   "gaps": [
+    {
+     "sectionId": "risks",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    }
+   ],
+   "createdAt": "2026-12-14T20:39:01.902Z",
+   "saved": {
+    "file": "document-proposal-fxaoXJBdEa.docx",
+    "bytes": 2458,
+    "status": 200
+   }
+  },
+  {
+   "hash": "SAeXdkcsPxnczqPf9E9cHkH0kTDDxpoX1R34w3l_kBUAje-j9mVy68EkqpjQ00O_",
+   "kind": "visual",
+   "template": "timeline",
+   "title": "今天的安排",
+   "filename": "work-timeline.html",
+   "conversationId": "v2-probe-mxnqjcnn4fbc-p01_visual_today",
+   "taskId": null,
+   "sourcesCount": 2,
+   "gaps": [
+    {
+     "sectionId": "timeline",
+     "need": "还没有日程可排时间线"
+    },
+    {
+     "sectionId": "risks",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    }
+   ],
+   "createdAt": "2026-12-14T20:38:44.985Z",
+   "saved": {
+    "file": "visual-timeline-SAeXdkcsPx.html",
+    "bytes": 3259,
+    "status": 200
+   }
+  },
+  {
+   "hash": "thgOmz01ImFdJXgdCBNXezzSFfgZNJUleRIS4xXnZVR1n68LgIEIhjAkUSOoPk3d",
+   "kind": "document",
+   "template": "proposal",
+   "title": "客户提案（客户版）",
+   "filename": "客户提案（客户版）.docx",
+   "conversationId": "v2-probe-mxnqhprt0826-p09_client_version",
+   "taskId": null,
+   "sourcesCount": 8,
+   "gaps": [
+    {
+     "sectionId": "risks",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    }
+   ],
+   "createdAt": "2026-12-14T20:38:02.583Z",
+   "saved": {
+    "file": "document-proposal-thgOmz01Im.docx",
+    "bytes": 3038,
+    "status": 200
+   }
+  },
+  {
+   "hash": "4X6AhJbUpNI5kAVNzjmlx_uymK8yRH-Qle3qLJi8WSwjQ3RKqK6wBq6WmM6CuGP1",
+   "kind": "document",
+   "template": "weekly",
+   "title": "带豆包去洗澡",
+   "filename": "带豆包去洗澡.docx",
+   "conversationId": "v2-probe-mxnqhprt0826-p08_weekly_report",
+   "taskId": "task-mxni1e6k-bjt1",
+   "sourcesCount": 8,
+   "gaps": [
+    {
+     "sectionId": "blockers",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    },
+    {
+     "sectionId": "next",
+     "need": "需要你确认下一步要做什么（或先补任务）"
+    }
+   ],
+   "createdAt": "2026-12-14T20:37:58.705Z",
+   "saved": {
+    "file": "document-weekly-4X6AhJbUpN.docx",
+    "bytes": 2896,
+    "status": 200
+   }
+  },
+  {
+   "hash": "qcNdrXxZEitEMjF-bIN_MqaaLZWYFUdJI3VsMqcOHajgQ6i5XomrfmLDhXaGkVFO",
+   "kind": "document",
+   "template": null,
+   "title": "带豆包去洗澡 · 家人照护安排",
+   "filename": "带豆包去洗澡 · 家人照护安排.docx",
+   "conversationId": "v2-probe-mxnqhprt0826-p07_care_plan",
+   "taskId": "task-mxni1e6k-bjt1",
+   "sourcesCount": 7,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:37:56.889Z",
+   "saved": {
+    "file": "document-untitled-qcNdrXxZEi.docx",
+    "bytes": 3390,
+    "status": 200
+   }
+  },
+  {
+   "hash": "1Bg40ONZNdjQ_hx4G8_AbfIZAtJ7P0zEQIvN4r0N17Do8mEO2H8bdRCowerUdlAI",
+   "kind": "visual",
+   "template": "project-status",
+   "title": "可视化报告",
+   "filename": "work-project-status.html",
+   "conversationId": "v2-probe-mxnqhprt0826-p06_visual_vague",
+   "taskId": null,
+   "sourcesCount": 4,
+   "gaps": [
+    {
+     "sectionId": "risks",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    }
+   ],
+   "createdAt": "2026-12-14T20:37:50.535Z",
+   "saved": {
+    "file": "visual-project-status-1Bg40ONZNd.html",
+    "bytes": 3786,
+    "status": 200
+   }
+  },
+  {
+   "hash": "I_KlnFS3yo_ELnquxI7ANNxdNaBsdqT6x-HhQnVFQjZbvFwcO99laMBRR3VwAqvZ",
+   "kind": "document",
+   "template": "proposal",
+   "title": "提案文档",
+   "filename": "提案文档.docx",
+   "conversationId": "v2-probe-mxnqhprt0826-p05_proposal_doc",
+   "taskId": null,
+   "sourcesCount": 1,
+   "gaps": [
+    {
+     "sectionId": "risks",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    }
+   ],
+   "createdAt": "2026-12-14T20:37:49.512Z",
+   "saved": {
+    "file": "document-proposal-I_KlnFS3yo.docx",
+    "bytes": 2377,
+    "status": 200
+   }
+  },
+  {
+   "hash": "j7ElOxM29C5wOVmVzJvYL6mNRhoUyRtHtnC4OLWl0ZkDHto1fHkIE0MGZCH183ex",
+   "kind": "visual",
+   "template": "timeline",
+   "title": "今天的安排",
+   "filename": "work-timeline.html",
+   "conversationId": "r6-lead-visual3-1797277873",
+   "taskId": null,
+   "sourcesCount": 2,
+   "gaps": [
+    {
+     "sectionId": "risks",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    }
+   ],
+   "createdAt": "2026-12-14T19:51:14.160Z",
+   "saved": {
+    "file": "visual-timeline-j7ElOxM29C.html",
+    "bytes": 3216,
+    "status": 200
+   }
+  },
+  {
+   "hash": "qAwv4y_fBSLqDQPYXN86UED2Yn055tg7ld5aHP1te83px2b55Tz4MZIfQW-g6fid",
+   "kind": "visual",
+   "template": "timeline",
+   "title": "今天的安排",
+   "filename": "work-timeline.html",
+   "conversationId": "r6-lead-visual-1797277739",
+   "taskId": null,
+   "sourcesCount": 1,
+   "gaps": [
+    {
+     "sectionId": "timeline",
+     "need": "还没有日程可排时间线"
+    },
+    {
+     "sectionId": "risks",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    }
+   ],
+   "createdAt": "2026-12-14T19:48:59.794Z",
+   "saved": {
+    "file": "visual-timeline-qAwv4y_fBS.html",
+    "bytes": 3164,
+    "status": 200
+   }
+  },
+  {
+   "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+   "kind": "document",
+   "template": null,
+   "title": "带豆包去洗澡 · 照护清单",
+   "filename": "带豆包去洗澡 · 照护清单.docx",
+   "conversationId": "r6-lead-prod-1797275341",
+   "taskId": "task-mxni1e6k-bjt1",
+   "sourcesCount": 8,
+   "gaps": [],
+   "createdAt": "2026-12-14T19:09:05.714Z",
+   "saved": {
+    "file": "document-untitled-XG-ws77qrH.docx",
+    "bytes": 3325,
+    "status": 200
+   }
+  },
+  {
+   "hash": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+   "kind": "document",
+   "template": "weekly",
+   "title": "带豆包去洗澡 · 周报",
+   "filename": "带豆包去洗澡 · 周报.docx",
+   "conversationId": null,
+   "taskId": "task-mxni1e6k-bjt1",
+   "sourcesCount": 6,
+   "gaps": [
+    {
+     "sectionId": "blockers",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    },
+    {
+     "sectionId": "next",
+     "need": "需要你确认下一步要做什么（或先补任务）"
+    }
+   ],
+   "createdAt": "2026-12-14T16:41:01.864Z",
+   "saved": {
+    "file": "document-weekly-k3j2WMnP3k.docx",
+    "bytes": 2801,
+    "status": 200
+   }
+  },
+  {
+   "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+   "kind": "document",
+   "template": "proposal",
+   "title": "客户提案",
+   "filename": "客户提案.docx",
+   "conversationId": null,
+   "taskId": null,
+   "sourcesCount": 5,
+   "gaps": [
+    {
+     "sectionId": "risks",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    }
+   ],
+   "createdAt": "2026-12-14T13:51:08.142Z",
+   "saved": {
+    "file": "document-proposal-HIroE9SQuE.docx",
+    "bytes": 2615,
+    "status": 200
+   }
+  }
+ ]
+}

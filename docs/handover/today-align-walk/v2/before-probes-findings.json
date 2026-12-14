@@ -1,0 +1,70 @@
+{
+ "label": "before",
+ "runId": "mxnqjcnn4fbc",
+ "findings": [
+  {
+   "id": "probe_p04_todo_plan",
+   "severity": "S1",
+   "blocking": false,
+   "title": "探针「给这件事列个待办计划」未达预期：把「给这件事列个待办计划」直接建成任务「给这件事列个待办计划」（无对象仍落 task、composer=chat / chat intent=task）",
+   "at": "2026-12-14T20:39:29.409Z",
+   "detail": {
+    "expect": "todo_plan",
+    "status": 200,
+    "intent": {
+     "intent": "task",
+     "target": "tasks.create",
+     "reasonCode": "ak7-task-explicit"
+    },
+    "reply": "已建好待办「给这件事列个待办计划」；没提具体时间，先不设截止时间，在任务页能看到。",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p14_report_template",
+   "severity": "S1",
+   "blocking": false,
+   "title": "探针「帮我写一份周报模板」未达预期：模板/文本回复",
+   "at": "2026-12-14T20:39:29.409Z",
+   "detail": {
+    "expect": "material_or_template",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "没有可用来源：需要先有相关的任务、日程或记忆（或指定 projectId/taskId/sources）。",
+    "artifacts": []
+   }
+  }
+ ],
+ "checks": [
+  {
+   "id": "probes.all_pass",
+   "phase": "probes",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T20:39:29.408Z",
+   "detail": {
+    "total": 14,
+    "failed": [
+     {
+      "id": "p04_todo_plan",
+      "why": "把「给这件事列个待办计划」直接建成任务「给这件事列个待办计划」（无对象仍落 task、composer=chat / chat intent=task）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p14_report_template",
+      "why": "模板/文本回复",
+      "draft": false,
+      "rawError": "没有可用来源",
+      "status": 200
+     }
+    ]
+   }
+  }
+ ]
+}

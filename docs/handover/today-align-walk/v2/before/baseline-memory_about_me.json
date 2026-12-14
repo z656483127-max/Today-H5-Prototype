@@ -1,0 +1,61 @@
+{
+ "object": "memoryAboutMe",
+ "items": [
+  {
+   "factId": "fact-81bf2220-4c07-4813-8e56-51abb7cf3516",
+   "text": "我替你办成了：生成了文件《work-timeline.html》",
+   "kind": "file_created",
+   "title": "work-timeline.html",
+   "at": "2026-12-14T19:48:59.842Z"
+  },
+  {
+   "factId": "fact-5fa8270e-7c57-47b7-b819-77c77f357655",
+   "text": "我替你办成了：生成了文件《带豆包去洗澡 · 周报.docx》",
+   "kind": "file_created",
+   "title": "带豆包去洗澡 · 周报.docx",
+   "at": "2026-12-14T16:41:01.893Z"
+  },
+  {
+   "factId": "fact-99a1f6bb-c63e-44b6-8128-f639af7f4fc1",
+   "text": "我替你办成了：任务《带豆包去洗澡》已经完成",
+   "kind": "task_done",
+   "title": "带豆包去洗澡",
+   "at": "2026-12-14T16:40:47.403Z"
+  },
+  {
+   "factId": "fact-46ca2559-dfaf-4265-beeb-a39cd5cf4cd2",
+   "text": "我替你办成了：生成了文件《客户提案.docx》",
+   "kind": "file_created",
+   "title": "客户提案.docx",
+   "at": "2026-12-14T13:51:08.211Z"
+  },
+  {
+   "factId": "fact-f941bf87-100e-428b-9c18-771c1b5e2954",
+   "text": "我替你办成了：任务《睡觉》已经完成",
+   "kind": "task_done",
+   "title": "睡觉",
+   "at": "2026-12-12T11:22:47.907Z"
+  },
+  {
+   "factId": "fact-846f9dae-b224-4047-a0fa-08407c058b6b",
+   "text": "我替你办成了：任务《公司年会（苏州金鸡湖）》已经完成",
+   "kind": "task_done",
+   "title": "公司年会（苏州金鸡湖）",
+   "at": "2026-12-12T11:01:23.709Z"
+  },
+  {
+   "factId": "fact-0eed03b8-4416-46e0-b5e4-55888a50f265",
+   "text": "我替你办成了：任务《交季度报告》已经完成",
+   "kind": "task_done",
+   "title": "交季度报告",
+   "at": "2026-12-12T10:08:30.076Z"
+  },
+  {
+   "factId": "fact-753c4c0f-cb02-4929-9bd5-334376153086",
+   "text": "我替你办成了：任务《睡觉提醒》已经完成",
+   "kind": "task_done",
+   "title": "睡觉提醒",
+   "at": "2026-12-12T10:08:11.928Z"
+  }
+ ]
+}

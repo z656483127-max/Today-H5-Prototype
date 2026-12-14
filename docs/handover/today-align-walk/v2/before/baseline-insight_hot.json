@@ -1,0 +1,45 @@
+{
+ "object": "insight-hot",
+ "items": [
+  {
+   "key": "被检索的记忆",
+   "text": "最近 7 天出现 224 次",
+   "count": 224,
+   "observationCount": 224,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  },
+  {
+   "key": "你好",
+   "text": "最近 7 天出现 6 次",
+   "count": 6,
+   "observationCount": 6,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  },
+  {
+   "key": "把的安排做成可视化页",
+   "text": "最近 7 天出现 5 次",
+   "count": 5,
+   "observationCount": 5,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  },
+  {
+   "key": "我睡得好不好",
+   "text": "最近 7 天出现 5 次",
+   "count": 5,
+   "observationCount": 5,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  },
+  {
+   "key": "我是做什么工作的",
+   "text": "最近 7 天出现 4 次",
+   "count": 4,
+   "observationCount": 4,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0
+  }
+ ]
+}
