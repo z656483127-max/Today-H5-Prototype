@@ -2,9 +2,9 @@
  "meta": {
   "script": "scripts/today-align/verify-v2-audit-variants.mjs",
   "label": "r71",
-  "at": "2026-12-14T21:39:45.048Z",
+  "at": "2026-12-14T21:45:17.150Z",
   "root": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype",
-  "work": "D:\\r3tmp\\run7\\v2-audit-variants-r71c",
+  "work": "D:\\r3tmp\\run7\\v2-audit-variants-r71d",
   "fixedNow": "2026-12-15T04:00:00.000Z",
   "audit": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\scripts\\today-align\\audit.mjs",
   "redProofs": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\scripts\\today-align\\red-proofs.mjs",
@@ -430,13 +430,13 @@
   ],
   "isolation": {
    "mode": "isolated temp root (copied 3 modules) + synthetic clean fixture; no worktree product files modified",
-   "tempRootKept": "C:\\Windows\\TEMP\\today-align-red-ZouSc5",
-   "cleanRoot": "C:\\Windows\\TEMP\\today-align-red-ZouSc5\\clean-root",
+   "tempRootKept": "C:\\Windows\\TEMP\\today-align-red-FUJ6AZ",
+   "cleanRoot": "C:\\Windows\\TEMP\\today-align-red-FUJ6AZ\\clean-root",
    "cleanFixture": "synthetic minimal compliant store (1 task / 1 fact / 1 clean artifact / 1 clean insight / honest sources)",
    "note": "真实 spawn audit.mjs 子进程；R1/R9 通过替换 temp root 的 intentRouter.js 注入旧 bug；R2/R7 通过 publicFiles overlay 注入；其余通过 fixture store 注入。"
   },
-  "tempRootKept": "C:\\Windows\\TEMP\\today-align-red-ZouSc5",
-  "cleanRoot": "C:\\Windows\\TEMP\\today-align-red-ZouSc5\\clean-root"
+  "tempRootKept": "C:\\Windows\\TEMP\\today-align-red-FUJ6AZ",
+  "cleanRoot": "C:\\Windows\\TEMP\\today-align-red-FUJ6AZ\\clean-root"
  },
  "variants": [
   {
