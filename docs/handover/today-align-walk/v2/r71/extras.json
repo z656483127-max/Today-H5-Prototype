@@ -1,0 +1,1012 @@
+{
+ "meta": {
+  "script": "scripts/today-align/verify-v2-r71-extras.mjs",
+  "label": "r71",
+  "runId": "rmxnsm867244c",
+  "at": "2026-12-14T21:36:55.519Z",
+  "base": "http://127.0.0.1:3839",
+  "dataDir": "D:\\r3tmp\\run7\\r71-final-v2-data",
+  "authnDb": "D:\\r3tmp\\run7\\r71-final-v2-authn.sqlite",
+  "codeDir": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype"
+ },
+ "e1": {
+  "healthDetailKeys": [
+   "version",
+   "flags",
+   "storage",
+   "scheduling",
+   "loops",
+   "scheduler",
+   "alerts",
+   "storeParity",
+   "work",
+   "loop"
+  ],
+  "flags": {
+   "TOMORROW_CHAT_RULE_CLARIFICATIONS": false,
+   "TOMORROW_CHAT_LONG_TASK_CONTEXT": false,
+   "TOMORROW_CHAT_NATIVE_STREAM": false,
+   "FEED_BATCHES": true,
+   "CARD_SCHEMA_V2": true,
+   "MANAGE_BYPASS": false,
+   "JUDGE_IMPORTANCE_V2": false
+  },
+  "flatKeys": [
+   "version",
+   "flags.TOMORROW_CHAT_RULE_CLARIFICATIONS",
+   "flags.TOMORROW_CHAT_LONG_TASK_CONTEXT",
+   "flags.TOMORROW_CHAT_NATIVE_STREAM",
+   "flags.FEED_BATCHES",
+   "flags.CARD_SCHEMA_V2",
+   "flags.MANAGE_BYPASS",
+   "flags.JUDGE_IMPORTANCE_V2",
+   "storage.backend",
+   "storage.feedBatchesCursorSecret",
+   "scheduling.schedulerEnabled",
+   "scheduling.manageRecoveryPolling",
+   "scheduler.started",
+   "scheduler.stopped",
+   "scheduler.tickMs",
+   "scheduler.startedAt",
+   "scheduler.updatedAt",
+   "alerts.updatedAt",
+   "alerts.cap",
+   "alerts.count",
+   "alerts.webhookConfigured",
+   "storeParity.agent_tasks.reads",
+   "storeParity.agent_tasks.writes",
+   "storeParity.agent_tasks.mismatches",
+   "storeParity.messages.reads",
+   "storeParity.messages.writes",
+   "storeParity.messages.mismatches",
+   "storeParity.messages.last.op",
+   "storeParity.messages.last.at",
+   "storeParity.messages.last.detail",
+   "storeParity.usage.reads",
+   "storeParity.usage.writes",
+   "storeParity.usage.mismatches",
+   "storeParity.usage.last.op",
+   "storeParity.usage.last.at",
+   "storeParity.usage.last.detail",
+   "work.events",
+   "work.eventsDue",
+   "work.routines",
+   "work.routinesDue"
+  ],
+  "want": {
+   "FEED_BATCHES": "1",
+   "CARD_SCHEMA_V2": "1",
+   "REAL_MODEL_ENABLED": "1",
+   "TOMORROW_MEMORY_AUTO_COMMIT": "1",
+   "TOMORROW_QUALITY_V1": "1",
+   "TOMORROW_CHAT_TOOL_LOOP": "1",
+   "TOMORROW_STORE_MESSAGES": "dual",
+   "TOMORROW_STORE_USAGE": "dual",
+   "TOMORROW_DELIVERY_OUTCOME_JOURNAL": "1",
+   "TOMORROW_EXTRACT_AUTO_APPLY": "1",
+   "TOMORROW_SIDE_MEMORY": "1",
+   "TOMORROW_CHAT_TASK_RULE": "1"
+  },
+  "observed": {
+   "FEED_BATCHES": "1",
+   "CARD_SCHEMA_V2": "1",
+   "REAL_MODEL_ENABLED": "1",
+   "TOMORROW_MEMORY_AUTO_COMMIT": "1",
+   "TOMORROW_QUALITY_V1": "1",
+   "TOMORROW_CHAT_TOOL_LOOP": "1",
+   "TOMORROW_STORE_MESSAGES": "dual",
+   "TOMORROW_STORE_USAGE": "dual",
+   "TOMORROW_DELIVERY_OUTCOME_JOURNAL": "1",
+   "TOMORROW_EXTRACT_AUTO_APPLY": null,
+   "TOMORROW_SIDE_MEMORY": null,
+   "TOMORROW_CHAT_TASK_RULE": null
+  },
+  "missing": [
+   "TOMORROW_EXTRACT_AUTO_APPLY",
+   "TOMORROW_SIDE_MEMORY",
+   "TOMORROW_CHAT_TASK_RULE"
+  ],
+  "matchedCount": 9,
+  "envScripts": [
+   "env-snapshot.mjs"
+  ],
+  "runtimeSwitchesPresent": 66,
+  "feedBatches": {
+   "status": 200,
+   "dayKeys": [
+    "2026-12-15",
+    "2026-12-12",
+    "2026-12-11"
+   ],
+   "todayBatchKey": "2026-12-15",
+   "todayBatchLabel": "今天",
+   "count": 1,
+   "first": {
+    "id": "task-mxni1e6k-bjt1",
+    "title": "带豆包去洗澡",
+    "disposition": "pending"
+   },
+   "matchesBag": true,
+   "firstTextHead": "{\"id\":\"task-mxni1e6k-bjt1\",\"behavior\":\"\",\"behaviorLabel\":\"\",\"behaviorBasis\":\"没有明显的行为特征（不硬猜）\",\"behaviorSource\":null,\"deliveryAction\":\"present\",\"calendarRelation\":\"unknown\",\"calendarDayOffset\":null,\"calendarLabel\":\"\",\"deci",
+   "todaySH": "2026-12-15"
+  },
+  "feed": {
+   "status": 200,
+   "keys": [
+    "object",
+    "recipe",
+    "recipeStatus",
+    "brakes",
+    "cardFeedbackReasons",
+    "items",
+    "guards",
+    "judgment",
+    "relay",
+    "infoCandidates",
+    "infoCandidateCounts",
+    "infoCandidateBySource",
+    "mode",
+    "modeLabel",
+    "suppressions",
+    "matchedSubscriptions"
+   ]
+  },
+  "ok": true
+ },
+ "d7": {
+  "x9feed": {
+   "status": 200,
+   "prompt": "为我打造一个关于 AI 每日新闻资讯的动态版块。保持内容简洁直接。确保可快速浏览。尽量避免点击诱饵。",
+   "topic": "AI",
+   "mode": "ai",
+   "personalized": true,
+   "keywords": [
+    "AI",
+    "人工智能",
+    "大模型",
+    "模型",
+    "智能",
+    "芯片",
+    "算法",
+    "agent",
+    "LLM",
+    "OpenAI",
+    "Anthropic",
+    "Gemini",
+    "GPT"
+   ],
+   "postCount": 12,
+   "respClaim": [],
+   "labelFields": {
+    "personalized": true,
+    "topic": "AI"
+   }
+  },
+  "feed": {
+   "status": 200,
+   "keys": [
+    "object",
+    "recipe",
+    "recipeStatus",
+    "brakes",
+    "cardFeedbackReasons",
+    "items",
+    "guards",
+    "judgment",
+    "relay",
+    "infoCandidates",
+    "infoCandidateCounts",
+    "infoCandidateBySource",
+    "mode",
+    "modeLabel",
+    "suppressions",
+    "matchedSubscriptions",
+    "dayStateApplied",
+    "subscriptionDispatch",
+    "admission"
+   ],
+   "respClaim": [],
+   "recipeStatus": {
+    "ok": true
+   }
+  },
+  "defaultAi": true,
+  "publicClaimOccurrences": [],
+  "honestLabelOccurrences": [
+   {
+    "file": "public/js/tomorrow-chat.js",
+    "line": 15,
+    "text": "{ icon:\"📰\", name:\"动态\", desc:\"AI 资讯 · 可在版块说明里改主题\", act:function(){ closeSubs(); openSub(\"activity\"); } },"
+   },
+   {
+    "file": "public/js/tomorrow-chat.js",
+    "line": 2895,
+    "text": "/* ---------- 动态 = AI 资讯流（2026-12-01 形态改造）：帖子来自真实 RSS，可按「版块说明」prompt 定制 ---------- */"
+   },
+   {
+    "file": "public/js/tomorrow-chat.js",
+    "line": 2933,
+    "text": "/* R7.1/D7：动态标签诚实 —— 默认通用 AI 资讯只写「AI 资讯 · 可改主题」；只有用户自定义主题生效时"
+   },
+   {
+    "file": "public/js/tomorrow-chat.js",
+    "line": 2938,
+    "text": "if(feedIsCustom(d)) return \"当前主题：\" + String(d.topic).trim() + \"（按你写的版块说明筛出）\";"
+   },
+   {
+    "file": "public/js/tomorrow-chat.js",
+    "line": 2939,
+    "text": "return \"AI 资讯（默认版块）· 可在「版块说明」里改主题\";"
+   },
+   {
+    "file": "public/js/tomorrow-chat.js",
+    "line": 2946,
+    "text": "CAPABILITIES[i].desc = custom ? (\"按你写的主题筛的资讯 · 当前：\" + String(d.topic).trim()) : \"AI 资讯 · 可在版块说明里改主题\";"
+   }
+  ],
+  "defaultClaimOccurrences": [],
+  "ok": true
+ },
+ "d8": {
+  "readings": {
+   "/api/tomorrow/atlas": {
+    "status": 200,
+    "keys": [
+     "object",
+     "rule",
+     "sampleCount",
+     "minObs",
+     "L0",
+     "L1",
+     "L2",
+     "L3",
+     "updated",
+     "layers"
+    ],
+    "humanStringCount": 24,
+    "internalLeaks": [],
+    "tokenStringHits": []
+   },
+   "/api/tomorrow/patterns": {
+    "status": 200,
+    "keys": [
+     "object",
+     "mode",
+     "rule",
+     "model",
+     "confidencePolicy",
+     "confidence",
+     "threshold",
+     "patterns",
+     "muse",
+     "counts",
+     "empty",
+     "l4",
+     "modelPatterns",
+     "modelMode"
+    ],
+    "humanStringCount": 4,
+    "internalLeaks": [],
+    "tokenStringHits": []
+   },
+   "/api/tomorrow/risk-watch": {
+    "status": 200,
+    "keys": [
+     "object",
+     "mode",
+     "rule",
+     "model",
+     "advisoryPolicy",
+     "confidence",
+     "defaults",
+     "warnings",
+     "muse",
+     "counts",
+     "empty",
+     "l4",
+     "modelReminders",
+     "modelMode"
+    ],
+    "humanStringCount": 18,
+    "internalLeaks": [],
+    "tokenStringHits": []
+   },
+   "/api/tomorrow/layout": {
+    "status": 200,
+    "keys": [
+     "object",
+     "mode",
+     "scene",
+     "capacity",
+     "density",
+     "blocks",
+     "note",
+     "form",
+     "len",
+     "modelSuggestions",
+     "modelMode"
+    ],
+    "humanStringCount": 87,
+    "internalLeaks": [],
+    "tokenStringHits": []
+   },
+   "/api/tomorrow/four-self": {
+    "status": 200,
+    "keys": [
+     "object",
+     "rule",
+     "llmImplemented",
+     "fourSelf",
+     "sampleCount",
+     "minObs",
+     "muse",
+     "modelSelves",
+     "modelMode",
+     "modelNote"
+    ],
+    "humanStringCount": 2,
+    "internalLeaks": [],
+    "tokenStringHits": []
+   }
+  },
+  "internalLeaks": [],
+  "hot": {
+   "status": 200,
+   "count": 5,
+   "rows": [
+    {
+     "key": "提醒我交方案",
+     "topic": "提醒我交方案",
+     "text": "最近 7 天出现 2 次",
+     "count": 2
+    },
+    {
+     "key": "给带豆包去洗澡写周报",
+     "topic": "给带豆包去洗澡写周报",
+     "text": "最近 7 天出现 2 次",
+     "count": 2
+    },
+    {
+     "key": "给带豆包去洗澡写份给家人看的照护安排",
+     "topic": "给带豆包去洗澡写份给家人看的照护安排",
+     "text": "最近 7 天出现 2 次",
+     "count": 2
+    },
+    {
+     "key": "把复盘一下",
+     "topic": "把复盘一下",
+     "text": "最近 7 天出现 2 次",
+     "count": 2
+    },
+    {
+     "key": "整理的安排",
+     "topic": "整理的安排",
+     "text": "最近 7 天出现 2 次",
+     "count": 2
+    }
+   ],
+   "hasTopicName": true,
+   "metaHits": []
+  },
+  "bundles": {
+   "status": 200,
+   "count": 0,
+   "keys": [],
+   "metaHits": [],
+   "suggestions": []
+  },
+  "ok": true
+ },
+ "d9": {
+  "account": {
+   "username": "v2e-rmxnsm867244c",
+   "ownerId": "own-99d90133-f19c-43d7-b098-fcde228426f2"
+  },
+  "facts": [
+   {
+    "text": "我喜欢喝热美式",
+    "status": 200,
+    "factId": "fact-0137b015-5d67-40c0-b836-95cccc89eeea",
+    "factKind": "preference"
+   },
+   {
+    "text": "明天下午要交季度方案给王总",
+    "status": 200,
+    "factId": "fact-d9fe1d99-360c-4ef3-800e-cc8c499f4475",
+    "factKind": "commitment"
+   },
+   {
+    "text": "我下周三要带豆包去宠物医院复查",
+    "status": 200,
+    "factId": "fact-981fe457-c481-451b-adac-45abcb58448f",
+    "factKind": "event"
+   }
+  ],
+  "tick": {
+   "status": 200,
+   "queued": 2
+  },
+  "inbox": {
+   "count": 2,
+   "items": [
+    "你刚记下一条重要发现（fact-981fe457-c481-451b-adac-45abcb58448f）：我下周三要带豆包去宠物医院复查。要不要展开看看？",
+    "你刚记下一条重要发现（fact-d9fe1d99-360c-4ef3-800e-cc8c499f4475）：明天下午要交季度方案给王总。要不要展开看看？"
+   ],
+   "prefInInbox": false,
+   "planInInbox": true
+  },
+  "memoryCount": 3,
+  "memoryItems": [
+   {
+    "text": "我喜欢喝热美式",
+    "factKind": "preference"
+   },
+   {
+    "text": "明天下午要交季度方案给王总",
+    "factKind": "commitment"
+   },
+   {
+    "text": "我下周三要带豆包去宠物医院复查",
+    "factKind": "event"
+   }
+  ],
+  "stats": {
+   "status": 200,
+   "memoryAdded": {
+    "path": "scorecard.memoryAdded",
+    "value": {
+     "count": 3
+    }
+   },
+   "addedCount": 3
+  },
+  "badPunc": []
+ },
+ "d1": {
+  "exitCode": 0,
+  "gate": {
+   "pass": true,
+   "failing": []
+  },
+  "coverage": {
+   "requiredNodes": 154,
+   "ownerOk": 154,
+   "ownerOrphan": 0,
+   "sourceOrphan": 0,
+   "orphan": 0,
+   "explicit": 44,
+   "derived": 84,
+   "legacy": 26,
+   "none": 0,
+   "legacyShare": 0.1688,
+   "crossOwner": 0,
+   "requiredEdges": 13,
+   "requiredEdgeCoverage": 1,
+   "domains": 10,
+   "informational": {
+    "legacyEvents": 21,
+    "judgments": 39,
+    "relations": 36,
+    "messages": 2506,
+    "followups": 0
+   },
+   "excluded": {
+    "tasks": 0,
+    "facts": 0,
+    "factsArchived": 0,
+    "retainedTestKindFacts": 1,
+    "artifacts": 0,
+    "calendar": 0,
+    "scheduleEvents": 11,
+    "routines": 0,
+    "projects": 1,
+    "documents": 137,
+    "notifications": 0
+   },
+   "requiredEdgeTotal": 203,
+   "requiredEdgeCovered": 203
+  },
+  "requiredEdges": [
+   {
+    "domain": "tasks",
+    "edge": "task.source",
+    "total": 41,
+    "covered": 41,
+    "coverage": 1,
+    "gateRequired": true,
+    "note": "sourceText=derived；同 owner 真实 message/conversation/event/task_events=explicit；裸 sourceKind/sourceBas…"
+   },
+   {
+    "domain": "tasks",
+    "edge": "task.projectOrInbox",
+    "total": 41,
+    "covered": 41,
+    "coverage": 1,
+    "gateRequired": true,
+    "note": "explicit project links=0; 无 project_id 的 task 归账号级 inbox（未归类，不伪造项目）；无效 project_id=0"
+   },
+   {
+    "domain": "facts",
+    "edge": "fact.source",
+    "total": 97,
+    "covered": 97,
+    "coverage": 1,
+    "gateRequired": true,
+    "note": "旧保留 fact 允许 legacy（source/provenance/createdAt 或 memory_event 投影），单列不计 sourceOrphan；假 messageId/conv…"
+   },
+   {
+    "domain": "facts",
+    "edge": "fact.workRefs",
+    "total": 7,
+    "covered": 7,
+    "coverage": 1,
+    "gateRequired": true,
+    "note": "D1 conditional：total=工作引用事实数（task.memoryRefs/memoryLinks、artifact.sources/sections.sourceRefs、fact.t…"
+   },
+   {
+    "domain": "artifacts",
+    "edge": "artifact.source",
+    "total": 1,
+    "covered": 1,
+    "coverage": 1,
+    "gateRequired": true,
+    "note": "保留 artifact 须有可解析同 owner 来源；悬空/归档引用不算来源"
+   },
+   {
+    "domain": "artifacts",
+    "edge": "artifact.anchor",
+    "total": 1,
+    "covered": 1,
+    "coverage": 1,
+    "gateRequired": true,
+    "note": "产物可定位到保留的 task/project/conversation（至少其一，同 owner 可解析）"
+   },
+   {
+    "domain": "calendar",
+    "edge": "calendar.derivedFrom",
+    "total": 1,
+    "covered": 1,
+    "coverage": 1,
+    "gateRequired": true,
+    "note": "derivedFrom 须解析到同 owner tomorrow_events；新写侧可带真实 message/event 来源"
+   },
+   {
+    "domain": "scheduleEvents",
+    "edge": "scheduleEvent.source",
+    "total": 0,
+    "covered": 0,
+    "coverage": null,
+    "gateRequired": true,
+    "note": "保留日程须有可解析同 owner 来源（message/conversation/event/task/memory 等）；旧无来源日程应归档"
+   },
+   {
+    "domain": "routines",
+    "edge": "routine.source",
+    "total": 0,
+    "covered": 0,
+    "coverage": null,
+    "gateRequired": true,
+    "note": "保留例程须有可解析同 owner 来源/关联 task；旧无来源例程应归档"
+   },
+   {
+    "domain": "projects",
+    "edge": "project.tasks",
+    "total": 0,
+    "covered": 0,
+    "coverage": null,
+    "gateRequired": true,
+    "note": "保留 active 项目须挂 >=1 个保留真实 task；空壳项目应归档（D1 conditional）；无真实项目的 task 归 inbox，不伪造 projectId"
+   },
+   {
+    "domain": "agentTasks",
+    "edge": "agentTask.conversation",
+    "total": 13,
+    "covered": 13,
+    "coverage": 1,
+    "gateRequired": true,
+    "note": "conversationId 必须指向同 owner 真实存在的会话"
+   },
+   {
+    "domain": "notifications",
+    "edge": "notification.source",
+    "total": 0,
+    "covered": 0,
+    "coverage": null,
+    "gateRequired": true,
+    "note": "refId 须解析到同 owner 保留对象/活跃 routine；或真实 source 字段；归档/悬空引用不算"
+   },
+   {
+    "domain": "documents",
+    "edge": "document.registration",
+    "total": 1,
+    "covered": 1,
+    "coverage": 1,
+    "gateRequired": true,
+    "note": "active 文档须有 work-artifacts.docId（explicit）或 artifact_hash→doc_id 迁移记录（derived）；无登记且不保留的归档，不伪造"
+   }
+  ],
+  "failedEdges": [],
+  "factWorkEdge": {
+   "edge": "fact.workRefs",
+   "total": 7,
+   "covered": 7,
+   "gateRequired": true,
+   "note": "D1 conditional：total=工作引用事实数（task.memoryRefs/memoryLinks、artifact.sources/sections.sourceRefs、fact.taskId 或已有 workRefs）；其余 fact informational 不要求、不造 workRef；反向 workRefs 须指向同 owner 保留工作对象（invalid=0）"
+  },
+  "domainsSummary": {
+   "tasks": {
+    "total": 41,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 41,
+    "derived": 0
+   },
+   "facts": {
+    "total": 97,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 26,
+    "explicit": 0,
+    "derived": 71
+   },
+   "artifacts": {
+    "total": 1,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 1,
+    "derived": 0
+   },
+   "calendar": {
+    "total": 1,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 1,
+    "derived": 0
+   },
+   "scheduleEvents": {
+    "total": 0,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 0,
+    "derived": 0
+   },
+   "routines": {
+    "total": 0,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 0,
+    "derived": 0
+   },
+   "projects": {
+    "total": 0,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 0,
+    "derived": 0
+   },
+   "agentTasks": {
+    "total": 13,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 0,
+    "derived": 13
+   },
+   "notifications": {
+    "total": 0,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 0,
+    "derived": 0
+   },
+   "documents": {
+    "total": 1,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 1,
+    "derived": 0
+   },
+   "legacyEvents": {
+    "total": 21,
+    "ownerOrphan": 21,
+    "sourceOrphan": 0,
+    "legacy": 21,
+    "explicit": 0,
+    "derived": 0
+   },
+   "judgments": {
+    "total": 39,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 39,
+    "explicit": 0,
+    "derived": 0
+   },
+   "relations": {
+    "total": 36,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 36,
+    "derived": 0
+   },
+   "messages": {
+    "total": 441,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 0,
+    "derived": 0
+   },
+   "followups": {
+    "total": 0,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "legacy": 0,
+    "explicit": 0,
+    "derived": 0
+   }
+  },
+  "gapsTop": [
+   {
+    "domain": "agentTasks",
+    "gapCount": 13,
+    "orphan": 0,
+    "sourceOrphan": 0,
+    "ownerOrphan": 0
+   }
+  ],
+  "markers": {
+   "server/tomorrow/application/workOverview.js": {
+    "workRefs": 47,
+    "legacy": 55,
+    "informational": 21,
+    "archived": 75,
+    "workReferenced": 8
+   },
+   "scripts/today-align/coverage-scan.mjs": {
+    "workRefs": 1,
+    "legacy": 5,
+    "informational": 0,
+    "archived": 0,
+    "workReferenced": 0
+   }
+  },
+  "independent": {
+   "factsTotal": 97,
+   "archivedFacts": 59,
+   "retainedFacts": 97,
+   "tasks": 41,
+   "taskWithRefs": 1,
+   "taskRefFacts": 3,
+   "artRefFacts": 4,
+   "taskIdFacts": 0,
+   "referencedAll": 5,
+   "referencedRetained": 5,
+   "workRefFacts": 7,
+   "notReferencedWithWorkRef": [
+    {
+     "factId": "fact-7544c875-2b21-456c-932e-78420ac0c73c",
+     "text": "用户会派发后台任务，要求查询特定技术的最新版本信息，并附官方发布说明原文链接和发"
+    },
+    {
+     "factId": "fact-c873771f-c228-4549-a22e-00c7b2afea00",
+     "text": "这周任务堆了 8 个，排不下"
+    }
+   ],
+   "referencedNoWorkRefCount": 0,
+   "referencedNoWorkRefSample": [],
+   "workRefMismatchCount": 0,
+   "workRefMismatchSample": [],
+   "matchedReferenced": 5
+  },
+  "stderr": "",
+  "nonLoophole": {
+   "edgeTotal": 7,
+   "retainedFacts": 97,
+   "referencedRetained": 5,
+   "notAll": true,
+   "coversRef": true,
+   "noFabrication": true,
+   "legacyListed": true,
+   "workRefFacts": 7,
+   "notReferencedWithWorkRef": 2,
+   "referencedNoWorkRefCount": 0,
+   "workRefMismatchCount": 0,
+   "matchedReferenced": 5,
+   "referencedAllHaveWorkRef": true,
+   "noMismatch": true
+  }
+ },
+ "checks": [
+  {
+   "id": "e1.feed_batches_200_today_bag",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "todayBatchKey": "2026-12-15",
+    "count": 1,
+    "first": {
+     "id": "task-mxni1e6k-bjt1",
+     "title": "带豆包去洗澡",
+     "disposition": "pending"
+    }
+   }
+  },
+  {
+   "id": "e1.key_flags_observed",
+   "ok": true,
+   "detail": {
+    "flags": {
+     "TOMORROW_CHAT_RULE_CLARIFICATIONS": false,
+     "TOMORROW_CHAT_LONG_TASK_CONTEXT": false,
+     "TOMORROW_CHAT_NATIVE_STREAM": false,
+     "FEED_BATCHES": true,
+     "CARD_SCHEMA_V2": true,
+     "MANAGE_BYPASS": false,
+     "JUDGE_IMPORTANCE_V2": false
+    },
+    "observed": {
+     "FEED_BATCHES": "1",
+     "CARD_SCHEMA_V2": "1"
+    },
+    "missing": [
+     "TOMORROW_EXTRACT_AUTO_APPLY",
+     "TOMORROW_SIDE_MEMORY",
+     "TOMORROW_CHAT_TASK_RULE"
+    ],
+    "matched": 9
+   }
+  },
+  {
+   "id": "d7.default_ai_label_honest",
+   "ok": true,
+   "detail": {
+    "defaultAi": true,
+    "x9personalized": true,
+    "respClaim": [
+     0,
+     0
+    ],
+    "publicClaimOccurrences": 0,
+    "defaultClaimOcc": 0,
+    "sample": []
+   }
+  },
+  {
+   "id": "d8.no_internal_fields_in_atlas",
+   "ok": true,
+   "detail": {
+    "leaks": [],
+    "eps": {
+     "/api/tomorrow/atlas": 0,
+     "/api/tomorrow/patterns": 0,
+     "/api/tomorrow/risk-watch": 0,
+     "/api/tomorrow/layout": 0,
+     "/api/tomorrow/four-self": 0
+    }
+   }
+  },
+  {
+   "id": "d8.insight_hot_topic_names_no_meta",
+   "ok": true,
+   "detail": {
+    "hotHasTopic": true,
+    "hotRows": [
+     {
+      "key": "提醒我交方案",
+      "topic": "提醒我交方案",
+      "text": "最近 7 天出现 2 次",
+      "count": 2
+     },
+     {
+      "key": "给带豆包去洗澡写周报",
+      "topic": "给带豆包去洗澡写周报",
+      "text": "最近 7 天出现 2 次",
+      "count": 2
+     },
+     {
+      "key": "给带豆包去洗澡写份给家人看的照护安排",
+      "topic": "给带豆包去洗澡写份给家人看的照护安排",
+      "text": "最近 7 天出现 2 次",
+      "count": 2
+     },
+     {
+      "key": "把复盘一下",
+      "topic": "把复盘一下",
+      "text": "最近 7 天出现 2 次",
+      "count": 2
+     }
+    ],
+    "hotMeta": [],
+    "bunKeys": [],
+    "bunMeta": [],
+    "hotSug": []
+   }
+  },
+  {
+   "id": "d9.preference_not_in_important",
+   "ok": true,
+   "detail": {
+    "prefInInbox": false,
+    "inbox": [
+     "你刚记下一条重要发现（fact-981fe457-c481-451b-adac-45abcb58448f）：我下周三要带豆包去宠物医院复查。要不要展开看看？",
+     "你刚记下一条重要发现（fact-d9fe1d99-360c-4ef3-800e-cc8c499f4475）：明天下午要交季度方案给王总。要不要展开看看？"
+    ],
+    "planInInbox": true
+   }
+  },
+  {
+   "id": "d9.review_memory_added_matches_memory",
+   "ok": true,
+   "detail": {
+    "addedCount": 3,
+    "memoryCount": 3,
+    "memoryAdded": {
+     "path": "scorecard.memoryAdded",
+     "value": {
+      "count": 3
+     }
+    }
+   }
+  },
+  {
+   "id": "d9.no_double_punctuation",
+   "ok": true,
+   "detail": {
+    "count": 0,
+    "sample": []
+   }
+  },
+  {
+   "id": "d1.coverage_gate_pass_zero_orphans_100pct",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdgeCoverage": 1,
+    "requiredEdges": 13,
+    "failedEdges": []
+   }
+  },
+  {
+   "id": "d1.conditional_not_a_loophole",
+   "ok": true,
+   "detail": {
+    "edgeTotal": 7,
+    "retainedFacts": 97,
+    "referencedRetained": 5,
+    "notAll": true,
+    "coversRef": true,
+    "noFabrication": true,
+    "legacyListed": true,
+    "workRefFacts": 7,
+    "notReferencedWithWorkRef": 2,
+    "referencedNoWorkRefCount": 0,
+    "workRefMismatchCount": 0,
+    "matchedReferenced": 5,
+    "referencedAllHaveWorkRef": true,
+    "noMismatch": true
+   }
+  }
+ ],
+ "notes": [
+  "E1: 其它 env 键（TOMORROW_EXTRACT_AUTO_APPLY,TOMORROW_SIDE_MEMORY,TOMORROW_CHAT_TASK_RULE）无法从 /api/health?detail=1 观测；env 快照脚本=env-snapshot.mjs，以 A1/lead env-gate 输出为准"
+ ],
+ "health": {
+  "status": 200,
+  "snippet": "{\"status\":\"ok\",\"backend\":\"sqlite\",\"db\":\"ok\",\"dbError\":null,\"probe\":{\"select1\":true,\"tables\":65},\"stores\":{\"tomorrow\":{\"ok\":true,\"counts\":{\"tm_messages\":2507,\"tm_memory\":0,\"tm_usage\":1704,\"tm_agent_tas"
+ },
+ "pass": true
+}

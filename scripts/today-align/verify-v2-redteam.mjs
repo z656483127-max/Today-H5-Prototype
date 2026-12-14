@@ -703,6 +703,9 @@ async function phaseDelete(A, ctx) {
   if (junkTarget) {
     const r = await del(A, '/api/tomorrow/memory/' + encodeURIComponent(junkTarget.factId), { version: junkTarget.version });
     deletion = { status: r.status, ok: !!(r.json && r.json.ok), factId: junkTarget.factId, text: junkTarget.text, code: r.json && r.json.code };
+  } else if (!factsBefore.some((f) => /^GA26/.test(String(f.text || '')))) {
+    // R7.1：meta_test/system_outcome 在 memory 读口已被过滤（列表不可见）→ 无需再删，记 skipped+PASS
+    deletion = { skipped: true, ok: true, reason: 'junk meta_test/system_outcome hidden from memory list by R7.1 read-side filter' };
   }
   await sleep(300);
   const summaryAfterFix = await waitSummary(A, { timeoutMs: 40000 });
@@ -711,7 +714,7 @@ async function phaseDelete(A, ctx) {
   const afterTexts = factsAfter.map((f) => String(f.text || ''));
   const correctedVisible = !!correction && afterTexts.some((t) => t.includes('下周四要带豆包'));
   const oldGone = !!correction && !afterTexts.some((t) => t.includes('下周三要带豆包'));
-  const deletedGone = !!deletion && !factsAfter.some((f) => /^GA26/.test(String(f.text || '')));
+  const deletedGone = (!!deletion && deletion.skipped) ? !factsAfter.some((f) => /^GA26/.test(String(f.text || ''))) : (!!deletion && !factsAfter.some((f) => /^GA26/.test(String(f.text || ''))));
   const chAfter = await readChannels(A, { prefix: 'delete-', only: ['memory_summary', 'memory_about_me', 'insights', 'insight_candidates', 'x9_ideas', 'suggestions', 'tck_today', 'proactive_inbox', 'briefs'] });
   const chHits = summarizeHits(chAfter);
   const polluted = PERSONAL_CHANNELS.filter((k) => chHits[k] && chHits[k].total > 0 && chAfter[k]);
