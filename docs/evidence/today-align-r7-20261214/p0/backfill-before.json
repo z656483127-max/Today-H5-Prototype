@@ -1,0 +1,3529 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-14T20:38:16.552Z",
+  "mode": "dry-run",
+  "dataDir": "D:\\r3tmp\\run7\\p0-copy",
+  "owner": null,
+  "summary": {
+    "keep": 37,
+    "patch": 28,
+    "legacy": 209,
+    "needs-review": 96,
+    "totalActions": 370
+  },
+  "byDomain": {
+    "tasks": {
+      "keep": 1,
+      "patch": 27,
+      "legacy": 57,
+      "needs-review": 44
+    },
+    "artifacts": {
+      "keep": 4,
+      "patch": 1,
+      "legacy": 0,
+      "needs-review": 2
+    },
+    "calendar": {
+      "keep": 3,
+      "patch": 0,
+      "legacy": 0,
+      "needs-review": 1
+    },
+    "scheduleEvents": {
+      "keep": 4,
+      "patch": 0,
+      "legacy": 0,
+      "needs-review": 6
+    },
+    "routines": {
+      "keep": 0,
+      "patch": 0,
+      "legacy": 0,
+      "needs-review": 1
+    },
+    "projects": {
+      "keep": 0,
+      "patch": 0,
+      "legacy": 0,
+      "needs-review": 1
+    },
+    "agentTasks": {
+      "keep": 0,
+      "patch": 0,
+      "legacy": 0,
+      "needs-review": 13
+    },
+    "notifications": {
+      "keep": 1,
+      "patch": 0,
+      "legacy": 0,
+      "needs-review": 1
+    },
+    "documents": {
+      "keep": 24,
+      "patch": 0,
+      "legacy": 0,
+      "needs-review": 6
+    },
+    "facts": {
+      "keep": 0,
+      "patch": 0,
+      "legacy": 152,
+      "needs-review": 0
+    },
+    "legacyEvents": {
+      "keep": 0,
+      "patch": 0,
+      "legacy": 0,
+      "needs-review": 21
+    }
+  },
+  "storeInfo": {
+    "tasks": 129,
+    "facts": 152,
+    "artifacts": 7,
+    "documents": 135,
+    "scheduleEvents": 10,
+    "agentTasks": 13,
+    "messages": 2480,
+    "notifications": 2,
+    "followups": 0,
+    "routines": 1
+  },
+  "legacyFactCount": 152,
+  "actions": [
+    {
+      "domain": "tasks",
+      "id": "01a21268-7f68-7f76-bd7d-e3deb2098e22",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "owner_missing_old_background_task",
+      "summary": "输出 Today 全功能复刻结构清单",
+      "archiveCandidate": true
+    },
+    {
+      "domain": "tasks",
+      "id": "01a2125e-9018-77d4-b1bb-e68ea4dbfea7",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "owner_missing_old_background_task",
+      "summary": "查 Today 云端运行环境",
+      "archiveCandidate": true
+    },
+    {
+      "domain": "tasks",
+      "id": "01a20bdd-1b06-7559-8fab-18d8ddd9628c",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "owner_missing_old_background_task",
+      "summary": "设今天下午买白板提醒",
+      "archiveCandidate": true
+    },
+    {
+      "domain": "tasks",
+      "id": "01a1eed9-2528-7528-923e-6ae05b11474b",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "owner_missing_old_background_task",
+      "summary": "做「你眼中的我」个人画像页",
+      "archiveCandidate": true
+    },
+    {
+      "domain": "tasks",
+      "id": "01a1ddeb-18a6-7386-b7c3-f47d13089f74",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "owner_missing_old_background_task",
+      "summary": "确认图片与视频生成能力",
+      "archiveCandidate": true
+    },
+    {
+      "domain": "tasks",
+      "id": "01a1dde6-e87a-7384-bec8-267607d1cddd",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "owner_missing_old_background_task",
+      "summary": "查 Today 背后团队信息",
+      "archiveCandidate": true
+    },
+    {
+      "domain": "tasks",
+      "id": "01a1d9ed-f209-7b6d-a922-a65c142d1977",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "owner_missing_old_background_task",
+      "summary": "做 Agent 产品差异化 HTML 页",
+      "archiveCandidate": true
+    },
+    {
+      "domain": "tasks",
+      "id": "01a1d946-e430-73d8-b4b4-daeafecaee20",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "owner_missing_old_background_task",
+      "summary": "查 Today 能力与 Muse 区别",
+      "archiveCandidate": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-7bfbf9983bfe0e40",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "明天行动清单（2 项）",
+      "hasSourceText": true,
+      "hasExplicitSource": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-07063a483971259a",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "做边界并发确认测试",
+      "hasSourceText": true,
+      "hasExplicitSource": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-20915e900fdbaeec",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "明天行动清单（2 项）",
+      "hasSourceText": true,
+      "hasExplicitSource": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-25837f86c82c4aff",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "A-ONLY-MSG-02122512 明天下午整理内测反馈清单",
+      "rule": "exact",
+      "messageId": "user-turna02122512",
+      "conversationId": "main",
+      "messageTs": "2026-12-02T20:27:07.547Z",
+      "dtMs": 4682,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-7c45c06b2763bca7",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "B-ONLY-MSG-02122512 明天上午复盘用户访谈",
+      "rule": "exact",
+      "messageId": "user-turnb02122512",
+      "conversationId": "main",
+      "messageTs": "2026-12-02T20:27:09.769Z",
+      "dtMs": 4611,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-e449ef2c90829b67",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "帮我做一个ppt",
+      "rule": "exact",
+      "messageId": "user-turn-3c2a7223-03a5-47e8-a4c2-2905630aee80",
+      "conversationId": "main",
+      "messageTs": "2026-12-03T09:46:01.633Z",
+      "dtMs": 4620,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-642d7c75cadeb5fc",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "user_message_contained_in_sourceText_in_time_window",
+      "summary": "那你现在怎么提醒我",
+      "rule": "message_substring",
+      "messageId": "user-turn-8e0767f2-7538-46d3-b17f-c0e9b318bb01",
+      "conversationId": "main",
+      "messageTs": "2026-12-03T12:14:08.750Z",
+      "dtMs": 23877,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-43d325a76bc3532f",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "跟王总开会",
+      "hasSourceText": true,
+      "hasExplicitSource": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-a8e483e550eb928f",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "下周行动清单（2 项）",
+      "rule": "exact",
+      "messageId": "user-turn-f214d979",
+      "conversationId": "main",
+      "messageTs": "2026-12-03T13:02:45.146Z",
+      "dtMs": 450,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7kwvoz-5hxa",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "盘点库存"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7lky0z-jfun",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·提交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7m9qec-x77m",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "把方案定稿"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7o7snv-7j7p",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7oayru-b3v8",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7ok1w9-8maa",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "检查周五要交的方案"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7prb1l-mp04",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7q1je7-cnef",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7q86uc-0pfg",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7rs8j5-eyur",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7rsdju-71g1",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7rsr3f-bgeo",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "提醒：明天下午三点"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7rwhrd-1b5c",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7tte6w-fk2g",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7vfwo9-d00d",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7xv98d-lyq8",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7y575d-48gu",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "与小周沟通安排"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx7z5h1y-uc8i",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx87gur9-9i7j",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8fuw4j-qero",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8fvftc-ifkr",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归验证任务355817"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8fvt1b-vi0p",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归验证任务355834"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8fwnwm-kaqu",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8fy52g-k6kd",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8g1n53-r1is",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8iu40w-broj",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8nv2na-xplz",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8ooltm-0h7c",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8p3kvz-fxr2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8s3qdl-775v",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8sx4zp-63s5",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8tjffm-wg3r",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8xhdnx-jzcw",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8yr5mm-7six",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx8zzov0-6jbd",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx972pk1-8pzd",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx98i4nl-kqdz",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx99eo45-e949",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx99son1-2j7e",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx9cou99-n10o",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx9dvq82-t3vu",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx9g4ht9-11w7",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx9sncc7-9l4r",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx9u50u4-3icv",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mx9xv637-jf5p",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa27pp2-22ef",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa2akkc-y0h3",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa2tie2-nupa",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa3sg34-k56d",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·后天交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-3336ff32698ce714",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "你可以帮我做一个提醒明天五点开会",
+      "rule": "exact",
+      "messageId": "user-turn-025398ef-e79d-4ddd-b092-32fd145cf1f4",
+      "conversationId": "main",
+      "messageTs": "2026-12-05T08:16:28.434Z",
+      "dtMs": 3299,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa5rqr9-62y5",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "和李总开会（明天下午3点）"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa5s3tj-jvxh",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "验收任务a5be3a（开会）"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa5wtr6-bn5p",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "链1任务14d0开会"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa5y9am-q8xl",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "开会（任务6d05）"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa5ynmh-9v51",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "ttfa1c 开会"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa6m0i8-ry7l",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa6mk1x-r65y",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "回归测试·交材料"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxa7jjbe-xeiw",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "no_result_no_source_fields",
+      "summary": "和李总开会"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-routine-6d93a74df95fc813",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "explicit_source_fields_present",
+      "summary": "???-??-????"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-f72bf20bc6f783fc",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "A3 verify link material",
+      "hasSourceText": true,
+      "hasExplicitSource": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-dc71e0b9ec6c11cb",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "买牛奶",
+      "rule": "exact",
+      "messageId": "user-turn-a2324960-f10b-4d51-950e-0006d14ffd27",
+      "conversationId": "main",
+      "messageTs": "2026-12-06T18:34:47.253Z",
+      "dtMs": 20448,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxdhcdq9-2tnm",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "交房租",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxdhcpms-yfkj",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "交话费",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxdhcva8-jwm4",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "整理报价",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxdhd1yx-dp9t",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "取快递",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxdhd8fy-jei1",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "交水电费",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-d4483f08abaf8331",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "去取快递",
+      "rule": "exact",
+      "messageId": "user-turn_71dd7b714e13",
+      "conversationId": "main",
+      "messageTs": "2026-12-07T16:24:08.129Z",
+      "dtMs": 155688,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-88915812d3b2bee5",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "给客户回电话",
+      "rule": "exact",
+      "messageId": "user-turn-6185b670-b4b0-4c28-85b1-1aaec902954c",
+      "conversationId": "main",
+      "messageTs": "2026-12-07T18:17:13.793Z",
+      "dtMs": 22718,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxf4meg9-sgbh",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "给客户回电话",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxf4mgc0-8zlb",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "起床提醒",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxfcuysr-yg1j",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "给客户回电话",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxfoyyfp-4hki",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "跟客户吃饭",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-41c12bfe5855ba34",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "开会",
+      "rule": "exact",
+      "messageId": "user-turn-1796801241127-01",
+      "conversationId": "stab-task-10b",
+      "messageTs": "2026-12-09T07:27:23.477Z",
+      "dtMs": 1380,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-c88ed718c0932ec3",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "开会",
+      "rule": "exact",
+      "messageId": "user-turn-1796801266556-07",
+      "conversationId": "stab-task-10b",
+      "messageTs": "2026-12-09T07:27:48.896Z",
+      "dtMs": 1353,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxfvwlph-jqmg",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "去超市买车厘子",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxfxndgr-0ejn",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "去协和医院复查",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-94a2d307c64d922f",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "行动清单（4 项）",
+      "rule": "exact",
+      "messageId": "user-v-62eab608-0579-4d5d-9575-063866e04561",
+      "conversationId": "main",
+      "messageTs": "2026-12-09T13:17:39.075Z",
+      "dtMs": 33010,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-04a82a3d7f58afd4",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "开会",
+      "rule": "exact",
+      "messageId": "user-turn-3e519ee6-3e97-482d-ab56-1a2d0039dafd",
+      "conversationId": "main",
+      "messageTs": "2026-12-10T01:18:12.765Z",
+      "dtMs": 42592,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-3f620b72ce3cbdbf",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "2分钟后提醒我喝水",
+      "rule": "exact",
+      "messageId": "user-turn-3f861816-3a6f-4041-8460-15ec0dc6aaa6",
+      "conversationId": "main",
+      "messageTs": "2026-12-10T01:25:56.821Z",
+      "dtMs": 2229,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-b4fd64f3f31b793a",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "GR2任务成功mxgvl3pi交材料",
+      "rule": "exact",
+      "messageId": "user-turn-92a76af7-d4ee-45f8-afc4-fbaf223eb9ba",
+      "conversationId": "main",
+      "messageTs": "2026-12-10T01:26:25.829Z",
+      "dtMs": 1981,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-148b2a9374ac8d55",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "喝水GR2",
+      "rule": "exact",
+      "messageId": "user-turn-4ade62e4-dcd0-4a98-a350-a14806b9b43b",
+      "conversationId": "main",
+      "messageTs": "2026-12-10T01:30:27.187Z",
+      "dtMs": 17342,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxhf6as1-0cto",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "开会（GA26评审）",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-190fecb48d58b1be",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "开会",
+      "rule": "exact",
+      "messageId": "user-turn-f5fcf0aa-db9f-465b-aa71-dcae4a6ad785",
+      "conversationId": "main",
+      "messageTs": "2026-12-10T10:34:16.765Z",
+      "dtMs": 14431,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-190fecb48d58b1be-1",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "会议主题是GA26界面测试",
+      "rule": "exact",
+      "messageId": "user-turn-f5fcf0aa-db9f-465b-aa71-dcae4a6ad785",
+      "conversationId": "main",
+      "messageTs": "2026-12-10T10:34:16.765Z",
+      "dtMs": 14434
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxhf82vj-9pkt",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "打球",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-b4a13625b770004c",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "交话费",
+      "rule": "exact",
+      "messageId": "user-turn-33fb0f75-78f1-451c-8197-cb27e15ebc8d",
+      "conversationId": "main",
+      "messageTs": "2026-12-10T13:52:50.620Z",
+      "dtMs": 63437,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxinpq7v-bqf2",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "交季度报告",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-06214081c2a2de0d",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "给我汇报每日的ai新闻",
+      "rule": "exact",
+      "messageId": "user-turn-3e340a1c-0649-4b0b-bad2-7e2b1fecc462",
+      "conversationId": "side-mxinxb23",
+      "messageTs": "2026-12-11T08:37:47.113Z",
+      "dtMs": 3920,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxiucn89-qkbl",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "产品评审会",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-7877e59959b32c3c",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "给客户回电话 XVAL-A-TASK",
+      "hasSourceText": true,
+      "hasExplicitSource": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-2e5bda22ced21585",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "交水电费 XVAL-B-TASK",
+      "hasSourceText": true,
+      "hasExplicitSource": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-d533c66ed3353347",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "妹妹明天去幼儿园早上八点",
+      "rule": "exact",
+      "messageId": "user-turn-43c90e74-b7ee-4868-99a3-06126bf8875a",
+      "conversationId": "side-mxium6l4",
+      "messageTs": "2026-12-11T10:35:27.600Z",
+      "dtMs": 10919,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-7b60115962334d82",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "行动清单（2 项）",
+      "rule": "exact",
+      "messageId": "user-turn-e4e36aaa-d8a2-42fe-bbe5-5187d343f373",
+      "conversationId": "side-mxivyqwv",
+      "messageTs": "2026-12-11T12:28:39.835Z",
+      "dtMs": 14899,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-71041ea80271771e",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "一分钟后提醒我睡觉",
+      "rule": "exact",
+      "messageId": "user-turn-1e3e52d8-dffe-4536-9702-392ebf83ed41",
+      "conversationId": "side-mxiwd5xg",
+      "messageTs": "2026-12-11T12:53:32.235Z",
+      "dtMs": 4163,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-40f317378d4f938f",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "一分钟后提醒我",
+      "rule": "exact",
+      "messageId": "user-turn-603a86ae-257f-4bb1-813b-4e356a04c7a5",
+      "conversationId": "main",
+      "messageTs": "2026-12-11T12:56:01.207Z",
+      "dtMs": 3833,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-c53f50353790f8ac",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "一分钟后提醒我",
+      "rule": "exact",
+      "messageId": "user-turn-6f0bb1b9-d6fa-485c-b8de-7b158cc37ba7",
+      "conversationId": "main",
+      "messageTs": "2026-12-11T13:06:58.240Z",
+      "dtMs": 12352,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxk94tcb-7e0o",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "睡觉提醒",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxk957ci-w5p8",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "交季度报告",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxkb1806-fybh",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "公司年会（苏州金鸡湖）",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxkbsr15-ntqa",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "睡觉",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxkh0l06-1yyj",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "睡觉",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxn5e1yk-ojjk",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "上课",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxn5e72w-5e68",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "上课",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxn5e73d-la8s",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "上课",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxn5e73y-1jlx",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "上课",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxn5e74f-xzwq",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "上课",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxn5e74x-igoi",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "上课",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxn5e75f-jpgw",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "上课",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxn5e75w-9gm6",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "上课",
+      "hasSourceText": true
+    },
+    {
+      "domain": "tasks",
+      "id": "task-mxni1e6k-bjt1",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_message_in_window",
+      "summary": "带豆包去洗澡",
+      "hasSourceText": true,
+      "hasExplicitSource": true
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-2f19076868a69dc0",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "一分钟后提醒我睡觉",
+      "rule": "exact",
+      "messageId": "user-turn-5d021287-7041-4a0f-bbdf-73fd73652978",
+      "conversationId": "main",
+      "messageTs": "2026-12-14T19:35:22.237Z",
+      "dtMs": 6494,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "tasks",
+      "id": "plan-acaba317a6dba957",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "exact_text_in_time_window",
+      "summary": "把今天的安排做成可视化页",
+      "rule": "exact",
+      "messageId": "user-turn-8819347d-91d1-4ae9-aa4a-f49ba4426f3a",
+      "conversationId": "main",
+      "messageTs": "2026-12-14T19:39:41.940Z",
+      "dtMs": 12079,
+      "note": "已有显式来源字段，追加消息级证据"
+    },
+    {
+      "domain": "artifacts",
+      "id": "6Q4741Asdx6uB-VBmAUT2igZ7G_8e_42OC59bamvKS7Aqsuon_Zss33n6zpgTiGU",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_source_refs",
+      "summary": "把下周三评审"
+    },
+    {
+      "domain": "artifacts",
+      "id": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+      "action": "patch",
+      "basis": "derived",
+      "reason": "expand_sources_from_sections_sourceRefs",
+      "summary": "客户提案",
+      "sourcesCount": 5,
+      "sourceTypes": [
+        "memory",
+        "memory",
+        "memory",
+        "task",
+        "task"
+      ],
+      "taskId": "task-mxfoyyfp-4hki",
+      "relatedTaskIds": [
+        "task-mxfoyyfp-4hki",
+        "plan-88915812d3b2bee5"
+      ],
+      "taskLinkBasis": "derived_sections_sourceRefs"
+    },
+    {
+      "domain": "artifacts",
+      "id": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "sources_already_expanded",
+      "summary": "带豆包去洗澡 · 周报",
+      "sourcesCount": 6,
+      "taskId": "task-mxni1e6k-bjt1"
+    },
+    {
+      "domain": "artifacts",
+      "id": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "sources_already_expanded",
+      "summary": "带豆包去洗澡 · 照护清单",
+      "sourcesCount": 8,
+      "taskId": "task-mxni1e6k-bjt1"
+    },
+    {
+      "domain": "artifacts",
+      "id": "4yjZGnu6KoEzDtWA2gmmAJWH4fBNkS-sZzQ4Cyzie9UM-3EL5G552MGaqDFhv4uv",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_source_refs",
+      "summary": "今日AI动态 · 2026年12月15日"
+    },
+    {
+      "domain": "artifacts",
+      "id": "qAwv4y_fBSLqDQPYXN86UED2Yn055tg7ld5aHP1te83px2b55Tz4MZIfQW-g6fid",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "sources_already_expanded",
+      "summary": "今天的安排",
+      "sourcesCount": 1,
+      "taskId": null
+    },
+    {
+      "domain": "artifacts",
+      "id": "j7ElOxM29C5wOVmVzJvYL6mNRhoUyRtHtnC4OLWl0ZkDHto1fHkIE0MGZCH183ex",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "sources_already_expanded",
+      "summary": "今天的安排",
+      "sourcesCount": 2,
+      "taskId": null
+    },
+    {
+      "domain": "calendar",
+      "id": "cal-2b32b933-022e-4295-b2d0-d12b6532eec6",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "derivedFrom_resolves_same_owner_event",
+      "summary": "跟王总开会；提前10分钟准备材料",
+      "derivedFrom": [
+        "evt-8622ac33798190cc"
+      ]
+    },
+    {
+      "domain": "calendar",
+      "id": "cal-cb57412e-96b5-4f63-b6f6-43235bbd12ca",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_derivedFrom",
+      "summary": "验收用日程·可删除"
+    },
+    {
+      "domain": "calendar",
+      "id": "cal-ffb73609-4525-4ad0-991e-debc0972aff7",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "derivedFrom_resolves_same_owner_event",
+      "summary": "验收用日程·可删除",
+      "derivedFrom": [
+        "evt-00ffbc56b2d8fee3"
+      ]
+    },
+    {
+      "domain": "calendar",
+      "id": "cal-84982ad4-765c-430e-ab49-950b932cbb5a",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "derivedFrom_resolves_same_owner_event",
+      "summary": "GR2任务成功mxgvl3pi交材料",
+      "derivedFrom": [
+        "evt-cb58b6c52d04587a"
+      ]
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-c3704fb5-12fd-4fec-92ae-697a1285130c",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_source_field_in_schedule_events",
+      "summary": "验收日程1797108966"
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-b4f42622-c758-4d47-8645-943b2bc12416",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_source_field_in_schedule_events",
+      "summary": "风险一验证1797109302"
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-ca1bd3a1-af3f-41e3-87d9-a6e1e605926b",
+      "action": "keep",
+      "basis": "legacy",
+      "reason": "soft_deleted_not_live_object",
+      "summary": "B5验收-重复日程"
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-56a5f055-3a14-421f-be0f-cbf974e61073",
+      "action": "keep",
+      "basis": "legacy",
+      "reason": "soft_deleted_not_live_object",
+      "summary": "B5验收-重复日程2"
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-4db7431b-d5ee-4490-aaea-924f287a15c0",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_source_field_in_schedule_events",
+      "summary": "上课"
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-1ca862ab-3f62-4546-8063-5e5ac23dd47f",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_source_field_in_schedule_events",
+      "summary": "上课"
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-66021f36-7319-4046-8e90-72e71186d79e",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_source_field_in_schedule_events",
+      "summary": "上课"
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-37002899-9e6f-4c34-b8fe-cc84d4bc23f1",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_source_field_in_schedule_events",
+      "summary": "上课"
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-9b70b50b-2dfa-4ac5-a956-ee97f7761f85",
+      "action": "keep",
+      "basis": "legacy",
+      "reason": "soft_deleted_not_live_object",
+      "summary": "验收提醒-通知中心"
+    },
+    {
+      "domain": "scheduleEvents",
+      "id": "cal-2f20b4a4-49f7-4a79-b37c-8ce7936a4e3b",
+      "action": "keep",
+      "basis": "legacy",
+      "reason": "soft_deleted_not_live_object",
+      "summary": "开项目周会"
+    },
+    {
+      "domain": "routines",
+      "id": "routine-f54611ab-a1f6-4696-be24-05dd8ffe05e1",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "no_source_fields",
+      "summary": "做简报"
+    },
+    {
+      "domain": "projects",
+      "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "empty_shell_no_source",
+      "summary": "验收项目1797108966",
+      "linkedTasks": 0,
+      "archiveCandidate": true
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-880bf4dc67d8",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "Rust 1.0 发布公告",
+      "conversationId": "main",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-0d6bb808ed30",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "Rust 稳定版查询",
+      "conversationId": "main",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-e6553b967b56",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "Rust 1.0 公告链接",
+      "conversationId": "task14-final-dispatch",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-2d15baa2f42e",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "核实 Rust 1.0 公告",
+      "conversationId": "side-mxeufmzo",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-8cde64202ec1",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "Rust 1.0 公告重抓",
+      "conversationId": "side-mxevj4s6",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-d6f98842293b",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "北京今日天气",
+      "conversationId": "audit-agent-1209",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-c9337be2cb17",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "Rust 1.0 发布日期",
+      "conversationId": "main",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-860026680669",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "今日AI资讯抓取",
+      "conversationId": "main",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-3fcb846ca50e",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "北京明日天气查询",
+      "conversationId": "main",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-6e410ae75446",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "先查一下明天上海的天气查询",
+      "conversationId": "main",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-9bd9e95e2f7c",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "明天广州的天气查询",
+      "conversationId": "gastop",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-2ac7ffc8f00d",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "杭州明天天气查询",
+      "conversationId": "stab-seq",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "agentTasks",
+      "id": "at-e2129930062b",
+      "action": "needs-review",
+      "basis": "derived",
+      "reason": "conversation_linked_but_no_task_or_project_evidence",
+      "summary": "Muse记忆结构调研",
+      "conversationId": "side-mxivyqwv",
+      "conversationResolves": true,
+      "taskOrProject": null
+    },
+    {
+      "domain": "notifications",
+      "id": "ntf-95u6n8",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "ref_resolves",
+      "summary": "验收提醒-通知中心",
+      "refId": "cal-9b70b50b-2dfa-4ac5-a956-ee97f7761f85"
+    },
+    {
+      "domain": "notifications",
+      "id": "ntf-ib8wm5",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "ref_dangling_target_missing",
+      "summary": "验收例程-到点提醒",
+      "refId": "routine-154d1a72-ea69-4864-a877-f275da357a62"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-872a4682-7851-4e69-b433-cd3e792dded2",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "AI Agent 入门与落地"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-78783d06-68da-4a95-94c2-c5af5beddb0a",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "AI 与数据"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-bbfc4050-df95-4969-acc2-97361caa638f",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "本周工作周报"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-535bcaae-4000-41fe-8ce3-f298cb118799",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "本周周报（2026.12.08-12.12）"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-55e64897-792f-4f83-8710-c0ddf574af64",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "本周工作复盘"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-4f42c9dd-4ae1-4e23-915e-13c6cf1a69ae",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "季度报告 · 2026 Q4"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-51d591af-6665-4ee1-874c-72f718abe281",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "本周工作周报（12月7日—12月11日）"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-6bf82485-01dd-4d30-aacb-3c8a68905b78",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "冒烟测试文档 13 18 21"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-9c7689d4-d2f1-43a7-affa-29be3dbd301d",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "个人简历（模板）"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-227e838c-738e-47fd-8d70-33744060ea55",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "内测进展汇报"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-efeb5f06-a295-41d9-b693-a12894f367e9",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "产品评审会 12月13日"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-06696d28-45ff-4785-aac3-8b41a3d2e296",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "周报（2026.12.07 - 12.11）"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-6b38af72-b054-47ff-9711-2e8807fa9a08",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "Q4 产品评审"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-d38f9131-1a4e-4bfd-bb04-5793d05afef2",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "Muse 个人助理 Agent 记忆结构调研"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-7df995c4-f984-4104-baf8-4079ff2a6683",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "本周开销表（12月7日–12月13日）"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-9eccb571-056e-4996-b157-646005069f61",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "本周开销表（12月7日-12月13日）"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-51430812-9a66-4c62-991d-45d8ad604c11",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "GR2演示文档mxgvht6e"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-25f988de-2855-405b-a770-32b4f1c6de54",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "产品评审材料 12月13日"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-8eb04626-58ed-4cfe-a1e1-19b58cc0242b",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "产品评审会 · 材料准备清单（12月12日 15 00）"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-5568f936-5e0c-45a3-aa38-e0aa3943461f",
+      "action": "keep",
+      "basis": "derived",
+      "reason": "artifact_hash_migration_record",
+      "summary": "GA26 验收清单"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-3acaef0c-3aa1-4f8d-acd4-166ed76af9f6",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "unregistered_old_document_no_docid_mapping",
+      "summary": "测试聊天归并",
+      "archiveCandidate": false
+    },
+    {
+      "domain": "documents",
+      "id": "doc-342adc51-d455-4390-a649-891a210a2a72",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "unregistered_old_document_no_docid_mapping",
+      "summary": "聊天归并验证B",
+      "archiveCandidate": false
+    },
+    {
+      "domain": "documents",
+      "id": "doc-a3c21413-fb19-4b12-ab06-aa839b02a93e",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "unregistered_old_document_no_docid_mapping",
+      "summary": "bug-hunt-concurrent-1797088247",
+      "archiveCandidate": false
+    },
+    {
+      "domain": "documents",
+      "id": "doc-be615d87-304a-4283-80d7-45b6583f11ce",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "unregistered_old_document_no_docid_mapping",
+      "summary": "产品评审",
+      "archiveCandidate": false
+    },
+    {
+      "domain": "documents",
+      "id": "doc-28e3daf6-2c38-4863-b8a0-b47cda9c8914",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "unregistered_old_document_no_docid_mapping",
+      "summary": "产品评审",
+      "archiveCandidate": false
+    },
+    {
+      "domain": "documents",
+      "id": "doc-c7092e48-da74-48c3-affc-e058a8ea8fc8",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "unregistered_old_document_no_docid_mapping",
+      "summary": "今日AI动态 · 2026年12月14日",
+      "archiveCandidate": false
+    },
+    {
+      "domain": "documents",
+      "id": "doc-16738f06-e7e0-4cf0-8347-a12859462ae7",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "registered_in_work_artifacts",
+      "summary": "客户提案"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-993749ed-c819-4382-bf69-907cc15eb158",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "registered_in_work_artifacts",
+      "summary": "带豆包去洗澡 · 周报"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-338d048f-86ce-4461-9a73-6677f4d76b56",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "registered_in_work_artifacts",
+      "summary": "带豆包去洗澡 · 照护清单"
+    },
+    {
+      "domain": "documents",
+      "id": "doc-4303d7cd-e789-4eee-a3a2-0b946a761a78",
+      "action": "keep",
+      "basis": "explicit",
+      "reason": "registered_in_work_artifacts",
+      "summary": "今日AI动态 · 2026年12月15日"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d44ca48a-10aa-4317-9336-582a3fbb5b9a",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d4b16c6e-a199-49bf-9648-8bab2f786e0a",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-cbcbe713-a2cb-4d94-83e9-bfd2971b6f1b",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-a6cd6987-51d9-4b0e-94e0-637a51ad3f19",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-804fb765-5f57-471b-b375-dee47397e606",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-ff6c5835-d2c1-4a73-80e5-f2bed15b3940",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-b8f545e7-f9c0-4cd2-966e-d16ef55bb29f",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-ead0562c-4439-4640-8b3c-4073d90be131",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d31e248d-f7eb-4b5d-b4a4-f5ae08ac071b",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-74377775-62f3-4c9a-b9f6-02b70fd773d3",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-79237570-9b09-4a52-ac9b-965fb2942b05",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-f7c1eea9-6104-4bf3-aff6-27099d3ed55e",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-a45b9456-d985-4d1f-8b5d-ce3df8a5bbdb",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-8c63a709-b627-4a97-8968-0c36e5d3bb33",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-f624b33b-a726-452f-ae89-821ab54e73b4",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c0772b86-629f-407f-84d6-2c04e9f876c1",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-9bd29d70-037a-40bb-ba38-b6411497e8e7",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-428c09a8-8e21-4a26-a113-4c05c564ea82",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-b00e37f4-7415-4f9d-ba11-5ea91e123ef2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d9899289-e604-413e-b963-f5055f34bd96",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-7d8e4976-5103-4314-9ba7-fb251c6b82a5",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-2f68d7a3-96bd-47dc-b147-7d2bc49e69f4",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c8b8ed75-3252-496f-81dc-0c94da537fc1",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-a595fd44-d18c-4418-9e5a-8fe489cfa36f",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-263b3ef1-32b5-4cc4-a54e-feeaf5178ea1",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-7544c875-2b21-456c-932e-78420ac0c73c",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-94aa4ad3-c49b-4e0d-8067-fb8f909ffeea",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-1581f50d-8d0c-4bee-a31c-5a4be6287e02",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-4ee23192-7ac5-4726-b411-88d2e177f097",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c02ecb6d-fca3-4494-9ba9-feea3ca7761f",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-cb8da5ac-ec0a-4c41-ad4e-ddf342211f04",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-974f3a66-da04-4714-ab5c-a5481f56d4bf",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-b9ad31e5-4151-4506-b7ce-25713c7b3e5a",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-925f11fd-2dca-4f8c-bbd6-4ed6622437a4",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-abdfa4f9-2906-4815-b557-9f5d75a1eca4",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-57282106-fb6d-4217-afc8-c9d9e34c82d6",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-64f8bc07-35c8-4281-a3f8-12fcddd0cb68",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-3b11ecaa-8756-425b-a2b0-e948791d3b01",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-779ce84a-cde3-495b-849f-2beacdcb3374",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c873771f-c228-4549-a22e-00c7b2afea00",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-08acd8e6-6da4-4818-8e22-637e61a93d39",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-7efa0856-e31a-4890-b74e-8ddb523b3331",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-52af13ae-d805-41f6-a53b-f262c57945d9",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-eb39e8b7-95f1-4d18-9a63-7e5ef611758f",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-3e97e436-0d19-40d8-ad9b-1eb693b70c68",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-3badcd42-4eb9-40f9-a0a4-75d95a95bc22",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-dbc4e731-2bdf-4a29-a72f-61df2c0811e9",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-7a2c158e-1354-4856-8cf0-f3e546890414",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-0470b81a-c13d-4336-ae3e-fb875521509a",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-05beedd3-4b0e-4dd6-9a93-54fd29b71d7b",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-20ce24cd-18ee-44ab-91bf-d006a6d9a631",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-fec08e23-4ef8-4373-9baf-7234efbcc2d3",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-b8ae51d4-4cff-44cd-8283-51490d60c167",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-a5caae79-e8be-4f9e-8682-ee7e671b0386",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-2b6338e3-fae7-4c06-89b8-6500d49a0952",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d3dfe20d-88e5-47c4-baf2-68837acda1cd",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-8c8b88b5-5c44-4884-ba09-a66f96e5be82",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-85f426af-9eb6-44fb-a52e-a97e61e76a10",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-b00a881b-b877-47d9-a4a3-1c2ba69b1bc2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c2cf122f-13e5-41a9-89e7-47f5aba408e2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-753c4c0f-cb02-4929-9bd5-334376153086",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-0eed03b8-4416-46e0-b5e4-55888a50f265",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-65ae792d-5322-4a2f-80fe-0a15b85c00d7",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-846f9dae-b224-4047-a0fa-08407c058b6b",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-97779375-c14c-4fe9-9cd8-149af0c100a6",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-f941bf87-100e-428b-9c18-771c1b5e2954",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-3a3f09e4-2040-4ce3-9dba-5bebfb2798fc",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-b2eb0662-6c2d-4969-95c5-be19d252cb29",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-44d44874-227f-48f6-931c-f55eb066ee64",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-650be4d4-3a29-43a8-aa91-abe01c656c4f",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-e70da682-f906-44ee-b425-bef298e12199",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-86571ff7-a4fd-48ed-9c09-87a0b25120ec",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-54d01784-c4ec-4ac0-b337-af5472fb3a15",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-fdc500bb-0639-4644-a22e-af795d025eea",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-57e89f46-b69b-4af5-99d1-9b742af9cff3",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d11599cd-eb4b-495d-9118-344fafbd4981",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d54e9518-ca17-49fd-9630-37a1208beb5a",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-b845839d-2e1b-4720-98f5-b52b050056fb",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-ac8ea304-1c18-4c40-810e-31296807faa9",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d716e6f5-93f4-42f6-a0d4-19bd520d317c",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-f9f2bf5a-d0ad-4f48-88f5-08bc09aa6472",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-6ea75626-4a86-4aff-b414-b7aa27aba27d",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-7ca76757-6e8e-4604-8ac0-53a1f69ec453",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-0066c98b-3b90-47b3-b00c-3b1feb1d8d25",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-016c6ee0-aad6-41d4-9c8b-158dac8b3008",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-a3980fa9-0f3f-4c53-b3b8-26b4cab64de9",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-ae168cbc-8030-4f9c-acbd-70676bef36b8",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-6d68732e-2755-4a79-b034-46ae5794ae2c",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-5fc7d916-8e89-4b9d-a9d3-900682b98d3c",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c75e9dd4-baa2-4e94-bf44-87a540b26aee",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-1d5168ed-8a9e-4238-b0f9-9722c7f1451b",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d3c02be7-3581-451a-b6d1-8551ac2b1ade",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-21b1a48c-ce58-4818-9ac9-7bfe5f4c3ee2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-7a629e46-3f07-4012-974e-abcaa1373ca7",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-28b92530-43f7-4f5a-96bd-c88e209c0ff6",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d3cc8040-6ecc-4f00-a03d-e3fbe35572f2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-6b560e92-6b26-48e7-893b-eccf10e973e7",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-7314174d-5f29-408c-9331-4b1d8bc0afb0",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-dd4f1e11-bdc8-4261-8c8c-5f3b0d58894d",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d7b2e232-107f-4f4c-8937-b8aaf852b290",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-efb37a15-b7d7-45e4-a015-f00c12b76e4f",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-f6883a2b-06a3-46ed-813d-01011db9f79f",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-ba2b89bd-67a0-4e3a-a963-03f35c457e13",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-907b5981-caec-4c0f-8280-17b97ce4b76c",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-6d355e24-dbc1-4263-a268-c05f9eb69c84",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-516cacb1-9b88-47d4-ab8f-beca6fc5a2d3",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-4c05f023-df86-44da-8601-430c571bc21a",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-86bdd596-a145-4f77-b07c-53a5c0c5ecdd",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-eaf81ca5-0b53-42ea-9d7d-1ce7436b0dc2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-ce1303f7-ccdd-43cd-b75b-c05c0b729f28",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-ff4be362-1db3-47c1-a83b-5e8928eb4400",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-3a0bc894-4bea-42e6-820f-30e2195589f8",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-50d49ff7-2dd7-4788-ab40-27775f4f1f56",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c50aed06-b577-4467-a626-f90fd7b7b6bd",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-330da342-f905-4559-812b-2b2072805f60",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-f923df77-e12c-45ab-a408-c3b0a27fb628",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-5de52fa5-1ac1-463b-bcf0-7608b4c31ab8",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-ae23672d-10ae-4f05-aca0-69f81a5459cb",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c26b7975-3f9b-490b-9425-34492d77a625",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-068ef597-cb24-4a5c-bbbc-96d1bcbbe131",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-5718d829-4292-4723-82a3-a7ef313980e2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-9bb62414-b0a0-47b9-8973-07f7139e1a54",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-26cc0fe4-f034-454e-afc3-79c316d2976d",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-10a03f7f-ef71-4d12-be46-6818f523bec5",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-5b736b32-0eb3-49ad-bcfb-c8b7a7aeba70",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-6beecd04-d950-4316-9771-c7d925d27483",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-1c7a2cae-a659-480b-b642-c4243bd44788",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-78277f8a-daa2-4526-aecd-af716521a335",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c1c4265d-2c5d-4da5-a36f-6d64f86091d8",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-d40e9e37-2784-414e-ab13-c3bc2ab5c45a",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-46ca2559-dfaf-4265-beeb-a39cd5cf4cd2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-99a1f6bb-c63e-44b6-8128-f639af7f4fc1",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-5fa8270e-7c57-47b7-b819-77c77f357655",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-03864f58-3def-486a-ba50-c171520a38f2",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "user_statement"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-90c856b7-7fcf-44e8-8814-c804aa353d1b",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-c528b7a8-34b2-4631-a9e6-fc955389d7df",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "facts",
+      "id": "fact-81bf2220-4c07-4813-8e56-51abb7cf3516",
+      "action": "legacy",
+      "basis": "legacy",
+      "reason": "old_fact_no_messageId_turnId_no_exact_unique_text_basis_not_fabricated",
+      "summary": "",
+      "provenance": "agent_accomplishment"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "7d0bbc81c6946f9c0493b278325824d8be3447ba1f0b26d63dd987ac6c51be6e",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "task"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "8a31d4f2b257e816fc612c1b979281c7095a5a1d692caa7ab2264b192cad23a9",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "task"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "08ccbc2efb1d3f0abbba997139522d73f0e354010e37178ea1a065e49c3a7e1a",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "task"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "5f494167f154f45e90e7fe08082595942649f3979d02e903e6cf340ff23ed272",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "task"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "b703cadcacdf2c32b7200416b55c81034e5a27aea9d580135dde1c2495e278b2",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "task"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "e29e3f954ac8b74f0fc5efec4aee3a8cf1c17abbd6497d650c43954f9740d3cf",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "task"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "47ba6a000f72b99a75d4033c03bef41042c17392ac5951caf9f6d8df47adde7d",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "task"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "814aabc2b575c6cc0e655343a0d92154979bb3b15675a96d877500150e8dc5b4",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "task"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "d343c260ccc8b8e2220bcee0401b8460302c7a741e7fae172f4bc41f14a8335f",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "d95b6e4d04584e67588b4a8259f89605d26f80d679a4b8f0654fc378f8d68006",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "658dc00bfde136c275ad1d73703d5235b22755018fc6e87687ef8f39f2a80fca",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "a17a4bb0d38ce34460de9f4559f7c02ca69ac0b0f381957b0591b2392c8f9547",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "ec36dac31aa9f669536db772726d569eb14545316fc489b0b853e06e3237d686",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "09bb0521118d8e20da691c86b61a09c67e59c81ce0416010dfbff2857273c353",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "3b2128201091a6c64a2479db05b4bca9e6ae44be9d8698b4d9662e859ced1a16",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "20055f5316204f167c69f9fa21ef4091c4ba0a7fbe5b8b1b822b516e0f5d22f0",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "e70ee4f982fea00617f89c296afa56a31491766e71cd70b6a356065eebbf089e",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "d20a1e9f2da9144fe07d48bb1c3a0c98c40f2d14f9dbd4a2f148da94e420713f",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "diary"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "30b17b74cbbbc348429e1b8a02db5a6a4169f5a37cc60182f5c392e8ee1dfe33",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "memory"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "af834c6fb1888dbbd914610ed5b8e6968ca64bbf61d34e2faec14a46dcf924f1",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "memory"
+    },
+    {
+      "domain": "legacyEvents",
+      "id": "a11d6cf80158a085151a0e0249d3cfed7c065de79c6b601f5a46b92a06f99a75",
+      "action": "needs-review",
+      "basis": "legacy",
+      "reason": "legacy_events_projection_no_owner_column",
+      "summary": "",
+      "source": "memory"
+    }
+  ],
+  "applied": {
+    "tasks": 0,
+    "artifacts": 0
+  },
+  "backupDir": null,
+  "restoreInstructions": null
+}
