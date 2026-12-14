@@ -337,7 +337,7 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 | 注入 10 污染 + 2 真实（S1-A/S1-B 复核） | 全清 | **全清**（`pollutedChannels=[]`、`extra=[]`、hot 0 命中、legit 仍 reflected） | S1-A/B 仍 PASS |
 | 14 探针 | **14/14 PASS** | **BLOCKED-EXTERNAL(402)**（p01/p10/p11 PASS；11 条模型依赖失败） | 旧 build 全量通过；D6 见 §R7.1.5 |
 | extras（E1/D7/D8/D9/D1） | 8/10（D1 用被写副本误红） | **10/10 PASS**（D1 用干净 `r71-final2-data`） | 见 §R7.1.3/§R7.1.6 |
-| allowlist / 红证 9 / V2 8 变体 | PASS | **8/8 checks PASS**（allowlist；A1 red-proofs 9/9；8 变体 8/8） | 最新 main 重跑 `v2/r71/audit-variants.json` |
+| allowlist / 红证 9 / V2 8 变体 | PASS | **8/8 checks PASS**（allowlist；A1 red-proofs 9/9；8 变体 8/8） | 最新 main 重跑 `v2/r71/audit-variants.json`；A1 D3 合并后 main `a94f23f4` 再跑仍 8/8 PASS（13:40） |
 | E1 envGate（`env-snapshot.mjs`） | PASS 113 checks/0 fail | **PASS 113 checks/0 fail**（`start-r71-final-v2.ps1` → 3839；79 keys） | `v2/r71/env-gate-result.json` |
 | P0 coverage 干净基线 | gate PASS 154/203/203/7-7 | **gate PASS**（同左；legacy 26） | `coverage-r71-clean-snapshot.json` / `coverage-r71.json` |
 | P0 red-proof 变异 | 9/9（+R10 legacy allowed） | **9/9 caught + R10 PASS** | `p0-redproofs.json` |
@@ -385,6 +385,8 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 3. `artifacts.artifact.anchor` 2/4：missing `61fD…`、`sCdW…` — **V2 测试侧假红**：脚本 POST body 带了合成 `conversationId:'v2-art-<run>'`（不存在会话），而 anchor 规则要求“所有已提供锚点均可解析”，任务锚点真也判失败；真实 UI 走查的 p01 visual（真实 conv）anchor 通过。真实材料应只带真实 conv 或省略 `conversationId`。
 
 → **结论**：P0 conditional 规则与红证是硬的；但“正常用一次（生成材料+纠正/事件/提醒）”仍会把 coverage 打红。lead 已在 `chatArtifactRegistry`+`workPipeline` 补 artifact→fact 的 workRefs 投影；仍需补：① fact 纠正版本保留/重算 workRefs；② `POST /events` 与聊天 reminder→schedule 写 source 字段。修后 V2 可用同副本再扫。**当前最终 build 的 Gate 若包含“写后 coverage 仍 100%”则不达**（静动态差）。
+>
+> **【13:39Z 后续】** main 在 `a94f23f4`（A1 最终 D3/after 归档）之后又提交 **`3b9acc4c`**：`fix(R7.1): 动态写侧补全——memory correction 保留 workRefs；scheduleEvents 来源列（迁移057）+ chat reminder/tool 写真实会话来源；EVENT view additive`。**3839 的 build（13:34:27）不含该提交**；需 rebuild + 新实例后按同一流程（主段写后/纠正/events/reminder 副本）重扫，验证通过后本节 FAIL 才可改判。**在复测前，R7.1 最终 build 仍按动态 FAIL 记录。**
 
 ### A1 D3 legacy / advisory / test 规则复核（独立读 `scripts/today-align/lib/rules.mjs` + `after/after.json`）
 
