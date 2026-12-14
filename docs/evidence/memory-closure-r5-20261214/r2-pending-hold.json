@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-14T17:31:41.622Z",
+  "items": [
+    {
+      "id": "ex-04b113be-4dc8-47f8-952b-b603083b045b",
+      "text": "用户住在西安",
+      "type": "fact",
+      "originText": "我睡得好不好",
+      "holdReason": "non_statement_origin_pending",
+      "nonStatement": true
+    },
+    {
+      "id": "ex-b4abedf3-1e90-42d2-a298-b3538f164d45",
+      "text": "我睡得好不好",
+      "type": "fact",
+      "originText": "我睡得好不好",
+      "holdReason": "non_statement_pending",
+      "nonStatement": true
+    }
+  ]
+}

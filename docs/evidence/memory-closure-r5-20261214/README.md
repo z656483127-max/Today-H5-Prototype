@@ -1,4 +1,4 @@
-# 第五轮 · 记忆收口（P0-R1 长历史「已记进待办」假回执修复）· 证据
+# 第五轮 · 记忆收口（P0-R1 长历史「已记进待办」假回执修复 + P1-R2 pending 最小标记）· 证据
 
 > 分支：`dsh/r5-fake-receipt-20261214`（基于 `origin/master 407de081`，含 `2446ef91` 回灌 docs / `ea08687f` 热修）。
 > 边界：只改 `server/**`、`app/api/**`、`scripts/**`、`docs/**`；**不改 `public/**`、不写生产 `C:\todaycap`、不部署 3803、不 push master**；保留演示链 `task-mxni1e6k-bjt1` / artifact `k3j2WMn…` / facts 69。
@@ -13,6 +13,7 @@
 | `r1-repro-after-3x2.json` | 修复后（最终代码）：长历史 3 变体 ×2 — **3 真建（确定性 rule/loop=0）+ 3 幂等已有 + 0 假回执**；fresh 对照真建 1 |
 | `r1-repro-after-stress.json` | 修复后：额外 8 条 — **8/8 真建（全部 rule/loop=0）**、0 假回执 |
 | `r1-after-controls.json` | 修复后：4 条新任务落库明细（memoryRefs/anchors）、同 turn 重试（200 replay、任务数不增）、非 task 控制 5 条（memory/event/routine/chat/document 均 0 新任务） |
+| `r2-pending-hold.json` | R2 真机（3820 副本，人工把 2 条问句候选写入副本 pending 后 GET extract）：`holdReason`=`non_statement_pending` / `non_statement_origin_pending`、`nonStatement:true`（只增字段；副本数据，不生产） |
 | `p5-tail.txt` | 最终 p5 尾部（4682 tests） |
 | `scripts/evidence-r5-r1-repro-20261214.mjs` | 复现/回归主脚本（3 变体 ×2 + fresh 对照）；`R5_BASE`/`R5_OUT`/`R5_CONV` 可覆盖 |
 | `scripts/evidence-r5-r1-stress-20261214.mjs` | 额外 8 条唯一待办句压力集（`STRESS_BASE`/`STRESS_OUT`） |
@@ -47,13 +48,14 @@
 |---|---|
 | 新 `chat-task-rule.test.mjs` | **7 pass**（draft；perform 新建/幂等/关闭/跨会话/失败诚实；prepareReply 长历史确定性 + 不误入 + chat fallback 接管 + memory「喜欢猫」不接管 + 复合天气不抢跑；开关=0；`taskUnbackedClaim` 正反例；generateReply 成功/重复/失败） |
 | `chat-tool-loop.test.mjs` 新增 3 例 | T-R1a（guard 更正+claim）、T-R1b（已有态不误伤）、T-R1d（真实 POST route + 真实 store：显式待办零模型调用、长历史、真落库、同 turn/同句幂等、新会话可建）；合计 14 pass |
+| 新 `extract-pending-hold.test.mjs`（R2） | **3 pass**：holdReason 判定（问句/寒暄/纯请求 vs 陈述/明说记住 14 句）；`annotatePendingHold` 只增 `holdReason`/`nonStatement` 不丢不改候选；hold 候选 `applyPendingCandidate` store 零触碰 |
 | 相关回归 | `intentRouter`/`intent-unified`/`work-routing` 等 41 pass；`chat-dispatch-claim`/`chat-handoff-loop`/`chat-tool-loop-sideeffect`/`spoken-done`/`judgment-capture`/`work-round2`/`work-receipts`/`chat-task-change`/`task-board` 89 pass |
-| 全量 p5 | **4682 tests / 4681 pass / 0 fail / 1 skip**（基线 4672 → +7 +3 = +10）；`package.json.p5TestFiles` **590**；`update-p5-manifest.cjs 4682` 已刷新；尾部 `p5-tail.txt` |
+| 全量 p5 | **4685 tests / 4684 pass / 0 fail / 1 skip**（基线 4672 → R1 +10、R2 +3）；`package.json.p5TestFiles` **591**；`update-p5-manifest.cjs 4685` 已刷新；尾部 `p5-tail.txt` |
 | tsc / build / db-check / arch | `npx tsc --noEmit` **0 错误**；`npm run build` **成功**（build2 用于最终 3820 真机）；`node scripts/db-check.mjs` **PASS**；archtest `layerReview`+`fiveLayers`+`env-registry`+`data-map` **21 pass / 0 fail** |
 | 归层/登记 | `application/chatTasks.js` → L4（fiveLayers + layer-review + fix-layer-evidence）；env-registry 加 `TOMORROW_CHAT_TASK_RULE`；无新持久化文件；未改 public |
 
 ## 5. 未做 / 局限 / 风险
-- **P1-R2 pending 治理未做**（可后置/分批）：pending 仍无 hold 标记/上限治理；`autoApplyHoldReason`/`keptNonStatement`（ea08687f）保持；生产 pending 1 未动。建议见契约 §5。
+- **P1-R2 pending 治理只做最小标记**：`annotatePendingHold` + `GET /api/tomorrow/extract` 读出时只增 `holdReason`/`nonStatement`（不删候选/不改存储/不改行为；`public/**` 未改，前端可后续接）；3820 副本 `r2-pending-hold.json` 已验证（问句候选 `non_statement_pending`、原话问句→陈述候选 `non_statement_origin_pending`、`nonStatement:true`）；`autoApplyHoldReason`/`keptNonStatement`（ea08687f）保持；**上限/过期/TTL/批量清理/前端 UI 未做**；生产 pending 1 未动。见契约 §5。
 - 确定性只覆盖**显式待办/任务/记一下**句式；裸「提醒我…」仍走 event/routine/模型；复合/条件句（查天气→提醒）不抢跑（既有 T1/T5 保留）。
 - 标题/时间由规则派生：标题剥掉命令壳与开头时间短语（与模型可能不同）；`duePlan` 既有口径（如「周末」不解析 → dueAt=null，回执只按原话「周末」展示；「下周」精度 week）；同会话同标题未关闭幂等，**不同会话同句可各建一条**（fresh 对照即新建）；已 done/cancelled 同名任务不挡创建。
 - guard 对已流式发出的正文只能追加更正（不能撤回）；默认主路径已确定性，不走假文本；`TOMORROW_CHAT_TASK_RULE=0` 时回到模型路径 + guard。

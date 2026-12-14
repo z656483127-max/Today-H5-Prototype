@@ -5,6 +5,7 @@ import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { extractFacts, anchorExtractMeta, addPending, listPending, removePending, extractRelations, withoutKnownFacts, recordRejections } from '@/server/tomorrow/application/extract';
 import { ownerMemory } from '@/server/tomorrow/application/memory';
+import { annotatePendingHold } from '@/server/tomorrow/application/extractAutoApply';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,8 @@ export async function GET(request) {
       const rawLimit = Number(q.get('limit'));
       // 33 条候选堆积的批次入口：允许读到上限 100（与队列 CAP_PER_ACTOR 一致），默认仍 20 不破坏既有调用方。
       const limit = Number.isSafeInteger(rawLimit) && rawLimit > 0 && rawLimit <= 100 ? rawLimit : 20;
-      items = listPending(actor, { limit });
+      // 第五轮 P1-R2：只增 holdReason/nonStatement（与 auto-apply 同一非陈述守卫，读出时标注、不改行为）。
+      items = annotatePendingHold(listPending(actor, { limit }));
     } catch {
       return NextResponse.json({ ok: false, object: 'error', code: 'extract.storage_error', message: '候选存储不可读' }, { status: 503 });
     }
