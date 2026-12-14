@@ -43,7 +43,7 @@ function arg(name, dflt) {
 const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
 
 const PHASE = arg('phase', env('WALK_PHASE', 'before'));
-const BASE = String(arg('base', env('WALK_BASE', PHASE === 'after' ? 'http://127.0.0.1:3832' : 'http://127.0.0.1:3831'))).replace(/\/+$/, '');
+const BASE = String(arg('base', env('WALK_BASE', PHASE === 'after' ? 'http://127.0.0.1:3832' : PHASE === 'r71' ? 'http://127.0.0.1:3836' : 'http://127.0.0.1:3831'))).replace(/\/+$/, '');
 const AUTHN_DB = arg('authn-db', env('WALK_AUTHN_DB', ''));
 const MODE = arg('mode', env('WALK_MODE', 'all')); // all | u1 | u2 | probes | responsive
 const PROBESET = arg('probes', env('WALK_PROBES', 'core')); // core | all | extra | none
@@ -96,7 +96,7 @@ function assertSafety() {
     if (/^c:\\todaycap(\\|$)/i.test(abs) || /view-authn/i.test(path.basename(abs)) || /\\data\\|\\\.data\\/i.test(abs)) throw new Error('--authn-db 指向生产/仓库数据目录，拒绝：' + abs);
     if (!fs.existsSync(abs)) throw new Error('--authn-db 不存在：' + abs);
   }
-  if (!['before', 'after', 'dev'].includes(PHASE)) throw new Error('--phase 必须是 before|after（或 dev）');
+  if (!['before', 'after', 'dev', 'r71'].includes(PHASE)) throw new Error('--phase 必须是 before|after|r71（或 dev）');
 }
 
 // ── 证据容器 ───────────────────────────────────────────────────────────────────
@@ -344,7 +344,10 @@ async function todaySnapshot(page) {
     aboveFold: await aboveFoldText(page, '#page-today'),
     tckText: await t(page, '#tckToday', 2500), tckVisible: await page.locator('#tckToday').isVisible().catch(() => false),
     pageText: await t(page, '#page-today', 12000),
+    dotComma: 0, dotCommaSamples: [],
   };
+  snap.dotComma = ((snap.pageText || '').match(/。\s*，/g) || []).length;
+  snap.dotCommaSamples = ((snap.pageText || '').match(/.{0,24}。\s*，.{0,24}/g) || []).slice(0, 5);
   return snap;
 }
 
@@ -551,14 +554,16 @@ async function runU1(browser, { probes = probeList(), doExtras = !SKIP_EXTRA } =
     // 6) Today 快捷点击行为（填输入框不自动发）
     mark('u1.quick'); E._cur = 'u1.quick';
     await goToday(page, 1500);
-    const quickBtn = page.locator('#todayQuick button').filter({ hasText: '今天还有什么安排' }).first();
+    let quickBtn = page.locator('#todayQuick button').filter({ hasText: '今天还有什么安排' }).first();
+    if (!(await quickBtn.count())) quickBtn = page.locator('#todayQuick button').first(); // after：动态快捷（data-tmn-quick-text）
     if (await quickBtn.count() && await quickBtn.isVisible().catch(() => false)) {
       const beforeUsers = (await chatState(page)).users;
       const tabBefore = (await pageState(page)).htmlTab;
       await quickBtn.click({ timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(900);
       const cs = await chatState(page); const st = await pageState(page);
-      u1.quickClick = { text: (await quickBtn.innerText().catch(() => '')).trim(), tabBefore, tabAfter: st.htmlTab, composerAfter: cs.composer, autoSent: cs.users > beforeUsers, usersBefore: beforeUsers, usersAfter: cs.users, shot: await shot(page, 'u1/23-today-quick-click.png') };
+      const quickTxt = (await quickBtn.getAttribute('data-tmn-quick-text').catch(() => null)) || (await quickBtn.innerText().catch(() => '')).trim();
+      u1.quickClick = { present: true, text: quickTxt, tabBefore, tabAfter: st.htmlTab, composerAfter: cs.composer, autoSent: cs.users > beforeUsers, usersBefore: beforeUsers, usersAfter: cs.users, shot: await shot(page, 'u1/23-today-quick-click.png') };
       await page.locator('#composerInput').fill('').catch(() => {});
     } else { u1.quickClick = { present: false }; }
     step('u1.quick', { note: JSON.stringify(u1.quickClick).slice(0, 240) });
@@ -696,7 +701,7 @@ async function runU1(browser, { probes = probeList(), doExtras = !SKIP_EXTRA } =
 }
 
 async function snapshotApis(page) {
-  const urls = ['/api/tomorrow/tasks?limit=100', '/api/tomorrow/briefs', '/api/tomorrow/review', '/api/tomorrow/insights', '/api/tomorrow/insight-board', '/api/tomorrow/memory?scope=global', '/api/tomorrow/memory/summary', '/api/tomorrow/artifacts?limit=50', '/api/tomorrow/extract', '/api/tomorrow/relations', '/api/tomorrow/feed?limit=5', '/api/tomorrow/notifications?limit=50'];
+  const urls = ['/api/tomorrow/tasks?limit=100', '/api/tomorrow/brief', '/api/tomorrow/briefs', '/api/tomorrow/review', '/api/tomorrow/insights', '/api/tomorrow/insight-board', '/api/tomorrow/memory?scope=global', '/api/tomorrow/memory/summary', '/api/tomorrow/artifacts?limit=50', '/api/tomorrow/extract', '/api/tomorrow/relations', '/api/tomorrow/feed?limit=5', '/api/tomorrow/feed/batches?limit=5', '/api/tomorrow/notifications?limit=50'];
   const out = {};
   for (const u of urls) {
     const r = await apiJson(page, u);
@@ -775,11 +780,20 @@ async function captureTaskDetail(page, target) {
   try {
     const gen = page.locator('#detailBody button').filter({ hasText: /生成合适材料/ }).first();
     if (await gen.count() && await gen.isVisible().catch(() => false)) {
-      const beforeMat = await t(page, '#taskMaterials', 4000);
+      const beforeMat = await t(page, '#taskMatList', 8000);
       await gen.click({ timeout: 5000 }).catch(() => {});
-      await page.waitForTimeout(3500);
+      const g0 = Date.now();
+      await page.waitForTimeout(1500);
+      let genDone = false;
+      for (let i = 0; i < 45; i++) {
+        const st = await page.evaluate(() => { const d = document.querySelector('#detailBody'); const tx = d ? (d.innerText || '') : ''; const m = document.querySelector('#taskMatList'); return { generating: /正在让 AI|正在生成/.test(tx), mat: m ? (m.innerText || '') : '' }; }).catch(() => ({}));
+        if (!st.generating && st.mat && st.mat !== beforeMat && i >= 2) { genDone = true; break; }
+        if (!st.generating && i >= 8) { genDone = true; break; }
+        await page.waitForTimeout(800);
+      }
       out.generateClick = {
-        clicked: true, beforeMat, afterMat: await t(page, '#taskMaterials', 4000),
+        clicked: true, waitMs: Date.now() - g0, genDone, beforeMat, afterMat: await t(page, '#taskMatList', 8000),
+        taskMatScroll: await t(page, '#taskMaterials', 4000),
         detailTail: clip((await t(page, '#detailBody', 12000)).slice(-3000), 3000),
         bodyTail: clip((await bodyText(page, 20000)).slice(-3000), 3000),
         shot: await shot(page, 'u1/45-task-detail-generate.png'),
