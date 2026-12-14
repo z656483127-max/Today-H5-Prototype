@@ -2271,7 +2271,7 @@
       rows.forEach(function(r){ r.classList.toggle("mine-more-hidden", !open); });
       moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
       var sub = moreBtn.querySelector(".sub");
-      if(sub){ sub.textContent = open ? "收起（点这里回到简洁版）" : "早报、全景、云端守护、记忆偏好、语音、引导重看"; }
+      if(sub){ sub.textContent = open ? "收起（点这里回到简洁版）" : "早报生成、今天压下的、全景、云端守护、引导重看"; }
     });
   })();
   /* 退出登录（2026-12-03 内测补；2026-12-10 P0 修复）：

@@ -276,7 +276,8 @@
         '<span>1 张卡片判断为不给：' + esc(c.title) + '。' + esc(c.reason) + '</span>';
       /* C1：不给（skip）若由你的反馈造成，行内给撤回入口（红线 5：一切降级可撤回） */
       if(c.remote){ appendCardFeedbackControls(el, c); }
-      appendBrakeControls(el, c); /* 批次3 ②：held 任务在这里也能纠正（feedbackAction 驱动） */
+      bindCardMenuOutsideClose();
+    appendBrakeControls(el, c); /* 批次3 ②：held 任务在这里也能纠正（feedbackAction 驱动） */
       return el;
     }
     el.className = "card jcard feed-card card--" + (c.decision || "now");
@@ -323,7 +324,16 @@
         return cells.length ? '<div class="fc-facts" aria-label="这条卡片的事实与依据">' + cells.join('') + '</div>' : '';
       })() +
       (c.reason ? '<p class="fc-why-line">' + esc(c.reason) + '</p>' : '') +
-      '<div class="card-actions fc-actions">' + primary + secondary + cardActionButtons(c, 'data-cact') + '</div>' +
+      '<div class="card-actions fc-actions">' + primary + secondary + cardActionButtons(c, 'data-cact') +
+      '<button class="btn btn-ghost fc-ask" type="button" data-fc-ask aria-label="问问明天：关于「' + esc(c.title || '这张卡片') + '」">问问明天</button>' +
+      '<span class="fc-more-wrap"><button class="fc-more" type="button" data-fc-more aria-haspopup="menu" aria-expanded="false" aria-label="这张卡片的更多操作">⋯</button>' +
+      '<span class="fc-more-menu" role="menu" hidden>' +
+      '<button type="button" role="menuitem" data-fc-menu="star">收藏</button>' +
+      '<button type="button" role="menuitem" data-fc-menu="mute">不再提醒</button>' +
+      '<button type="button" role="menuitem" data-fc-menu="useful">反馈：有用</button>' +
+      '<button type="button" role="menuitem" data-fc-menu="notint">反馈：不感兴趣</button>' +
+      '<button type="button" role="menuitem" data-fc-menu="ignore">反馈：忽略</button>' +
+      '</span></span></div>' +
       '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>细节与处置</span>' +
       '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
       '<div class="fold-body"><div class="fc-detail">' +
@@ -472,6 +482,34 @@
         }
       });
     });
+    /* P1-G：问问明天预填不发送；⋯菜单代理点击折叠区原按钮（收藏/不再提醒/反馈原逻辑不动） */
+    var askBtn = el.querySelector('[data-fc-ask]');
+    if(askBtn){ askBtn.addEventListener('click', function(){ todayBatchesAsk({ title: c.title || '' }); }); }
+    var moreBtn = el.querySelector('[data-fc-more]'), moreMenu = el.querySelector('.fc-more-menu');
+    if(moreBtn && moreMenu){
+      function closeMore(){ moreMenu.hidden = true; moreBtn.setAttribute('aria-expanded','false'); }
+      moreBtn.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        var willOpen = moreMenu.hidden;
+        $$('.fc-more-menu:not([hidden])').forEach(function(m){ m.hidden = true; });
+        $$('[data-fc-more]').forEach(function(b){ b.setAttribute('aria-expanded','false'); });
+        if(willOpen){ moreMenu.hidden = false; moreBtn.setAttribute('aria-expanded','true'); }
+      });
+      moreMenu.addEventListener('keydown', function(ev){
+        if(ev.key === 'Escape'){ closeMore(); moreBtn.focus(); }
+      });
+      $$('[data-fc-menu]', moreMenu).forEach(function(mi){
+        mi.addEventListener('click', function(){
+          closeMore();
+          var k = mi.getAttribute('data-fc-menu'), target = null;
+          if(k === 'star'){ target = el.querySelector('[data-star]'); }
+          else if(k === 'mute'){ target = el.querySelector('.fc-quiet-btn[data-cact="mute"]') || el.querySelector('[data-cact="mute"]'); }
+          else { target = el.querySelector('[data-feed="' + (k === 'useful' ? '有用' : k === 'notint' ? '不感兴趣' : '忽略') + '"]'); }
+          if(target){ target.click(); }
+        });
+      });
+    }
+    bindCardMenuOutsideClose();
     appendBrakeControls(el, c); /* 批次3 ②：overridden 任务在这里显示「撤回纠正」 */
     return el;
   }
@@ -610,7 +648,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'card-v2-action tb-ask';
-    btn.textContent = '问问 明天';
+    btn.textContent = '问问明天';
     btn.setAttribute('aria-label', '问问明天：关于「' + ((item && (item.title || (item.card && item.card.name))) || '这张卡片') + '」');
     btn.addEventListener('click', function(){ todayBatchesAsk(item); });
     wrap.appendChild(btn);
@@ -679,6 +717,22 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
       if(willOpen){ menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
     });
   }
+  var fcMenuOutsideBound = false;
+  function bindCardMenuOutsideClose(){
+    if(fcMenuOutsideBound || typeof document === 'undefined' || !document.addEventListener){ return; }
+    fcMenuOutsideBound = true;
+    document.addEventListener('click', function(ev){
+      var t = ev.target;
+      if(t && t.closest && t.closest('.fc-more-wrap, .tb-more, .tb-more-menu')){ return; }
+      $$('.fc-more-menu:not([hidden]), .tb-more-menu:not([hidden])').forEach(function(m){ m.hidden = true; });
+      $$('[data-fc-more], .tb-more').forEach(function(b){ b.setAttribute('aria-expanded','false'); });
+    });
+    document.addEventListener('keydown', function(ev){
+      if(ev.key !== 'Escape'){ return; }
+      $$('.fc-more-menu:not([hidden]), .tb-more-menu:not([hidden])').forEach(function(m){ m.hidden = true; });
+      $$('[data-fc-more], .tb-more').forEach(function(b){ b.setAttribute('aria-expanded','false'); });
+    });
+  }
   function todayBatchesDecorateCard(slot, view, item){
     var root = view;
     if(!root || !root.classList || !root.classList.contains('card-v2')){ return; }
@@ -708,6 +762,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
       else if(root.firstChild){ root.insertBefore(sec, root.firstChild); }
       else { root.appendChild(sec); }
     }
+    bindCardMenuOutsideClose();
     todayBatchesAddMenu(slot, root, item);
     todayBatchesAddAsk(root, item);
   }
@@ -1152,7 +1207,8 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
           });
           el.appendChild(b);
         }
-        appendBrakeControls(el, c); /* 批次3 ②：held 任务在「今天压下的」里可直接纠正/撤回纠正 */
+        bindCardMenuOutsideClose();
+    appendBrakeControls(el, c); /* 批次3 ②：held 任务在「今天压下的」里可直接纠正/撤回纠正 */
         sec.appendChild(el);
       });
       list.appendChild(sec);
