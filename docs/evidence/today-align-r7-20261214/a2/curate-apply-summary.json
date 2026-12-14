@@ -1,0 +1,580 @@
+{
+  "mode": "apply",
+  "now": "2026-12-14T20:30:00.000Z",
+  "counts": {
+    "facts": {
+      "total": 152,
+      "keep": 95,
+      "archive": 57,
+      "after": 95,
+      "archiveAfter": 57
+    },
+    "factsByKind": {
+      "user_fact": {
+        "keep": 37,
+        "archive": 3
+      },
+      "preference": {
+        "keep": 28,
+        "archive": 1
+      },
+      "commitment": {
+        "keep": 11,
+        "archive": 0
+      },
+      "event": {
+        "keep": 19,
+        "archive": 2
+      },
+      "system_outcome": {
+        "keep": 0,
+        "archive": 33
+      },
+      "meta_test": {
+        "keep": 0,
+        "archive": 18
+      }
+    },
+    "tasks": {
+      "total": 129,
+      "keep": 63,
+      "archive": 66,
+      "after": 63,
+      "openBefore": 104,
+      "openAfter": 45
+    },
+    "calendar": {
+      "scheduleArchive": 2,
+      "calendarArchive": 3
+    },
+    "artifacts": {
+      "total": 7,
+      "keep": 3,
+      "archive": 4,
+      "after": 3
+    },
+    "documents": {
+      "total": 135,
+      "archive": 6,
+      "after": 135
+    },
+    "projects": {
+      "total": 1,
+      "archive": 1
+    },
+    "insightCandidates": {
+      "total": 49,
+      "archive": 48,
+      "after": 1
+    },
+    "proactiveQueue": {
+      "total": 100,
+      "removed": 56,
+      "after": 44
+    },
+    "profiles": {
+      "before": 43,
+      "staleRemoved": 3,
+      "regenerated": 13,
+      "after": 53
+    },
+    "briefJobs": {
+      "before": 6,
+      "removedToday": 0,
+      "rebuilt": 14,
+      "after": 7
+    }
+  },
+  "before": {
+    "facts": {
+      "total": 152,
+      "archive": 0,
+      "byKind": {
+        "user_fact": 40,
+        "preference": 29,
+        "commitment": 11,
+        "event": 21,
+        "system_outcome": 33,
+        "meta_test": 18,
+        "other": 0
+      },
+      "eligibleBroad": 95,
+      "eligibleProfile": 74,
+      "systemOrMeta": 51
+    },
+    "tasks": {
+      "total": 129,
+      "byStatus": {
+        "completed": 8,
+        "succeeded": 56,
+        "canceled": 7,
+        "queued": 58
+      },
+      "open": 104,
+      "testLike": 66
+    },
+    "tasksDetail": {
+      "demoPresent": true
+    },
+    "scheduleEvents": {
+      "total": 10,
+      "active": 6,
+      "testLikeActive": 2
+    },
+    "calendarEntries": {
+      "total": 4,
+      "testLike": 3
+    },
+    "artifacts": {
+      "total": 7
+    },
+    "documents": {
+      "total": 135,
+      "byStatus": {
+        "deleted": 105,
+        "active": 30
+      },
+      "testLikeActive": 6
+    },
+    "projects": {
+      "total": 1,
+      "byStatus": {
+        "active": 1
+      }
+    },
+    "insightCandidates": {
+      "total": 49,
+      "byStatus": {
+        "pending": 44,
+        "graduate": 4,
+        "deny": 1
+      }
+    },
+    "proactiveQueue": {
+      "total": 100,
+      "unread": 100
+    },
+    "briefJobs": {
+      "total": 6
+    },
+    "profiles": {
+      "total": 43,
+      "byKind": {
+        "memorySummary": 6,
+        "diary": 37
+      }
+    }
+  },
+  "after": {
+    "facts": {
+      "total": 95,
+      "archive": 57,
+      "byKind": {
+        "user_fact": 37,
+        "preference": 28,
+        "commitment": 11,
+        "event": 19,
+        "system_outcome": 0,
+        "meta_test": 0,
+        "other": 0
+      },
+      "eligibleBroad": 95,
+      "eligibleProfile": 74,
+      "systemOrMeta": 0
+    },
+    "tasks": {
+      "total": 63,
+      "byStatus": {
+        "completed": 8,
+        "succeeded": 43,
+        "canceled": 4,
+        "queued": 8
+      },
+      "open": 45,
+      "testLike": 0
+    },
+    "tasksDetail": {
+      "demoPresent": true
+    },
+    "scheduleEvents": {
+      "total": 10,
+      "active": 4,
+      "testLikeActive": 0
+    },
+    "calendarEntries": {
+      "total": 1,
+      "testLike": 0
+    },
+    "artifacts": {
+      "total": 3
+    },
+    "documents": {
+      "total": 135,
+      "byStatus": {
+        "deleted": 105,
+        "active": 24,
+        "archived": 6
+      },
+      "testLikeActive": 0
+    },
+    "projects": {
+      "total": 1,
+      "byStatus": {
+        "archived": 1
+      }
+    },
+    "insightCandidates": {
+      "total": 1,
+      "byStatus": {
+        "deny": 1
+      }
+    },
+    "proactiveQueue": {
+      "total": 44,
+      "unread": 44
+    },
+    "briefJobs": {
+      "total": 7
+    },
+    "profiles": {
+      "total": 53,
+      "byKind": {
+        "memorySummary": 3,
+        "diary": 37,
+        "userFacts": 13
+      }
+    }
+  },
+  "verification": {
+    "ok": true,
+    "invariants": {
+      "noSystemOrMetaFactsLeft": true,
+      "demoTaskPresent": true,
+      "demoArtifactsKept": true,
+      "noTestLikeTasksLeft": true,
+      "noActiveTestScheduleLeft": true,
+      "noActiveTestDocsLeft": true,
+      "noActiveEmptyTestProject": true,
+      "noPendingInsightCandidatesLeft": true,
+      "factsArchivedRecoverable": true,
+      "countsConsistent": true
+    },
+    "memoryAfter": true,
+    "sqliteAfter": true,
+    "backup": {
+      "dir": "D:\\r3tmp\\run7\\a2-backup",
+      "manifestPath": "D:\\r3tmp\\run7\\a2-backup\\curate-backup-manifest.json",
+      "files": 827,
+      "bytes": 26591873,
+      "verified": true
+    }
+  },
+  "briefRebuild": {
+    "attempted": true,
+    "ok": true,
+    "results": [
+      {
+        "actor": "own-113f95c2-8369-436f-9744-0e3b84806b5a",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-1b9afa58-ac3f-44bb-b5bf-f7b9658c6c0b",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "ok": true,
+        "skipped": null,
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+        "runId": "brief-job-23281c5d-dafb-4af4-b4e0-f764c558ac32"
+      },
+      {
+        "actor": "own-2cc99ec7-6955-4c13-bdff-790e0aaa2188",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-4deb6b96-428d-4f61-8982-794145b1ffb3",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-4ee94ec2-ed7d-40db-bddc-7bb7e5212c30",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-5b074a99-efa6-4552-86c6-939e1984646a",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-61ae2dda-ad30-40a0-b694-d8fbd69e7335",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-87132b33-e445-47d8-83a0-74f9f88f7680",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-b5a4a923-4e67-488a-8c65-e5b7750ef9a1",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-d9135155-81b8-4429-9fbc-64b4ecf28ed4",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-dab84c65-e739-4bc4-8f0d-11c6251e8626",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-test-explicit",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      }
+    ]
+  },
+  "risks": [
+    {
+      "level": "review",
+      "code": "demo_artifact_refs_archived_fact",
+      "message": "演示链/客户提案的 sources/sectionRefs 引用了被归档的 fact；产物与任务强制保留、fact 原文在 archive（可核实），读口已过滤。请 lead 确认是否接受或恢复该 fact。",
+      "facts": [
+        {
+          "factId": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+          "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "reason": "demo_referenced_but_m1_archived",
+          "kind": "meta_test",
+          "note": "演示链/客户提案的来源引用它；产物保留、原文进 archive（可核实），但该来源在归档区。请 lead 决定是否接受（读口 eligibleUserFacts 已过滤，不进懂你层）。"
+        }
+      ]
+    },
+    {
+      "level": "review",
+      "code": "manual_exempt_candidate",
+      "message": "「演示文稿…11页」按 audit 黑名单/QA 探针归 meta_test 归档，语义上可能是真实输出偏好；可人工豁免恢复。",
+      "facts": [
+        {
+          "factId": "fact-b00a881b-b877-47d9-a4a3-1c2ba69b1bc2",
+          "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "reason": "manual_exempt_candidate",
+          "note": "「演示文稿…11页」语义上像输出偏好但 audit 黑名单明列；已按 meta_test 归档，可人工豁免恢复。"
+        }
+      ]
+    },
+    {
+      "level": "info",
+      "code": "merged_multi_fact_kept",
+      "message": "1 条多主题合并候选保留为 user_fact 并标 needs-review；建议人工拆分后重存（不自动拆/删）。",
+      "facts": [
+        {
+          "factId": "fact-330da342-f905-4559-812b-2b2072805f60",
+          "actor": "own-113f95c2-8369-436f-9744-0e3b84806b5a"
+        }
+      ]
+    },
+    {
+      "level": "review",
+      "code": "task_conflicts_need_decision",
+      "message": "同题不同截止的冲突任务组未自动合并；Today/重要发现仍可能同时看到这些任务，需 lead/用户决策（合并/归档/ignored）。",
+      "groups": [
+        {
+          "name": "交话费",
+          "taskIds": [
+            "task-mxdhcpms-yfkj",
+            "plan-b4a13625b770004c"
+          ]
+        },
+        {
+          "name": "给客户回电话",
+          "taskIds": [
+            "plan-88915812d3b2bee5",
+            "task-mxf4meg9-sgbh",
+            "task-mxfcuysr-yg1j"
+          ]
+        },
+        {
+          "name": "开会",
+          "taskIds": [
+            "plan-41c12bfe5855ba34",
+            "plan-c88ed718c0932ec3",
+            "plan-04a82a3d7f58afd4",
+            "plan-190fecb48d58b1be"
+          ]
+        },
+        {
+          "name": "交季度报告",
+          "taskIds": [
+            "task-mxinpq7v-bqf2",
+            "task-mxk957ci-w5p8"
+          ]
+        },
+        {
+          "name": "上课",
+          "taskIds": [
+            "task-mxn5e1yk-ojjk",
+            "task-mxn5e72w-5e68",
+            "task-mxn5e73d-la8s",
+            "task-mxn5e73y-1jlx",
+            "task-mxn5e74f-xzwq",
+            "task-mxn5e74x-igoi",
+            "task-mxn5e75f-jpgw",
+            "task-mxn5e75w-9gm6"
+          ]
+        }
+      ]
+    },
+    {
+      "level": "info",
+      "code": "task_duplicates_need_decision",
+      "message": "同题同截止重复任务组未自动合并，只报告。",
+      "groups": [
+        {
+          "name": "明天行动清单（2 项）",
+          "taskIds": [
+            "plan-7bfbf9983bfe0e40",
+            "plan-20915e900fdbaeec"
+          ]
+        },
+        {
+          "name": "睡觉",
+          "taskIds": [
+            "task-mxkbsr15-ntqa",
+            "task-mxkh0l06-1yyj"
+          ]
+        }
+      ]
+    },
+    {
+      "level": "info",
+      "code": "long_overdue_kept",
+      "message": "长期逾期/挂起任务未自动归档（只报告），需 lead/用户决定。",
+      "count": 4,
+      "taskIds": [
+        "plan-43d325a76bc3532f",
+        "plan-3336ff32698ce714",
+        "task-mxa5rqr9-62y5",
+        "task-mxa7jjbe-xeiw"
+      ]
+    },
+    {
+      "level": "info",
+      "code": "events_not_curated",
+      "message": "tomorrow_events 事件流未清理（A5/P0 范围）；照见候选已清缓存，重建时需 A5 过滤测试/元问题事件。",
+      "note": "见 notDone"
+    }
+  ],
+  "changedFiles": [
+    {
+      "path": "memory.json",
+      "before": "9ec4509e26943d1e5b7419d2059a83ec6e144b0317d1f1d3c92e7094dd406826",
+      "after": "69fdb6ac0eae167eacbf22b5df30b648623c0f02cc37a779416c975c2c6f32ec"
+    },
+    {
+      "path": "work-artifacts.json",
+      "before": "0c74edfa3924789f29cc5dccd517cb6ce6fbc087c675487020e16d32a4e89311",
+      "after": "c3035099d969fe99d35dd9cb5da57246c212546863cbc6115fa216cce015c6a6"
+    },
+    {
+      "path": "calendar.json",
+      "before": "8b20edef4a3fc1bc7d2705c044bd55833c730225c6ee02f73eb6b224f9b669b0",
+      "after": "316f69c51e4be463d60d773130bc1cd1343345ee23a168677e4c8a985debc346"
+    },
+    {
+      "path": "proactive-queue.json",
+      "before": "2ff5366c171b0ccb838aa5974bedc0f9b7e718e4c51efb963887892d944aa071",
+      "after": "c7e409697d7cafe597516eb8d16b474cc7e2cb29f1a3347f23f07ccb3e3f3d18"
+    },
+    {
+      "path": "brief-schedule.json",
+      "before": "d2539b322b7e8b8d31c1933cf9610c89913eb78efeef2fbd6a769f9934ac8eed",
+      "after": "7f1629f45bc2720ba0e8827536134f2e64b9fd8ae9c0bdfd705a644dde84f7de"
+    },
+    {
+      "path": "app.sqlite",
+      "before": "36752e087576097d4e6fb6edea71b24a77d5f775545f9c52320c81bec0370989",
+      "after": "e7a0dfeb83b7c4d504a31ca5699506f45dc169461ed6056ba1bbbdf82ae884bb"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+﻿所在位置 行:1 字符: 206
++ ... 261214\a2'; node scripts\today-align\_scan-after.mjs D:/r3tmp/run7/a2 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:9008) Exp...nge at any time:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+facts kept blacklist hits:
+profiles blacklist hits:
+proactive blacklist hits:
+tasks blacklist hits:
+docs active blacklist hits:
+insight candidates:
+  deny 你最近反复提到「还有什么安排」
+proactive 44 kept sample:
+  你刚记下一条重要发现（fact-c26b7975-3f9b-490b-9425-34492d77a625）：客户提案包含报价、案例、交付周期三块内容，要不要展开看看？
+  你刚记下一条重要发现（fact-068ef597-cb24-4a5c-bbbc-96d1bcbbe131）：用户公司年会定在2027年1月18日，地点在苏州金鸡湖，要不要展开看看？
+  你刚记下一条重要发现（fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0）：用户下周要进行产品评审，需要把准备工作拆成待办步骤，要不要展开看看？
+  你刚记下一条重要发现（fact-3490539c-f794-4598-8123-4e736dd9c8fb）：用户计划在2026年12月19日至20日的周末带豆包去洗澡。，要不要展开看看？
+  你刚记下一条重要发现（fact-c26b7975-3f9b-490b-9425-34492d77a625）：客户提案包含报价、案例、交付周期三块内容，要不要展开看看？
+  你刚记下一条重要发现（fact-068ef597-cb24-4a5c-bbbc-96d1bcbbe131）：用户公司年会定在2027年1月18日，地点在苏州金鸡湖，要不要展开看看？
+TOTAL blacklist hits in after surfaces: 1

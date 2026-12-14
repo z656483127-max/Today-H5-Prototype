@@ -1,0 +1,11 @@
+﻿SAME memory.json bbc7b924b4234f9b bbc7b924b4234f9b
+SAME work-artifacts.json b2c08545ded1ec57 b2c08545ded1ec57
+SAME calendar.json 9855fda013ca8b42 9855fda013ca8b42
+SAME proactive-queue.json 71dd28b87ba82e5a 71dd28b87ba82e5a
+SAME brief-schedule.json 6422cc1cea1eaae8 6422cc1cea1eaae8
+SAME tasks 08e9f222806175f5 08e9f222806175f5
+SAME schedule 48f3026ea26e4aa3 48f3026ea26e4aa3
+SAME docs d99cac3bca136519 d99cac3bca136519
+SAME projects 9893d253e54bdc5c 9893d253e54bdc5c
+SAME candidates 0423e5db1d52d73a 0423e5db1d52d73a
+curate_archive rows 0

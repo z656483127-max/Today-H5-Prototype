@@ -1,0 +1,212 @@
+{
+  "tool": "today-align/coverage-scan (A2 light read-only gap scan)",
+  "generatedAt": "2026-12-14T20:46:27.930Z",
+  "now": "2026-12-14T20:30:00.000Z",
+  "dataDir": "D:\\r3tmp\\run7\\a2-backup",
+  "readOnly": true,
+  "scope": "轻量只读缺口扫描：按可观测字段报告 owner / 来源 / sourceRefs 的已关联与未关联；不是 P0 Gate 证明、不回填、不修改数据。",
+  "owners": {
+    "count": 19,
+    "actors": [
+      "own-113f95c2-8369-436f-9744-0e3b84806b5a",
+      "own-1b9afa58-ac3f-44bb-b5bf-f7b9658c6c0b",
+      "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+      "own-2cc99ec7-6955-4c13-bdff-790e0aaa2188",
+      "own-4301e16c-de2c-439e-9d1c-2e7eb4174c59",
+      "own-4deb6b96-428d-4f61-8982-794145b1ffb3",
+      "own-4ee94ec2-ed7d-40db-bddc-7bb7e5212c30",
+      "own-5b074a99-efa6-4552-86c6-939e1984646a",
+      "own-61ae2dda-ad30-40a0-b694-d8fbd69e7335",
+      "own-6ce44159-fcb8-479b-9e44-85d0cec414f0",
+      "own-79558dd7-97f5-4fb4-bd35-aa1a5cc8b3fa",
+      "own-87132b33-e445-47d8-83a0-74f9f88f7680",
+      "own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a",
+      "own-ae0e9611-8e9a-41ee-a170-b6a7e2120ed2",
+      "own-b4790d0f-ed31-42e6-850d-81d3311ce40c",
+      "own-b5a4a923-4e67-488a-8c65-e5b7750ef9a1",
+      "own-d9135155-81b8-4429-9fbc-64b4ecf28ed4",
+      "own-dab84c65-e739-4bc4-8f0d-11c6251e8626",
+      "own-test-explicit"
+    ]
+  },
+  "domains": {
+    "facts": {
+      "total": 152,
+      "ownerless": 0,
+      "eligibleKindCount": 0,
+      "withSourceLabel": 140,
+      "withProvenance": 152,
+      "withOriginText": 0,
+      "messageLinked": 0,
+      "noMessageTarget": 152,
+      "legacyOnly": 152,
+      "archive": 0,
+      "testishRemaining": 47,
+      "gap": "新写入需带 conversationId/messageId(s)/turnId/originText（消息精确文本+时间窗可核实）；旧 facts 无 messageId/turnId → 仅 memory_event/source 标签（legacy）。"
+    },
+    "tasks": {
+      "total": 129,
+      "byStatus": {
+        "completed": 8,
+        "succeeded": 56,
+        "canceled": 7,
+        "queued": 58
+      },
+      "ownerless": 8,
+      "projectLinked": 0,
+      "projectUnlinked": 129,
+      "withConversationId": 9,
+      "resultSourceText": 63,
+      "memoryRefsTasks": 1,
+      "resultWithSourceIds": 0,
+      "noResultJson": 66,
+      "unlinkedNoKnownSource": 58,
+      "gap": "tasks.project_id 全 null（应挂真实项目或 inbox）；result 仅 sourceText 可作来源文本，无 sourceMessageId/turnId 外键；memoryRefs 仅少数任务。"
+    },
+    "scheduleEvents": {
+      "total": 10,
+      "active": 6,
+      "softDeleted": 4,
+      "ownerless": 0,
+      "withDerivedFrom": 0,
+      "testishActive": 1,
+      "gap": "tomorrow_schedule_events 表无 derivedFrom/source 列（仅 owner+title+time）；calendar.json 旧条目有 derivedFrom 可接 event。"
+    },
+    "calendarEntries": {
+      "total": 4,
+      "ownerless": 0,
+      "withDerivedFrom": 3,
+      "testish": 2,
+      "gap": "calendar.json 旧条目 derivedFrom 可核实；新 write 侧事件来源/任务/记忆外键缺失（见 P0 范围）。"
+    },
+    "documents": {
+      "total": 135,
+      "byStatus": {
+        "deleted": 105,
+        "active": 30
+      },
+      "active": 30,
+      "ownerless": 0,
+      "referencedByWorkArtifacts": 4,
+      "activeUnreferenced": 26,
+      "gap": "tomorrow_documents 表无 sourceRefs/conversation/task 列；仅能经 work-artifacts.docId 反查引用。"
+    },
+    "workArtifacts": {
+      "total": 7,
+      "ownerless": 0,
+      "taskLinked": 2,
+      "sourcesExpanded": 4,
+      "withSectionSourceRefs": 4,
+      "orphanNoTaskNoNonMetricRefs": 2,
+      "gap": "客户提案 sources 未展开（仅 sections.sourceRefs 可还原文 5 条）；部分旧产物 sources 空数组。"
+    },
+    "projects": {
+      "total": 1,
+      "byStatus": {
+        "active": 1
+      },
+      "withTasks": 0,
+      "emptyActive": 1,
+      "gap": "项目与任务无归属关系（tasks.project_id 全 null）；空壳项目应归档或标空，不造假归属。"
+    },
+    "insightCandidates": {
+      "total": 49,
+      "byStatus": {
+        "pending": 44,
+        "graduate": 4,
+        "deny": 1
+      },
+      "withBasis": 43,
+      "testishText": 16,
+      "gap": "照见候选/重要发现/通知等派生对象需回链来源对象；本清理已归档 pending/graduate 候选待 A5 用过滤后事件重建。"
+    },
+    "agentTasks": {
+      "total": 13,
+      "ownerless": 0,
+      "withConversationId": 13,
+      "withUserTaskOrProjectLink": 0,
+      "withOriginTurnId": 1,
+      "gap": "agentTasks 有 actor+conversationId（可挂会话），但无 userTaskId/linkedTaskId/projectId 外键（13/13 未挂用户任务/项目）。"
+    },
+    "proactiveQueue": {
+      "total": 100,
+      "withSourceRef": 0,
+      "gap": "来源仅 key 内嵌 fact id/文本；源事实归档后已在 curate 清理 56 条。"
+    },
+    "relations": {
+      "total": 36,
+      "byStatus": {
+        "suppressed": 10,
+        "null": 9,
+        "active": 15,
+        "ended": 2
+      },
+      "gap": "关系边由事实文本抽取，无 factId 外键；按人聚合可见，溯源有限。"
+    },
+    "judgments": {
+      "total": 28,
+      "ownerless": 0,
+      "withRefs": 28
+    },
+    "workNotifications": {
+      "total": 2,
+      "ownerless": 0,
+      "withRef": 2
+    },
+    "extractPending": {
+      "total": 0,
+      "ownerless": 0
+    },
+    "tomorrowEvents": {
+      "total": 1859,
+      "active": 1797,
+      "ownerless": 0,
+      "withSourceId": 1120,
+      "withSourceTaskId": 0,
+      "withTraceId": 0,
+      "testishText": 28,
+      "gap": "事件记忆流 1859 行中大量测试/提问文本（A5/P0 清理范围）；source_id 覆盖不完整、source_task_id 0。"
+    }
+  },
+  "summary": {
+    "domainsScanned": 15,
+    "totalObjects": 2525,
+    "ownerlessObjects": 8,
+    "domainsWithKnownGap": [
+      "facts",
+      "tasks",
+      "scheduleEvents",
+      "calendarEntries",
+      "documents",
+      "workArtifacts",
+      "projects",
+      "insightCandidates",
+      "agentTasks",
+      "proactiveQueue",
+      "relations",
+      "tomorrowEvents"
+    ],
+    "hardGaps": [
+      "tasks.project_id 全 null → 任务无法归属项目/inbox（P0）",
+      "facts 无 messageId/turnId 精确外键 → 旧 fact 只能 legacy 来源标签（P0）",
+      "tomorrow_schedule_events 无 derivedFrom/source 列 → 日历→event→task/memory 未接通（P0）",
+      "tomorrow_documents 无 sourceRefs 列 → 文档只能经 work-artifacts 反查（P0）",
+      "agentTasks 13/13 无 userTaskId/linkedTaskId/projectId（P0）",
+      "tomorrow_events 1859 行中 testish 28 行未清理（A5/P0）"
+    ],
+    "note": "这是缺口扫描（gap scan），不是 P0 覆盖率 Gate 通过证明；未回填、未伪造来源、未改数据。"
+  },
+  "knownGaps": [
+    "tasks.project_id 全 null → 任务无法归属项目/inbox（P0）",
+    "facts 无 messageId/turnId 精确外键 → 旧 fact 只能 legacy 来源标签（P0）",
+    "tomorrow_schedule_events 无 derivedFrom/source 列 → 日历→event→task/memory 未接通（P0）",
+    "tomorrow_documents 无 sourceRefs 列 → 文档只能经 work-artifacts 反查（P0）",
+    "agentTasks 13/13 无 userTaskId/linkedTaskId/projectId（P0）",
+    "tomorrow_events 1859 行中 testish 28 行未清理（A5/P0）"
+  ],
+  "caveats": [
+    "只读一个数据副本；不校验跨读口一致性 / overview 可达性 / 必达边覆盖率（P0 全来源 owner 的 Gate 范围）。",
+    "无字段 ≠ 无关系：只是本快照里没有可核实外键，按 legacy/unlinked 记，不伪造回填。",
+    "tomorrow_events 为事件记忆流（A5/P0 范围）；本扫描只统计其来源字段与测试/污染文本命中数，不做清理。"
+  ]
+}

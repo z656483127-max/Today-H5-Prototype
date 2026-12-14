@@ -19,6 +19,8 @@ import { createRelationStore } from './relationGraph.js';
 import { goalFactType, inferLabels } from './memory/goal.js';
 import { checkMemoryWrite, checkLabelWrite, MEMORY_PROVENANCES } from './memory/writePermission.js';
 import { normalizeMemoryTheme, isMemoryTheme } from '../../lib/memory-themes.js';
+// P0-B 事实分型（A2）：新写入的普通事实落 factKind（user_fact/preference/commitment/event/system_outcome/meta_test）。
+import { classifyFactKindDetailed } from './memory/factKind.js';
 
 // 记忆事实类（2026-12-11）：fact / goal 走同一套读路径（可见性、注入、画像、检索、整理）；
 // goal 是「反复回来的目标」这一类，不是禁忌。历史数据没有 goal，行为不变。
@@ -860,6 +862,16 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
           source: b.source || null, provenance, subject, certainty, type,
           pinned: b.pinned !== undefined ? !!b.pinned : !!(old?.pinned),
+          // P0-B 事实分型（A2）：新写/更新时按文本+元数据落 kind（系统动作/测试元问题也会被标出，读口过滤用；
+          // 旧无 factKind 数据不迁移，读时由 factKind.js 推断）。taboo 是独立禁忌轴，不贴六分类。
+          ...(type === 'taboo' ? {} : (() => {
+            const kind = classifyFactKindDetailed(text, {
+              factKind: b.factKind !== undefined ? b.factKind : (old && old.text === text ? old.factKind : undefined),
+              provenance, source: b.source || null, subject, type, certainty,
+              expiresAt: b.expiresAt ?? null,
+            });
+            return { factKind: kind.kind, factKindReason: kind.rule };
+          })()),
           ...structure,
           ...(topic ? { topic } : {}), ...(goal ? { goal: true, ...(goalReason ? { goalReason } : {}) } : {}),
           ...(old?.topicText !== undefined && old?.text === text ? { topicText: old.topicText } : {}),
