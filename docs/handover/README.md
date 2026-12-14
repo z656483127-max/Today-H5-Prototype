@@ -1,5 +1,13 @@
 # 交接总览（2026-12-14）
 
+## ⚠️ 开工前置（仓库 Owner 必须先做）
+1. **加协作者**：GitHub 仓库 → Settings → Collaborators → Add people，把 **Muse / GPT 的 GitHub 账号**加为 **write** 权限（没有权限它们无法 push 分支/开 PR）。
+2. **保护 master**（建议）：Settings → Branches → 给 `master` 加保护：Require a pull request before merging（至少 1 个 review）、禁止 direct push、禁止 force push。**所有改动只走 PR**。
+3. **不给仓库管理权限**：两者只需 write；不要给 admin/settings 权限，仓库设置（保护规则/协作者）只由 Owner 管。
+4. **AIs 注意**：如果 push 报 permission denied / 仓库不可写，**不要尝试改仓库设置或换方式强推**，停下来报告"缺少 write 权限，需要 Owner 加协作者"。
+
+
+
 | 角色 | 负责范围 | 工作分支 | 详细交接 |
 |---|---|---|---|
 | **Muse（前端）** | 经典版前端：`public/**`（`tomorrow.html` + 原生 JS/CSS） | `muse/frontend` | `docs/handover/前端交接-Muse-20261214.md` |
