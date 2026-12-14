@@ -134,7 +134,7 @@ export async function POST(req) {
             console.warn('[chat] doc.entity_failed:', String((e && e.message) || e).slice(0, 120));
           }
         }
-        return {
+        const receipt = {
           ok: true,
           filename: saved.meta.filename,
           mime: saved.artifact.mime,
@@ -145,6 +145,36 @@ export async function POST(req) {
           previewUrl: saved.artifact.previewUrl,
           ...(entity ? { docId: entity.docId, docVersion: entity.version } : {}),
         };
+        // R3（2026-12-15）：聊天成功生成文档后登记进 work-artifacts（与任务面板/规则产物同一登记表/读口）。
+        // 只增登记：不改回执/SSE/下载链接；关联用 resolveWorkLink 口径（显式 id/唯一任务标题/唯一项目名，不猜），
+        // 登记或关联失败 fail-open（console.warn），不阻断文件返回。旧文档不回填（只在此新生成成功路径）。
+        try {
+          const { registerChatArtifact } = await import('@/server/tomorrow/application/chatArtifactRegistry');
+          const reg = registerChatArtifact({
+            actor: session.actor,
+            kind: 'document',
+            source: 'chat.document',
+            hash: saved.artifact.hash,
+            title: (input && input.title) || '',
+            filename: saved.meta.filename,
+            downloadUrl: saved.artifact.downloadUrl,
+            previewUrl: saved.artifact.previewUrl || null,
+            docId: entity ? entity.docId : null,
+            docVersion: entity ? entity.version : null,
+            conversationId: (typeof conversationId === 'string' && conversationId.trim() ? conversationId.trim() : 'main'),
+            turnId: turnId ?? null,
+            userText: (typeof text === 'string' && text.trim() ? text : said) || '',
+            taskId: (input && (input.taskId || input.linkedTaskId)) || null,
+            projectId: (input && input.projectId) || null,
+            nowMs: Date.now(),
+          });
+          if (!reg || reg.ok !== true) {
+            console.warn('[chat] artifact.register_failed:', JSON.stringify({ kind: 'document', hash: saved.artifact.hash, code: reg && reg.code }));
+          }
+        } catch (e) {
+          console.warn('[chat] artifact.register_failed:', String((e && e.message) || e).slice(0, 160));
+        }
+        return receipt;
       } catch (e) {
         return { ok: false, code: 'documents.render_failed', message: String((e && e.message) || e).slice(0, 200) };
       }
@@ -252,7 +282,7 @@ export async function POST(req) {
           nowMs: Date.now(),
         });
         if (!saved.ok) return { ok: false, code: 'visual.render_failed', message: saved.message || '页面生成失败' };
-        return {
+        const receipt = {
           ok: true,
           filename,
           url: '/api/generate/v1/artifacts/' + saved.artifact.hash,
@@ -260,6 +290,39 @@ export async function POST(req) {
           size: saved.meta.bytes,
           hash: saved.artifact.hash,
         };
+        // R3（2026-12-15）：聊天成功生成可视化页面后登记进 work-artifacts（同 generateDocument 口径）。
+        // 关联用本轮原文（resolveWorkLink，不猜）；visual HTML 每次含生成时间/hash 不稳定 → 登记幂等键用输入内容指纹，
+        // 同一页面重试只保留一条；登记失败 fail-open，不改回执/URL/预览。
+        try {
+          const { registerChatArtifact } = await import('@/server/tomorrow/application/chatArtifactRegistry');
+          const reg = registerChatArtifact({
+            actor: session.actor,
+            kind: 'visual',
+            source: 'chat.visual',
+            hash: saved.artifact.hash,
+            title: (input && input.title) || '',
+            filename,
+            downloadUrl: saved.artifact.downloadUrl,
+            previewUrl: receipt.url,
+            conversationId: (typeof conversationId === 'string' && conversationId.trim() ? conversationId.trim() : 'main'),
+            turnId: turnId ?? null,
+            userText: (typeof text === 'string' && text.trim() ? text : said) || '',
+            taskId: (input && (input.taskId || input.linkedTaskId)) || null,
+            projectId: (input && input.projectId) || null,
+            content: {
+              title: (input && input.title) || '',
+              subtitle: (input && input.subtitle) || '',
+              markdown: (input && input.markdown) || '',
+            },
+            nowMs: Date.now(),
+          });
+          if (!reg || reg.ok !== true) {
+            console.warn('[chat] artifact.register_failed:', JSON.stringify({ kind: 'visual', hash: saved.artifact.hash, code: reg && reg.code }));
+          }
+        } catch (e) {
+          console.warn('[chat] artifact.register_failed:', String((e && e.message) || e).slice(0, 160));
+        }
+        return receipt;
       } catch (e) {
         return { ok: false, code: 'visual.render_failed', message: String((e && e.message) || e) };
       }

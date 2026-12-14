@@ -77,6 +77,14 @@ export function listPending(actor, { limit = 20 } = {}) {
   return active.slice(-limit).reverse();
 }
 
+// R6 P1-1 R2（2026-12-15）：pending hold 治理读口——返回该账号全部候选（文件顺序，旧→新）；
+// 不做 limit、不做候选管线过滤，只给 L4 application/extractAutoApply.pruneHeldCandidates 判 TTL/上限用。
+// 不改 listPending / GET 既有语义（普通候选照旧读不到未发布的）；不写盘、不改变任何候选字段。
+export function listAllPending(actor) {
+  if (!actor) return [];
+  return read().pending.filter((p) => p.actor === actor);
+}
+
 export function addPending(actor, facts, options = {}) {
   if (!actor || !Array.isArray(facts) || !facts.length) return { ok: true, added: 0 };
   const {originText = ''} = options;

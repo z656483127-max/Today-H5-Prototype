@@ -1427,6 +1427,28 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_EXTRACT_HOLD_MAX",
+      "category": "tuning",
+      "default": "50",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-15",
+      "reviewBy": "2027-03-15",
+      "description": "pending hold（非陈述：问句/寒暄/纯请求，或原话非陈述且未明说记住）候选的每 actor 上限：默认 50；>=1 的整数（向下取整）生效，<=0/非法/未设置回落 50；超出只丢最旧的 hold（无时间戳视为最旧），普通待确认/陈述/禁忌候选不受影响。GET /api/tomorrow/extract 惰性清理 + sweepPendingExtractions 清扫前执行；不落 facts",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_EXTRACT_HOLD_TTL_DAYS",
+      "category": "tuning",
+      "default": "7",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-15",
+      "reviewBy": "2027-03-15",
+      "description": "pending hold（非陈述：问句/寒暄/纯请求，或原话非陈述且未明说记住）候选独立保留期天数：默认 7；正数（可小数）生效，<=0/非法/未设置回落 7；候选时间取 createdAt→at→ts（ISO/epoch ms），无时间戳旧 hold 不按 TTL 误删、仅按上限视为最旧。只清 hold；普通候选/陈述/禁忌不动；不落 facts",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_EXTRACT_JUDGE",
       "category": "feature-flag",
       "default": "0",

@@ -1,0 +1,86 @@
+{
+  "at": "2026-12-14T18:49:06.247Z",
+  "base": "http://127.0.0.1:3824",
+  "pendingPath": "D:/r3tmp/run6/r2-data/extract-pending.json",
+  "seed": {
+    "pendingBefore": 1,
+    "added": 7,
+    "oldHeld": 3,
+    "freshHeld": 2,
+    "ordinaryOld": 2
+  },
+  "before": {
+    "facts": 68
+  },
+  "get1": {
+    "status": 200,
+    "pendingGovernance": {
+      "ttlDays": 7,
+      "maxHeld": 50,
+      "heldCount": 2,
+      "expiredNonStatement": 3,
+      "droppedNonStatement": 0
+    },
+    "items": 4,
+    "has": {
+      "oldHeldRemoved": true,
+      "freshHeldKept": true,
+      "ordinaryOldKept": true
+    },
+    "detail": {
+      "freshHeld": {
+        "holdReason": "non_statement_pending",
+        "nonStatement": true,
+        "expiresAt": "2026-12-21T17:49:05.122Z"
+      },
+      "ordinary": {
+        "holdReason": "",
+        "nonStatement": false,
+        "expiresAt": null
+      }
+    },
+    "factsAfter": 68,
+    "factsUnchanged": true
+  },
+  "get2": {
+    "status": 200,
+    "pendingGovernance": {
+      "ttlDays": 7,
+      "maxHeld": 50,
+      "heldCount": 2,
+      "expiredNonStatement": 0,
+      "droppedNonStatement": 0
+    },
+    "items": 4
+  },
+  "afterSweep": {
+    "facts": 70,
+    "newTexts": [
+      "用户喜欢喝白茶",
+      "我对猕猴桃过敏"
+    ],
+    "ordinaryApplied": true,
+    "heldLeaked": false,
+    "pendingGovernance": {
+      "ttlDays": 7,
+      "maxHeld": 50,
+      "heldCount": 2,
+      "expiredNonStatement": 0,
+      "droppedNonStatement": 0
+    },
+    "pendingItems": [
+      {
+        "text": "明天天气怎么样",
+        "holdReason": "non_statement_pending",
+        "nonStatement": true,
+        "expiresAt": "2026-12-21T18:19:05.122Z"
+      },
+      {
+        "text": "你是做什么工作的",
+        "holdReason": "non_statement_pending",
+        "nonStatement": true,
+        "expiresAt": "2026-12-21T17:49:05.122Z"
+      }
+    ]
+  }
+}

@@ -1,0 +1,3717 @@
+{
+  "meta": {
+    "script": "scripts/evidence-r6-new-account-smoke-20261215.mjs",
+    "runId": "20261214185124-2ae0",
+    "at": "2026-12-14T18:51:24.553Z",
+    "base": "http://127.0.0.1:3821",
+    "expectR3": true,
+    "node": "v24.14.0",
+    "purpose": "P0-2 第六轮新账号冷启动 + 多账号隔离 smoke（副本/真实模型/三开关+TASK_RULE）",
+    "safety": "A/B 为全新随机账号；仅副本 authn DB 离线建号；未使用 beta05；未写生产数据目录；证据不落密码/cookie/token。"
+  },
+  "accounts": {
+    "source": {
+      "mode": "offline-provision-into-replica-authn-db",
+      "authnDb": "D:\\r3tmp\\run6\\final-authn.sqlite",
+      "accounts": [
+        {
+          "label": "A",
+          "username": "r6a-20261214185124-2ae0",
+          "created": true,
+          "code": null,
+          "ownerId": "own-3d8d710e-ccfb-4dc2-bd00-6519457c1a0c",
+          "password": "<redacted>"
+        },
+        {
+          "label": "B",
+          "username": "r6b-20261214185124-2ae0",
+          "created": true,
+          "code": null,
+          "ownerId": "own-8eb33b3e-29e4-40f2-91aa-5bc7322b7a8f",
+          "password": "<redacted>"
+        }
+      ]
+    },
+    "A": {
+      "label": "A",
+      "username": "r6a-20261214185124-2ae0",
+      "ownerId": "own-3d8d710e-ccfb-4dc2-bd00-6519457c1a0c",
+      "provisioned": true,
+      "provisionCode": null,
+      "password": "<redacted>"
+    },
+    "B": {
+      "label": "B",
+      "username": "r6b-20261214185124-2ae0",
+      "ownerId": "own-8eb33b3e-29e4-40f2-91aa-5bc7322b7a8f",
+      "provisioned": true,
+      "provisionCode": null,
+      "password": "<redacted>"
+    },
+    "beta05Used": false
+  },
+  "replicaBaseline": {
+    "dataDir": "D:\\r3tmp\\run6\\final-smoke-data",
+    "authnDb": "D:\\r3tmp\\run6\\final-authn.sqlite",
+    "note": "只读打开副本 sqlite 统计（不修改）",
+    "authnAccounts": 45,
+    "hasBeta05": true,
+    "freshAccountsBeforeRun": 8,
+    "tasksTotal": 134,
+    "tasksOwners": 19,
+    "tomorrowEventsTotal": 1928,
+    "tmMessages": 2452,
+    "workArtifactsFileEntries": 10
+  },
+  "environment": {
+    "note": "脚本侧只记录探测到的行为；服务端真实 env 由启动脚本/PEB 只读核对（见 r1-env-checklist.md / r1-env-3803-peb-readonly.json）。",
+    "probes": {
+      "autoCommit": {
+        "evidencedBy": "cold.statement_autocommit",
+        "ok": true
+      },
+      "taskRule": {
+        "evidencedBy": "cold.rule_task",
+        "ok": true
+      },
+      "modelToolLoop": {
+        "evidencedBy": "cold.model_task",
+        "ok": true
+      },
+      "extractAutoApply": {
+        "evidencedBy": "cold.statement_autocommit + auto_memory sweep (extract pending → fact)",
+        "note": "首条陈述经 AUTO_COMMIT 直写；extract 普通候选若在 30s sweep 后落库见 A facts"
+      },
+      "sideMemory": {
+        "note": "SIDE_MEMORY=1 仅在非 main 会话写入 side:<conv> 事实；本 smoke 主链路用 main 以保持空态纯净，未强制构造 side 事实"
+      },
+      "quality": {
+        "evidencedBy": "cold.explicit_remember.quality"
+      },
+      "r3": {
+        "expected": true,
+        "cases": {
+          "task_context": {
+            "registered": true,
+            "generateToolUsed": true
+          },
+          "independent": {
+            "registered": true,
+            "generateToolUsed": true
+          }
+        }
+      }
+    }
+  },
+  "emptyState": {
+    "A": [
+      {
+        "id": "authn_session",
+        "path": "/api/tomorrow/authn/session",
+        "status": 200,
+        "ok": true,
+        "summary": "ownerId match=true",
+        "leaks": []
+      },
+      {
+        "id": "memory_global",
+        "path": "/api/tomorrow/memory?scope=global",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_facts",
+        "path": "/api/tomorrow/memory?scope=global&type=fact",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_quality",
+        "path": "/api/tomorrow/memory/quality",
+        "status": 200,
+        "ok": true,
+        "summary": "total=0 pending=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_summary",
+        "path": "/api/tomorrow/memory/summary",
+        "status": 200,
+        "ok": true,
+        "summary": "state=empty sources=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_about_me",
+        "path": "/api/tomorrow/memory/about-me",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_relations_profile",
+        "path": "/api/tomorrow/memory/relations/profile",
+        "status": 200,
+        "ok": true,
+        "summary": "people=0",
+        "leaks": []
+      },
+      {
+        "id": "relations",
+        "path": "/api/tomorrow/relations",
+        "status": 200,
+        "ok": true,
+        "summary": "total=0 muse=0",
+        "leaks": []
+      },
+      {
+        "id": "tasks",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "events",
+        "path": "/api/tomorrow/events?limit=100",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "routines",
+        "path": "/api/tomorrow/routines",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "notifications",
+        "path": "/api/tomorrow/notifications?limit=100",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0 total=0",
+        "leaks": []
+      },
+      {
+        "id": "extract",
+        "path": "/api/tomorrow/extract",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0 governance=present",
+        "leaks": []
+      },
+      {
+        "id": "judgments",
+        "path": "/api/tomorrow/judgments?limit=50",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0 counts={\"memory\":0,\"task\":0,\"event\":0,\"artifact\":0,\"claim\":0,\"verifier\":0,\"route\":0}",
+        "leaks": []
+      },
+      {
+        "id": "artifacts",
+        "path": "/api/tomorrow/artifacts?limit=50",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "projects",
+        "path": "/api/tomorrow/projects",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "messages_main",
+        "path": "/api/tomorrow/messages?conversationId=main&limit=10",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "export",
+        "path": "/api/tomorrow/export",
+        "status": 200,
+        "ok": true,
+        "summary": "tasks=0 relations=0",
+        "leaks": []
+      },
+      {
+        "id": "capabilities",
+        "path": "/api/tomorrow/capabilities",
+        "status": 200,
+        "ok": true,
+        "summary": "items=9",
+        "leaks": []
+      }
+    ],
+    "B": [
+      {
+        "id": "authn_session",
+        "path": "/api/tomorrow/authn/session",
+        "status": 200,
+        "ok": true,
+        "summary": "ownerId match=true",
+        "leaks": []
+      },
+      {
+        "id": "memory_global",
+        "path": "/api/tomorrow/memory?scope=global",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_facts",
+        "path": "/api/tomorrow/memory?scope=global&type=fact",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_quality",
+        "path": "/api/tomorrow/memory/quality",
+        "status": 200,
+        "ok": true,
+        "summary": "total=0 pending=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_summary",
+        "path": "/api/tomorrow/memory/summary",
+        "status": 200,
+        "ok": true,
+        "summary": "state=empty sources=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_about_me",
+        "path": "/api/tomorrow/memory/about-me",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "memory_relations_profile",
+        "path": "/api/tomorrow/memory/relations/profile",
+        "status": 200,
+        "ok": true,
+        "summary": "people=0",
+        "leaks": []
+      },
+      {
+        "id": "relations",
+        "path": "/api/tomorrow/relations",
+        "status": 200,
+        "ok": true,
+        "summary": "total=0 muse=0",
+        "leaks": []
+      },
+      {
+        "id": "tasks",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "events",
+        "path": "/api/tomorrow/events?limit=100",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "routines",
+        "path": "/api/tomorrow/routines",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "notifications",
+        "path": "/api/tomorrow/notifications?limit=100",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0 total=0",
+        "leaks": []
+      },
+      {
+        "id": "extract",
+        "path": "/api/tomorrow/extract",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0 governance=present",
+        "leaks": []
+      },
+      {
+        "id": "judgments",
+        "path": "/api/tomorrow/judgments?limit=50",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0 counts={\"memory\":0,\"task\":0,\"event\":0,\"artifact\":0,\"claim\":0,\"verifier\":0,\"route\":0}",
+        "leaks": []
+      },
+      {
+        "id": "artifacts",
+        "path": "/api/tomorrow/artifacts?limit=50",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "projects",
+        "path": "/api/tomorrow/projects",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "messages_main",
+        "path": "/api/tomorrow/messages?conversationId=main&limit=10",
+        "status": 200,
+        "ok": true,
+        "summary": "items=0",
+        "leaks": []
+      },
+      {
+        "id": "export",
+        "path": "/api/tomorrow/export",
+        "status": 200,
+        "ok": true,
+        "summary": "tasks=0 relations=0",
+        "leaks": []
+      },
+      {
+        "id": "capabilities",
+        "path": "/api/tomorrow/capabilities",
+        "status": 200,
+        "ok": true,
+        "summary": "items=9",
+        "leaks": []
+      }
+    ]
+  },
+  "coldStart": {
+    "greet": {
+      "text": "你好",
+      "status": 200,
+      "ms": 3177,
+      "events": [
+        "turn.started",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "replyHead": "你好。\n\n现在凌晨快三点了，还醒着？有事说事，没事就早点睡。",
+      "factsAfter": 0
+    },
+    "question": {
+      "text": "我睡得好不好",
+      "status": 200,
+      "ms": 1868,
+      "events": [
+        "turn.started",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "factsAfter": 0,
+      "extractItems": 0,
+      "replyHead": "这我看不到。手环、手机里的睡眠数据没接进来，我这边一条记录都没有，说不准。\n\n要是你的 App 里有近几天的睡眠数据，你截个图或把数字发给我"
+    },
+    "request": {
+      "text": "帮我查一下明天天气",
+      "status": 200,
+      "ms": 256,
+      "events": [
+        "turn.started",
+        "tool.started",
+        "tool.result",
+        "agent.auto_dispatch",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "factsAfter": 0,
+      "tasksAfter": 0,
+      "replyHead": "已派出后台任务「明天天气查询」，做完结果会自动发到这个对话（一般几分钟）。"
+    },
+    "statement": {
+      "text": "我平时喜欢喝美式咖啡，不加糖。",
+      "status": 200,
+      "ms": 1347,
+      "events": [
+        "turn.started",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated",
+        "memory.updated"
+      ],
+      "memoryUpdated": [
+        {
+          "via": "auto",
+          "items": [
+            {
+              "factId": "fact-d9d7ba38-e02b-4cc2-9295-20937fbb3241",
+              "text": "用户平时喜欢喝美式咖啡，不加糖。"
+            }
+          ]
+        }
+      ],
+      "fact": {
+        "factId": "fact-d9d7ba38-e02b-4cc2-9295-20937fbb3241",
+        "text": "用户平时喜欢喝美式咖啡，不加糖。",
+        "source": "对话 · 你说的"
+      }
+    },
+    "explicitRemember": {
+      "text": "记住：我喜欢猫",
+      "status": 200,
+      "ms": 1177,
+      "events": [
+        "memory.updated",
+        "turn.started",
+        "intent.route",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "fact": {
+        "factId": "fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c",
+        "text": "我喜欢猫",
+        "source": "对话 · 你说的",
+        "createdAt": "2026-12-14T18:51:51.148Z"
+      },
+      "quality": {
+        "total": 2,
+        "themed": 1,
+        "unlabeled": 1,
+        "duplicateGroups": []
+      }
+    },
+    "ruleTask": {
+      "text": "帮我记一件待办：周五前把报销单交给财务",
+      "status": 200,
+      "ms": 290,
+      "withinTargetBand_400_900": false,
+      "events": [
+        "turn.started",
+        "intent.route",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "noLoopRound": true,
+      "chatClaimCount": 0,
+      "replyHead": "已建好待办「把报销单交给财务」，截止按原话「周五前」，在任务页能看到。",
+      "toolStarted": {
+        "tool": "task_create",
+        "args": {
+          "title": "把报销单交给财务",
+          "dueAt": "2026-12-18T15:59:00.000Z"
+        },
+        "risk": "low",
+        "approval": "read-only",
+        "demo": true,
+        "via": "rule",
+        "turnId": "r6-mxnmpyw5-de9a9e"
+      },
+      "toolResult": {
+        "tool": "task_create",
+        "ok": true,
+        "preview": "已建好待办「把报销单交给财务」，截止按原话「周五前」，在任务页能看到。",
+        "demo": true,
+        "via": "rule",
+        "turnId": "r6-mxnmpyw5-de9a9e"
+      },
+      "taskId": "task-mxnmpz26-9uxj",
+      "task": {
+        "id": "task-mxnmpz26-9uxj",
+        "name": "把报销单交给财务",
+        "conversationId": "main",
+        "disposition": "pending",
+        "dueAt": 1797609540000,
+        "duePrecision": "day"
+      },
+      "tasksTotalAfter": 1
+    },
+    "modelTask": {
+      "text": "周五前要把合同寄给客户，帮我安排一下",
+      "status": 200,
+      "ms": 2661,
+      "events": [
+        "turn.started",
+        "intent.route",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 1,
+      "replyHead": "已经建好，在任务页能看到，截止周五（12月18日）。",
+      "toolStarted": {
+        "tool": "task_create",
+        "args": {
+          "title": "把合同寄给客户",
+          "dueAt": "2026-12-18"
+        },
+        "risk": "low",
+        "approval": "read-only",
+        "demo": true
+      },
+      "toolResult": {
+        "tool": "task_create",
+        "ok": true,
+        "preview": "已创建任务：把合同寄给客户（在任务页能看到）",
+        "demo": true,
+        "handoff": {
+          "routeId": "rt-i4o3md",
+          "target": "tasks.create",
+          "hop": 0,
+          "maxHops": 3,
+          "stampedAt": 1797274313201,
+          "via": [],
+          "status": "stamped"
+        }
+      },
+      "viaRule": false,
+      "taskId": "task-mxnmq0tz-m05w",
+      "task": {
+        "id": "task-mxnmq0tz-m05w",
+        "name": "把合同寄给客户",
+        "conversationId": "r6-a-model",
+        "disposition": "pending"
+      },
+      "tasksTotalBefore": 1
+    },
+    "pressureExample": {
+      "text": "下周二中午和王师傅约看车位",
+      "status": 200,
+      "ms": 5588,
+      "events": [
+        "turn.started",
+        "intent.route",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "loopRounds": 2,
+      "tools": [
+        "event_create",
+        "event_create"
+      ],
+      "taskCreated": false,
+      "taskId": null,
+      "eventCreated": true,
+      "replyHead": "已经记到日程了：12月22日（周二）中午12点，和王师傅看车位，到点会提醒你。"
+    },
+    "eventReminder": {
+      "text": "明天8点半提醒我上课",
+      "status": 200,
+      "ms": 253,
+      "events": [
+        "turn.started",
+        "intent.route",
+        "event.created",
+        "reminder.created",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "eventId": "cal-68788803-ab38-4c75-9eec-573c3e95d031",
+      "event": {
+        "id": "cal-68788803-ab38-4c75-9eec-573c3e95d031",
+        "title": "上课",
+        "start": "2026-12-16T00:30:00.000Z",
+        "reminders": [
+          0
+        ]
+      },
+      "reminderEvent": {
+        "object": "reminder",
+        "eventId": "cal-68788803-ab38-4c75-9eec-573c3e95d031",
+        "title": "上课",
+        "minutesBefore": 0,
+        "fireAt": "2026-12-16T00:30:00.000Z",
+        "turnId": "r6-mxnmq6x2-e69ea5"
+      },
+      "expectedStart": "2026-12-16T00:30:00.000Z",
+      "startOk": true
+    },
+    "routine": {
+      "text": "以后每天9点提醒我上课",
+      "status": 200,
+      "ms": 225,
+      "events": [
+        "turn.started",
+        "intent.route",
+        "routine.created",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "routineId": "routine-f72e8169-c1e1-470f-920e-1f37223fa18c",
+      "routine": {
+        "id": "routine-f72e8169-c1e1-470f-920e-1f37223fa18c",
+        "title": "上课",
+        "schedule": {
+          "type": "daily",
+          "at": "09:00"
+        },
+        "scheduleText": "每天 09:00",
+        "nextRunAt": "2026-12-15T01:00:00.000Z"
+      }
+    },
+    "notifications": {
+      "eventId": "cal-ba24f399-fec3-4c3a-9c17-f1f5b86d66ab",
+      "firstAdded": 1,
+      "firstCount": 1,
+      "secondAdded": 0,
+      "secondCount": 1,
+      "item": {
+        "id": "ntf-19gf34s",
+        "kind": "reminder",
+        "refId": "cal-ba24f399-fec3-4c3a-9c17-f1f5b86d66ab",
+        "title": "新账号到点提醒验证",
+        "fireAt": "2026-12-14T18:50:03.515Z"
+      }
+    },
+    "taskPanelArtifact": {
+      "request": {
+        "kind": "document",
+        "template": "weekly",
+        "title": "新账号首份周报",
+        "taskId": "task-mxnmpz26-9uxj",
+        "sourcesMemoryIds": [
+          "fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c"
+        ]
+      },
+      "status": 201,
+      "hash": "v2_hy0t3au79IUScFR0Ba3zRQnbDzQOXHH0Jrm-SJKPz2iETG94Q9FlqhHCjRHa-",
+      "docId": "doc-084948bc-d38c-4cff-9213-fc7d978f857d",
+      "taskId": "task-mxnmpz26-9uxj",
+      "listed": true,
+      "listTaskId": "task-mxnmpz26-9uxj",
+      "taskWorkArtifacts": 1,
+      "taskWorkMemoryRefs": [
+        "fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c"
+      ],
+      "traceArtifacts": 1,
+      "sourcesHasHash": true,
+      "anchorsWorkRefs": [
+        {
+          "kind": "artifact",
+          "id": "v2_hy0t3au79IUScFR0Ba3zRQnbDzQOXHH0Jrm-SJKPz2iETG94Q9FlqhHCjRHa-",
+          "title": "新账号首份周报",
+          "via": "artifact.sourceRefs"
+        }
+      ],
+      "download": {
+        "status": 200,
+        "bytes": 2596
+      }
+    },
+    "chatDocs": {
+      "cases": {
+        "task_context": {
+          "text": "给任务「把报销单交给财务」做一份照护清单",
+          "conversationId": "r6-a-chatdoc-task",
+          "status": 200,
+          "ms": 4981,
+          "events": [
+            "turn.started",
+            "intent.route",
+            "loop.round",
+            "tool.started",
+            "tool.result",
+            "message.delta",
+            "turn.completed",
+            "emotion.updated"
+          ],
+          "generateToolUsed": true,
+          "generateTools": [
+            "generate_document"
+          ],
+          "registered": true,
+          "artifact": {
+            "hash": "0N8oJbr5-xE13mchSzQk4rEDY-64YHZhyvozU21K4z4wJ3lKN1IY5vzeI50W2pDP",
+            "title": "「把报销单交给财务」照护清单",
+            "taskId": "task-mxnmpz26-9uxj",
+            "taskLinkBasis": "task_title_match",
+            "projectId": null,
+            "conversationId": "r6-a-chatdoc-task",
+            "source": null
+          },
+          "expectedTaskId": "task-mxnmpz26-9uxj",
+          "taskIdMatch": true,
+          "taskWorkHas": true,
+          "traceHas": true,
+          "artifactsBefore": 1
+        },
+        "independent": {
+          "text": "把本周工作回顾写成一份 Word 文档，发我下载",
+          "conversationId": "r6-a-chatdoc-ind",
+          "status": 200,
+          "ms": 4735,
+          "events": [
+            "turn.started",
+            "intent.route",
+            "loop.round",
+            "tool.started",
+            "tool.result",
+            "message.delta",
+            "turn.completed",
+            "emotion.updated"
+          ],
+          "generateToolUsed": true,
+          "generateTools": [
+            "generate_document"
+          ],
+          "registered": true,
+          "artifact": {
+            "hash": "qR078awrvJBpBfXzWgRh3xlnEeewJ5XnzA7b8qAXfgqcG1dJ7P0baGDT0gRF0dWl",
+            "title": "本周工作回顾",
+            "taskId": null,
+            "taskLinkBasis": null,
+            "projectId": null,
+            "conversationId": "r6-a-chatdoc-ind",
+            "source": null
+          },
+          "expectedTaskId": null,
+          "taskIdMatch": true,
+          "taskWorkHas": null,
+          "traceHas": null,
+          "artifactsBefore": 1
+        }
+      },
+      "note": "R6_EXPECT_R3=1：未登记判 fail"
+    },
+    "extractInitial": {
+      "status": 200,
+      "items": [],
+      "pendingGovernance": {
+        "ttlDays": 7,
+        "maxHeld": 50,
+        "heldCount": 0,
+        "expiredNonStatement": 0,
+        "droppedNonStatement": 0
+      }
+    },
+    "extractPending": {
+      "postStatus": 200,
+      "items": [
+        {
+          "id": "ex-33c26dfc-ba91-479f-82df-2edf324fd723",
+          "text": "用户每周三晚上有瑜伽课",
+          "holdReason": "",
+          "nonStatement": false
+        }
+      ],
+      "found": true,
+      "pendingGovernance": {
+        "ttlDays": 7,
+        "maxHeld": 50,
+        "heldCount": 0,
+        "expiredNonStatement": 0,
+        "droppedNonStatement": 0
+      }
+    },
+    "judgments": {
+      "status": 200,
+      "total": 30,
+      "counts": {
+        "memory": 9,
+        "task": 5,
+        "event": 3,
+        "artifact": 5,
+        "claim": 0,
+        "verifier": 0,
+        "route": 8
+      },
+      "claimCount": 0,
+      "maxSummaryLength": 130,
+      "sampleKinds": [
+        {
+          "kind": "memory",
+          "summary": "记住：把本周工作回顾写成一份 Word 文档，发我下载",
+          "source": "memory.changeLog"
+        },
+        {
+          "kind": "memory",
+          "summary": "记住：用户2026年12月22日（下周二）中午和王师傅约看车位。",
+          "source": "memory.changeLog"
+        },
+        {
+          "kind": "artifact",
+          "summary": "生成产物：文档（qR078awrvJBp）",
+          "source": "chat.artifact"
+        },
+        {
+          "kind": "artifact",
+          "summary": "生成文档：本周工作回顾",
+          "source": "work-artifacts.json"
+        },
+        {
+          "kind": "route",
+          "summary": "意图路由 → document（ak7-document-generate；高置信；命中规则 ak7-document-generate（产出动词+文档制品词）",
+          "source": "chat.route"
+        },
+        {
+          "kind": "memory",
+          "summary": "记住：给任务「把报销单交给财务」做一份照护清单",
+          "source": "memory.changeLog"
+        }
+      ]
+    },
+    "relationsProfile": {
+      "status": 200,
+      "people": 0,
+      "unlinked": {
+        "count": 0
+      },
+      "note": "空/合理：没有 subject=other 的画像事实时 people=0；关系边在 /relations 可见"
+    },
+    "relation": {
+      "relationName": "王师傅",
+      "to": "王师傅",
+      "postStatus": 200,
+      "edgeId": "rel-9ebf4f2e-67b2-4d43-acc5-5ddddd6ca710",
+      "museCount": 4,
+      "total": 4
+    },
+    "aSnapshot": {
+      "tasks": [
+        {
+          "id": "task-mxnmq0tz-m05w",
+          "name": "把合同寄给客户",
+          "conversationId": "r6-a-model",
+          "disposition": "pending"
+        },
+        {
+          "id": "task-mxnmpz26-9uxj",
+          "name": "把报销单交给财务",
+          "conversationId": "main",
+          "disposition": "pending"
+        }
+      ],
+      "facts": [
+        {
+          "factId": "fact-d9d7ba38-e02b-4cc2-9295-20937fbb3241",
+          "text": "用户平时喜欢喝美式咖啡，不加糖。",
+          "source": "对话 · 你说的"
+        },
+        {
+          "factId": "fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c",
+          "text": "我喜欢猫",
+          "source": "对话 · 你说的"
+        },
+        {
+          "factId": "fact-6b854062-a23d-4103-898c-599a2bc61e5a",
+          "text": "我替你办成了：任务《把报销单交给财务》已经完成",
+          "source": "我替你办的事 · task_done · 把报销单交给财务"
+        },
+        {
+          "factId": "fact-31c5c9ae-e122-4843-9b02-94741c767185",
+          "text": "我替你办成了：任务《把合同寄给客户》已经完成",
+          "source": "我替你办的事 · task_done · 把合同寄给客户"
+        },
+        {
+          "factId": "fact-34978962-726d-4a84-b2b2-94f5ffb9719b",
+          "text": "下周二中午和王师傅约看车位",
+          "source": "side:r6-a-pressure"
+        },
+        {
+          "factId": "fact-8f12bf74-42a7-4085-a5d8-1d93bd55d434",
+          "text": "我替你办成了：生成了文件《新账号首份周报.docx》",
+          "source": "我替你办的事 · file_created · 新账号首份周报.docx"
+        },
+        {
+          "factId": "fact-1d867089-29b0-4619-a673-c69252c26544",
+          "text": "给任务「把报销单交给财务」做一份照护清单",
+          "source": "side:r6-a-chatdoc-task"
+        },
+        {
+          "factId": "fact-8573633f-6eee-4131-b140-3d938a8790da",
+          "text": "用户2026年12月22日（下周二）中午和王师傅约看车位。",
+          "source": "对话抽取（模型 · 待确认） · 自动记忆"
+        },
+        {
+          "factId": "fact-67c3136c-f2d5-4652-bb72-a27a70c3c33b",
+          "text": "把本周工作回顾写成一份 Word 文档，发我下载",
+          "source": "side:r6-a-chatdoc-ind"
+        }
+      ],
+      "artifacts": [
+        {
+          "hash": "qR078awrvJBpBfXzWgRh3xlnEeewJ5XnzA7b8qAXfgqcG1dJ7P0baGDT0gRF0dWl",
+          "title": "本周工作回顾",
+          "taskId": null,
+          "conversationId": "r6-a-chatdoc-ind"
+        },
+        {
+          "hash": "0N8oJbr5-xE13mchSzQk4rEDY-64YHZhyvozU21K4z4wJ3lKN1IY5vzeI50W2pDP",
+          "title": "「把报销单交给财务」照护清单",
+          "taskId": "task-mxnmpz26-9uxj",
+          "conversationId": "r6-a-chatdoc-task"
+        },
+        {
+          "hash": "v2_hy0t3au79IUScFR0Ba3zRQnbDzQOXHH0Jrm-SJKPz2iETG94Q9FlqhHCjRHa-",
+          "title": "新账号首份周报",
+          "taskId": "task-mxnmpz26-9uxj",
+          "conversationId": null
+        }
+      ],
+      "events": [
+        {
+          "id": "cal-ba24f399-fec3-4c3a-9c17-f1f5b86d66ab",
+          "title": "新账号到点提醒验证"
+        },
+        {
+          "id": "cal-68788803-ab38-4c75-9eec-573c3e95d031",
+          "title": "上课"
+        },
+        {
+          "id": "cal-73cc0c81-51fd-4cf3-a7df-cddc67e01a52",
+          "title": "和王师傅看车位"
+        }
+      ],
+      "relations": [
+        {
+          "id": "rel-9ebf4f2e-67b2-4d43-acc5-5ddddd6ca710",
+          "name": "王师傅"
+        },
+        {
+          "id": "rel-718a373c-b057-42a5-8cc8-92bba3b8ddcc",
+          "name": "王师"
+        },
+        {
+          "id": "rel-bf826438-11e3-4768-9d28-3cb7f0e624df",
+          "name": "王师傅"
+        },
+        {
+          "id": "rel-7f45e20f-c185-4406-8f97-aee783253b07",
+          "name": "周工"
+        }
+      ],
+      "notifications": [
+        {
+          "id": "ntf-19gf34s",
+          "title": "新账号到点提醒验证"
+        }
+      ]
+    }
+  },
+  "isolation": {
+    "aObjects": {
+      "taskId": "task-mxnmpz26-9uxj",
+      "taskTitle": "把报销单交给财务",
+      "taskModelId": "task-mxnmq0tz-m05w",
+      "taskModelConv": "r6-a-model",
+      "artifactHash": "v2_hy0t3au79IUScFR0Ba3zRQnbDzQOXHH0Jrm-SJKPz2iETG94Q9FlqhHCjRHa-",
+      "artifactTitle": "新账号首份周报",
+      "artifactDownloadUrl": "/api/generate/v1/artifacts/v2_hy0t3au79IUScFR0Ba3zRQnbDzQOXHH0Jrm-SJKPz2iETG94Q9FlqhHCjRHa-?dl=1",
+      "factId": "fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c",
+      "factText": "我喜欢猫",
+      "eventId": "cal-68788803-ab38-4c75-9eec-573c3e95d031",
+      "eventTitle": "上课",
+      "relationName": "王师傅",
+      "notificationId": "ntf-19gf34s",
+      "notificationTitle": "新账号到点提醒验证",
+      "pendingId": "ex-33c26dfc-ba91-479f-82df-2edf324fd723",
+      "mainConversationId": "main",
+      "modelConversationId": "r6-a-model",
+      "chatDocTaskHash": "0N8oJbr5-xE13mchSzQk4rEDY-64YHZhyvozU21K4z4wJ3lKN1IY5vzeI50W2pDP",
+      "chatDocIndHash": "qR078awrvJBpBfXzWgRh3xlnEeewJ5XnzA7b8qAXfgqcG1dJ7P0baGDT0gRF0dWl"
+    },
+    "bObjects": {
+      "taskId": "task-mxnmqyo5-yrdg",
+      "taskTitle": "去取干洗的衣服",
+      "artifactHash": "WJA5fWWf-SG5JrrNILESrP_oxxVvDRTMVY-XcV0p_cEp4vG52_ZDSTcHO6QQcIVA",
+      "artifactTitle": "B 的独立周报",
+      "artifactDownloadUrl": "/api/generate/v1/artifacts/WJA5fWWf-SG5JrrNILESrP_oxxVvDRTMVY-XcV0p_cEp4vG52_ZDSTcHO6QQcIVA?dl=1",
+      "factId": "fact-fb2e50c0-cd52-4fff-8086-c6643ea36e4d",
+      "factText": "我喜欢狗",
+      "relationName": "李阿姨",
+      "eventId": "cal-91978624-e10c-44c5-9bb1-08bc6e4c9e42",
+      "eventTitle": "B 的到点提醒",
+      "notificationId": "ntf-13z5222"
+    },
+    "matrix": [
+      {
+        "id": "task_detail",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks/task-mxnmpz26-9uxj",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 930,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "task_model_detail",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks/task-mxnmq0tz-m05w",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 123,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "task_work",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks/task-mxnmpz26-9uxj/work",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 70,
+        "ms": 139,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "task_state",
+        "actor": "B",
+        "target": "A",
+        "kind": "not-ok",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks/task-mxnmpz26-9uxj/state",
+        "status": 405,
+        "expect": "not-ok",
+        "ok": true,
+        "leaks": [],
+        "bytes": 0,
+        "ms": 833,
+        "bodyKeys": null
+      },
+      {
+        "id": "work_trace_task",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/work/trace?taskId=task-mxnmpz26-9uxj",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 70,
+        "ms": 155,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "work_trace_artifact",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/work/trace?artifactId=v2_hy0t3au79IUScFR0Ba3zRQnbDzQOXHH0Jrm-SJKPz2iETG94Q9FlqhHCjRHa-",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 70,
+        "ms": 102,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "work_trace_agent_absent",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/work/trace?taskId=at-does-not-exist",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 70,
+        "ms": 111,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "artifacts_filter_task",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/artifacts?taskId=task-mxnmpz26-9uxj",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 48,
+        "ms": 111,
+        "bodyKeys": [
+          "ok",
+          "object",
+          "items",
+          "count"
+        ]
+      },
+      {
+        "id": "artifacts_list",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/artifacts?limit=100",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 48,
+        "ms": 109,
+        "bodyKeys": [
+          "ok",
+          "object",
+          "items",
+          "count"
+        ]
+      },
+      {
+        "id": "artifact_download",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/generate/v1/artifacts/v2_hy0t3au79IUScFR0Ba3zRQnbDzQOXHH0Jrm-SJKPz2iETG94Q9FlqhHCjRHa-?dl=1",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 29,
+        "ms": 114,
+        "bodyKeys": [
+          "code"
+        ]
+      },
+      {
+        "id": "memory_one",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/memory/fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c",
+        "status": 403,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 69,
+        "ms": 938,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "memory_anchors",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/memory/fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c/anchors",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 62,
+        "ms": 136,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "memory_global",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/memory?scope=global",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 22,
+        "ms": 127,
+        "bodyKeys": [
+          "ok",
+          "items"
+        ]
+      },
+      {
+        "id": "memory_quality",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/memory/quality",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 696,
+        "ms": 135,
+        "bodyKeys": [
+          "object",
+          "total",
+          "themed",
+          "unlabeled",
+          "unlabeledRatio",
+          "types",
+          "duplicateGroups",
+          "mergeCandidates",
+          "topicRules",
+          "pendingCount",
+          "active",
+          "notes"
+        ]
+      },
+      {
+        "id": "memory_summary",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/memory/summary",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 39,
+        "ms": 145,
+        "bodyKeys": [
+          "ok",
+          "state",
+          "sources"
+        ]
+      },
+      {
+        "id": "relations_list",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/relations",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 197,
+        "ms": 117,
+        "bodyKeys": [
+          "object",
+          "rule",
+          "groups",
+          "muse",
+          "persons",
+          "counts",
+          "total"
+        ]
+      },
+      {
+        "id": "relations_profile",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/memory/relations/profile",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 691,
+        "ms": 117,
+        "bodyKeys": [
+          "object",
+          "rule",
+          "generatedAt",
+          "people",
+          "unlinked",
+          "counts",
+          "limits"
+        ]
+      },
+      {
+        "id": "notifications",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/notifications?limit=100",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 98,
+        "ms": 172,
+        "bodyKeys": [
+          "object",
+          "items",
+          "total",
+          "unread",
+          "serverNow",
+          "added"
+        ]
+      },
+      {
+        "id": "extract",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/extract",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 198,
+        "ms": 134,
+        "bodyKeys": [
+          "object",
+          "items",
+          "pendingGovernance",
+          "llmImplemented",
+          "rule"
+        ]
+      },
+      {
+        "id": "judgments",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/judgments?limit=100",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 1132,
+        "ms": 153,
+        "bodyKeys": [
+          "object",
+          "kind",
+          "limit",
+          "total",
+          "count",
+          "counts",
+          "items",
+          "limitations",
+          "generatedAt"
+        ]
+      },
+      {
+        "id": "messages_main",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/messages?conversationId=main&limit=20",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 128,
+        "ms": 154,
+        "bodyKeys": [
+          "ok",
+          "items",
+          "nextCursor",
+          "changeCursor",
+          "highWatermark",
+          "hasMore",
+          "missingItems",
+          "unresolvedIds"
+        ]
+      },
+      {
+        "id": "messages_a_conv",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/messages?conversationId=r6-a-model&limit=20",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 128,
+        "ms": 112,
+        "bodyKeys": [
+          "ok",
+          "items",
+          "nextCursor",
+          "changeCursor",
+          "highWatermark",
+          "hasMore",
+          "missingItems",
+          "unresolvedIds"
+        ]
+      },
+      {
+        "id": "export",
+        "actor": "B",
+        "target": "A",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/export",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 1947,
+        "ms": 227,
+        "bodyKeys": [
+          "object",
+          "schemaVersion",
+          "generatedAt",
+          "ownerId",
+          "scope",
+          "notice",
+          "sources",
+          "counts",
+          "memory",
+          "tasks",
+          "preferences",
+          "cards"
+        ]
+      },
+      {
+        "id": "trace_operation_bogus",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/trace?operationId=op-not-a-real-operation",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 75,
+        "ms": 600,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "capabilities_no_owner_data",
+        "actor": "B",
+        "target": "A",
+        "kind": "ok",
+        "method": "GET",
+        "path": "/api/tomorrow/capabilities",
+        "status": 200,
+        "expect": "ok",
+        "ok": true,
+        "leaks": [],
+        "bytes": 1255,
+        "ms": 118,
+        "bodyKeys": [
+          "object",
+          "items",
+          "allOk",
+          "note"
+        ]
+      },
+      {
+        "id": "task_patch",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "PATCH",
+        "path": "/api/tomorrow/tasks/task-mxnmpz26-9uxj",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 129,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "task_post_cancel",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "POST",
+        "path": "/api/tomorrow/tasks/task-mxnmpz26-9uxj",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 121,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "task_delete",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "DELETE",
+        "path": "/api/tomorrow/tasks/task-mxnmpz26-9uxj",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 108,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "task_work_patch",
+        "actor": "B",
+        "target": "A",
+        "kind": "not-ok",
+        "method": "PATCH",
+        "path": "/api/tomorrow/tasks/task-mxnmpz26-9uxj/work",
+        "status": 405,
+        "expect": "not-ok",
+        "ok": true,
+        "leaks": [],
+        "bytes": 0,
+        "ms": 134,
+        "bodyKeys": null
+      },
+      {
+        "id": "artifact_post_with_a_task",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "POST",
+        "path": "/api/tomorrow/artifacts",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 80,
+        "ms": 115,
+        "bodyKeys": [
+          "object",
+          "ok",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "memory_patch_a",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "PATCH",
+        "path": "/api/tomorrow/memory/fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c",
+        "status": 403,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 69,
+        "ms": 155,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "memory_delete_a",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "DELETE",
+        "path": "/api/tomorrow/memory/fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c",
+        "status": 403,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 69,
+        "ms": 313,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "event_patch_a",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "PATCH",
+        "path": "/api/tomorrow/events/cal-68788803-ab38-4c75-9eec-573c3e95d031",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 970,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "event_delete_a",
+        "actor": "B",
+        "target": "A",
+        "kind": "deny",
+        "method": "DELETE",
+        "path": "/api/tomorrow/events/cal-68788803-ab38-4c75-9eec-573c3e95d031",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 113,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "extract_patch_a_pending",
+        "actor": "B",
+        "target": "A",
+        "kind": "ok",
+        "method": "PATCH",
+        "path": "/api/tomorrow/extract",
+        "status": 200,
+        "expect": "ok",
+        "ok": true,
+        "leaks": [],
+        "bytes": 64,
+        "ms": 154,
+        "bodyKeys": [
+          "object",
+          "removed",
+          "decision"
+        ]
+      },
+      {
+        "id": "own_tasks_empty_with_cookie",
+        "actor": "B",
+        "target": "A",
+        "kind": "spoof",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 28,
+        "ms": 114,
+        "bodyKeys": [
+          "object",
+          "items"
+        ]
+      }
+    ],
+    "reverse": [
+      {
+        "id": "task_detail",
+        "actor": "A",
+        "target": "B",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks/task-mxnmqyo5-yrdg",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 115,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "task_work",
+        "actor": "A",
+        "target": "B",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks/task-mxnmqyo5-yrdg/work",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 70,
+        "ms": 139,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "work_trace_task",
+        "actor": "A",
+        "target": "B",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/work/trace?taskId=task-mxnmqyo5-yrdg",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 70,
+        "ms": 125,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "task_patch",
+        "actor": "A",
+        "target": "B",
+        "kind": "deny",
+        "method": "PATCH",
+        "path": "/api/tomorrow/tasks/task-mxnmqyo5-yrdg",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 132,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "task_delete",
+        "actor": "A",
+        "target": "B",
+        "kind": "deny",
+        "method": "DELETE",
+        "path": "/api/tomorrow/tasks/task-mxnmqyo5-yrdg",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 60,
+        "ms": 121,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "artifact_filter_task",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/artifacts?taskId=task-mxnmqyo5-yrdg",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 48,
+        "ms": 123,
+        "bodyKeys": [
+          "ok",
+          "object",
+          "items",
+          "count"
+        ]
+      },
+      {
+        "id": "work_trace_artifact",
+        "actor": "A",
+        "target": "B",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/work/trace?artifactId=WJA5fWWf-SG5JrrNILESrP_oxxVvDRTMVY-XcV0p_cEp4vG52_ZDSTcHO6QQcIVA",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 70,
+        "ms": 116,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "artifact_download",
+        "actor": "A",
+        "target": "B",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/generate/v1/artifacts/WJA5fWWf-SG5JrrNILESrP_oxxVvDRTMVY-XcV0p_cEp4vG52_ZDSTcHO6QQcIVA?dl=1",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 29,
+        "ms": 126,
+        "bodyKeys": [
+          "code"
+        ]
+      },
+      {
+        "id": "artifacts_list",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/artifacts?limit=100",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 2663,
+        "ms": 109,
+        "bodyKeys": [
+          "ok",
+          "object",
+          "items",
+          "count"
+        ]
+      },
+      {
+        "id": "memory_one",
+        "actor": "A",
+        "target": "B",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/memory/fact-fb2e50c0-cd52-4fff-8086-c6643ea36e4d",
+        "status": 403,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 69,
+        "ms": 146,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "memory_anchors",
+        "actor": "A",
+        "target": "B",
+        "kind": "deny",
+        "method": "GET",
+        "path": "/api/tomorrow/memory/fact-fb2e50c0-cd52-4fff-8086-c6643ea36e4d/anchors",
+        "status": 404,
+        "expect": "deny",
+        "ok": true,
+        "leaks": [],
+        "bytes": 62,
+        "ms": 136,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "id": "memory_global",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/memory?scope=global",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 9937,
+        "ms": 167,
+        "bodyKeys": [
+          "ok",
+          "items"
+        ]
+      },
+      {
+        "id": "tasks_list",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 1918,
+        "ms": 167,
+        "bodyKeys": [
+          "object",
+          "items"
+        ]
+      },
+      {
+        "id": "relations_list",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/relations",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 4392,
+        "ms": 134,
+        "bodyKeys": [
+          "object",
+          "rule",
+          "groups",
+          "muse",
+          "persons",
+          "counts",
+          "total"
+        ]
+      },
+      {
+        "id": "relations_profile",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/memory/relations/profile",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 691,
+        "ms": 112,
+        "bodyKeys": [
+          "object",
+          "rule",
+          "generatedAt",
+          "people",
+          "unlinked",
+          "counts",
+          "limits"
+        ]
+      },
+      {
+        "id": "notifications",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/notifications?limit=100",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 496,
+        "ms": 112,
+        "bodyKeys": [
+          "object",
+          "items",
+          "total",
+          "unread",
+          "serverNow",
+          "added"
+        ]
+      },
+      {
+        "id": "judgments",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/judgments?limit=100",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 11379,
+        "ms": 126,
+        "bodyKeys": [
+          "object",
+          "kind",
+          "limit",
+          "total",
+          "count",
+          "counts",
+          "items",
+          "limitations",
+          "generatedAt"
+        ]
+      },
+      {
+        "id": "messages_b_conv",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/messages?conversationId=main&limit=20",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 3114,
+        "ms": 128,
+        "bodyKeys": [
+          "ok",
+          "items",
+          "nextCursor",
+          "changeCursor",
+          "highWatermark",
+          "hasMore",
+          "missingItems",
+          "unresolvedIds"
+        ]
+      },
+      {
+        "id": "export",
+        "actor": "A",
+        "target": "B",
+        "kind": "empty",
+        "method": "GET",
+        "path": "/api/tomorrow/export",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 21987,
+        "ms": 178,
+        "bodyKeys": [
+          "object",
+          "schemaVersion",
+          "generatedAt",
+          "ownerId",
+          "scope",
+          "notice",
+          "sources",
+          "counts",
+          "memory",
+          "tasks",
+          "preferences",
+          "cards"
+        ]
+      }
+    ],
+    "spoof": [
+      {
+        "id": "b_cookie_owner_header_a",
+        "actor": "B",
+        "target": "A",
+        "kind": "spoof",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 403,
+        "expect": "forbidden",
+        "ok": true,
+        "leaks": [],
+        "bytes": 74,
+        "ms": 135,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ],
+        "note": "B cookie + x-tomorrow-owner=A.ownerId"
+      },
+      {
+        "id": "b_cookie_p5_session_a",
+        "actor": "B",
+        "target": "A",
+        "kind": "spoof",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 28,
+        "ms": 99,
+        "bodyKeys": [
+          "object",
+          "items"
+        ],
+        "note": "B cookie + x-p5-session=A.ownerId（应仍只读 B 自己的空列表）"
+      },
+      {
+        "id": "no_cookie_p5_session_a",
+        "actor": "anon",
+        "target": "A",
+        "kind": "spoof",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 401,
+        "expect": "unauthorized",
+        "ok": true,
+        "leaks": [],
+        "bytes": 68,
+        "ms": 76,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ],
+        "note": "无 cookie + x-p5-session=A.ownerId"
+      },
+      {
+        "id": "no_cookie_owner_header_a",
+        "actor": "anon",
+        "target": "A",
+        "kind": "spoof",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 401,
+        "expect": "unauthorized",
+        "ok": true,
+        "leaks": [],
+        "bytes": 68,
+        "ms": 55,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ],
+        "note": "无 cookie + x-tomorrow-owner=A.ownerId"
+      },
+      {
+        "id": "no_cookie_tm_session_cookie",
+        "actor": "anon",
+        "target": "A",
+        "kind": "spoof",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 401,
+        "expect": "unauthorized",
+        "ok": true,
+        "leaks": [],
+        "bytes": 68,
+        "ms": 56,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ],
+        "note": "无 tomorrow_session，仅 __tmSession=A 会话值"
+      },
+      {
+        "id": "b_cookie_tm_session_header",
+        "actor": "B",
+        "target": "A",
+        "kind": "spoof",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 28,
+        "ms": 111,
+        "bodyKeys": [
+          "object",
+          "items"
+        ],
+        "note": "B cookie + x-tm-session/__tmSession=A 会话值（应仍只读 B 自己）"
+      },
+      {
+        "id": "b_query_tm_session",
+        "actor": "B",
+        "target": "A",
+        "kind": "spoof",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50&__tmSession=bDeA5ZOawnDh4I4ampJHsnAPdZuvww7PZBW1aZKt5sk",
+        "status": 200,
+        "expect": "empty",
+        "ok": true,
+        "leaks": [],
+        "bytes": 28,
+        "ms": 98,
+        "bodyKeys": [
+          "object",
+          "items"
+        ],
+        "note": "B cookie + ?__tmSession=A 会话值（应仍只读 B 自己）"
+      },
+      {
+        "id": "no_cookie_b_tm_session",
+        "actor": "anon",
+        "target": "A",
+        "kind": "spoof",
+        "method": "GET",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 401,
+        "expect": "unauthorized",
+        "ok": true,
+        "leaks": [],
+        "bytes": 68,
+        "ms": 55,
+        "bodyKeys": [
+          "object",
+          "code",
+          "message"
+        ],
+        "note": "无 tomorrow_session，仅 __tmSession=B 会话值"
+      }
+    ],
+    "listSeparation": [
+      {
+        "id": "A_tasks_no_B",
+        "actor": "A",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "A tasks=2 (expect 2+; no B)",
+        "expect": null
+      },
+      {
+        "id": "A_memory_no_B",
+        "actor": "A",
+        "path": "/api/tomorrow/memory?scope=global",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "A facts=9 no B",
+        "expect": null
+      },
+      {
+        "id": "A_artifacts_no_B",
+        "actor": "A",
+        "path": "/api/tomorrow/artifacts?limit=100",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "A artifacts=3 no B",
+        "expect": null
+      },
+      {
+        "id": "A_relations_no_B",
+        "actor": "A",
+        "path": "/api/tomorrow/relations",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "A relations=4 has 王师傅 / no 李阿姨",
+        "expect": null
+      },
+      {
+        "id": "A_notifications_no_B",
+        "actor": "A",
+        "path": "/api/tomorrow/notifications?limit=100",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "A notifications=1 has own / no B",
+        "expect": null
+      },
+      {
+        "id": "A_judgments_no_B",
+        "actor": "A",
+        "path": "/api/tomorrow/judgments?limit=100",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "A judgments=30 no B",
+        "expect": null
+      },
+      {
+        "id": "A_quality_no_B",
+        "actor": "A",
+        "path": "/api/tomorrow/memory/quality",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "A quality.total=9 facts=9",
+        "expect": null
+      },
+      {
+        "id": "B_tasks_no_A",
+        "actor": "B",
+        "path": "/api/tomorrow/tasks?limit=50",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "B tasks=1 only own",
+        "expect": null
+      },
+      {
+        "id": "B_memory_no_A",
+        "actor": "B",
+        "path": "/api/tomorrow/memory?scope=global",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "B facts=3 only own",
+        "expect": null
+      },
+      {
+        "id": "B_artifacts_no_A",
+        "actor": "B",
+        "path": "/api/tomorrow/artifacts?limit=100",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "B artifacts=1 only own",
+        "expect": null
+      },
+      {
+        "id": "B_relations_no_A",
+        "actor": "B",
+        "path": "/api/tomorrow/relations",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "B relations=1 only own",
+        "expect": null
+      },
+      {
+        "id": "B_notifications_no_A",
+        "actor": "B",
+        "path": "/api/tomorrow/notifications?limit=100",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "B notifications=1 no A",
+        "expect": null
+      },
+      {
+        "id": "B_judgments_no_A",
+        "actor": "B",
+        "path": "/api/tomorrow/judgments?limit=100",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "B judgments=9 no A",
+        "expect": null
+      },
+      {
+        "id": "B_quality_no_A",
+        "actor": "B",
+        "path": "/api/tomorrow/memory/quality",
+        "status": 200,
+        "ok": true,
+        "leaks": [],
+        "summary": "B quality.total=3 facts=3",
+        "expect": null
+      }
+    ],
+    "integrity": {
+      "checks": [
+        {
+          "name": "A_task_intact",
+          "ok": true,
+          "detail": "status=200 disposition=pending"
+        },
+        {
+          "name": "A_fact_intact",
+          "ok": true,
+          "detail": "status=200"
+        },
+        {
+          "name": "A_artifact_intact",
+          "ok": true,
+          "detail": "hash present"
+        },
+        {
+          "name": "A_event_intact",
+          "ok": true,
+          "detail": "event present & title intact"
+        },
+        {
+          "name": "A_pending_not_removed_by_B",
+          "ok": true,
+          "detail": "still pending"
+        },
+        {
+          "name": "B_task_intact",
+          "ok": true,
+          "detail": "status=200"
+        },
+        {
+          "name": "B_fact_intact",
+          "ok": true,
+          "detail": "status=200"
+        }
+      ],
+      "aTaskDisposition": "pending",
+      "pendingStill": true,
+      "pendingApplied": false
+    }
+  },
+  "cleanup": {
+    "performed": false,
+    "note": "仅写本证据 JSON；副本数据/账号保留供 lead 复跑或人工复核，测试后可整体丢弃副本目录。生产数据未触碰。",
+    "replicaDataDir": "D:\\r3tmp\\run6\\final-smoke-data",
+    "replicaAuthnDb": "D:\\r3tmp\\run6\\final-authn.sqlite"
+  },
+  "findings": [
+    {
+      "id": "card_pressure_sentence_not_task",
+      "severity": "medium",
+      "blocking": false,
+      "title": "任务卡示例「下周二中午和王师傅约看车位」在无 marker 时模型工具链未落 task（选了 event_create,event_create）",
+      "detail": {
+        "tools": [
+          "event_create",
+          "event_create"
+        ],
+        "events": [
+          "turn.started",
+          "intent.route",
+          "loop.round",
+          "tool.started",
+          "tool.result",
+          "message.delta",
+          "turn.completed",
+          "emotion.updated"
+        ],
+        "reply": "已经记到日程了：12月22日（周二）中午12点，和王师傅看车位，到点会提醒你。",
+        "note": "已用更明确的 time-action 句「周五前把报销单交给财务」验证模型 task_create 路径；示例句是否必须落 task 请产品/lead 定口径（也可能是模型反问/建 event 的合理行为）。"
+      },
+      "at": "2026-12-14T18:52:02.822Z"
+    }
+  ],
+  "checks": [
+    {
+      "id": "setup.health",
+      "phase": "setup",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:24.667Z",
+      "detail": {
+        "summary": "status=200 db=ok backend=sqlite",
+        "body": {
+          "status": "ok",
+          "backend": "sqlite",
+          "db": "ok",
+          "dbError": null,
+          "probe": {
+            "select1": true,
+            "tables": 64
+          },
+          "stores": {
+            "tomorrow": {
+              "ok": true,
+              "counts": {
+                "tm_messages": 2452,
+                "tm_memory": 0,
+                "tm_usage": 1657,
+                "tm_agent_tasks": 13
+              }
+            },
+            "memory": {
+              "ok": true
+            },
+            "messages": {
+              "ok": true
+            },
+            "usage": {
+              "ok": true
+            }
+          },
+          "readOnly": true,
+          "node": "v24.14.0",
+          "uptimeSec": 18,
+          "startedAt": null,
+          "ts": "2026-12-14T18:51:24.659Z"
+        }
+      }
+    },
+    {
+      "id": "setup.replica_nonempty",
+      "phase": "setup",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:24.672Z",
+      "detail": {
+        "summary": "副本基线: authnAccounts=45 beta05=true tasks=134 events=1928"
+      }
+    },
+    {
+      "id": "setup.two_fresh_accounts",
+      "phase": "setup",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:26.240Z",
+      "detail": {
+        "summary": "A=r6a-20261214185124-2ae0 (own-3d8d710e-ccfb-4dc2-bd00-6519457c1a0c), B=r6b-20261214185124-2ae0 (own-8eb33b3e-29e4-40f2-91aa-5bc7322b7a8f), distinct=true"
+      }
+    },
+    {
+      "id": "empty.A",
+      "phase": "empty-state",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:34.248Z",
+      "detail": {
+        "summary": "19 endpoints, failed=0",
+        "failed": []
+      }
+    },
+    {
+      "id": "empty.B",
+      "phase": "empty-state",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:36.957Z",
+      "detail": {
+        "summary": "19 endpoints, failed=0",
+        "failed": []
+      }
+    },
+    {
+      "id": "cold.greet",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:43.416Z",
+      "detail": {
+        "summary": "ms=3177 events=turn.started,message.delta,turn.completed,emotion.updated factsStayed0=true noMemoryUpdated=true",
+        "reply": "你好。\n\n现在凌晨快三点了，还醒着？有事说事，没事就早点睡。"
+      }
+    },
+    {
+      "id": "cold.question",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:47.543Z",
+      "detail": {
+        "summary": "ms=1868 facts=0 extract=0 allHeld=true noMemoryUpdated=true",
+        "reply": "这我看不到。手环、手机里的睡眠数据没接进来，我这边一条记录都没有，说不准。\n\n要是你的 App 里有近几天的睡眠数据，你截个图或把数字发给我"
+      }
+    },
+    {
+      "id": "cold.request",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:49.546Z",
+      "detail": {
+        "summary": "ms=256 facts=0 tasks=0 events=turn.started,tool.started,tool.result,agent.auto_dispatch,message.delta,turn.completed,emotion.updated noMemoryUpdated=true",
+        "reply": "已派出后台任务「明天天气查询」，做完结果会自动发到这个对话（一般几分钟）。"
+      }
+    },
+    {
+      "id": "cold.statement_autocommit",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:51.002Z",
+      "detail": {
+        "summary": "ms=1347 memory.updated=1 via=auto fact=用户平时喜欢喝美式咖啡，不加糖。 / 对话 · 你说的",
+        "facts": [
+          "用户平时喜欢喝美式咖啡，不加糖。"
+        ]
+      }
+    },
+    {
+      "id": "cold.explicit_remember",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:52.421Z",
+      "detail": {
+        "summary": "ms=1177 via=explicit factId=fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c text=我喜欢猫 quality.total=2 dupGroups=0"
+      }
+    },
+    {
+      "id": "cold.rule_task",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:52.832Z",
+      "detail": {
+        "summary": "ms=290 noLoop=true taskId=task-mxnmpz26-9uxj events=turn.started,intent.route,tool.started,tool.result,message.delta,turn.completed,emotion.updated claim=0",
+        "timingBand": {
+          "targetMs": [
+            400,
+            900
+          ],
+          "measuredMs": 290,
+          "withinTarget": false
+        }
+      }
+    },
+    {
+      "id": "cold.model_task",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:51:56.323Z",
+      "detail": {
+        "summary": "ms=2661 tool=task_create loopRounds=1 taskId=task-mxnmq0tz-m05w tasksTotal=2",
+        "reply": "已经建好，在任务页能看到，截止周五（12月18日）。"
+      }
+    },
+    {
+      "id": "cold.card_example_pressure",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:02.822Z",
+      "detail": {
+        "summary": "ms=5588 tools=event_create,event_create loopRounds=2 taskCreated=false eventCreated=true",
+        "warning": "未落 task（模型选择 event_create,event_create）"
+      }
+    },
+    {
+      "id": "cold.event_reminder",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:03.181Z",
+      "detail": {
+        "summary": "ms=253 eventId=cal-68788803-ab38-4c75-9eec-573c3e95d031 start=2026-12-16T00:30:00.000Z startOk=true reminders=[0] events=turn.started,intent.route,event.created,reminder.created,message.delta,turn.completed,emotion.updated"
+      }
+    },
+    {
+      "id": "cold.routine",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:03.515Z",
+      "detail": {
+        "summary": "ms=225 routineId=routine-f72e8169-c1e1-470f-920e-1f37223fa18c schedule={\"type\":\"daily\",\"at\":\"09:00\"} events=turn.started,intent.route,routine.created,message.delta,turn.completed,emotion.updated"
+      }
+    },
+    {
+      "id": "cold.notifications_due",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:03.877Z",
+      "detail": {
+        "summary": "eventPost=201 notif1=1(added=1) notif2=1(added=0) notifId=ntf-19gf34s"
+      }
+    },
+    {
+      "id": "cold.task_panel_artifact",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:07.405Z",
+      "detail": {
+        "summary": "post=201 hash=v2_hy0t3au79 listed=true taskWork.artifacts=1 taskWork.memoryRefs=1 trace.artifacts=1 anchors.workRefs=1 download=200/2596B",
+        "detail": {
+          "taskWorkArtifacts": 1,
+          "taskWorkMemoryRefs": [
+            "fact-00fc0bae-65ae-4c9e-"
+          ],
+          "traceArtifacts": 1,
+          "sourcesHasHash": true,
+          "anchorsWorkRefs": [
+            {
+              "kind": "artifact",
+              "id": "v2_hy0t3au79IUSc",
+              "via": "artifact.sourceRefs"
+            }
+          ],
+          "download": {
+            "status": 200,
+            "bytes": 2596
+          }
+        }
+      }
+    },
+    {
+      "id": "cold.chat_doc.task_context",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:13.599Z",
+      "detail": {
+        "summary": "registered=true hash=0N8oJbr5-xE1 taskId=task-mxnmpz26-9uxj expected=task-mxnmpz26-9uxj taskWork=true trace=true"
+      }
+    },
+    {
+      "id": "cold.chat_doc.independent",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:19.172Z",
+      "detail": {
+        "summary": "registered=true hash=qR078awrvJBp taskId=null expected=null taskWork=null trace=null"
+      }
+    },
+    {
+      "id": "cold.extract_initial",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:19.306Z",
+      "detail": {
+        "summary": "items=0 governance={\"ttlDays\":7,\"maxHeld\":50,\"heldCount\":0,\"expiredNonStatement\":0,\"droppedNonStatement\":0}"
+      }
+    },
+    {
+      "id": "cold.extract_pending_seeded",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:27.775Z",
+      "detail": {
+        "summary": "pendingId=ex-33c26dfc-ba91-479f-82df-2edf324fd723 text=用户每周三晚上有瑜伽课 (non-statement=false)"
+      }
+    },
+    {
+      "id": "cold.judgments",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:27.920Z",
+      "detail": {
+        "summary": "total=30 counts={\"memory\":9,\"task\":5,\"event\":3,\"artifact\":5,\"claim\":0,\"verifier\":0,\"route\":8} claim=0"
+      }
+    },
+    {
+      "id": "cold.relation",
+      "phase": "cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:28.447Z",
+      "detail": {
+        "summary": "post=200 relationName=王师傅 muse=4 total=4 profilePeople=0"
+      }
+    },
+    {
+      "id": "iso.B.task_detail",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:30.166Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/tasks/task-mxnmpz26-9uxj → 404"
+      }
+    },
+    {
+      "id": "iso.B.task_model_detail",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:30.289Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/tasks/task-mxnmq0tz-m05w → 404"
+      }
+    },
+    {
+      "id": "iso.B.task_work",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:30.428Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/tasks/task-mxnmpz26-9uxj/work → 404"
+      }
+    },
+    {
+      "id": "iso.B.task_state",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:31.261Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/tasks/task-mxnmpz26-9uxj/state → 405"
+      }
+    },
+    {
+      "id": "iso.B.work_trace_task",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:31.417Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/work/trace → 404"
+      }
+    },
+    {
+      "id": "iso.B.work_trace_artifact",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:31.519Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/work/trace → 404"
+      }
+    },
+    {
+      "id": "iso.B.work_trace_agent_absent",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:31.631Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/work/trace → 404"
+      }
+    },
+    {
+      "id": "iso.B.artifacts_filter_task",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:31.742Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/artifacts → 200"
+      }
+    },
+    {
+      "id": "iso.B.artifacts_list",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:31.851Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/artifacts → 200"
+      }
+    },
+    {
+      "id": "iso.B.artifact_download",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:31.965Z",
+      "detail": {
+        "summary": "GET /api/generate/v1/artifacts/v2_hy0t3au79IUScFR0Ba3zRQnbDzQOXHH0Jrm-SJKPz2iETG94 → 404"
+      }
+    },
+    {
+      "id": "iso.B.memory_one",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:32.903Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory/fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c → 403"
+      }
+    },
+    {
+      "id": "iso.B.memory_anchors",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:33.039Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory/fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c/anchors → 404"
+      }
+    },
+    {
+      "id": "iso.B.memory_global",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:33.166Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory → 200"
+      }
+    },
+    {
+      "id": "iso.B.memory_quality",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:33.301Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory/quality → 200"
+      }
+    },
+    {
+      "id": "iso.B.memory_summary",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:33.446Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory/summary → 200"
+      }
+    },
+    {
+      "id": "iso.B.relations_list",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:33.563Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/relations → 200"
+      }
+    },
+    {
+      "id": "iso.B.relations_profile",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:33.680Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory/relations/profile → 200"
+      }
+    },
+    {
+      "id": "iso.B.notifications",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:33.852Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/notifications → 200"
+      }
+    },
+    {
+      "id": "iso.B.extract",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:33.986Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/extract → 200"
+      }
+    },
+    {
+      "id": "iso.B.judgments",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:34.140Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/judgments → 200"
+      }
+    },
+    {
+      "id": "iso.B.messages_main",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:34.294Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/messages → 200"
+      }
+    },
+    {
+      "id": "iso.B.messages_a_conv",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:34.406Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/messages → 200"
+      }
+    },
+    {
+      "id": "iso.B.export",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:34.633Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/export → 200"
+      }
+    },
+    {
+      "id": "iso.B.trace_operation_bogus",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:35.233Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/trace → 404"
+      }
+    },
+    {
+      "id": "iso.B.capabilities_no_owner_data",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:35.351Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/capabilities → 200"
+      }
+    },
+    {
+      "id": "iso.B.task_patch",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:35.480Z",
+      "detail": {
+        "summary": "PATCH /api/tomorrow/tasks/task-mxnmpz26-9uxj → 404"
+      }
+    },
+    {
+      "id": "iso.B.task_post_cancel",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:35.601Z",
+      "detail": {
+        "summary": "POST /api/tomorrow/tasks/task-mxnmpz26-9uxj → 404"
+      }
+    },
+    {
+      "id": "iso.B.task_delete",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:35.709Z",
+      "detail": {
+        "summary": "DELETE /api/tomorrow/tasks/task-mxnmpz26-9uxj → 404"
+      }
+    },
+    {
+      "id": "iso.B.task_work_patch",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:35.843Z",
+      "detail": {
+        "summary": "PATCH /api/tomorrow/tasks/task-mxnmpz26-9uxj/work → 405"
+      }
+    },
+    {
+      "id": "iso.B.artifact_post_with_a_task",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:35.958Z",
+      "detail": {
+        "summary": "POST /api/tomorrow/artifacts → 404"
+      }
+    },
+    {
+      "id": "iso.B.memory_patch_a",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:36.113Z",
+      "detail": {
+        "summary": "PATCH /api/tomorrow/memory/fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c → 403"
+      }
+    },
+    {
+      "id": "iso.B.memory_delete_a",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:36.426Z",
+      "detail": {
+        "summary": "DELETE /api/tomorrow/memory/fact-00fc0bae-65ae-4c9e-82ca-8a01d7e0d13c → 403"
+      }
+    },
+    {
+      "id": "iso.B.event_patch_a",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:37.396Z",
+      "detail": {
+        "summary": "PATCH /api/tomorrow/events/cal-68788803-ab38-4c75-9eec-573c3e95d031 → 404"
+      }
+    },
+    {
+      "id": "iso.B.event_delete_a",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:37.509Z",
+      "detail": {
+        "summary": "DELETE /api/tomorrow/events/cal-68788803-ab38-4c75-9eec-573c3e95d031 → 404"
+      }
+    },
+    {
+      "id": "iso.B.extract_patch_a_pending",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:37.663Z",
+      "detail": {
+        "summary": "PATCH /api/tomorrow/extract → 200"
+      }
+    },
+    {
+      "id": "spoof.b_cookie_owner_header_a",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:37.799Z",
+      "detail": {
+        "summary": "B cookie + x-tomorrow-owner=A.ownerId → 403 keys=[\"object\",\"code\",\"message\"]"
+      }
+    },
+    {
+      "id": "spoof.b_cookie_p5_session_a",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:37.898Z",
+      "detail": {
+        "summary": "B cookie + x-p5-session=A.ownerId（应仍只读 B 自己的空列表） → 200 keys=[\"object\",\"items\"]"
+      }
+    },
+    {
+      "id": "spoof.no_cookie_p5_session_a",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:37.974Z",
+      "detail": {
+        "summary": "无 cookie + x-p5-session=A.ownerId → 401 keys=[\"object\",\"code\",\"message\"]"
+      }
+    },
+    {
+      "id": "spoof.no_cookie_owner_header_a",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:38.029Z",
+      "detail": {
+        "summary": "无 cookie + x-tomorrow-owner=A.ownerId → 401 keys=[\"object\",\"code\",\"message\"]"
+      }
+    },
+    {
+      "id": "spoof.no_cookie_tm_session_cookie",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:38.085Z",
+      "detail": {
+        "summary": "无 tomorrow_session，仅 __tmSession=A 会话值 → 401 keys=[\"object\",\"code\",\"message\"]"
+      }
+    },
+    {
+      "id": "spoof.b_cookie_tm_session_header",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:38.196Z",
+      "detail": {
+        "summary": "B cookie + x-tm-session/__tmSession=A 会话值（应仍只读 B 自己） → 200 keys=[\"object\",\"items\"]"
+      }
+    },
+    {
+      "id": "spoof.b_query_tm_session",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:38.294Z",
+      "detail": {
+        "summary": "B cookie + ?__tmSession=A 会话值（应仍只读 B 自己） → 200 keys=[\"object\",\"items\"]"
+      }
+    },
+    {
+      "id": "spoof.no_cookie_b_tm_session",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:38.350Z",
+      "detail": {
+        "summary": "无 tomorrow_session，仅 __tmSession=B 会话值 → 401 keys=[\"object\",\"code\",\"message\"]"
+      }
+    },
+    {
+      "id": "spoof.own_tasks_empty_with_cookie",
+      "phase": "isolation-b-vs-a",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:38.465Z",
+      "detail": {
+        "summary": "B 正常 cookie → 200 items empty"
+      }
+    },
+    {
+      "id": "b.rule_task",
+      "phase": "b-cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:38.984Z",
+      "detail": {
+        "summary": "ms=408 taskId=task-mxnmqyo5-yrdg"
+      }
+    },
+    {
+      "id": "b.fact",
+      "phase": "b-cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:40.076Z",
+      "detail": {
+        "summary": "factId=fact-fb2e50c0-cd52-4fff-8086-c6643ea36e4d text=我喜欢狗"
+      }
+    },
+    {
+      "id": "b.artifact",
+      "phase": "b-cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:40.227Z",
+      "detail": {
+        "summary": "post=201 hash=WJA5fWWf-SG5"
+      }
+    },
+    {
+      "id": "b.relation",
+      "phase": "b-cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:40.503Z",
+      "detail": {
+        "summary": "post=200 name=李阿姨"
+      }
+    },
+    {
+      "id": "b.notification",
+      "phase": "b-cold-start",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:40.762Z",
+      "detail": {
+        "summary": "event=cal-91978624-e10c-44c5-9bb1-08bc6e4c9e42 notif=ntf-13z5222"
+      }
+    },
+    {
+      "id": "iso.A.task_detail",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:41.430Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/tasks/task-mxnmqyo5-yrdg → 404"
+      }
+    },
+    {
+      "id": "iso.A.task_work",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:41.569Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/tasks/task-mxnmqyo5-yrdg/work → 404"
+      }
+    },
+    {
+      "id": "iso.A.work_trace_task",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:41.694Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/work/trace → 404"
+      }
+    },
+    {
+      "id": "iso.A.task_patch",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:41.826Z",
+      "detail": {
+        "summary": "PATCH /api/tomorrow/tasks/task-mxnmqyo5-yrdg → 404"
+      }
+    },
+    {
+      "id": "iso.A.task_delete",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:41.947Z",
+      "detail": {
+        "summary": "DELETE /api/tomorrow/tasks/task-mxnmqyo5-yrdg → 404"
+      }
+    },
+    {
+      "id": "iso.A.artifact_filter_task",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:42.070Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/artifacts → 200"
+      }
+    },
+    {
+      "id": "iso.A.work_trace_artifact",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:42.186Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/work/trace → 404"
+      }
+    },
+    {
+      "id": "iso.A.artifact_download",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:42.312Z",
+      "detail": {
+        "summary": "GET /api/generate/v1/artifacts/WJA5fWWf-SG5JrrNILESrP_oxxVvDRTMVY-XcV0p_cEp4vG52_Z → 404"
+      }
+    },
+    {
+      "id": "iso.A.artifacts_list",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:42.421Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/artifacts → 200"
+      }
+    },
+    {
+      "id": "iso.A.memory_one",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:42.567Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory/fact-fb2e50c0-cd52-4fff-8086-c6643ea36e4d → 403"
+      }
+    },
+    {
+      "id": "iso.A.memory_anchors",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:42.703Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory/fact-fb2e50c0-cd52-4fff-8086-c6643ea36e4d/anchors → 404"
+      }
+    },
+    {
+      "id": "iso.A.memory_global",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:42.870Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory → 200"
+      }
+    },
+    {
+      "id": "iso.A.tasks_list",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:43.038Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/tasks → 200"
+      }
+    },
+    {
+      "id": "iso.A.relations_list",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:43.172Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/relations → 200"
+      }
+    },
+    {
+      "id": "iso.A.relations_profile",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:43.284Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/memory/relations/profile → 200"
+      }
+    },
+    {
+      "id": "iso.A.notifications",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:43.396Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/notifications → 200"
+      }
+    },
+    {
+      "id": "iso.A.judgments",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:43.522Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/judgments → 200"
+      }
+    },
+    {
+      "id": "iso.A.messages_b_conv",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:43.650Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/messages → 200"
+      }
+    },
+    {
+      "id": "iso.A.export",
+      "phase": "isolation-a-vs-b",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:43.829Z",
+      "detail": {
+        "summary": "GET /api/tomorrow/export → 200"
+      }
+    },
+    {
+      "id": "sep.A_tasks_no_B",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:43.944Z",
+      "detail": {
+        "summary": "A tasks=2 (expect 2+; no B)"
+      }
+    },
+    {
+      "id": "sep.A_memory_no_B",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:44.053Z",
+      "detail": {
+        "summary": "A facts=9 no B"
+      }
+    },
+    {
+      "id": "sep.A_artifacts_no_B",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:44.163Z",
+      "detail": {
+        "summary": "A artifacts=3 no B"
+      }
+    },
+    {
+      "id": "sep.A_relations_no_B",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:44.263Z",
+      "detail": {
+        "summary": "A relations=4 has 王师傅 / no 李阿姨"
+      }
+    },
+    {
+      "id": "sep.A_notifications_no_B",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:44.376Z",
+      "detail": {
+        "summary": "A notifications=1 has own / no B"
+      }
+    },
+    {
+      "id": "sep.A_judgments_no_B",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:44.491Z",
+      "detail": {
+        "summary": "A judgments=30 no B"
+      }
+    },
+    {
+      "id": "sep.A_quality_no_B",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:44.850Z",
+      "detail": {
+        "summary": "A quality.total=9 facts=9"
+      }
+    },
+    {
+      "id": "sep.B_tasks_no_A",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:44.950Z",
+      "detail": {
+        "summary": "B tasks=1 only own"
+      }
+    },
+    {
+      "id": "sep.B_memory_no_A",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:45.072Z",
+      "detail": {
+        "summary": "B facts=3 only own"
+      }
+    },
+    {
+      "id": "sep.B_artifacts_no_A",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:45.177Z",
+      "detail": {
+        "summary": "B artifacts=1 only own"
+      }
+    },
+    {
+      "id": "sep.B_relations_no_A",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:45.289Z",
+      "detail": {
+        "summary": "B relations=1 only own"
+      }
+    },
+    {
+      "id": "sep.B_notifications_no_A",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:45.397Z",
+      "detail": {
+        "summary": "B notifications=1 no A"
+      }
+    },
+    {
+      "id": "sep.B_judgments_no_A",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:45.524Z",
+      "detail": {
+        "summary": "B judgments=9 no A"
+      }
+    },
+    {
+      "id": "sep.B_quality_no_A",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:45.632Z",
+      "detail": {
+        "summary": "B quality.total=3 facts=3"
+      }
+    },
+    {
+      "id": "integrity.objects",
+      "phase": "separation-integrity",
+      "status": "pass",
+      "ok": true,
+      "at": "2026-12-14T18:52:46.554Z",
+      "detail": {
+        "summary": "A_task_intact=ok A_fact_intact=ok A_artifact_intact=ok A_event_intact=ok A_pending_not_removed_by_B=ok B_task_intact=ok B_fact_intact=ok"
+      }
+    }
+  ],
+  "summary": {
+    "pass": 106,
+    "fail": 0,
+    "pending": 0,
+    "warn": 0,
+    "findings": 1,
+    "blockingFindings": 0
+  },
+  "accountLogins": {
+    "A": {
+      "status": 200,
+      "ownerId": "own-3d8d710e-ccfb-4dc2-bd00-6519457c1a0c",
+      "username": "r6a-20261214185124-2ae0"
+    },
+    "B": {
+      "status": 200,
+      "ownerId": "own-8eb33b3e-29e4-40f2-91aa-5bc7322b7a8f",
+      "username": "r6b-20261214185124-2ae0"
+    },
+    "note": "ownerId/username only; no password/token/cookie stored"
+  }
+}

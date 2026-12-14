@@ -1,0 +1,845 @@
+{
+  "at": "2026-12-14T18:38:32.036Z",
+  "base": "http://127.0.0.1:3821",
+  "demoTask": "task-mxni1e6k-bjt1",
+  "steps": [],
+  "before": {
+    "artifacts": 2,
+    "artifactHashes": [
+      "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+      "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV"
+    ]
+  },
+  "demoBefore": {
+    "status": 200,
+    "title": "带豆包去洗澡",
+    "projectId": null,
+    "memoryRefs": 3
+  },
+  "taskDocument": {
+    "text": "给任务「带豆包去洗澡」做一份照护清单",
+    "conversationId": "r6-r3-task-mxnm8uzi",
+    "turnId": "r6-r3-doc-mxnm8uzi",
+    "status": 200,
+    "ms": 9783,
+    "eventNames": [
+      "turn.started",
+      "intent.route",
+      "loop.round",
+      "tool.started",
+      "tool.result",
+      "message.delta",
+      "turn.completed",
+      "emotion.updated"
+    ],
+    "toolEvents": [
+      {
+        "event": "tool.started",
+        "tool": "generate_document"
+      },
+      {
+        "event": "tool.result",
+        "tool": "generate_document",
+        "ok": true
+      }
+    ],
+    "reply": "照护清单做好了，是一份 Word 文档，在任务页的文件里能下载查看。 这份清单按出门前、洗澡时、回家后、接下来 2-3 天、要记的一句五段来写，对着豆包来，狗是柯基，又是双层毛，吹毛和回家垫子这两部分写得最具体。 【文件】带豆包去洗澡·照护清单.docx｜/api/generate/v1/artifacts/I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4?dl=1",
+    "artifactsTotal": 3,
+    "fresh": [
+      {
+        "hash": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+        "kind": "document",
+        "template": null,
+        "title": "带豆包去洗澡·照护清单",
+        "filename": "带豆包去洗澡·照护清单.docx",
+        "downloadUrl": "/api/generate/v1/artifacts/I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4?dl=1",
+        "previewUrl": null,
+        "origin": null,
+        "docId": "doc-b1bd6cb6-c907-4756-ab53-bd6e67ebda60",
+        "docVersion": 1,
+        "taskId": "task-mxni1e6k-bjt1",
+        "projectId": null,
+        "taskLinkBasis": "task_title_match",
+        "projectLinkBasis": null,
+        "sourcesCount": 8,
+        "storedSources": 8,
+        "sourceSample": [
+          {
+            "type": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "factId": null
+          },
+          {
+            "type": "memory",
+            "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+            "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb"
+          },
+          {
+            "type": "memory",
+            "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+            "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+          },
+          {
+            "type": "memory",
+            "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+            "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+          }
+        ],
+        "sectionRefs": [],
+        "conversationId": "r6-r3-task-mxnm8uzi",
+        "requestKey": null,
+        "createdAt": "2026-12-14T18:38:40.528Z"
+      }
+    ],
+    "entry": {
+      "hash": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+      "kind": "document",
+      "template": null,
+      "title": "带豆包去洗澡·照护清单",
+      "filename": "带豆包去洗澡·照护清单.docx",
+      "downloadUrl": "/api/generate/v1/artifacts/I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4?dl=1",
+      "previewUrl": null,
+      "origin": null,
+      "docId": "doc-b1bd6cb6-c907-4756-ab53-bd6e67ebda60",
+      "docVersion": 1,
+      "taskId": "task-mxni1e6k-bjt1",
+      "projectId": null,
+      "taskLinkBasis": "task_title_match",
+      "projectLinkBasis": null,
+      "sourcesCount": 8,
+      "storedSources": 8,
+      "sourceSample": [
+        {
+          "type": "task",
+          "id": "task-mxni1e6k-bjt1",
+          "factId": null
+        },
+        {
+          "type": "memory",
+          "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+          "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb"
+        },
+        {
+          "type": "memory",
+          "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+        },
+        {
+          "type": "memory",
+          "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+        }
+      ],
+      "sectionRefs": [],
+      "conversationId": "r6-r3-task-mxnm8uzi",
+      "requestKey": null,
+      "createdAt": "2026-12-14T18:38:40.528Z"
+    },
+    "readback": {
+      "taskWorkStatus": 200,
+      "taskWorkArtifacts": [
+        {
+          "hash": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+          "title": "带豆包去洗澡·照护清单",
+          "kind": "document",
+          "sourceDetailsCount": 8,
+          "sourceDetails": 8,
+          "taskLinkBasis": "task_title_match"
+        },
+        {
+          "hash": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+          "title": "带豆包去洗澡 · 周报",
+          "kind": "document",
+          "sourceDetailsCount": 6,
+          "sourceDetails": 6,
+          "taskLinkBasis": null
+        }
+      ],
+      "taskWorkMemoryRefs": 7,
+      "traceStatus": 200,
+      "traceArtifacts": [
+        {
+          "hash": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+          "title": "带豆包去洗澡·照护清单",
+          "sources": {
+            "stored": false,
+            "detailsStored": true,
+            "detailsCount": 8
+          }
+        },
+        {
+          "hash": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+          "title": "带豆包去洗澡 · 周报",
+          "sources": {
+            "stored": false,
+            "detailsStored": true,
+            "detailsCount": 6
+          }
+        }
+      ],
+      "traceSourcesWithArtifact": [
+        {
+          "type": "task",
+          "id": "task-mxni1e6k-bjt1",
+          "ref": "task-mxni1e6k-bjt1",
+          "artifacts": [
+            "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+            "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl"
+          ]
+        },
+        {
+          "type": "memory",
+          "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+          "ref": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+          "artifacts": [
+            "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+            "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl"
+          ]
+        },
+        {
+          "type": "memory",
+          "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "ref": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "artifacts": [
+            "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+            "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl"
+          ]
+        },
+        {
+          "type": "memory",
+          "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "ref": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "artifacts": [
+            "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+            "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl"
+          ]
+        },
+        {
+          "type": "memory",
+          "id": "fact-7544c875-2b21-456c-932e-78420ac0c73c",
+          "ref": "fact-7544c875-2b21-456c-932e-78420ac0c73c",
+          "artifacts": [
+            "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4"
+          ]
+        },
+        {
+          "type": "memory",
+          "id": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+          "ref": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+          "artifacts": [
+            "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+            "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl"
+          ]
+        },
+        {
+          "type": "memory",
+          "id": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+          "ref": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+          "artifacts": [
+            "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4"
+          ]
+        },
+        {
+          "type": "memory",
+          "id": "fact-c873771f-c228-4549-a22e-00c7b2afea00",
+          "ref": "fact-c873771f-c228-4549-a22e-00c7b2afea00",
+          "artifacts": [
+            "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4"
+          ]
+        }
+      ],
+      "traceSourcesTotal": 9,
+      "traceDocuments": [
+        {
+          "docId": "doc-b1bd6cb6-c907-4756-ab53-bd6e67ebda60",
+          "available": true,
+          "currentVersion": 1
+        }
+      ],
+      "traceByArtifact": {
+        "status": 200,
+        "scope": {
+          "kind": "artifact",
+          "taskId": "task-mxni1e6k-bjt1",
+          "agentTaskId": null,
+          "projectId": null,
+          "artifactId": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+          "conversationId": "r4-tasklink-20261215"
+        }
+      },
+      "artifactsByTask": {
+        "status": 200,
+        "count": 2,
+        "hasDoc": true
+      }
+    },
+    "anchors": [
+      {
+        "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+            "via": "artifact.sourceRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+            "via": "artifact.sourceRefs"
+          }
+        ]
+      },
+      {
+        "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+            "via": "artifact.sourceRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+            "via": "artifact.sourceRefs"
+          }
+        ]
+      },
+      {
+        "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+            "via": "artifact.sourceRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+            "via": "artifact.sourceRefs"
+          }
+        ]
+      }
+    ],
+    "download": {
+      "ownerStatus": 200,
+      "bytes": 3500,
+      "anonStatus": 401
+    }
+  },
+  "independent": {
+    "text": "帮我做一份年度总结文档",
+    "conversationId": "r6-r3-ind-mxnm8uzi",
+    "status": 200,
+    "ms": 8101,
+    "eventNames": [
+      "turn.started",
+      "intent.route",
+      "loop.round",
+      "tool.started",
+      "tool.result",
+      "message.delta",
+      "turn.completed",
+      "emotion.updated"
+    ],
+    "reply": "文档做好了：2026 年度总结.docx，分今年主线、做成的事、学习、作息身体、家人生活、明年几件事和待补充七部分。 内容是从今年记下的安排和事情里整理的，没写到的两块（关键数字、最满意和最想重来的一件事）留了待补充，你补上就能直接用。 【文件】2026 年度总结.docx｜/api/generate/v1/artifacts/pcgK57CeXKoxyoFonBN3jt6Fo-mIDSdATj-nccRFBD4jjT_mmpl7Djp",
+    "artifactsTotal": 4,
+    "fresh": [
+      {
+        "hash": "pcgK57CeXKoxyoFonBN3jt6Fo-mIDSdATj-nccRFBD4jjT_mmpl7DjpZGdq-WoVr",
+        "kind": "document",
+        "template": null,
+        "title": "2026 年度总结",
+        "filename": "2026 年度总结.docx",
+        "downloadUrl": "/api/generate/v1/artifacts/pcgK57CeXKoxyoFonBN3jt6Fo-mIDSdATj-nccRFBD4jjT_mmpl7DjpZGdq-WoVr?dl=1",
+        "previewUrl": null,
+        "origin": null,
+        "docId": "doc-e2ae72cc-31f2-41c7-a1cb-25e1043d4246",
+        "docVersion": 1,
+        "taskId": null,
+        "projectId": null,
+        "taskLinkBasis": null,
+        "projectLinkBasis": null,
+        "sourcesCount": 2,
+        "storedSources": 2,
+        "sourceSample": [
+          {
+            "type": "memory",
+            "id": "fact-df8d218b-4165-4619-b692-9e3a529782a3",
+            "factId": "fact-df8d218b-4165-4619-b692-9e3a529782a3"
+          },
+          {
+            "type": "memory",
+            "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+            "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+          }
+        ],
+        "sectionRefs": [],
+        "conversationId": "r6-r3-ind-mxnm8uzi",
+        "requestKey": null,
+        "createdAt": "2026-12-14T18:38:53.391Z"
+      },
+      {
+        "hash": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+        "kind": "document",
+        "template": null,
+        "title": "带豆包去洗澡·照护清单",
+        "filename": "带豆包去洗澡·照护清单.docx",
+        "downloadUrl": "/api/generate/v1/artifacts/I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4?dl=1",
+        "previewUrl": null,
+        "origin": null,
+        "docId": "doc-b1bd6cb6-c907-4756-ab53-bd6e67ebda60",
+        "docVersion": 1,
+        "taskId": "task-mxni1e6k-bjt1",
+        "projectId": null,
+        "taskLinkBasis": "task_title_match",
+        "projectLinkBasis": null,
+        "sourcesCount": 8,
+        "storedSources": 8,
+        "sourceSample": [
+          {
+            "type": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "factId": null
+          },
+          {
+            "type": "memory",
+            "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+            "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb"
+          },
+          {
+            "type": "memory",
+            "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+            "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+          },
+          {
+            "type": "memory",
+            "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+            "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+          }
+        ],
+        "sectionRefs": [],
+        "conversationId": "r6-r3-task-mxnm8uzi",
+        "requestKey": null,
+        "createdAt": "2026-12-14T18:38:40.528Z"
+      }
+    ],
+    "entry": {
+      "hash": "pcgK57CeXKoxyoFonBN3jt6Fo-mIDSdATj-nccRFBD4jjT_mmpl7DjpZGdq-WoVr",
+      "kind": "document",
+      "template": null,
+      "title": "2026 年度总结",
+      "filename": "2026 年度总结.docx",
+      "downloadUrl": "/api/generate/v1/artifacts/pcgK57CeXKoxyoFonBN3jt6Fo-mIDSdATj-nccRFBD4jjT_mmpl7DjpZGdq-WoVr?dl=1",
+      "previewUrl": null,
+      "origin": null,
+      "docId": "doc-e2ae72cc-31f2-41c7-a1cb-25e1043d4246",
+      "docVersion": 1,
+      "taskId": null,
+      "projectId": null,
+      "taskLinkBasis": null,
+      "projectLinkBasis": null,
+      "sourcesCount": 2,
+      "storedSources": 2,
+      "sourceSample": [
+        {
+          "type": "memory",
+          "id": "fact-df8d218b-4165-4619-b692-9e3a529782a3",
+          "factId": "fact-df8d218b-4165-4619-b692-9e3a529782a3"
+        },
+        {
+          "type": "memory",
+          "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+        }
+      ],
+      "sectionRefs": [],
+      "conversationId": "r6-r3-ind-mxnm8uzi",
+      "requestKey": null,
+      "createdAt": "2026-12-14T18:38:53.391Z"
+    },
+    "notUnderDemoTask": true
+  },
+  "retry": {
+    "text": "给任务「带豆包去洗澡」做一份照护清单",
+    "turnId": "r6-r3-doc-retry-mxnm8uzi",
+    "status": 200,
+    "ms": 7579,
+    "eventNames": [
+      "turn.started",
+      "intent.route",
+      "loop.round",
+      "tool.started",
+      "tool.result",
+      "message.delta",
+      "turn.completed",
+      "emotion.updated"
+    ],
+    "beforeCount": 4,
+    "afterCount": 5,
+    "sameCount": false,
+    "reply": "清单做好了，是 Word 文档，下载卡在下面。 按出门前、洗澡时、回家后、接下来两三天、要记一句这五部分写。柯基是双层毛，重点放在两点：一定要让店员把毛彻底吹透；回家头两三天多留意它有没有抓挠或一直舔爪子。 【文件】带豆包去洗澡 · 照护清单.docx｜/api/generate/v1/artifacts/1IwJp5Lzf2zxIurSVfPqIB690Y"
+  },
+  "visual": {
+    "text": "把「带豆包去洗澡」这件事做成一个可视化页面",
+    "conversationId": "r6-r3-vis-mxnm8uzi",
+    "turnId": "r6-r3-vis-mxnm8uzi",
+    "status": 200,
+    "ms": 2322,
+    "eventNames": [
+      "turn.started",
+      "intent.route",
+      "artifact.created",
+      "message.delta",
+      "turn.completed",
+      "emotion.updated"
+    ],
+    "toolEvents": [],
+    "reply": "已生成「把「带豆包去洗澡」这件事」：work-project-status.html（有 1 处待补充，已在产物里标出；可下载/打开查看）。 【页面】work-project-status.html｜/api/generate/v1/artifacts/xgi4jaWd6gi4AzdZCInN-VbdROdCNEkNA3neNmVTUvonuv5Dv28ALvS1fQdzqKya?dl=1",
+    "beforeCount": 5,
+    "afterTotal": 6,
+    "fresh": [
+      {
+        "hash": "xgi4jaWd6gi4AzdZCInN-VbdROdCNEkNA3neNmVTUvonuv5Dv28ALvS1fQdzqKya",
+        "kind": "visual",
+        "template": "project-status",
+        "title": "把「带豆包去洗澡」这件事",
+        "filename": "work-project-status.html",
+        "downloadUrl": "/api/generate/v1/artifacts/xgi4jaWd6gi4AzdZCInN-VbdROdCNEkNA3neNmVTUvonuv5Dv28ALvS1fQdzqKya?dl=1",
+        "previewUrl": "/api/generate/v1/artifacts/xgi4jaWd6gi4AzdZCInN-VbdROdCNEkNA3neNmVTUvonuv5Dv28ALvS1fQdzqKya?dl=1",
+        "origin": null,
+        "docId": null,
+        "docVersion": null,
+        "taskId": "task-mxni1e6k-bjt1",
+        "projectId": null,
+        "taskLinkBasis": "task_title_match",
+        "projectLinkBasis": null,
+        "sourcesCount": 7,
+        "storedSources": 7,
+        "sourceSample": [
+          {
+            "type": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "factId": null
+          },
+          {
+            "type": "memory",
+            "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+            "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb"
+          },
+          {
+            "type": "memory",
+            "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+            "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+          },
+          {
+            "type": "memory",
+            "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+            "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+          }
+        ],
+        "sectionRefs": [],
+        "conversationId": "r6-r3-vis-mxnm8uzi",
+        "requestKey": null,
+        "createdAt": "2026-12-14T18:39:06.517Z"
+      },
+      {
+        "hash": "1IwJp5Lzf2zxIurSVfPqIB690YDSv_V7jHcdYls67WblRBiqMV0oI5jekRMRoILf",
+        "kind": "document",
+        "template": null,
+        "title": "带豆包去洗澡 · 照护清单",
+        "filename": "带豆包去洗澡 · 照护清单.docx",
+        "downloadUrl": "/api/generate/v1/artifacts/1IwJp5Lzf2zxIurSVfPqIB690YDSv_V7jHcdYls67WblRBiqMV0oI5jekRMRoILf?dl=1",
+        "previewUrl": null,
+        "origin": null,
+        "docId": "doc-fb552763-b4ad-4d83-83b6-e0944881026c",
+        "docVersion": 1,
+        "taskId": "task-mxni1e6k-bjt1",
+        "projectId": null,
+        "taskLinkBasis": "task_title_match",
+        "projectLinkBasis": null,
+        "sourcesCount": 9,
+        "storedSources": 9,
+        "sourceSample": [
+          {
+            "type": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "factId": null
+          },
+          {
+            "type": "memory",
+            "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+            "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb"
+          },
+          {
+            "type": "memory",
+            "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+            "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+          },
+          {
+            "type": "memory",
+            "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+            "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+          }
+        ],
+        "sectionRefs": [],
+        "conversationId": "r6-r3-task-mxnm8uzi",
+        "requestKey": null,
+        "createdAt": "2026-12-14T18:39:01.186Z"
+      },
+      {
+        "hash": "pcgK57CeXKoxyoFonBN3jt6Fo-mIDSdATj-nccRFBD4jjT_mmpl7DjpZGdq-WoVr",
+        "kind": "document",
+        "template": null,
+        "title": "2026 年度总结",
+        "filename": "2026 年度总结.docx",
+        "downloadUrl": "/api/generate/v1/artifacts/pcgK57CeXKoxyoFonBN3jt6Fo-mIDSdATj-nccRFBD4jjT_mmpl7DjpZGdq-WoVr?dl=1",
+        "previewUrl": null,
+        "origin": null,
+        "docId": "doc-e2ae72cc-31f2-41c7-a1cb-25e1043d4246",
+        "docVersion": 1,
+        "taskId": null,
+        "projectId": null,
+        "taskLinkBasis": null,
+        "projectLinkBasis": null,
+        "sourcesCount": 2,
+        "storedSources": 2,
+        "sourceSample": [
+          {
+            "type": "memory",
+            "id": "fact-df8d218b-4165-4619-b692-9e3a529782a3",
+            "factId": "fact-df8d218b-4165-4619-b692-9e3a529782a3"
+          },
+          {
+            "type": "memory",
+            "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+            "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+          }
+        ],
+        "sectionRefs": [],
+        "conversationId": "r6-r3-ind-mxnm8uzi",
+        "requestKey": null,
+        "createdAt": "2026-12-14T18:38:53.391Z"
+      },
+      {
+        "hash": "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+        "kind": "document",
+        "template": null,
+        "title": "带豆包去洗澡·照护清单",
+        "filename": "带豆包去洗澡·照护清单.docx",
+        "downloadUrl": "/api/generate/v1/artifacts/I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4?dl=1",
+        "previewUrl": null,
+        "origin": null,
+        "docId": "doc-b1bd6cb6-c907-4756-ab53-bd6e67ebda60",
+        "docVersion": 1,
+        "taskId": "task-mxni1e6k-bjt1",
+        "projectId": null,
+        "taskLinkBasis": "task_title_match",
+        "projectLinkBasis": null,
+        "sourcesCount": 8,
+        "storedSources": 8,
+        "sourceSample": [
+          {
+            "type": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "factId": null
+          },
+          {
+            "type": "memory",
+            "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+            "factId": "fact-3490539c-f794-4598-8123-4e736dd9c8fb"
+          },
+          {
+            "type": "memory",
+            "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+            "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+          },
+          {
+            "type": "memory",
+            "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+            "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3"
+          }
+        ],
+        "sectionRefs": [],
+        "conversationId": "r6-r3-task-mxnm8uzi",
+        "requestKey": null,
+        "createdAt": "2026-12-14T18:38:40.528Z"
+      }
+    ]
+  },
+  "after": {
+    "artifacts": 6,
+    "artifactHashes": [
+      "xgi4jaWd6gi4AzdZCInN-VbdROdCNEkNA3neNmVTUvonuv5Dv28ALvS1fQdzqKya",
+      "1IwJp5Lzf2zxIurSVfPqIB690YDSv_V7jHcdYls67WblRBiqMV0oI5jekRMRoILf",
+      "pcgK57CeXKoxyoFonBN3jt6Fo-mIDSdATj-nccRFBD4jjT_mmpl7DjpZGdq-WoVr",
+      "I9w0_nKeQ8BhcTvenI18KUVH5NEjcNoAsCy6JFxA_Zyj4cRGYHNUqbmmOZBXine4",
+      "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+      "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV"
+    ]
+  },
+  "sameTurnReplay": {
+    "turnId": "r6-r3-doc-mxnm8uzi",
+    "status": 200,
+    "eventNames": [
+      "turn.started",
+      "message.delta",
+      "turn.completed",
+      "emotion.updated"
+    ],
+    "artifactsBefore": 6,
+    "artifactsAfter": 6,
+    "unchanged": true
+  },
+  "rawEntries": {
+    "I9w0_nKeQ8": {
+      "origin": "chat.document",
+      "requestKey": "chat-doc:doc:doc-b1bd6cb6-c907-4756-ab53-bd6e67ebda60",
+      "kind": "document",
+      "template": null,
+      "taskId": "task-mxni1e6k-bjt1",
+      "projectId": null,
+      "taskLinkBasis": "task_title_match",
+      "docId": "doc-b1bd6cb6-c907-4756-ab53-bd6e67ebda60",
+      "docVersion": 1,
+      "sourcesCount": 8,
+      "sections": [
+        {
+          "id": "body",
+          "sourceRefs": [
+            "task-mxni1e6k-bjt1",
+            "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+            "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+            "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+            "fact-7544c875-2b21-456c-932e-78420ac0c73c",
+            "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+            "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+            "fact-c873771f-c228-4549-a22e-00c7b2afea00"
+          ]
+        }
+      ],
+      "sourcesSample": [
+        {
+          "type": "task",
+          "id": "task-mxni1e6k-bjt1",
+          "label": "带豆包去洗澡",
+          "excerpt": "任务：带豆包去洗澡"
+        },
+        {
+          "type": "memory",
+          "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+          "label": "用户计划在2026年12月19日至20日的周末带豆包去洗澡。",
+          "excerpt": "用户计划在2026年12月19日至20日的周末带豆包去洗澡。"
+        },
+        {
+          "type": "memory",
+          "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "excerpt": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下"
+        }
+      ]
+    },
+    "pcgK57CeXK": {
+      "origin": "chat.document",
+      "requestKey": "chat-doc:doc:doc-e2ae72cc-31f2-41c7-a1cb-25e1043d4246",
+      "kind": "document",
+      "template": null,
+      "taskId": null,
+      "projectId": null,
+      "taskLinkBasis": null,
+      "docId": "doc-e2ae72cc-31f2-41c7-a1cb-25e1043d4246",
+      "docVersion": 1,
+      "sourcesCount": 2,
+      "sections": [
+        {
+          "id": "body",
+          "sourceRefs": [
+            "fact-df8d218b-4165-4619-b692-9e3a529782a3",
+            "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+          ]
+        }
+      ],
+      "sourcesSample": [
+        {
+          "type": "memory",
+          "id": "fact-df8d218b-4165-4619-b692-9e3a529782a3",
+          "label": "给任务「带豆包去洗澡」做一份照护清单",
+          "excerpt": "给任务「带豆包去洗澡」做一份照护清单"
+        },
+        {
+          "type": "memory",
+          "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "excerpt": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下"
+        }
+      ]
+    },
+    "xgi4jaWd6g": {
+      "origin": null,
+      "requestKey": "auto:0b24abee56c509cf7915fdf7905eba19bb4e001aa534dc870c3ee5ac68347ace",
+      "kind": "visual",
+      "template": "project-status",
+      "taskId": "task-mxni1e6k-bjt1",
+      "projectId": null,
+      "taskLinkBasis": "task_title_match",
+      "docId": null,
+      "docVersion": null,
+      "sourcesCount": 7,
+      "sections": [
+        {
+          "id": "kpi",
+          "sourceRefs": [
+            "metric:work"
+          ]
+        },
+        {
+          "id": "status",
+          "sourceRefs": [
+            "task-mxni1e6k-bjt1"
+          ]
+        },
+        {
+          "id": "risks",
+          "sourceRefs": []
+        }
+      ],
+      "sourcesSample": [
+        {
+          "type": "task",
+          "id": "task-mxni1e6k-bjt1",
+          "label": "带豆包去洗澡",
+          "excerpt": "任务：带豆包去洗澡 · 截止 2026-12-19T02:00:00.000Z"
+        },
+        {
+          "type": "memory",
+          "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+          "label": "用户计划在2026年12月19日至20日的周末带豆包去洗澡。",
+          "excerpt": "用户计划在2026年12月19日至20日的周末带豆包去洗澡。"
+        },
+        {
+          "type": "memory",
+          "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "excerpt": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下"
+        }
+      ]
+    }
+  }
+}
