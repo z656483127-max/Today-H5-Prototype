@@ -766,6 +766,17 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     bindCardMenuOutsideClose();
     todayBatchesAddMenu(slot, root, item);
     todayBatchesAddAsk(root, item);
+    /* lead 真机修正（PR#35 验收）：beta05 真实 card-v2 的动作没有 is-primary 标（renderer 只在 variant=primary 时加），
+       且 html.lite 规则把「非 is-primary」的动作一律变灰底 → 真机主/次按钮看起来一样（「回应这件事」与「问问明天」同灰底）。
+       把主操作容器（非 tb-ask-wrap）里首个非危险动作标为 is-primary：主按钮实心 brand、问问明天保持次按钮/反馈 ghost。
+       只加 class，不改任何 handler/动作/hooks。 */
+    try {
+      var mainActs = root.querySelector('.card-v2-actions:not(.tb-ask-wrap)');
+      if (mainActs && !mainActs.querySelector('.card-v2-action.is-primary')) {
+        var firstMain = mainActs.querySelector(':scope > .card-v2-action:not(.tb-ask):not(.is-red):not(.is-primary)');
+        if (firstMain) firstMain.classList.add('is-primary');
+      }
+    } catch (e) {}
   }
   function todayBatchesCreateGroup(group){
     var section = document.createElement('section');
