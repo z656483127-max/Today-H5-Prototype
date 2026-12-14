@@ -2322,6 +2322,8 @@ summary{min-height:44px}
 #page-today > #tckToday{grid-column:1/-1}
 /* TCK 区 ≥768 自身是两列网格：标题/刷新行跨整行，两张 TCK 卡并排（否则首行左格只剩「刷新」，第一张卡飘到右格） */
 #page-today #tckToday .tck-head{grid-column:1/-1}
+/* 往期简报 #tckHistory 保留自身折叠、不进「更多」（旧断言/正式任务卡）→ 在 768+ 双列 grid 里也必须整行跨列，否则被挤进单列横向溢出（lead 768 实测 overflow 250 → 0） */
+#page-today > #tckHistory{grid-column:1/-1}
 #page-today .brief-entry:focus-visible{outline:2px solid var(--color-brand-solid,#0a84ff);outline-offset:2px}
 #page-today .brief-entry-tag{flex:none;font-size:12px;font-weight:650;color:var(--color-brand-solid,#0a84ff);background:var(--color-fill,#f2f2f4);border-radius:8px;padding:3px 7px}
 #page-today .brief-entry-text{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--color-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
