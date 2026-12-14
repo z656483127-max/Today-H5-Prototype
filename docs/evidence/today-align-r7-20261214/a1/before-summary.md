@@ -18,7 +18,7 @@
 | materials_quality | 14 | 0 | 14 | 14 | 0 | ok |
 | feed_truth | 6 | 50 | 2 | 2 | 0 | ok |
 | source_truth | 6 | 0 | 8 | 8 | 0 | ok |
-| cross_reads | 8 | 0 | 9 | 8 | 1 | ok |
+| cross_reads | 8 | 0 | 5 | 4 | 1 | ok |
 
 ## 每域违规 top / 代表证据
 
@@ -31,7 +31,7 @@
 - **materials_quality（14）**：模板截胡 8 条探针（做一份客户提案/写本周周报/做个方案/做一个可视化页/把今天的安排做成可视化页/生成一份客户提案文档/给客户提案生成一份提案文档/给我做一份周报 → proposal/weekly/plan/timeline 等）；客户提案同源复读 3（fact-925 ×2、fact-52af ×2、fact-c26 ×5 节）+ sourcesCount5/sources0 + 5 个 refs 未列入 manifest；无关源：周报 1（「我周五要交方案…」）、照护清单 4（周五交方案/派发后台任务/验收任务a5be3a开会/这周任务堆了8个）、时间线 1（未关联的「带豆包去洗澡」任务）。
 - **feed_truth（2）**：`tomorrow-chat.js:15`「按你的指示筛的资讯」+ `:3038`「下次按新指示筛」；stub-fetch 探针（prompt=股票）返回 3 条含 2 条非股票（AI/旅行）→ `promptFiltered:false`，实现仅 `aiWanted` 二值 AI 过滤。
 - **source_truth（8）**：chat/memory/task/calendar/file/voice/device/mcp 共 8 个非 mock 源 status=active，但 probe itemCount=0、lastCollectedAt=null、todayTotal=0；health（演示 mock）按文案允许。
-- **cross_reads（9）**：客户提案/周报/2×今天的安排 缺 `origin`（4）；care-list raw origin=`chat.document` 但 `/api/tomorrow/artifacts` 列表投影 origin=null（1）；trace 中章节来源 available=false：客户提案 2（task-mxfoyyfp-4hki、plan-88915812d3b2bee5）、周报 1（task-mxni1e6k-bjt1）、照护清单 1（task-mxni1e6k-bjt1）、时间线 1（task-mxni1e6k-bjt1）。
+- **cross_reads（5）**：客户提案/周报/2×今天的安排 缺 `origin`（4）；care-list raw origin=`chat.document` 但 `/api/tomorrow/artifacts` 列表投影 origin=null（1）。**修正说明（corrigendum）**：初版 20:41Z 报告里另有 4 条 `trace_unavailable_source_ref`（客户提案 2: task-mxfoyyfp-4hki/plan-88915812d3b2bee5；时间线/周报/照护清单各 1: task-mxni1e6k-bjt1）系 audit data-mode 直接调 `getWorkTrace` 时未开启 owner-scoped authn 投影（`store.tasks.list` 走 legacy 8 条）造成的假阳性；after 联调对照 live `/api/tomorrow/work/trace` 发现并修复（hybrid 优先 live trace；data-only 直调设 `TOMORROW_AUTHN_ENABLED=1`）。已从 `before.json` 移除并重算：cross_reads 9→5、totals 100→96、p0 84→80；gate/score 不变（fail/9）。未改规则阈值/allowlist。
 
 ## 红证 / 自测
 
