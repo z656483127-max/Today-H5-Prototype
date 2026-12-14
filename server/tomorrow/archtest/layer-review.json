@@ -2581,5 +2581,33 @@
     "responsibility": "P0-6 内测运维观测门面（2026-12-14，L4）：/api/health?detail=1 的 work 只读聚合（全 owner：日程/例程到期、产物登记、通知投递、运行账模型错误、待确认积压）；缺失/损坏回 0，不初始化、不写盘、不抛错。",
     "evidenceLine": 165,
     "evidence": "export function workHealthSnapshot({ env = process.env, now = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/memoryAnchors.js",
+    "layer": 4,
+    "responsibility": "W3 记忆锚点读口聚合（2026-12-14，L4 只读）：本人 fact/版本史/失效原因 + 对话原话事件匹配 + memory-files 反查 + 投影事件 + 关联工作（tasks/runs/work-artifacts）；owner 隔离，无外键处如实标 partial/unknown。",
+    "evidenceLine": 149,
+    "evidence": "export function memoryAnchorsFor(actor, factId, deps = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/memoryQuality.js",
+    "layer": 4,
+    "responsibility": "W3 记忆质量统计（2026-12-14，L4 只读 + 可选标签回填）：total/themed/unlabeled/types/pendingCount/duplicateGroups/mergeCandidates + memory/topics.js 规则主题 before/after 预估；applyRuleTopics 只写 topic 标签且幂等。",
+    "evidenceLine": 101,
+    "evidence": "export function memoryQualityFor(actor, deps = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/judgments.js",
+    "layer": 4,
+    "responsibility": "W3 判断留痕只读归集（2026-12-14，L4）：从 memory changelog/tasks/task_events/runs/agent-tasks/run-ledger/schedule events/work-artifacts/verifier-log/judgments.json 归集真实判断与依据，按时间倒序、owner 隔离，取不到写 limitations。",
+    "evidenceLine": 66,
+    "evidence": "export function collectJudgments(actor, opts = {}) {"
+  },
+  {
+    "file": "server/tomorrow/judgmentLog.js",
+    "layer": 3,
+    "responsibility": "W3 判断留痕可选新记录（2026-12-14，L3 owner 域 JSON 存储）：judgments.json 文件锁+原子写；recordJudgment() 独立 hook 点（本批未接聊天管线）/readJudgmentLog 按 actor 隔离；ownerPurge 按 actor 剥除。",
+    "evidenceLine": 60,
+    "evidence": "export function recordJudgment(actor, entry, { env = process.env, now = Date.now(), filePath = judgmentLogPath(env) } = {}) {"
   }
 ]

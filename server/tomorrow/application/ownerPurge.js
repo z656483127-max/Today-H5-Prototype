@@ -59,6 +59,7 @@ const jsonDomains = [
  ['work-artifacts','TOMORROW_WORK_ARTIFACTS_PATH','work-artifacts.json'], // 工作域产物登记表（2026-12-14 工作闭环），按 owner 清除
  ['work-followups','TOMORROW_WORK_FOLLOWUPS_PATH','work-followups.json'], // 第二轮 P0-1 追问跟进 pending，按 owner 清除
  ['work-notifications','TOMORROW_WORK_NOTIFICATIONS_PATH','work-notifications.json'], // 第二轮 P0-3 到点投递记录，按 owner 清除
+ ['judgments',null,'judgments.json'], // W3 判断留痕可选新记录（2026-12-14），按 actor 剥除；派生判断不落盘无需清
  ['json-store',null,'app.db.json'],
 ];
 const dataDir=env=>env.STORE_DATA_DIR||path.join(process.cwd(),'data');
