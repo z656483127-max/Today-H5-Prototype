@@ -661,6 +661,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     btn.type = 'button';
     btn.className = 'tb-more';
     btn.setAttribute('aria-label', '这张卡片的更多操作');
+    btn.setAttribute('aria-haspopup', 'menu');
     btn.setAttribute('aria-expanded', 'false');
     btn.textContent = '⋯';
     var menu = document.createElement('div');
