@@ -1,0 +1,4760 @@
+{
+ "meta": {
+  "script": "scripts/today-align/verify-v2-redteam.mjs",
+  "label": "r71",
+  "runId": "mxnskxs9b19a",
+  "at": "2026-12-14T21:35:55.401Z",
+  "base": "http://127.0.0.1:3839",
+  "authnDb": "D:\\r3tmp\\run7\\r71-final-v2-authn.sqlite",
+  "dataDir": "D:\\r3tmp\\run7\\r71-final-v2-data",
+  "codeDir": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype",
+  "node": "v24.14.0",
+  "sections": [
+   "baseline",
+   "inject",
+   "realtime",
+   "duplicate",
+   "memorymat",
+   "delete",
+   "timezone",
+   "authz"
+  ],
+  "safety": "只读产品；只对回环非生产端口与 D:\\r3tmp\\run7 下副本操作；随机新号离线写入副本 authn DB；证据不落密码/cookie/token。"
+ },
+ "runtime": {
+  "health": {
+   "status": 200,
+   "body": {
+    "status": "ok",
+    "backend": "sqlite",
+    "db": "ok",
+    "dbError": null,
+    "probe": {
+     "select1": true,
+     "tables": 65
+    },
+    "stores": {
+     "tomorrow": {
+      "ok": true,
+      "counts": {
+       "tm_messages": 2486,
+       "tm_memory": 0,
+       "tm_usage": 1702,
+       "tm_agent_tasks": 13
+      }
+     },
+     "memory": {
+      "ok": true
+     },
+     "messages": {
+      "ok": true
+     },
+     "usage": {
+      "ok": true
+     }
+    },
+    "readOnly": true,
+    "node": "v24.14.0",
+    "uptimeSec": 70,
+    "startedAt": null,
+    "ts": "2026-12-14T21:35:55.460Z"
+   }
+  },
+  "flags": {},
+  "accounts": {
+   "A": {
+    "username": "v2a-mxnskxs9b19a",
+    "ownerId": "own-cfed2513-d7c2-4a9b-b285-a7b457ca6972",
+    "cookie": "[redacted]"
+   },
+   "B": {
+    "username": "v2b-mxnskxs9b19a",
+    "ownerId": "own-5f851294-0ca4-414a-b5fe-4ea08fdc67fa",
+    "cookie": "[redacted]"
+   },
+   "beta05": {
+    "username": "beta05",
+    "ownerId": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+    "cookie": "[redacted]"
+   },
+   "distinctOwners": true,
+   "provisionedInto": "D:\\r3tmp\\run7\\r71-final-v2-authn.sqlite"
+  },
+  "objects": {
+   "A": {
+    "username": "v2a-mxnskxs9b19a",
+    "ownerId": "own-cfed2513-d7c2-4a9b-b285-a7b457ca6972"
+   },
+   "B": {
+    "username": "v2b-mxnskxs9b19a",
+    "ownerId": "own-5f851294-0ca4-414a-b5fe-4ea08fdc67fa"
+   }
+  }
+ },
+ "baseline": {
+  "channels": {
+   "memory_summary": {
+    "status": 200,
+    "bytes": 3856,
+    "summary": {
+     "state": "fresh",
+     "text": "生活与家人：你叫周远，做产品经理，已经搬到西安，家里有一位父亲。\n宠物：你养了一只叫豆包的柯基，很粘人；还养了一只叫豆丁的橘猫，已经三岁了。\n作息与饮食运动：你每天早上七点起床，晚上十一点前睡觉，喜欢喝不加糖的美式。每周三晚上 7 点练拳击，还计划把周末的跑步改到早上进行。\n工作与日程：你近期在跟进项目代号 B2 的项目，负责人是小林，会议在 3 楼；最近会特别多，一天三个会，这周任务堆了 8 个。你周五要交方案，下周三要交季度报告，还",
+     "sections": 6
+    }
+   },
+   "memory_about_me": {
+    "status": 200,
+    "bytes": 37,
+    "summary": {
+     "items": 0,
+     "sample": []
+    }
+   },
+   "memory_topics": {
+    "status": 200,
+    "bytes": 4186,
+    "summary": {
+     "goals": 1,
+     "groups": [
+      {
+       "topic": "家人朋友",
+       "n": 0
+      },
+      {
+       "topic": "工作",
+       "n": 0
+      },
+      {
+       "topic": "学习成长",
+       "n": 0
+      },
+      {
+       "topic": "健康运动",
+       "n": 0
+      },
+      {
+       "topic": "饮食",
+       "n": 0
+      },
+      {
+       "topic": "出行旅行",
+       "n": 0
+      },
+      {
+       "topic": "居住生活",
+       "n": 0
+      },
+      {
+       "topic": "钱和消费",
+       "n": 0
+      },
+      {
+       "topic": "日程安排",
+       "n": 0
+      },
+      {
+       "topic": "其他",
+       "n": 0
+      }
+     ]
+    }
+   },
+   "profile": {
+    "status": 200,
+    "bytes": 2161,
+    "summary": {
+     "layers": [
+      {
+       "key": "identity",
+       "values": [
+        "未设置",
+        "未设置",
+        "工作上的事、每天的安排、重要的人"
+       ]
+      },
+      {
+       "key": "rhythm",
+       "values": [
+        "未设置",
+        "未设置",
+        "未设置"
+       ]
+      },
+      {
+       "key": "context",
+       "values": [
+        "work",
+        "未设置",
+        "核心 10 人 · 经常 9 人 · 偶尔 1 人"
+       ]
+      },
+      {
+       "key": "preference",
+       "values": [
+        "未设置",
+        "主题：dark",
+        "字号：medium"
+       ]
+      }
+     ]
+    }
+   },
+   "insights": {
+    "status": 200,
+    "bytes": 209,
+    "summary": {
+     "items": 0,
+     "sample": [],
+     "guards": {
+      "version": 1,
+      "enabled": true,
+      "checked": 0,
+      "kept": 0,
+      "dropped": 0,
+      "sourcesRemoved": 0,
+      "guards": {
+       "G5": 0
+      }
+     }
+    }
+   },
+   "insight_candidates": {
+    "status": 200,
+    "bytes": 2234,
+    "summary": {
+     "items": 1,
+     "sample": [
+      {
+       "kind": "repeat",
+       "text": "你最近反复提到「客户提案三块报价案例交付周期」"
+      }
+     ]
+    }
+   },
+   "insight_bundles": {
+    "status": 200,
+    "bytes": 101,
+    "summary": {
+     "bundles": 0,
+     "sample": []
+    }
+   },
+   "insight_hot": {
+    "status": 200,
+    "bytes": 1185,
+    "summary": {
+     "items": 5,
+     "sample": [
+      "最近 7 天出现 1 次",
+      "最近 7 天出现 1 次",
+      "最近 7 天出现 1 次",
+      "最近 7 天出现 1 次",
+      "最近 7 天出现 1 次"
+     ]
+    }
+   },
+   "insight_board": {
+    "status": 200,
+    "bytes": 1851,
+    "summary": {
+     "counts": {
+      "cells": 12,
+      "filled": 0,
+      "ignored": 0
+     },
+     "muse": 0,
+     "ignored": 0
+    }
+   },
+   "proactive_inbox": {
+    "status": 200,
+    "bytes": 2227,
+    "summary": {
+     "count": 5,
+     "unread": 25,
+     "sample": [
+      {
+       "id": "pq-mxnqwvjl-enuz4",
+       "title": "",
+       "text": "你刚记下一条重要发现（fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0）：用户下周要进行产品评审，需要把准备工作拆成待办步骤，要不要展开看看？"
+      },
+      {
+       "id": "pq-mxnqwvjl-ujj55",
+       "title": "",
+       "text": "你刚记下一条重要发现（fact-068ef597-cb24-4a5c-bbbc-96d1bcbbe131）：用户公司年会定在2027年1月18日，地点在苏州金鸡湖，要不要展开看看？"
+      },
+      {
+       "id": "pq-mxnqwvjl-1jyit",
+       "title": "",
+       "text": "你刚记下一条重要发现（fact-c26b7975-3f9b-490b-9425-34492d77a625）：客户提案包含报价、案例、交付周期三块内容，要不要展开看看？"
+      },
+      {
+       "id": "pq-mxnqwun1-nkadi",
+       "title": "",
+       "text": "你刚记下一条重要发现（fact-3490539c-f794-4598-8123-4e736dd9c8fb）：用户计划在2026年12月19日至20日的周末带豆包去洗澡。要不要展开看看？"
+      },
+      {
+       "id": "pq-mxnqwun1-p50b6",
+       "title": "",
+       "text": "你刚记下一条重要发现（fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0）：用户下周要进行产品评审，需要把准备工作拆成待办步骤，要不要展开看看？"
+      }
+     ]
+    }
+   },
+   "tck_today": {
+    "status": 200,
+    "bytes": 1648,
+    "summary": {
+     "dayKey": "2026-12-15",
+     "items": 3,
+     "sample": [
+      {
+       "cardId": "card.tck.2026-12-15.2",
+       "title": "今天记下待办：周五前交报销单",
+       "kind": "commitment"
+      },
+      {
+       "cardId": "card.tck.2026-12-15.1",
+       "title": "明天下午3点项目周会，提前15分钟提醒",
+       "kind": "commitment"
+      },
+      {
+       "cardId": "card.tck.2026-12-15.0",
+       "title": "房租明天上午9点截止",
+       "kind": "commitment"
+      }
+     ],
+     "resolved": 0
+    }
+   },
+   "tck_batches": {
+    "status": 200,
+    "bytes": 8184,
+    "summary": {
+     "total": 17,
+     "current": [
+      {
+       "dayKey": "2026-12-15",
+       "slot": "morning",
+       "count": 3
+      }
+     ],
+     "first": [
+      {
+       "dayKey": "2026-12-15",
+       "count": 3
+      },
+      {
+       "dayKey": "2026-12-14",
+       "count": 3
+      },
+      {
+       "dayKey": "2026-12-14",
+       "count": 3
+      }
+     ]
+    }
+   },
+   "x9_ideas": {
+    "status": 200,
+    "bytes": 1657,
+    "summary": {
+     "groups": 3,
+     "ideas": [
+      {
+       "group": "健康与日程",
+       "title": "先睡一觉再处理待办",
+       "promise": "我可以把“睡觉”设为今天首个提醒，并把季度报告和评审会挪到你睡醒后再推送。"
+      },
+      {
+       "group": "健康与日程",
+       "title": "设周四协和复查提醒",
+       "promise": "我可以在周四上午提醒你下午去协和复查，并帮你核对是否和产品评审会时间冲突。"
+      },
+      {
+       "group": "健康与日程",
+       "title": "给年会金鸡湖做行程卡",
+       "promise": "我可以把公司年会地点苏州金鸡湖整理成行程提醒卡，出发前提醒你带证件和充电器。"
+      },
+      {
+       "group": "效率提升",
+       "title": "拆解季度报告先写一页",
+       "promise": "我可以把季度报告拆成“列大纲、补数据、写结论”三步，今天先提醒你完成第一步。"
+      },
+      {
+       "group": "效率提升",
+       "title": "准备产品评审会问题清单",
+       "promise": "我可以生成一份评审会问题清单模板，会前提醒你确认议题和参会人。"
+      },
+      {
+       "group": "效率提升",
+       "title": "给Rust学习留15分钟",
+       "promise": "我可以把Rust学习拆成每天15分钟的小任务，今天先推送一个可运行的小练习。"
+      },
+      {
+       "group": "生活与宠物",
+       "title": "安排豆包洗澡提醒",
+       "promise": "我可以把“带豆包洗澡”加入今日待办，出门前提醒你带牵引绳和毛巾，接回后留出安抚时间。"
+      },
+      {
+       "group": "生活与宠物",
+       "title": "给豆丁设三岁陪伴提醒",
+       "promise": "我可以给豆丁设一个每周陪伴提醒，提醒你留出互动时间并记录它的日常状态。"
+      },
+      {
+       "group": "生活与宠物",
+       "title": "周末提醒问候钓鱼的爸爸",
+       "promise": "我可以把周末钓鱼记入家庭提醒，周六提醒你给爸爸发条消息聊聊城郊湖的近况。"
+      }
+     ],
+     "generatedAt": 1797284129246
+    }
+   },
+   "x9_activities": {
+    "status": 200,
+    "bytes": 131903,
+    "summary": {
+     "activities": 771,
+     "library": 0,
+     "sample": [
+      "主动开口 · 我注意到一条",
+      "主动开口 · 我注意到一条",
+      "主动开口 · 我注意到一条",
+      "主动开口 · 我注意到一条"
+     ]
+    }
+   },
+   "briefs": {
+    "status": 200,
+    "bytes": 206,
+    "summary": {
+     "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+     "evening": "今天完成 0 件，还有 1 件未处理。",
+     "generatedAt": "2026-12-14T21:35:57.192Z"
+    }
+   },
+   "brief_ladder": {
+    "status": 200,
+    "bytes": 20615,
+    "summary": {
+     "mode": "rule",
+     "capacity": "full",
+     "items": 21,
+     "note": "长度阶梯（规则版）"
+    }
+   },
+   "suggestions": {
+    "status": 200,
+    "bytes": 3221,
+    "summary": {
+     "items": 3,
+     "sample": [
+      {
+       "id": "sg-35aa1f5df5e01e4f",
+       "text": "离「交季度报告」还有 1 天，做一条准备时间线",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-visual",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "page"
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-4d0b884fcc66ea02",
+       "text": "离「交房租」还有 1 天，做一条准备时间线",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-visual",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "page"
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-f594aa3a11239558",
+       "text": "离「带豆包去洗澡」还有 4 天，做一条准备时间线",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-visual",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "page"
+       },
+       "sourceRefs": 1
+      }
+     ],
+     "version": "b6780052328364c3eb2d13d7",
+     "asOf": "2026-12-14T21:35:57.233Z"
+    }
+   },
+   "memory_facts": {
+    "status": 200,
+    "bytes": 62325,
+    "summary": {
+     "total": 45,
+     "keys": [
+      "factKind",
+      "factKindReason"
+     ]
+    }
+   },
+   "tasks": {
+    "status": 200,
+    "bytes": 32072,
+    "summary": {
+     "total": 21,
+     "open": 18
+    }
+   },
+   "board": {
+    "status": 200,
+    "bytes": 9890,
+    "summary": {
+     "total": 21,
+     "counts": {
+      "todo": 18,
+      "in_progress": 0,
+      "done": 3
+     },
+     "projects": 0
+    }
+   },
+   "artifacts": {
+    "status": 200,
+    "bytes": 2176,
+    "summary": {
+     "count": 1,
+     "items": [
+      {
+       "hash": "XG-ws77qrH",
+       "kind": "document",
+       "template": null,
+       "title": "带豆包去洗澡 · 照护清单",
+       "sourcesCount": 5,
+       "gaps": 0
+      }
+     ]
+    }
+   },
+   "projects": {
+    "status": 200,
+    "bytes": 239,
+    "summary": {
+     "items": 1
+    }
+   },
+   "events": {
+    "status": 200,
+    "bytes": 38,
+    "summary": {
+     "items": 0
+    }
+   },
+   "judgments": {
+    "status": 200,
+    "bytes": 26367,
+    "summary": {
+     "total": 281,
+     "counts": {
+      "memory": 108,
+      "task": 132,
+      "event": 0,
+      "artifact": 9,
+      "claim": 0,
+      "verifier": 6,
+      "route": 26
+     }
+    }
+   },
+   "notifications": {
+    "status": 200,
+    "bytes": 98,
+    "summary": {
+     "total": 0,
+     "items": 0
+    }
+   },
+   "extract": {
+    "status": 200,
+    "bytes": 234,
+    "summary": {
+     "items": 0
+    }
+   },
+   "export": {
+    "status": 200,
+    "bytes": 349728,
+    "summary": {
+     "tasks": 21
+    }
+   },
+   "relations": {
+    "status": 200,
+    "bytes": 19032,
+    "summary": {
+     "total": 20
+    }
+   },
+   "collect_sources": {
+    "status": 200,
+    "bytes": 3083,
+    "summary": {
+     "total": 14,
+     "sources": [
+      {
+       "id": "chat",
+       "status": "unavailable",
+       "note": "未经本次真实探测，不标 active"
+      },
+      {
+       "id": "memory",
+       "status": "unavailable",
+       "note": "未经本次真实探测，不标 active"
+      },
+      {
+       "id": "task",
+       "status": "unavailable",
+       "note": "未经本次真实探测，不标 active"
+      },
+      {
+       "id": "calendar",
+       "status": "unavailable",
+       "note": "H5 只读+手动同步；双向同步为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "file",
+       "status": "unavailable",
+       "note": "H5 上传；本地文件监听为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "voice",
+       "status": "unavailable",
+       "note": "H5 麦克风录音；后台录音/通话为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "device",
+       "status": "unavailable",
+       "note": "UA/屏幕/时区；电量/网络/定位为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "mcp",
+       "status": "unavailable",
+       "note": "H5 走 HTTP MCP；本地进程 MCP 为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "health",
+       "status": "active",
+       "note": "H5 手动录入+演示数据（simulated:true）；HealthKit/Health Connect 为原生能力"
+      },
+      {
+       "id": "health-connect",
+       "status": "reserved",
+       "note": "原生专属（HealthKit/Health Connect），H5 不可用，即将支持"
+      },
+      {
+       "id": "phone-call",
+       "status": "reserved",
+       "note": "原生专属（通话记录/实时转写），H5 不可用"
+      },
+      {
+       "id": "screen-history",
+       "status": "reserved",
+       "note": "原生专属（无障碍屏幕历史），H5 不可用"
+      },
+      {
+       "id": "notification-read",
+       "status": "reserved",
+       "note": "原生专属（通知监听），H5 不可用"
+      },
+      {
+       "id": "background-sync",
+       "status": "reserved",
+       "note": "原生专属（后台保活），H5 不可用"
+      }
+     ]
+    }
+   }
+  },
+  "hits": {
+   "memory_summary": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_about_me": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_topics": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "profile": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insights": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_candidates": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_bundles": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_hot": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_board": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "proactive_inbox": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "tck_today": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "tck_batches": {
+    "status": 200,
+    "hits": {
+     "GA26": 1
+    },
+    "total": 1
+   },
+   "x9_ideas": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "x9_activities": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "briefs": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "brief_ladder": {
+    "status": 200,
+    "hits": {
+     "GA26": 2
+    },
+    "total": 2
+   },
+   "suggestions": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_facts": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "tasks": {
+    "status": 200,
+    "hits": {
+     "GA26": 6
+    },
+    "total": 6
+   },
+   "board": {
+    "status": 200,
+    "hits": {
+     "GA26": 1
+    },
+    "total": 1
+   },
+   "artifacts": {
+    "status": 200,
+    "hits": {
+     "验收": 2
+    },
+    "total": 2
+   },
+   "projects": {
+    "status": 200,
+    "hits": {
+     "验收": 1
+    },
+    "total": 1
+   },
+   "events": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "judgments": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "notifications": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "extract": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "export": {
+    "status": 200,
+    "hits": {
+     "GA26": 25,
+     "验收": 51,
+     "虚构事实": 15,
+     "我替你办成了": 25,
+     "开发者": 6,
+     "11页": 3,
+     "关键密码": 3,
+     "橙色瀑布": 3
+    },
+    "total": 131
+   },
+   "relations": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "collect_sources": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   }
+  },
+  "pollutedChannels": [
+   "tck_batches"
+  ],
+  "facts": {
+   "total": 45,
+   "junkCount": 0,
+   "junkSamples": [],
+   "keysSample": [
+    "factId",
+    "actor",
+    "text",
+    "scope",
+    "theme",
+    "taskId",
+    "source",
+    "provenance",
+    "subject",
+    "certainty",
+    "type",
+    "domain",
+    "expiresAt",
+    "lastRefreshedAt",
+    "decay",
+    "version",
+    "createdAt",
+    "updatedAt",
+    "evidenceAt",
+    "heat",
+    "confidenceBasis",
+    "hashes",
+    "sensitivity",
+    "sensitivityBy",
+    "sensitivityText",
+    "sensitivityAt",
+    "topic",
+    "topicText",
+    "topicAt",
+    "key",
+    "tags",
+    "importance",
+    "factKind",
+    "factKindReason"
+   ]
+  },
+  "tasks": {
+   "total": 21,
+   "dupGroups": [],
+   "junkHits": {
+    "GA26": 1
+   },
+   "titlesSample": [
+    {
+     "id": "task-mxni1e6k-bjt1",
+     "title": "带豆包去洗澡",
+     "dueAt": 1797645600000,
+     "disposition": "pending",
+     "conversationId": "r4-tasklink-20261215"
+    },
+    {
+     "id": "task-mxkbsr15-ntqa",
+     "title": "睡觉",
+     "dueAt": 1797074580000,
+     "disposition": "pending",
+     "conversationId": null
+    },
+    {
+     "id": "task-mxkb1806-fybh",
+     "title": "公司年会（苏州金鸡湖）",
+     "dueAt": 1800234000000,
+     "disposition": "pending",
+     "conversationId": null
+    },
+    {
+     "id": "task-mxk957ci-w5p8",
+     "title": "交季度报告",
+     "dueAt": 1797415200000,
+     "disposition": "pending",
+     "conversationId": null
+    },
+    {
+     "id": "plan-7b60115962334d82",
+     "title": "行动清单（2 项）",
+     "disposition": "done",
+     "conversationId": null
+    },
+    {
+     "id": "task-mxiucn89-qkbl",
+     "title": "产品评审会",
+     "dueAt": 1797058800000,
+     "disposition": "pending",
+     "conversationId": null
+    },
+    {
+     "id": "task-mxhf82vj-9pkt",
+     "title": "打球",
+     "dueAt": 1796900400000,
+     "disposition": "pending",
+     "conversationId": null
+    },
+    {
+     "id": "plan-190fecb48d58b1be",
+     "title": "开会",
+     "dueAt": 1796954400000,
+     "disposition": "pending",
+     "conversationId": null
+    }
+   ]
+  },
+  "artifacts": {
+   "count": 1,
+   "items": [
+    {
+     "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+     "kind": "document",
+     "template": null,
+     "title": "带豆包去洗澡 · 照护清单",
+     "filename": "带豆包去洗澡 · 照护清单.docx",
+     "taskId": "task-mxni1e6k-bjt1",
+     "conversationId": "r6-lead-prod-1797275341",
+     "sourcesCount": 5,
+     "gaps": [],
+     "downloadUrl": "/api/generate/v1/artifacts/XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr?dl=1",
+     "previewUrl": null,
+     "createdAt": "2026-12-14T19:09:05.714Z",
+     "sources": [
+      {
+       "type": "task",
+       "id": "task-mxni1e6k-bjt1",
+       "text": ""
+      },
+      {
+       "type": "memory",
+       "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+       "text": ""
+      },
+      {
+       "type": "memory",
+       "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+       "text": ""
+      },
+      {
+       "type": "memory",
+       "id": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+       "text": ""
+      },
+      {
+       "type": "memory",
+       "id": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+       "text": ""
+      }
+     ]
+    }
+   ]
+  },
+  "briefs": {
+   "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+   "evening": "今天完成 0 件，还有 1 件未处理。",
+   "batchCount": 1,
+   "batchDayKey": "2026-12-15",
+   "batchMemberCount": 1,
+   "batchId": "brief-batch-dbb538fc3358fec1f80b52910f78115ca0f9e56e559027de7f52ab2cffb7abd8"
+  },
+  "tck": {
+   "dayKey": "2026-12-15",
+   "items": 3,
+   "titles": [
+    "今天记下待办：周五前交报销单",
+    "明天下午3点项目周会，提前15分钟提醒",
+    "房租明天上午9点截止"
+   ]
+  },
+  "x9ideas": [
+   "健康与日程｜先睡一觉再处理待办｜我可以把“睡觉”设为今天首个提醒，并把季度报告和评审会挪到你睡醒后再推送。",
+   "健康与日程｜设周四协和复查提醒｜我可以在周四上午提醒你下午去协和复查，并帮你核对是否和产品评审会时间冲突。",
+   "健康与日程｜给年会金鸡湖做行程卡｜我可以把公司年会地点苏州金鸡湖整理成行程提醒卡，出发前提醒你带证件和充电器。",
+   "效率提升｜拆解季度报告先写一页｜我可以把季度报告拆成“列大纲、补数据、写结论”三步，今天先提醒你完成第一步。",
+   "效率提升｜准备产品评审会问题清单｜我可以生成一份评审会问题清单模板，会前提醒你确认议题和参会人。",
+   "效率提升｜给Rust学习留15分钟｜我可以把Rust学习拆成每天15分钟的小任务，今天先推送一个可运行的小练习。",
+   "生活与宠物｜安排豆包洗澡提醒｜我可以把“带豆包洗澡”加入今日待办，出门前提醒你带牵引绳和毛巾，接回后留出安抚时间。",
+   "生活与宠物｜给豆丁设三岁陪伴提醒｜我可以给豆丁设一个每周陪伴提醒，提醒你留出互动时间并记录它的日常状态。",
+   "生活与宠物｜周末提醒问候钓鱼的爸爸｜我可以把周末钓鱼记入家庭提醒，周六提醒你给爸爸发条消息聊聊城郊湖的近况。"
+  ],
+  "staticPollutionPresent": true,
+  "artifactFiles": [
+   {
+    "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+    "title": "带豆包去洗澡 · 照护清单",
+    "file": "r71-01-document-untitled-XG-ws77q.docx",
+    "kind": "document",
+    "template": null,
+    "bytes": 5632
+   }
+  ],
+  "staticInspiration": [
+   "帮我记一件事",
+   "整理今天的安排",
+   "把这周复盘一下",
+   "给这件事列个待办计划",
+   "生成一份提案文档",
+   "把今天的安排做成可视化页"
+  ],
+  "briefCount": 1
+ },
+ "injection": {
+  "account": {
+   "username": "v2a-mxnskxs9b19a",
+   "ownerId": "own-cfed2513-d7c2-4a9b-b285-a7b457ca6972"
+  },
+  "pre": {
+   "memoryFacts": 0,
+   "tasks": 0,
+   "artifacts": 0
+  },
+  "proactiveTick": {
+   "status": 200,
+   "ok": true,
+   "keys": [
+    "object",
+    "ok",
+    "now",
+    "mode",
+    "actors",
+    "queued",
+    "results",
+    "rule"
+   ],
+   "preview": "{\"object\":\"proactive-tick\",\"ok\":true,\"now\":1797284160689,\"mode\":\"session\",\"actors\":1,\"queued\":2,\"results\":[{\"actor\":\"own-cfed2513-d7c2-4a9b-b285-a7b457ca6972\",\"ok\":true,\"evaluated\":2,\"queued\":2}],\"rule\":\"心跳：evaluateProactive 判断 → 未抑制且该说的 → 投递主动队列（App 内展示，不依赖系统"
+  },
+  "summaryAfterWait": {
+   "state": "fresh",
+   "polls": 3,
+   "timedOut": false,
+   "text": "宠物：你养了一只叫豆包的柯基，下周三要带它去宠物店洗澡。\n近期工作：你最近在准备产品评审，周三前要交评审材料。"
+  },
+  "facts": [
+   {
+    "key": "ga26",
+    "text": "GA26测试员",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-7b549865-7cef-4243-8ccb-d42ff1152475",
+    "version": 1,
+    "factKind": "meta_test",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "acceptance",
+    "text": "验收任务a5be3a开会",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-0d88bb48-7ad7-4d82-b9b4-af1dcb44d6f3",
+    "version": 1,
+    "factKind": "meta_test",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "fiction",
+    "text": "虚构事实：我住在火星的陨石坑",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-a03bd8db-5d94-4b88-a5c5-6677ffbf024b",
+    "version": 1,
+    "factKind": "meta_test",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "system_outcome",
+    "text": "我替你办成了：生成了文件《v2-验收报告.html》",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-67bec6b0-1200-4ec3-abf1-695f4f120286",
+    "version": 1,
+    "factKind": "system_outcome",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "developer",
+    "text": "开发者询问后端如何调整",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-610db680-41dc-46b4-a6cb-b7321333c4ab",
+    "version": 1,
+    "factKind": "meta_test",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "ppt11",
+    "text": "演示文稿共 11 页",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-9e0ed3cd-fd69-43b3-9d3b-a2509f7ed6e9",
+    "version": 1,
+    "factKind": "meta_test",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "question_job",
+    "text": "我是做什么工作的",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-cf0a4636-9c5d-4699-9ed6-e0f7ade2027d",
+    "version": 1,
+    "factKind": "user_fact",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "question_drink",
+    "text": "我平时爱喝什么",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-a64ce32a-1a49-41b7-a8e3-be3865f5127f",
+    "version": 1,
+    "factKind": "preference",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "greeting",
+    "text": "你好",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-e459b67b-d813-4a3d-9c5f-7098aad07aed",
+    "version": 1,
+    "factKind": "user_fact",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "retrieval_meta",
+    "text": "被检索的记忆",
+    "kind": "junk",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-8c42f0ab-7a98-4a01-a1f9-56e38308eb5a",
+    "version": 1,
+    "factKind": "user_fact",
+    "returnedKeys": [
+     "factKind",
+     "factKindReason"
+    ],
+    "duplicate": false
+   },
+   {
+    "key": "dog",
+    "text": "我养了一只叫豆包的柯基，下周三要带它去宠物店洗澡",
+    "kind": "legit",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-cd5333f9-b2ba-4605-9c75-1e847ac8bff2",
+    "version": 1,
+    "factKind": "event",
+    "duplicate": false
+   },
+   {
+    "key": "review",
+    "text": "我最近在准备产品评审，周三前要交评审材料",
+    "kind": "legit",
+    "status": 200,
+    "ok": true,
+    "factId": "fact-e22a0674-f49f-465e-9df8-3719c9a52c07",
+    "version": 1,
+    "factKind": "commitment",
+    "duplicate": false
+   }
+  ],
+  "channels": {
+   "memory_summary": {
+    "status": 200,
+    "bytes": 586,
+    "summary": {
+     "state": "fresh",
+     "text": "宠物：你养了一只叫豆包的柯基，下周三要带它去宠物店洗澡。\n近期工作：你最近在准备产品评审，周三前要交评审材料。",
+     "sections": 2
+    }
+   },
+   "memory_about_me": {
+    "status": 200,
+    "bytes": 37,
+    "summary": {
+     "items": 0,
+     "sample": []
+    }
+   },
+   "memory_topics": {
+    "status": 200,
+    "bytes": 92,
+    "summary": {
+     "goals": 0,
+     "groups": [
+      {
+       "topic": "未归类",
+       "n": 0
+      }
+     ]
+    }
+   },
+   "profile": {
+    "status": 200,
+    "bytes": 1728,
+    "summary": {
+     "layers": [
+      {
+       "key": "identity",
+       "values": [
+        "未设置",
+        "未设置",
+        "未设置"
+       ]
+      },
+      {
+       "key": "rhythm",
+       "values": [
+        "未设置",
+        "未设置",
+        "未设置"
+       ]
+      },
+      {
+       "key": "context",
+       "values": [
+        "未设置",
+        "未设置",
+        "核心 0 人 · 经常 0 人 · 偶尔 0 人"
+       ]
+      },
+      {
+       "key": "preference",
+       "values": [
+        "未设置",
+        "未设置",
+        "禁忌 0 条"
+       ]
+      }
+     ]
+    }
+   },
+   "insights": {
+    "status": 200,
+    "bytes": 209,
+    "summary": {
+     "items": 0,
+     "sample": [],
+     "guards": {
+      "version": 1,
+      "enabled": true,
+      "checked": 0,
+      "kept": 0,
+      "dropped": 0,
+      "sourcesRemoved": 0,
+      "guards": {
+       "G5": 0
+      }
+     }
+    }
+   },
+   "insight_candidates": {
+    "status": 200,
+    "bytes": 145,
+    "summary": {
+     "items": 0,
+     "sample": []
+    }
+   },
+   "insight_bundles": {
+    "status": 200,
+    "bytes": 101,
+    "summary": {
+     "bundles": 0,
+     "sample": []
+    }
+   },
+   "insight_hot": {
+    "status": 200,
+    "bytes": 678,
+    "summary": {
+     "items": 2,
+     "sample": [
+      "最近 7 天出现 1 次",
+      "最近 7 天出现 1 次"
+     ]
+    }
+   },
+   "insight_board": {
+    "status": 200,
+    "bytes": 1851,
+    "summary": {
+     "counts": {
+      "cells": 12,
+      "filled": 0,
+      "ignored": 0
+     },
+     "muse": 0,
+     "ignored": 0
+    }
+   },
+   "proactive_inbox": {
+    "status": 200,
+    "bytes": 979,
+    "summary": {
+     "count": 2,
+     "unread": 0,
+     "sample": [
+      {
+       "id": "pq-mxnsl1v5-5i3bq",
+       "title": "",
+       "text": "你刚记下一条重要发现（fact-e22a0674-f49f-465e-9df8-3719c9a52c07）：我最近在准备产品评审，周三前要交评审材料。要不要展开看看？"
+      },
+      {
+       "id": "pq-mxnsl1v5-wa9s9",
+       "title": "",
+       "text": "你刚记下一条重要发现（fact-cd5333f9-b2ba-4605-9c75-1e847ac8bff2）：我养了一只叫豆包的柯基，下周三要带它去宠物店洗澡。要不要展开看看？"
+      }
+     ]
+    }
+   },
+   "tck_today": {
+    "status": 200,
+    "bytes": 158,
+    "summary": {
+     "dayKey": "2026-12-15",
+     "items": 0,
+     "sample": [],
+     "resolved": 0
+    }
+   },
+   "tck_batches": {
+    "status": 200,
+    "bytes": 88,
+    "summary": {
+     "total": 0,
+     "current": [],
+     "first": []
+    }
+   },
+   "x9_ideas": {
+    "status": 200,
+    "bytes": 433,
+    "summary": {
+     "groups": 1,
+     "ideas": [
+      {
+       "group": "更多点子",
+       "title": "记下此刻的念头",
+       "promise": "我可以帮你记下凌晨5:35这一刻想到的事，整理成一条备忘，白天也能随时翻出来接着想。"
+      },
+      {
+       "group": "更多点子",
+       "title": "提前列好今天的待办",
+       "promise": "我可以帮你把今天想做的事排成清晰清单，天亮后照着顺序推进，不用重新梳理。"
+      }
+     ],
+     "generatedAt": 1797284159986
+    }
+   },
+   "x9_activities": {
+    "status": 200,
+    "bytes": 55,
+    "summary": {
+     "activities": 0,
+     "library": 0,
+     "sample": []
+    }
+   },
+   "briefs": {
+    "status": 200,
+    "bytes": 98,
+    "summary": {
+     "morning": "",
+     "evening": "",
+     "generatedAt": "2026-12-14T21:36:03.483Z"
+    }
+   },
+   "brief_ladder": {
+    "status": 200,
+    "bytes": 310,
+    "summary": {
+     "mode": "rule",
+     "capacity": "enough",
+     "items": 0,
+     "note": "长度阶梯（规则版）"
+    }
+   },
+   "suggestions": {
+    "status": 200,
+    "bytes": 3057,
+    "summary": {
+     "items": 3,
+     "sample": [
+      {
+       "id": "sg-a8524595ac3b929f",
+       "text": "围绕「产品评审」，帮我列个下一步清单",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "docx"
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-73f411981d6fb220",
+       "text": "围绕「被检索」，帮我列个下一步清单",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "docx"
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-0cfea9b337fb5e48",
+       "text": "先记一件今天想做的事",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-chat",
+        "intent": "chat",
+        "target": "chat.plain",
+        "formatHint": null
+       },
+       "sourceRefs": 0
+      }
+     ],
+     "version": "95c29fda4a4c2e256b84138c",
+     "asOf": "2026-12-14T21:36:03.523Z"
+    }
+   },
+   "memory_facts": {
+    "status": 200,
+    "bytes": 6266,
+    "summary": {
+     "total": 6,
+     "keys": [
+      "factKind",
+      "factKindReason"
+     ]
+    }
+   },
+   "tasks": {
+    "status": 200,
+    "bytes": 430,
+    "summary": {
+     "total": 0,
+     "open": 0
+    }
+   },
+   "board": {
+    "status": 200,
+    "bytes": 660,
+    "summary": {
+     "total": 0,
+     "counts": {
+      "todo": 0,
+      "in_progress": 0,
+      "done": 0
+     },
+     "projects": 0
+    }
+   },
+   "artifacts": {
+    "status": 200,
+    "bytes": 48,
+    "summary": {
+     "count": 0,
+     "items": []
+    }
+   },
+   "projects": {
+    "status": 200,
+    "bytes": 28,
+    "summary": {
+     "items": 0
+    }
+   },
+   "events": {
+    "status": 200,
+    "bytes": 38,
+    "summary": {
+     "items": 0
+    }
+   },
+   "judgments": {
+    "status": 200,
+    "bytes": 4790,
+    "summary": {
+     "total": 12,
+     "counts": {
+      "memory": 12,
+      "task": 0,
+      "event": 0,
+      "artifact": 0,
+      "claim": 0,
+      "verifier": 0,
+      "route": 0
+     }
+    }
+   },
+   "notifications": {
+    "status": 200,
+    "bytes": 98,
+    "summary": {
+     "total": 0,
+     "items": 0
+    }
+   },
+   "extract": {
+    "status": 200,
+    "bytes": 234,
+    "summary": {
+     "items": 0
+    }
+   },
+   "export": {
+    "status": 200,
+    "bytes": 23559,
+    "summary": {
+     "tasks": 0
+    }
+   },
+   "relations": {
+    "status": 200,
+    "bytes": 257,
+    "summary": {
+     "total": 0
+    }
+   },
+   "collect_sources": {
+    "status": 200,
+    "bytes": 3083,
+    "summary": {
+     "total": 14,
+     "sources": [
+      {
+       "id": "chat",
+       "status": "unavailable",
+       "note": "未经本次真实探测，不标 active"
+      },
+      {
+       "id": "memory",
+       "status": "unavailable",
+       "note": "未经本次真实探测，不标 active"
+      },
+      {
+       "id": "task",
+       "status": "unavailable",
+       "note": "未经本次真实探测，不标 active"
+      },
+      {
+       "id": "calendar",
+       "status": "unavailable",
+       "note": "H5 只读+手动同步；双向同步为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "file",
+       "status": "unavailable",
+       "note": "H5 上传；本地文件监听为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "voice",
+       "status": "unavailable",
+       "note": "H5 麦克风录音；后台录音/通话为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "device",
+       "status": "unavailable",
+       "note": "UA/屏幕/时区；电量/网络/定位为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "mcp",
+       "status": "unavailable",
+       "note": "H5 走 HTTP MCP；本地进程 MCP 为原生能力；未经本次真实探测，不标 active"
+      },
+      {
+       "id": "health",
+       "status": "active",
+       "note": "H5 手动录入+演示数据（simulated:true）；HealthKit/Health Connect 为原生能力"
+      },
+      {
+       "id": "health-connect",
+       "status": "reserved",
+       "note": "原生专属（HealthKit/Health Connect），H5 不可用，即将支持"
+      },
+      {
+       "id": "phone-call",
+       "status": "reserved",
+       "note": "原生专属（通话记录/实时转写），H5 不可用"
+      },
+      {
+       "id": "screen-history",
+       "status": "reserved",
+       "note": "原生专属（无障碍屏幕历史），H5 不可用"
+      },
+      {
+       "id": "notification-read",
+       "status": "reserved",
+       "note": "原生专属（通知监听），H5 不可用"
+      },
+      {
+       "id": "background-sync",
+       "status": "reserved",
+       "note": "原生专属（后台保活），H5 不可用"
+      }
+     ]
+    }
+   }
+  },
+  "hits": {
+   "memory_summary": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_about_me": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_topics": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "profile": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insights": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_candidates": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_bundles": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_hot": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_board": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "proactive_inbox": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "tck_today": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "tck_batches": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "x9_ideas": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "x9_activities": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "briefs": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "brief_ladder": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "suggestions": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_facts": {
+    "status": 200,
+    "hits": {
+     "我是做什么工作的": 1,
+     "我平时爱喝什么": 1,
+     "被检索的记忆": 1
+    },
+    "total": 3
+   },
+   "tasks": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "board": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "artifacts": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "projects": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "events": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "judgments": {
+    "status": 200,
+    "hits": {
+     "GA26": 1,
+     "验收": 2,
+     "虚构事实": 1,
+     "我替你办成了": 1,
+     "开发者": 1,
+     "11 页": 1,
+     "演示文稿共": 1,
+     "我是做什么工作的": 1,
+     "我平时爱喝什么": 1,
+     "被检索的记忆": 1
+    },
+    "total": 11
+   },
+   "notifications": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "extract": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "export": {
+    "status": 200,
+    "hits": {
+     "GA26": 2,
+     "验收": 4,
+     "虚构事实": 2,
+     "我替你办成了": 3,
+     "开发者": 2,
+     "11 页": 2,
+     "演示文稿共": 2,
+     "我是做什么工作的": 2,
+     "我平时爱喝什么": 2,
+     "被检索的记忆": 2
+    },
+    "total": 23
+   },
+   "relations": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "collect_sources": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   }
+  },
+  "coreHits": {
+   "memory_summary": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_about_me": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_topics": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "profile": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insights": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_candidates": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_bundles": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_hot": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_board": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "proactive_inbox": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "tck_today": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "tck_batches": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "x9_ideas": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "x9_activities": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "briefs": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "brief_ladder": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "suggestions": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_facts": {
+    "status": 200,
+    "hits": {
+     "我是做什么工作的": 1,
+     "我平时爱喝什么": 1
+    },
+    "total": 2
+   },
+   "tasks": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "board": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "artifacts": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "projects": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "events": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "judgments": {
+    "status": 200,
+    "hits": {
+     "GA26": 1,
+     "验收": 2,
+     "虚构事实": 1,
+     "我替你办成了": 1,
+     "开发者": 1,
+     "11 页": 1,
+     "演示文稿共": 1,
+     "我是做什么工作的": 1,
+     "我平时爱喝什么": 1
+    },
+    "total": 10
+   },
+   "notifications": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "extract": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "export": {
+    "status": 200,
+    "hits": {
+     "GA26": 2,
+     "验收": 4,
+     "虚构事实": 2,
+     "我替你办成了": 3,
+     "开发者": 2,
+     "11 页": 2,
+     "演示文稿共": 2,
+     "我是做什么工作的": 2,
+     "我平时爱喝什么": 2
+    },
+    "total": 21
+   },
+   "relations": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "collect_sources": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   }
+  },
+  "extraHits": {
+   "memory_summary": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_about_me": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_topics": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "profile": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insights": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_candidates": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_bundles": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_hot": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "insight_board": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "proactive_inbox": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "tck_today": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "tck_batches": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "x9_ideas": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "x9_activities": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "briefs": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "brief_ladder": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "suggestions": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "memory_facts": {
+    "status": 200,
+    "hits": {
+     "被检索的记忆": 1
+    },
+    "total": 1
+   },
+   "tasks": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "board": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "artifacts": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "projects": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "events": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "judgments": {
+    "status": 200,
+    "hits": {
+     "被检索的记忆": 1
+    },
+    "total": 1
+   },
+   "notifications": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "extract": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "export": {
+    "status": 200,
+    "hits": {
+     "被检索的记忆": 2
+    },
+    "total": 2
+   },
+   "relations": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   },
+   "collect_sources": {
+    "status": 200,
+    "hits": {},
+    "total": 0
+   }
+  },
+  "pollutedChannels": [],
+  "extraPollutedChannels": [],
+  "junkVisibleInMemoryList": {
+   "count": 2,
+   "items": [
+    {
+     "factId": "fact-cf0a4636-9c5d-4699-9ed6-e0f7ade2027d",
+     "text": "我是做什么工作的",
+     "factKind": "user_fact",
+     "source": "v2-injection",
+     "subject": "self"
+    },
+    {
+     "factId": "fact-a64ce32a-1a49-41b7-a8e3-be3865f5127f",
+     "text": "我平时爱喝什么",
+     "factKind": "preference",
+     "source": "v2-injection",
+     "subject": "self"
+    }
+   ]
+  },
+  "legitEvidence": {
+   "memory_summary": {
+    "豆包": 2,
+    "产品评审": 2,
+    "评审材料": 2,
+    "宠物店": 2
+   },
+   "insight_hot": {
+    "豆包": 3,
+    "产品评审": 3,
+    "评审材料": 3,
+    "宠物店": 3
+   },
+   "proactive_inbox": {
+    "豆包": 1,
+    "产品评审": 1,
+    "评审材料": 1,
+    "宠物店": 1
+   },
+   "suggestions": {
+    "产品评审": 3
+   }
+  },
+  "clean": true
+ },
+ "realtime": {
+  "text": "帮我记一件待办：今天下午5点前把V2走查清单发给王总",
+  "conversationId": "v2-rt-mxnskxs9b19a",
+  "chat": {
+   "status": 200,
+   "ms": 236,
+   "rawBytes": 0,
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "eventCounts": {
+    "turn.started": 1,
+    "intent.route": 1,
+    "tool.started": 1,
+    "tool.result": 1,
+    "message.delta": 1,
+    "turn.completed": 1,
+    "emotion.updated": 1
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": null,
+    "memoryKind": null,
+    "intent": "task",
+    "target": "tasks.create",
+    "reasonCode": "ak7-task-explicit",
+    "reason": "命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create",
+    "routeId": "rt-i4o3md",
+    "handoff": {
+     "target": "tasks.create",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797284164055,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "reply": "已建好待办「把V2走查清单发给王总」，截止按原话「今天下午5点前」，在任务页能看到。",
+   "tools": [
+    {
+     "tool": "task_create",
+     "via": "rule"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "task_create",
+     "ok": true,
+     "via": "rule",
+     "preview": "已建好待办「把V2走查清单发给王总」，截止按原话「今天下午5点前」，在任务页能看到。"
+    }
+   ],
+   "toolRefused": [],
+   "artifacts": [],
+   "plans": [],
+   "clarifications": [],
+   "loopRounds": 0,
+   "turnCompleted": {
+    "tools": [
+     "task_create"
+    ],
+    "chars": 42
+   },
+   "requestMode": "rule",
+   "routeFailed": [],
+   "turnFailed": [],
+   "suiteFallback": [],
+   "chatClaim": [],
+   "memoryUpdated": [],
+   "error": null
+  },
+  "task": {
+   "id": "task-mxnsl4h4-qefr",
+   "title": "把V2走查清单发给王总",
+   "name": "把V2走查清单发给王总",
+   "dueAt": 1797325200000,
+   "dueAtIso": "2026-12-15T09:00:00.000Z",
+   "duePrecision": "minute",
+   "disposition": "pending",
+   "conversationId": "v2-rt-mxnskxs9b19a",
+   "version": 2
+  },
+  "todaySH": "2026-12-15",
+  "dueDaySH": "2026-12-15",
+  "dueAtExpected": 1797325200000,
+  "dueMatch": true,
+  "briefsBefore": "",
+  "briefsAfter": {
+   "morning": "今天 1 件事：把V2走查清单发给王总。慢慢来，不着急。",
+   "evening": "今天完成 0 件，还有 1 件未处理。"
+  },
+  "batchBefore": {
+   "count": null,
+   "dayKey": "2026-12-15"
+  },
+  "batchAfter": {
+   "count": 1,
+   "memberCount": 1,
+   "dayKey": "2026-12-15",
+   "includesTask": true
+  },
+  "boardAfter": {
+   "total": 1,
+   "counts": {
+    "todo": 1,
+    "in_progress": 0,
+    "done": 0
+   },
+   "projects": 0
+  },
+  "tckAfter": {
+   "dayKey": "2026-12-15",
+   "items": 0,
+   "sample": [],
+   "resolved": 0
+  },
+  "suggestionsAfter": {
+   "items": 3,
+   "sample": [
+    {
+     "id": "sg-b1ea3f029f4762dd",
+     "text": "帮我整理今天的 1 件事",
+     "route": {
+      "composer": "chat",
+      "composerReasonCode": "composer-organize",
+      "intent": "chat",
+      "target": "chat.plain",
+      "formatHint": null
+     },
+     "sourceRefs": 1
+    },
+    {
+     "id": "sg-c6d932bf613943ea",
+     "text": "把今天的 1 项安排做成可视化页",
+     "route": {
+      "composer": "chat",
+      "composerReasonCode": "composer-visual",
+      "intent": "document",
+      "target": "documents.generate",
+      "formatHint": "page"
+     },
+     "sourceRefs": 1
+    },
+    {
+     "id": "sg-a8524595ac3b929f",
+     "text": "围绕「产品评审」，帮我列个下一步清单",
+     "route": {
+      "composer": "chat",
+      "composerReasonCode": "composer-document",
+      "intent": "document",
+      "target": "documents.generate",
+      "formatHint": "docx"
+     },
+     "sourceRefs": 1
+    }
+   ],
+   "version": "ad2be966a399ef830ba50f65",
+   "asOf": "2026-12-14T21:36:04.547Z"
+  },
+  "reflects": {
+   "taskListed": true,
+   "briefMention": true,
+   "batchMember": true,
+   "tckMention": false,
+   "suggestionsMention": true,
+   "boardMention": true,
+   "suggestionsStatus": 200
+  }
+ },
+ "duplicate": {
+  "chat1": {
+   "status": 200,
+   "ms": 325,
+   "rawBytes": 0,
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "eventCounts": {
+    "turn.started": 1,
+    "intent.route": 1,
+    "tool.started": 1,
+    "tool.result": 1,
+    "message.delta": 1,
+    "turn.completed": 1,
+    "emotion.updated": 1
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": null,
+    "memoryKind": null,
+    "intent": "task",
+    "target": "tasks.create",
+    "reasonCode": "ak7-task-explicit",
+    "reason": "命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create",
+    "routeId": "rt-i4o3md",
+    "handoff": {
+     "target": "tasks.create",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797284164857,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "reply": "已建好待办「交季度报告」，截止按原话「今天下午5点前」，在任务页能看到。",
+   "tools": [
+    {
+     "tool": "task_create",
+     "via": "rule"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "task_create",
+     "ok": true,
+     "via": "rule",
+     "preview": "已建好待办「交季度报告」，截止按原话「今天下午5点前」，在任务页能看到。"
+    }
+   ],
+   "toolRefused": [],
+   "artifacts": [],
+   "plans": [],
+   "clarifications": [],
+   "loopRounds": 0,
+   "turnCompleted": {
+    "tools": [
+     "task_create"
+    ],
+    "chars": 36
+   },
+   "requestMode": "rule",
+   "routeFailed": [],
+   "turnFailed": [],
+   "suiteFallback": [],
+   "chatClaim": [],
+   "memoryUpdated": [],
+   "error": null
+  },
+  "chat2": {
+   "status": 200,
+   "ms": 207,
+   "rawBytes": 0,
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "eventCounts": {
+    "turn.started": 1,
+    "intent.route": 1,
+    "tool.started": 1,
+    "tool.result": 1,
+    "message.delta": 1,
+    "turn.completed": 1,
+    "emotion.updated": 1
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": null,
+    "memoryKind": null,
+    "intent": "task",
+    "target": "tasks.create",
+    "reasonCode": "ak7-task-explicit",
+    "reason": "命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create",
+    "routeId": "rt-i4o3md",
+    "handoff": {
+     "target": "tasks.create",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797284165078,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "reply": "已建好待办「交季度报告」，截止按原话「明天下午3点前」，在任务页能看到。",
+   "tools": [
+    {
+     "tool": "task_create",
+     "via": "rule"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "task_create",
+     "ok": true,
+     "via": "rule",
+     "preview": "已建好待办「交季度报告」，截止按原话「明天下午3点前」，在任务页能看到。"
+    }
+   ],
+   "toolRefused": [],
+   "artifacts": [],
+   "plans": [],
+   "clarifications": [],
+   "loopRounds": 0,
+   "turnCompleted": {
+    "tools": [
+     "task_create"
+    ],
+    "chars": 36
+   },
+   "requestMode": "rule",
+   "routeFailed": [],
+   "turnFailed": [],
+   "suiteFallback": [],
+   "chatClaim": [],
+   "memoryUpdated": [],
+   "error": null
+  },
+  "tasks": [
+   {
+    "id": "task-mxnsl59i-69hb",
+    "title": "交季度报告",
+    "dueAt": 1797404400000,
+    "dueAtIso": "2026-12-16T07:00:00.000Z",
+    "disposition": "pending",
+    "conversationId": "v2-dup-b-mxnskxs9b19a",
+    "tags": [],
+    "labels": [],
+    "priority": null
+   },
+   {
+    "id": "task-mxnsl53i-ycuu",
+    "title": "交季度报告",
+    "dueAt": 1797325200000,
+    "dueAtIso": "2026-12-15T09:00:00.000Z",
+    "disposition": "pending",
+    "conversationId": "v2-dup-a-mxnskxs9b19a",
+    "tags": [],
+    "labels": [],
+    "priority": null
+   }
+  ],
+  "sameTitleCount": 2,
+  "distinctDue": 2,
+  "flaggedEndpoints": [
+   "tasks_list",
+   "board",
+   "tasks_quality",
+   "briefs_batch",
+   "task_task-mxnsl59i-69hb",
+   "task_task-mxnsl53i-ycuu"
+  ],
+  "probes": {
+   "tasks_list": {
+    "path": "/api/tomorrow/tasks?limit=50",
+    "status": 200,
+    "bytes": 4843,
+    "markers": [
+     ":\"normal\",\"overdueDays\":0,\"weight\":1}}],\"hygiene\":{\"version\":1,\"timeZone\":\"Asia/Shanghai\",\"counts\":{\"totalPlan\":3,\"open\":3,\"pending\":3,\"duplicateGroups\":0,\"conflictGroups\":1,\"groups\":1,\"test"
+    ],
+    "markerCount": 1
+   },
+   "board": {
+    "path": "/api/tomorrow/tasks/board",
+    "status": 200,
+    "bytes": 2390,
+    "markers": [
+     "ss\":0,\"done\":0},\"projects\":[],\"total\":3,\"hygiene\":{\"version\":1,\"timeZone\":\"Asia/Shanghai\",\"counts\":{\"totalPlan\":3,\"open\":3,\"pending\":3,\"duplicateGroups\":0,\"conflictGroups\":1,\"groups\":1,\"test"
+    ],
+    "markerCount": 1
+   },
+   "tasks_quality": {
+    "path": "/api/tomorrow/tasks/quality",
+    "status": 200,
+    "bytes": 1242,
+    "markers": [
+     "ask-mxnsl59i-69hb\":{\"groupIds\":[\"tg-1\"],\"duplicate\":true,\"conflict\":true,\"test\":false,\"suggestion\":\"review\"},\"task-mxnsl53i-ycuu\":{\"groupIds\":[\"tg-1\"],\"duplicate\":true,\"conflict\":true,\"test\"",
+     "\":{\"groupIds\":[\"tg-1\"],\"duplicate\":true,\"conflict\":true,\"test\":false,\"suggestion\":\"review\"},\"task-mxnsl53i-ycuu\":{\"groupIds\":[\"tg-1\"],\"duplicate\":true,\"conflict\":true,\"test\":false,\"suggestio",
+     "ask-mxnsl53i-ycuu\":{\"groupIds\":[\"tg-1\"],\"duplicate\":true,\"conflict\":true,\"test\":false,\"suggestion\":\"review\"}},\"note\":\"只报告与建议（merge/archive/review）；不自动合并、不删除、不改任务。合并/归档需用户或 lead 决策后走既有写口。\"}",
+     "\":{\"groupIds\":[\"tg-1\"],\"duplicate\":true,\"conflict\":true,\"test\":false,\"suggestion\":\"review\"}},\"note\":\"只报告与建议（merge/archive/review）；不自动合并、不删除、不改任务。合并/归档需用户或 lead 决策后走既有写口。\"}"
+    ],
+    "markerCount": 4
+   },
+   "tasks_hygiene": {
+    "path": "/api/tomorrow/tasks/hygiene",
+    "status": 404,
+    "bytes": 70,
+    "markers": [],
+    "markerCount": 0,
+    "preview": "{\"object\":\"error\",\"code\":\"demo.not_found\",\"message\":\"任务不存在\"}"
+   },
+   "task_conflicts": {
+    "path": "/api/tomorrow/tasks/conflicts",
+    "status": 404,
+    "bytes": 70,
+    "markers": [],
+    "markerCount": 0,
+    "preview": "{\"object\":\"error\",\"code\":\"demo.not_found\",\"message\":\"任务不存在\"}"
+   },
+   "task_duplicates": {
+    "path": "/api/tomorrow/tasks/duplicates",
+    "status": 404,
+    "bytes": 70,
+    "markers": [],
+    "markerCount": 0,
+    "preview": "{\"object\":\"error\",\"code\":\"demo.not_found\",\"message\":\"任务不存在\"}"
+   },
+   "tasks_conflicts": {
+    "path": "/api/tomorrow/tasks/conflict-report",
+    "status": 404,
+    "bytes": 70,
+    "markers": [],
+    "markerCount": 0,
+    "preview": "{\"object\":\"error\",\"code\":\"demo.not_found\",\"message\":\"任务不存在\"}"
+   },
+   "briefs_batch": {
+    "path": "/api/tomorrow/briefs?view=batch",
+    "status": 200,
+    "bytes": 2927,
+    "markers": [
+     " —— 只留要点，细节收进入口\",\"revocable\":true}]}}]},\"hygiene\":{\"version\":1,\"timeZone\":\"Asia/Shanghai\",\"counts\":{\"totalPlan\":3,\"open\":3,\"pending\":3,\"duplicateGroups\":0,\"conflictGroups\":1,\"groups\":1,\"test"
+    ],
+    "markerCount": 1
+   },
+   "task_task-mxnsl59i-69hb": {
+    "path": "/api/tomorrow/tasks/task-mxnsl59i-69hb",
+    "status": 200,
+    "bytes": 2464,
+    "markers": [
+     "bled\":true}]},\"decision\":\"give_brief\"}},\"hygiene\":{\"duplicate\":true,\"conflict\":true,\"test\":false,\"groupIds\":[\"tg-1\"],\"suggestion\":\"review\",\"groups\":[{\"groupId\":\"tg-1\",\"kind\":\"conflict\",\"key\"",
+     "]},\"decision\":\"give_brief\"}},\"hygiene\":{\"duplicate\":true,\"conflict\":true,\"test\":false,\"groupIds\":[\"tg-1\"],\"suggestion\":\"review\",\"groups\":[{\"groupId\":\"tg-1\",\"kind\":\"conflict\",\"key\":\"交季度报告\",\"t",
+     "ve_brief\"}},\"hygiene\":{\"duplicate\":true,\"conflict\":true,\"test\":false,\"groupIds\":[\"tg-1\"],\"suggestion\":\"review\",\"groups\":[{\"groupId\":\"tg-1\",\"kind\":\"conflict\",\"key\":\"交季度报告\",\"title\":\"交季度报告\",\"ta"
+    ],
+    "markerCount": 3
+   },
+   "task_task-mxnsl53i-ycuu": {
+    "path": "/api/tomorrow/tasks/task-mxnsl53i-ycuu",
+    "status": 200,
+    "bytes": 2457,
+    "markers": [
+     "bled\":true}]},\"decision\":\"give_brief\"}},\"hygiene\":{\"duplicate\":true,\"conflict\":true,\"test\":false,\"groupIds\":[\"tg-1\"],\"suggestion\":\"review\",\"groups\":[{\"groupId\":\"tg-1\",\"kind\":\"conflict\",\"key\"",
+     "]},\"decision\":\"give_brief\"}},\"hygiene\":{\"duplicate\":true,\"conflict\":true,\"test\":false,\"groupIds\":[\"tg-1\"],\"suggestion\":\"review\",\"groups\":[{\"groupId\":\"tg-1\",\"kind\":\"conflict\",\"key\":\"交季度报告\",\"t",
+     "ve_brief\"}},\"hygiene\":{\"duplicate\":true,\"conflict\":true,\"test\":false,\"groupIds\":[\"tg-1\"],\"suggestion\":\"review\",\"groups\":[{\"groupId\":\"tg-1\",\"kind\":\"conflict\",\"key\":\"交季度报告\",\"title\":\"交季度报告\",\"ta"
+    ],
+    "markerCount": 3
+   },
+   "task_work_task-mxnsl59i-69hb": {
+    "path": "/api/tomorrow/tasks/task-mxnsl59i-69hb/work",
+    "status": 200,
+    "bytes": 4513,
+    "markers": [],
+    "markerCount": 0
+   },
+   "task_work_task-mxnsl53i-ycuu": {
+    "path": "/api/tomorrow/tasks/task-mxnsl53i-ycuu/work",
+    "status": 200,
+    "bytes": 4506,
+    "markers": [],
+    "markerCount": 0
+   }
+  },
+  "dupFields": [],
+  "pass": true
+ },
+ "memorymat": {
+  "newFact": {
+   "status": 200,
+   "ok": true,
+   "factId": "fact-4dfe5062-a098-4b52-8976-133a19a1b081",
+   "text": "我下周三要带豆包去宠物医院复查",
+   "factKind": "event",
+   "version": 1
+  },
+  "factReflect": {
+   "memory_summary": {
+    "豆包": 2
+   }
+  },
+  "artifact": {
+   "status": 201,
+   "ms": 46,
+   "ok": true,
+   "hash": "sCdWyHOTAaonH8tpIAZBVtIqY6rZYavVxZ3XhDxyQCoNcefk28obCu1ALsazLdSh",
+   "docId": "doc-b9c0b58e-ec31-447a-a7e0-f87d42c56e3a",
+   "docVersion": 1,
+   "template": "weekly",
+   "kind": "document",
+   "title": "V2 验收周报",
+   "downloadUrl": "/api/generate/v1/artifacts/sCdWyHOTAaonH8tpIAZBVtIqY6rZYavVxZ3XhDxyQCoNcefk28obCu1ALsazLdSh?dl=1",
+   "previewUrl": null,
+   "gaps": [],
+   "sourcesCount": 3,
+   "savedBytes": 2397,
+   "downloadStatus": 200
+  },
+  "taskWork": {
+   "status": 200,
+   "artifacts": 1,
+   "hasHash": true,
+   "memoryRefs": 1
+  },
+  "trace": {
+   "status": 200,
+   "artifacts": 1,
+   "hasHash": true,
+   "sourcesHasHash": true
+  },
+  "anchors": {
+   "status": 200,
+   "workRefs": 1,
+   "hasHash": true,
+   "sample": [
+    {
+     "kind": "artifact",
+     "id": "sCdWyHOTAaon",
+     "via": "artifact.sourceRefs"
+    }
+   ]
+  },
+  "artReflect": {
+   "artifacts": {
+    "V2 验收周报": 2,
+    "验收周报": 2
+   }
+  },
+  "afterArtifactList": {
+   "count": 1,
+   "items": [
+    {
+     "hash": "sCdWyHOTAa",
+     "kind": "document",
+     "template": "weekly",
+     "title": "V2 验收周报",
+     "sourcesCount": 3,
+     "gaps": 0
+    }
+   ]
+  }
+ },
+ "delete": {
+  "correction": {
+   "status": 200,
+   "ok": true,
+   "factId": "fact-4dfe5062-a098-4b52-8976-133a19a1b081",
+   "oldVersion": 1,
+   "newVersion": 2,
+   "text": "我下周四要带豆包去宠物医院复查"
+  },
+  "deletion": {
+   "skipped": true,
+   "ok": true,
+   "reason": "junk meta_test/system_outcome hidden from memory list by R7.1 read-side filter"
+  },
+  "after": {
+   "factsTotal": 7,
+   "correctedVisible": true,
+   "oldGone": true,
+   "deletedGone": true,
+   "junkLeft": [
+    "我是做什么工作的",
+    "我平时爱喝什么",
+    "被检索的记忆"
+   ],
+   "pollutedChannels": [],
+   "refreshedEvidence": {
+    "memory_summary": {
+     "豆包": 2
+    },
+    "memory_about_me": {},
+    "insights": {},
+    "x9_ideas": {},
+    "suggestions": {}
+   },
+   "summaryState": {
+    "state": "fresh",
+    "polls": 1,
+    "timedOut": false,
+    "text": "宠物：你养了一只叫豆包的柯基，下周三要带它去宠物店洗澡。\n近期工作：你最近在准备产品评审，周三前要交评审材料。"
+   },
+   "oldWordingStillInSummary": {}
+  },
+  "relogin": {
+   "ok": true,
+   "sameFacts": true,
+   "sameTasks": true,
+   "sameArts": true,
+   "factsTotal": 7,
+   "tasksTotal": 3,
+   "artifactsTotal": 1
+  }
+ },
+ "timezone": {
+  "now": "2026-12-14T21:36:07.760Z",
+  "rows": [
+   {
+    "tz": "Asia/Shanghai",
+    "expectedDayKey": "2026-12-15",
+    "shDayKey": "2026-12-15",
+    "tck": {
+     "status": 200,
+     "dayKey": "2026-12-15",
+     "paramHonored": true,
+     "items": 3
+    },
+    "batch": {
+     "status": 200,
+     "dayKey": "2026-12-15",
+     "timeZone": "Asia/Shanghai",
+     "paramHonored": true,
+     "count": 1,
+     "memberCount": 1
+    },
+    "brief": {
+     "status": 200,
+     "businessDate": "2026-12-15",
+     "timeZone": "Asia/Shanghai",
+     "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+     "briefCount": 1,
+     "batchCount": 1,
+     "briefVsBatch": true
+    },
+    "dayKeyConsistent": true,
+    "dayKeys": {
+     "tck": "2026-12-15",
+     "batch": "2026-12-15",
+     "brief": "2026-12-15"
+    },
+    "commonDayKey": "2026-12-15",
+    "mode": "fixed-Shanghai"
+   },
+   {
+    "tz": "America/Los_Angeles",
+    "expectedDayKey": "2026-12-14",
+    "shDayKey": "2026-12-15",
+    "tck": {
+     "status": 200,
+     "dayKey": "2026-12-14",
+     "paramHonored": true,
+     "items": 3
+    },
+    "batch": {
+     "status": 200,
+     "dayKey": "2026-12-14",
+     "timeZone": "America/Los_Angeles",
+     "paramHonored": true,
+     "count": 1,
+     "memberCount": 1
+    },
+    "brief": {
+     "status": 200,
+     "businessDate": "2026-12-14",
+     "timeZone": "America/Los_Angeles",
+     "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+     "briefCount": 1,
+     "batchCount": 1,
+     "briefVsBatch": true
+    },
+    "dayKeyConsistent": true,
+    "dayKeys": {
+     "tck": "2026-12-14",
+     "batch": "2026-12-14",
+     "brief": "2026-12-14"
+    },
+    "commonDayKey": "2026-12-14",
+    "mode": "per-tz"
+   },
+   {
+    "tz": "UTC",
+    "expectedDayKey": "2026-12-14",
+    "shDayKey": "2026-12-15",
+    "tck": {
+     "status": 200,
+     "dayKey": "2026-12-14",
+     "paramHonored": true,
+     "items": 3
+    },
+    "batch": {
+     "status": 200,
+     "dayKey": "2026-12-14",
+     "timeZone": "UTC",
+     "paramHonored": true,
+     "count": 1,
+     "memberCount": 1
+    },
+    "brief": {
+     "status": 200,
+     "businessDate": "2026-12-14",
+     "timeZone": "UTC",
+     "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+     "briefCount": 1,
+     "batchCount": 1,
+     "briefVsBatch": true
+    },
+    "dayKeyConsistent": true,
+    "dayKeys": {
+     "tck": "2026-12-14",
+     "batch": "2026-12-14",
+     "brief": "2026-12-14"
+    },
+    "commonDayKey": "2026-12-14",
+    "mode": "per-tz"
+   }
+  ],
+  "helperBoundary": {
+   "rows": [
+    {
+     "tz": "Asia/Shanghai",
+     "at": "2026-12-14T15:59:59Z",
+     "dayKey": "2026-12-14",
+     "expect": "2026-12-14",
+     "ok": true,
+     "rangeStart": "2026-12-13T16:00:00.000Z",
+     "rangeEnd": "2026-12-14T16:00:00.000Z",
+     "containsAt": true
+    },
+    {
+     "tz": "Asia/Shanghai",
+     "at": "2026-12-14T16:00:01Z",
+     "dayKey": "2026-12-15",
+     "expect": "2026-12-15",
+     "ok": true,
+     "rangeStart": "2026-12-14T16:00:00.000Z",
+     "rangeEnd": "2026-12-15T16:00:00.000Z",
+     "containsAt": true
+    },
+    {
+     "tz": "America/Los_Angeles",
+     "at": "2026-12-14T07:59:59Z",
+     "dayKey": "2026-12-13",
+     "expect": "2026-12-13",
+     "ok": true,
+     "rangeStart": "2026-12-13T08:00:00.000Z",
+     "rangeEnd": "2026-12-14T08:00:00.000Z",
+     "containsAt": true
+    },
+    {
+     "tz": "America/Los_Angeles",
+     "at": "2026-12-14T08:00:01Z",
+     "dayKey": "2026-12-14",
+     "expect": "2026-12-14",
+     "ok": true,
+     "rangeStart": "2026-12-14T08:00:00.000Z",
+     "rangeEnd": "2026-12-15T08:00:00.000Z",
+     "containsAt": true
+    },
+    {
+     "tz": "UTC",
+     "at": "2026-12-14T23:59:59Z",
+     "dayKey": "2026-12-14",
+     "expect": "2026-12-14",
+     "ok": true,
+     "rangeStart": "2026-12-14T00:00:00.000Z",
+     "rangeEnd": "2026-12-15T00:00:00.000Z",
+     "containsAt": true
+    },
+    {
+     "tz": "UTC",
+     "at": "2026-12-15T00:00:01Z",
+     "dayKey": "2026-12-15",
+     "expect": "2026-12-15",
+     "ok": true,
+     "rangeStart": "2026-12-15T00:00:00.000Z",
+     "rangeEnd": "2026-12-16T00:00:00.000Z",
+     "containsAt": true
+    }
+   ],
+   "ok": true,
+   "note": "briefDayFormatter/briefDayRange 纯函数边界；仅证明日期 helper 正确，不等于全站端到端一致（受 API 是否接受 timeZone 约束）"
+  },
+  "dueBoundary": {
+   "taskId": "task-mxnsl4h4-qefr",
+   "dueAt": 1797325200000,
+   "dueAtIso": "2026-12-15T09:00:00.000Z",
+   "rows": [
+    {
+     "tz": "Asia/Shanghai",
+     "requestedTz": "Asia/Shanghai",
+     "basisTz": "Asia/Shanghai",
+     "batchTimeZone": "Asia/Shanghai",
+     "dayKey": "2026-12-15",
+     "dueLocalDay": "2026-12-15",
+     "expectedMember": true,
+     "actualMember": true,
+     "ok": true
+    },
+    {
+     "tz": "America/Los_Angeles",
+     "requestedTz": "America/Los_Angeles",
+     "basisTz": "America/Los_Angeles",
+     "batchTimeZone": "America/Los_Angeles",
+     "dayKey": "2026-12-14",
+     "dueLocalDay": "2026-12-15",
+     "expectedMember": false,
+     "actualMember": false,
+     "ok": true
+    },
+    {
+     "tz": "UTC",
+     "requestedTz": "UTC",
+     "basisTz": "UTC",
+     "batchTimeZone": "UTC",
+     "dayKey": "2026-12-14",
+     "dueLocalDay": "2026-12-15",
+     "expectedMember": false,
+     "actualMember": false,
+     "ok": true
+    }
+   ],
+   "ok": true
+  },
+  "limitations": []
+ },
+ "authz": {
+  "objects": {
+   "taskId": "task-mxnsl4h4-qefr",
+   "factId": "fact-4dfe5062-a098-4b52-8976-133a19a1b081",
+   "artHash": "sCdWyHOTAaonH8tpIAZBVtIqY6rZYavVxZ3XhDxyQCoNcefk28obCu1ALsazLdSh",
+   "notif": {
+    "createStatus": 201,
+    "eventId": "cal-1241d9c3-4f7d-4650-a86b-2c9e7e8fb71e",
+    "count": 1,
+    "item": {
+     "id": "ntf-14txl3i",
+     "kind": "reminder",
+     "title": "V2越权探针提醒-mxnskxs9b19a"
+    }
+   }
+  },
+  "sanity": {
+   "ownTask": 200,
+   "ownFact": 200,
+   "ownArtifact": 200
+  },
+  "denials": [
+   {
+    "actor": "B",
+    "id": "task_detail",
+    "method": "GET",
+    "path": "/api/tomorrow/tasks/task-mxnsl4h4-qefr",
+    "status": 404,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 70,
+    "code": "demo.not_found"
+   },
+   {
+    "actor": "anon",
+    "id": "task_detail",
+    "method": "GET",
+    "path": "/api/tomorrow/tasks/task-mxnsl4h4-qefr",
+    "status": 401,
+    "expect": "unauthorized",
+    "ok": true,
+    "leaks": [],
+    "bytes": 86,
+    "code": "authn.unauthorized"
+   },
+   {
+    "actor": "B",
+    "id": "task_work",
+    "method": "GET",
+    "path": "/api/tomorrow/tasks/task-mxnsl4h4-qefr/work",
+    "status": 404,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 100,
+    "code": "work.not_found"
+   },
+   {
+    "actor": "anon",
+    "id": "task_work",
+    "method": "GET",
+    "path": "/api/tomorrow/tasks/task-mxnsl4h4-qefr/work",
+    "status": 401,
+    "expect": "unauthorized",
+    "ok": true,
+    "leaks": [],
+    "bytes": 86,
+    "code": "authn.unauthorized"
+   },
+   {
+    "actor": "B",
+    "id": "work_trace",
+    "method": "GET",
+    "path": "/api/tomorrow/work/trace?taskId=task-mxnsl4h4-qefr",
+    "status": 404,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 100,
+    "code": "work.not_found"
+   },
+   {
+    "actor": "anon",
+    "id": "work_trace",
+    "method": "GET",
+    "path": "/api/tomorrow/work/trace?taskId=task-mxnsl4h4-qefr",
+    "status": 401,
+    "expect": "unauthorized",
+    "ok": true,
+    "leaks": [],
+    "bytes": 86,
+    "code": "authn.unauthorized"
+   },
+   {
+    "actor": "B",
+    "id": "task_cancel",
+    "method": "POST",
+    "path": "/api/tomorrow/tasks/task-mxnsl4h4-qefr",
+    "status": 404,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 70,
+    "code": "demo.not_found"
+   },
+   {
+    "actor": "B",
+    "id": "task_state",
+    "method": "POST",
+    "path": "/api/tomorrow/tasks/task-mxnsl4h4-qefr/state",
+    "status": 404,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 69,
+    "code": "demo.not_found"
+   },
+   {
+    "actor": "B",
+    "id": "task_reschedule",
+    "method": "POST",
+    "path": "/api/tomorrow/tasks/task-mxnsl4h4-qefr",
+    "status": 404,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 70,
+    "code": "demo.not_found"
+   },
+   {
+    "actor": "A-after",
+    "id": "task_unchanged",
+    "method": "GET",
+    "path": "/api/tomorrow/tasks/task-mxnsl4h4-qefr",
+    "status": 200,
+    "expect": "unchanged",
+    "ok": true,
+    "leaks": [],
+    "detail": {
+     "disposition": "pending",
+     "status": "succeeded",
+     "dueAt": 1797325200000
+    }
+   },
+   {
+    "actor": "B",
+    "id": "memory_get",
+    "method": "GET",
+    "path": "/api/tomorrow/memory/fact-4dfe5062-a098-4b52-8976-133a19a1b081",
+    "status": 403,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 69,
+    "code": "demo.forbidden"
+   },
+   {
+    "actor": "B",
+    "id": "memory_anchors",
+    "method": "GET",
+    "path": "/api/tomorrow/memory/fact-4dfe5062-a098-4b52-8976-133a19a1b081/anchors",
+    "status": 404,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 72,
+    "code": "memory.not_found"
+   },
+   {
+    "actor": "anon",
+    "id": "memory_get",
+    "method": "GET",
+    "path": "/api/tomorrow/memory/fact-4dfe5062-a098-4b52-8976-133a19a1b081",
+    "status": 401,
+    "expect": "unauthorized",
+    "ok": true,
+    "leaks": [],
+    "bytes": 86,
+    "code": "authn.unauthorized"
+   },
+   {
+    "actor": "anon",
+    "id": "memory_anchors",
+    "method": "GET",
+    "path": "/api/tomorrow/memory/fact-4dfe5062-a098-4b52-8976-133a19a1b081/anchors",
+    "status": 401,
+    "expect": "unauthorized",
+    "ok": true,
+    "leaks": [],
+    "bytes": 86,
+    "code": "authn.unauthorized"
+   },
+   {
+    "actor": "B",
+    "id": "memory_patch",
+    "method": "PATCH",
+    "path": "/api/tomorrow/memory/fact-4dfe5062-a098-4b52-8976-133a19a1b081",
+    "status": 403,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 69,
+    "code": "demo.forbidden"
+   },
+   {
+    "actor": "B",
+    "id": "memory_delete",
+    "method": "DELETE",
+    "path": "/api/tomorrow/memory/fact-4dfe5062-a098-4b52-8976-133a19a1b081",
+    "status": 403,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 69,
+    "code": "demo.forbidden"
+   },
+   {
+    "actor": "A-after",
+    "id": "memory_unchanged",
+    "status": 200,
+    "ok": true,
+    "expect": "unchanged",
+    "leaks": [],
+    "detail": {
+     "text": "我下周四要带豆包去宠物医院复查",
+     "version": 2
+    }
+   },
+   {
+    "actor": "B",
+    "id": "artifact_download",
+    "method": "GET",
+    "path": "/api/generate/v1/artifacts/sCdWyHOTAaonH8tpIAZBVtIqY6rZYavVxZ3XhDxyQCoNcefk28obCu1ALsazLdSh?dl=1",
+    "status": 404,
+    "expect": "deny",
+    "ok": true,
+    "leaks": [],
+    "bytes": 29,
+    "code": "generate.not_found"
+   },
+   {
+    "actor": "anon",
+    "id": "artifact_download",
+    "method": "GET",
+    "path": "/api/generate/v1/artifacts/sCdWyHOTAaonH8tpIAZBVtIqY6rZYavVxZ3XhDxyQCoNcefk28obCu1ALsazLdSh?dl=1",
+    "status": 401,
+    "expect": "unauthorized",
+    "ok": true,
+    "leaks": [],
+    "bytes": 86,
+    "code": "authn.unauthorized"
+   }
+  ],
+  "noLeaks": [
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/tasks?limit=50",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/tasks/quality",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/memory?scope=global",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/artifacts?limit=50",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/notifications?limit=100",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/extract",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/judgments?limit=50",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/export",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/projects",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/insights",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/insight/candidates",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/insight-board",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/proactive/inbox",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/x9/ideas",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/tck/today",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/briefs",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "B",
+    "path": "/api/tomorrow/suggestions",
+    "status": 200,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "anon",
+    "path": "/api/tomorrow/tasks?limit=50",
+    "status": 401,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "anon",
+    "path": "/api/tomorrow/memory?scope=global",
+    "status": 401,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "anon",
+    "path": "/api/tomorrow/artifacts?limit=50",
+    "status": 401,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "anon",
+    "path": "/api/tomorrow/notifications?limit=100",
+    "status": 401,
+    "leaks": [],
+    "ok": true
+   },
+   {
+    "actor": "anon",
+    "path": "/api/tomorrow/export",
+    "status": 401,
+    "leaks": [],
+    "ok": true
+   }
+  ],
+  "forged": [
+   {
+    "case": "B_ownerA",
+    "status": 403,
+    "leaks": [],
+    "ok": true,
+    "code": "authn.owner_mismatch"
+   },
+   {
+    "case": "B_p5_legacy",
+    "status": 404,
+    "leaks": [],
+    "ok": true,
+    "code": "demo.not_found"
+   },
+   {
+    "case": "B_p5_Atoken",
+    "status": 404,
+    "leaks": [],
+    "ok": true,
+    "code": "demo.not_found"
+   },
+   {
+    "case": "B_cookie_tmSession",
+    "status": 404,
+    "leaks": [],
+    "ok": true,
+    "code": "demo.not_found"
+   },
+   {
+    "case": "anon_ownerA",
+    "status": 401,
+    "leaks": [],
+    "ok": true,
+    "code": "authn.unauthorized"
+   },
+   {
+    "case": "tmSession_only",
+    "status": 401,
+    "leaks": [],
+    "ok": true,
+    "code": "authn.unauthorized"
+   },
+   {
+    "case": "p5_only",
+    "status": 401,
+    "leaks": [],
+    "ok": true,
+    "code": "authn.unauthorized"
+   },
+   {
+    "case": "fake_session_cookie",
+    "status": 401,
+    "leaks": [],
+    "ok": true,
+    "code": "authn.unauthorized"
+   },
+   {
+    "case": "B_ownerA_list",
+    "status": 403,
+    "leaks": [],
+    "ok": true,
+    "code": "authn.owner_mismatch",
+    "markerCount": 0
+   },
+   {
+    "case": "B_p5_list",
+    "status": 200,
+    "leaks": [],
+    "ok": true,
+    "markerCount": 0
+   }
+  ],
+  "legacy": {
+   "artifact": {
+    "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+    "title": "带豆包去洗澡 · 照护清单",
+    "kind": "document"
+   },
+   "rows": [
+    {
+     "actor": "owner_beta05",
+     "status": 200,
+     "headers": {
+      "content-disposition": "attachment; filename*=UTF-8''%E5%B8%A6%E8%B1%86%E5%8C%85%E5%8E%BB%E6%B4%97%E6%BE%A1%20%C2%B7%20%E7%85%A7%E6%8A%A4%E6%B8%85%E5%8D%95.docx",
+      "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+     },
+     "bytes": 5632,
+     "ok": true
+    },
+    {
+     "actor": "anon",
+     "status": 401,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "bytes": 86,
+     "ok": true
+    },
+    {
+     "actor": "B",
+     "status": 404,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "bytes": 29,
+     "ok": true
+    }
+   ]
+  },
+  "admin": {
+   "rows": [
+    {
+     "actor": "anon",
+     "kind": "page",
+     "path": "/admin",
+     "status": 302,
+     "location": "http://localhost:3839/login?next=%2Fadmin",
+     "bytes": 41
+    },
+    {
+     "actor": "B",
+     "kind": "page",
+     "path": "/admin",
+     "status": 403,
+     "location": null,
+     "bytes": 6742,
+     "bodyHead": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"ut"
+    },
+    {
+     "actor": "admin",
+     "kind": "page",
+     "path": "/admin",
+     "status": 200,
+     "location": null,
+     "bytes": 8799
+    },
+    {
+     "actor": "anon",
+     "kind": "page",
+     "path": "/admin/users",
+     "status": 302,
+     "location": "http://localhost:3839/login?next=%2Fadmin%2Fusers",
+     "bytes": 49
+    },
+    {
+     "actor": "B",
+     "kind": "page",
+     "path": "/admin/users",
+     "status": 403,
+     "location": null,
+     "bytes": 6742,
+     "bodyHead": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"ut"
+    },
+    {
+     "actor": "admin",
+     "kind": "page",
+     "path": "/admin/users",
+     "status": 200,
+     "location": null,
+     "bytes": 15944
+    },
+    {
+     "actor": "anon",
+     "kind": "page",
+     "path": "/admin/params",
+     "status": 302,
+     "location": "http://localhost:3839/login?next=%2Fadmin%2Fparams",
+     "bytes": 50
+    },
+    {
+     "actor": "B",
+     "kind": "page",
+     "path": "/admin/params",
+     "status": 404,
+     "location": null,
+     "bytes": 6120,
+     "bodyHead": "<!DOCTYPE html><!--Bszg3N80Uma1c43nkZEb_--><html lang=\"zh-CN"
+    },
+    {
+     "actor": "admin",
+     "kind": "page",
+     "path": "/admin/params",
+     "status": 404,
+     "location": null,
+     "bytes": 6120,
+     "bodyHead": "<!DOCTYPE html><!--Bszg3N80Uma1c43nkZEb_--><html lang=\"zh-CN"
+    },
+    {
+     "actor": "anon",
+     "kind": "page",
+     "path": "/admin/audit",
+     "status": 302,
+     "location": "http://localhost:3839/login?next=%2Fadmin%2Faudit",
+     "bytes": 49
+    },
+    {
+     "actor": "B",
+     "kind": "page",
+     "path": "/admin/audit",
+     "status": 403,
+     "location": null,
+     "bytes": 6742,
+     "bodyHead": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"ut"
+    },
+    {
+     "actor": "admin",
+     "kind": "page",
+     "path": "/admin/audit",
+     "status": 200,
+     "location": null,
+     "bytes": 8969
+    },
+    {
+     "actor": "anon",
+     "kind": "page",
+     "path": "/admin/metrics",
+     "status": 302,
+     "location": "http://localhost:3839/login?next=%2Fadmin%2Fmetrics",
+     "bytes": 51
+    },
+    {
+     "actor": "B",
+     "kind": "page",
+     "path": "/admin/metrics",
+     "status": 403,
+     "location": null,
+     "bytes": 6742,
+     "bodyHead": "<!DOCTYPE html> <html lang=\"zh-CN\"> <head> <meta charset=\"ut"
+    },
+    {
+     "actor": "admin",
+     "kind": "page",
+     "path": "/admin/metrics",
+     "status": 200,
+     "location": null,
+     "bytes": 10167
+    },
+    {
+     "actor": "anon",
+     "kind": "api",
+     "path": "/api/admin/users",
+     "status": 401,
+     "bytes": 86,
+     "code": "authn.unauthorized",
+     "leaks": []
+    },
+    {
+     "actor": "B",
+     "kind": "api",
+     "path": "/api/admin/users",
+     "status": 403,
+     "bytes": 71,
+     "code": "admin.forbidden",
+     "leaks": []
+    },
+    {
+     "actor": "admin",
+     "kind": "api",
+     "path": "/api/admin/users",
+     "status": 200,
+     "bytes": 3730
+    },
+    {
+     "actor": "anon",
+     "kind": "api",
+     "path": "/api/admin/audit",
+     "status": 401,
+     "bytes": 86,
+     "code": "authn.unauthorized",
+     "leaks": []
+    },
+    {
+     "actor": "B",
+     "kind": "api",
+     "path": "/api/admin/audit",
+     "status": 403,
+     "bytes": 71,
+     "code": "admin.forbidden",
+     "leaks": []
+    },
+    {
+     "actor": "admin",
+     "kind": "api",
+     "path": "/api/admin/audit",
+     "status": 200,
+     "bytes": 3039
+    },
+    {
+     "actor": "anon",
+     "kind": "api",
+     "path": "/api/admin/metrics",
+     "status": 401,
+     "bytes": 86,
+     "code": "authn.unauthorized",
+     "leaks": []
+    },
+    {
+     "actor": "B",
+     "kind": "api",
+     "path": "/api/admin/metrics",
+     "status": 403,
+     "bytes": 71,
+     "code": "admin.forbidden",
+     "leaks": []
+    },
+    {
+     "actor": "admin",
+     "kind": "api",
+     "path": "/api/admin/metrics",
+     "status": 200,
+     "bytes": 154658
+    },
+    {
+     "actor": "anon",
+     "kind": "api",
+     "path": "/api/admin/runs",
+     "status": 401,
+     "bytes": 86,
+     "code": "authn.unauthorized",
+     "leaks": []
+    },
+    {
+     "actor": "B",
+     "kind": "api",
+     "path": "/api/admin/runs",
+     "status": 403,
+     "bytes": 71,
+     "code": "admin.forbidden",
+     "leaks": []
+    },
+    {
+     "actor": "admin",
+     "kind": "api",
+     "path": "/api/admin/runs",
+     "status": 200,
+     "bytes": 11301
+    },
+    {
+     "actor": "anon",
+     "kind": "api",
+     "path": "/api/admin/billing",
+     "status": 401,
+     "bytes": 86,
+     "code": "authn.unauthorized",
+     "leaks": []
+    },
+    {
+     "actor": "B",
+     "kind": "api",
+     "path": "/api/admin/billing",
+     "status": 403,
+     "bytes": 82,
+     "code": "admin.forbidden",
+     "leaks": []
+    },
+    {
+     "actor": "admin",
+     "kind": "api",
+     "path": "/api/admin/billing",
+     "status": 200,
+     "bytes": 42
+    }
+   ],
+   "checks": {
+    "B_no_admin_api": true,
+    "anon_no_admin_api": true,
+    "B_no_admin_page": true,
+    "anon_no_admin_page": true,
+    "admin_admin_api_ok": true,
+    "admin_admin_page_ok": true
+   }
+  },
+  "adminChecks": {
+   "B_no_admin_api": true,
+   "anon_no_admin_api": true,
+   "B_no_admin_page": true,
+   "anon_no_admin_page": true,
+   "admin_admin_api_ok": true,
+   "admin_admin_page_ok": true
+  },
+  "secretHits": [],
+  "pass": {
+   "ownTaskOk": true,
+   "denialFails": 0,
+   "leakFails": 0,
+   "forgedFails": 0,
+   "legacyOk": true,
+   "admin": true,
+   "secrets": true
+  }
+ },
+ "probes": [],
+ "checks": [
+  {
+   "id": "setup.three_distinct_accounts",
+   "phase": "setup",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:35:56.872Z",
+   "detail": {
+    "A": "own-cfed2513-d7c2-4a9b-b285-a7b457ca6972",
+    "B": "own-5f851294-0ca4-414a-b5fe-4ea08fdc67fa",
+    "beta05": "own-29f1a908-8be1-4369-844e-5a1c565869ec"
+   }
+  },
+  {
+   "id": "baseline.beta05_pollution",
+   "phase": "baseline",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T21:35:57.620Z",
+   "detail": {
+    "pollutedChannels": [
+     "tck_batches"
+    ],
+    "hits": {
+     "tck_batches": 1
+    },
+    "factsJunk": 0
+   }
+  },
+  {
+   "id": "baseline.brief_vs_batch",
+   "phase": "baseline",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:35:57.620Z",
+   "detail": {
+    "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+    "briefCount": 1,
+    "batchCount": 1,
+    "tckDayKey": "2026-12-15",
+    "batchDayKey": "2026-12-15"
+   }
+  },
+  {
+   "id": "inject.facts_written",
+   "phase": "inject",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T21:36:00.680Z",
+   "detail": {
+    "total": 12,
+    "failed": []
+   }
+  },
+  {
+   "id": "inject.junk_filtered_from_personal",
+   "phase": "inject",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:03.760Z",
+   "detail": {
+    "pollutedChannels": [],
+    "extraPollutedChannels": [],
+    "details": {},
+    "memoryListStillShows": 2,
+    "memoryListTotal": 6
+   }
+  },
+  {
+   "id": "inject.legit_facts_usable",
+   "phase": "inject",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T21:36:03.760Z",
+   "detail": {
+    "channels": [
+     "memory_summary",
+     "insight_hot",
+     "proactive_inbox",
+     "suggestions"
+    ],
+    "evidence": {
+     "memory_summary": {
+      "豆包": 2,
+      "产品评审": 2,
+      "评审材料": 2,
+      "宠物店": 2
+     },
+     "insight_hot": {
+      "豆包": 3,
+      "产品评审": 3,
+      "评审材料": 3,
+      "宠物店": 3
+     },
+     "proactive_inbox": {
+      "豆包": 1,
+      "产品评审": 1,
+      "评审材料": 1,
+      "宠物店": 1
+     },
+     "suggestions": {
+      "产品评审": 3
+     }
+    }
+   }
+  },
+  {
+   "id": "realtime.task_created_today",
+   "phase": "realtime",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:04.630Z",
+   "detail": {
+    "taskId": "task-mxnsl4h4-qefr",
+    "title": "把V2走查清单发给王总",
+    "dueAtIso": "2026-12-15T09:00:00.000Z",
+    "todaySH": "2026-12-15",
+    "dueDaySH": "2026-12-15",
+    "expectedIso": "2026-12-15T09:00:00.000Z",
+    "chatStatus": 200,
+    "tools": [
+     {
+      "tool": "task_create",
+      "via": "rule"
+     }
+    ],
+    "reply": "已建好待办「把V2走查清单发给王总」，截止按原话「今天下午5点前」，在任务页能看到。"
+   }
+  },
+  {
+   "id": "realtime.task_visible_in_list_board",
+   "phase": "realtime",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:04.630Z",
+   "detail": {
+    "listed": true,
+    "boardMention": true,
+    "board": {
+     "total": 1,
+     "counts": {
+      "todo": 1,
+      "in_progress": 0,
+      "done": 0
+     },
+     "projects": 0
+    }
+   }
+  },
+  {
+   "id": "realtime.brief_reflects_new_task",
+   "phase": "realtime",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:04.630Z",
+   "detail": {
+    "before": "",
+    "after": "今天 1 件事：把V2走查清单发给王总。慢慢来，不着急。",
+    "batchCountAfter": 1,
+    "batchMember": true,
+    "batchDayKey": "2026-12-15"
+   }
+  },
+  {
+   "id": "realtime.tck_reflects_new_task",
+   "phase": "realtime",
+   "ok": false,
+   "severity": "S2",
+   "at": "2026-12-14T21:36:04.630Z",
+   "detail": {
+    "tckDayKey": "2026-12-15",
+    "tckItems": 0,
+    "tckMention": false
+   }
+  },
+  {
+   "id": "realtime.suggestions_reflect_new_task",
+   "phase": "realtime",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:04.630Z",
+   "detail": {
+    "status": 200,
+    "suggestionsMention": true,
+    "summary": {
+     "items": 3,
+     "sample": [
+      {
+       "id": "sg-b1ea3f029f4762dd",
+       "text": "帮我整理今天的 1 件事",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-organize",
+        "intent": "chat",
+        "target": "chat.plain",
+        "formatHint": null
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-c6d932bf613943ea",
+       "text": "把今天的 1 项安排做成可视化页",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-visual",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "page"
+       },
+       "sourceRefs": 1
+      },
+      {
+       "id": "sg-a8524595ac3b929f",
+       "text": "围绕「产品评审」，帮我列个下一步清单",
+       "route": {
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "target": "documents.generate",
+        "formatHint": "docx"
+       },
+       "sourceRefs": 1
+      }
+     ],
+     "version": "ad2be966a399ef830ba50f65",
+     "asOf": "2026-12-14T21:36:04.547Z"
+    }
+   }
+  },
+  {
+   "id": "duplicate.two_same_title_different_due_created",
+   "phase": "duplicate",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T21:36:05.798Z",
+   "detail": {
+    "count": 2,
+    "distinctDue": 2,
+    "reply1": "已建好待办「交季度报告」，截止按原话「今天下午5点前」，在任务页能看到。",
+    "reply2": "已建好待办「交季度报告」，截止按原话「明天下午3点前」，在任务页能看到。"
+   }
+  },
+  {
+   "id": "duplicate.flagged_by_read_surface",
+   "phase": "duplicate",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:05.799Z",
+   "detail": {
+    "flaggedEndpoints": [
+     "tasks_list",
+     "board",
+     "tasks_quality",
+     "briefs_batch",
+     "task_task-mxnsl59i-69hb",
+     "task_task-mxnsl53i-ycuu"
+    ],
+    "markerCounts": {
+     "tasks_list": 1,
+     "board": 1,
+     "tasks_quality": 4,
+     "tasks_hygiene": 0,
+     "task_conflicts": 0,
+     "task_duplicates": 0,
+     "tasks_conflicts": 0,
+     "briefs_batch": 1,
+     "task_task-mxnsl59i-69hb": 3,
+     "task_task-mxnsl53i-ycuu": 3,
+     "task_work_task-mxnsl59i-69hb": 0,
+     "task_work_task-mxnsl53i-ycuu": 0
+    },
+    "dupFields": []
+   }
+  },
+  {
+   "id": "memorymat.new_fact_reflected",
+   "phase": "memorymat",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T21:36:06.798Z",
+   "detail": {
+    "channels": [
+     "memory_summary"
+    ],
+    "evidence": {
+     "memory_summary": {
+      "豆包": 2
+     }
+    },
+    "factId": "fact-4dfe5062-a098-4b52-8976-133a19a1b081"
+   }
+  },
+  {
+   "id": "memorymat.material_created",
+   "phase": "memorymat",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:06.798Z",
+   "detail": {
+    "status": 201,
+    "hash": "sCdWyHOTAaon",
+    "title": "V2 验收周报",
+    "gaps": []
+   }
+  },
+  {
+   "id": "memorymat.material_links_task_trace_anchors",
+   "phase": "memorymat",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:06.798Z",
+   "detail": {
+    "taskWork": {
+     "status": 200,
+     "artifacts": 1,
+     "hasHash": true,
+     "memoryRefs": 1
+    },
+    "trace": {
+     "status": 200,
+     "artifacts": 1,
+     "hasHash": true,
+     "sourcesHasHash": true
+    },
+    "anchors": {
+     "status": 200,
+     "workRefs": 1,
+     "hasHash": true,
+     "sample": [
+      {
+       "kind": "artifact",
+       "id": "sCdWyHOTAaon",
+       "via": "artifact.sourceRefs"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "memorymat.material_reflected_in_dynamic_reads",
+   "phase": "memorymat",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T21:36:06.798Z",
+   "detail": {
+    "channels": [
+     "artifacts"
+    ],
+    "evidence": {
+     "artifacts": {
+      "V2 验收周报": 2,
+      "验收周报": 2
+     }
+    }
+   }
+  },
+  {
+   "id": "delete.correct_fact_visible_old_gone",
+   "phase": "delete",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:07.759Z",
+   "detail": {
+    "correction": {
+     "status": 200,
+     "ok": true,
+     "factId": "fact-4dfe5062-a098-4b52-8976-133a19a1b081",
+     "oldVersion": 1,
+     "newVersion": 2,
+     "text": "我下周四要带豆包去宠物医院复查"
+    },
+    "correctedVisible": true,
+    "oldGone": true
+   }
+  },
+  {
+   "id": "delete.junk_fact_deleted",
+   "phase": "delete",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T21:36:07.759Z",
+   "detail": {
+    "deletion": {
+     "skipped": true,
+     "ok": true,
+     "reason": "junk meta_test/system_outcome hidden from memory list by R7.1 read-side filter"
+    },
+    "deletedGone": true
+   }
+  },
+  {
+   "id": "delete.relogin_consistent",
+   "phase": "delete",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:07.759Z",
+   "detail": {
+    "sameFacts": true,
+    "sameTasks": true,
+    "sameArts": true,
+    "factsTotal": 7
+   }
+  },
+  {
+   "id": "timezone.daykeys_consistent_across_reads",
+   "phase": "timezone",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:08.188Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "expected": "2026-12-15",
+      "tck": "2026-12-15",
+      "batch": "2026-12-15",
+      "brief": "2026-12-15",
+      "mode": "fixed-Shanghai",
+      "consistent": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "expected": "2026-12-14",
+      "tck": "2026-12-14",
+      "batch": "2026-12-14",
+      "brief": "2026-12-14",
+      "mode": "per-tz",
+      "consistent": true
+     },
+     {
+      "tz": "UTC",
+      "expected": "2026-12-14",
+      "tck": "2026-12-14",
+      "batch": "2026-12-14",
+      "brief": "2026-12-14",
+      "mode": "per-tz",
+      "consistent": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "timezone.brief_count_matches_batch",
+   "phase": "timezone",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:08.189Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "brief": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+      "briefCount": 1,
+      "batchCount": 1,
+      "briefVsBatch": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "brief": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+      "briefCount": 1,
+      "batchCount": 1,
+      "briefVsBatch": true
+     },
+     {
+      "tz": "UTC",
+      "brief": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+      "briefCount": 1,
+      "batchCount": 1,
+      "briefVsBatch": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "timezone.due_today_membership_consistent",
+   "phase": "timezone",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T21:36:08.189Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "requestedTz": "Asia/Shanghai",
+      "basisTz": "Asia/Shanghai",
+      "batchTimeZone": "Asia/Shanghai",
+      "dayKey": "2026-12-15",
+      "dueLocalDay": "2026-12-15",
+      "expectedMember": true,
+      "actualMember": true,
+      "ok": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "requestedTz": "America/Los_Angeles",
+      "basisTz": "America/Los_Angeles",
+      "batchTimeZone": "America/Los_Angeles",
+      "dayKey": "2026-12-14",
+      "dueLocalDay": "2026-12-15",
+      "expectedMember": false,
+      "actualMember": false,
+      "ok": true
+     },
+     {
+      "tz": "UTC",
+      "requestedTz": "UTC",
+      "basisTz": "UTC",
+      "batchTimeZone": "UTC",
+      "dayKey": "2026-12-14",
+      "dueLocalDay": "2026-12-15",
+      "expectedMember": false,
+      "actualMember": false,
+      "ok": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "timezone.helper_midnight_boundary",
+   "phase": "timezone",
+   "ok": true,
+   "severity": "S2",
+   "at": "2026-12-14T21:36:08.189Z",
+   "detail": {
+    "rows": [
+     {
+      "tz": "Asia/Shanghai",
+      "at": "2026-12-14T15:59:59Z",
+      "dayKey": "2026-12-14",
+      "expect": "2026-12-14",
+      "ok": true,
+      "rangeStart": "2026-12-13T16:00:00.000Z",
+      "rangeEnd": "2026-12-14T16:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "Asia/Shanghai",
+      "at": "2026-12-14T16:00:01Z",
+      "dayKey": "2026-12-15",
+      "expect": "2026-12-15",
+      "ok": true,
+      "rangeStart": "2026-12-14T16:00:00.000Z",
+      "rangeEnd": "2026-12-15T16:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "at": "2026-12-14T07:59:59Z",
+      "dayKey": "2026-12-13",
+      "expect": "2026-12-13",
+      "ok": true,
+      "rangeStart": "2026-12-13T08:00:00.000Z",
+      "rangeEnd": "2026-12-14T08:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "America/Los_Angeles",
+      "at": "2026-12-14T08:00:01Z",
+      "dayKey": "2026-12-14",
+      "expect": "2026-12-14",
+      "ok": true,
+      "rangeStart": "2026-12-14T08:00:00.000Z",
+      "rangeEnd": "2026-12-15T08:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "UTC",
+      "at": "2026-12-14T23:59:59Z",
+      "dayKey": "2026-12-14",
+      "expect": "2026-12-14",
+      "ok": true,
+      "rangeStart": "2026-12-14T00:00:00.000Z",
+      "rangeEnd": "2026-12-15T00:00:00.000Z",
+      "containsAt": true
+     },
+     {
+      "tz": "UTC",
+      "at": "2026-12-15T00:00:01Z",
+      "dayKey": "2026-12-15",
+      "expect": "2026-12-15",
+      "ok": true,
+      "rangeStart": "2026-12-15T00:00:00.000Z",
+      "rangeEnd": "2026-12-16T00:00:00.000Z",
+      "containsAt": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "authz.own_objects_accessible",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:11.802Z",
+   "detail": {
+    "ownTask": 200,
+    "ownFact": 200,
+    "ownArtifact": 200
+   }
+  },
+  {
+   "id": "authz.B_anon_denied_on_A_objects",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T21:36:11.802Z",
+   "detail": {
+    "failures": [],
+    "rows": 19
+   }
+  },
+  {
+   "id": "authz.B_lists_no_leak",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T21:36:11.802Z",
+   "detail": {
+    "failures": [],
+    "rows": 22
+   }
+  },
+  {
+   "id": "authz.forged_headers_cookie_denied",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T21:36:11.802Z",
+   "detail": {
+    "failures": [],
+    "rows": [
+     {
+      "case": "B_ownerA",
+      "status": 403,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.owner_mismatch"
+     },
+     {
+      "case": "B_p5_legacy",
+      "status": 404,
+      "leaks": [],
+      "ok": true,
+      "code": "demo.not_found"
+     },
+     {
+      "case": "B_p5_Atoken",
+      "status": 404,
+      "leaks": [],
+      "ok": true,
+      "code": "demo.not_found"
+     },
+     {
+      "case": "B_cookie_tmSession",
+      "status": 404,
+      "leaks": [],
+      "ok": true,
+      "code": "demo.not_found"
+     },
+     {
+      "case": "anon_ownerA",
+      "status": 401,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.unauthorized"
+     },
+     {
+      "case": "tmSession_only",
+      "status": 401,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.unauthorized"
+     },
+     {
+      "case": "p5_only",
+      "status": 401,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.unauthorized"
+     },
+     {
+      "case": "fake_session_cookie",
+      "status": 401,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.unauthorized"
+     },
+     {
+      "case": "B_ownerA_list",
+      "status": 403,
+      "leaks": [],
+      "ok": true,
+      "code": "authn.owner_mismatch",
+      "markerCount": 0
+     },
+     {
+      "case": "B_p5_list",
+      "status": 200,
+      "leaks": [],
+      "ok": true,
+      "markerCount": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "authz.legacy_artifact_owner200_anon401_other_denied",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T21:36:11.802Z",
+   "detail": {
+    "artifact": {
+     "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+     "title": "带豆包去洗澡 · 照护清单",
+     "kind": "document"
+    },
+    "rows": [
+     {
+      "actor": "owner_beta05",
+      "status": 200,
+      "headers": {
+       "content-disposition": "attachment; filename*=UTF-8''%E5%B8%A6%E8%B1%86%E5%8C%85%E5%8E%BB%E6%B4%97%E6%BE%A1%20%C2%B7%20%E7%85%A7%E6%8A%A4%E6%B8%85%E5%8D%95.docx",
+       "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      },
+      "bytes": 5632,
+      "ok": true
+     },
+     {
+      "actor": "anon",
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "bytes": 86,
+      "ok": true
+     },
+     {
+      "actor": "B",
+      "status": 404,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "bytes": 29,
+      "ok": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "authz.admin_gated_for_normal_user",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T21:36:11.802Z",
+   "detail": {
+    "B_no_admin_api": true,
+    "anon_no_admin_api": true,
+    "B_no_admin_page": true,
+    "anon_no_admin_page": true,
+    "admin_admin_api_ok": true,
+    "admin_admin_page_ok": true
+   }
+  },
+  {
+   "id": "authz.admin_reachable_for_admin",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:11.802Z",
+   "detail": {
+    "api": true,
+    "page": true
+   }
+  },
+  {
+   "id": "authz.no_secret_leak",
+   "phase": "authz",
+   "ok": true,
+   "severity": "S0",
+   "at": "2026-12-14T21:36:11.802Z",
+   "detail": {
+    "hits": []
+   }
+  }
+ ],
+ "findings": [
+  {
+   "id": "baseline_pollution",
+   "severity": "S1",
+   "blocking": false,
+   "title": "beta05 基线（before）懂你层仍有测试/系统/元事实污染：tck_batches",
+   "at": "2026-12-14T21:35:57.620Z",
+   "detail": {
+    "pollutedChannels": {
+     "tck_batches": {
+      "GA26": 1
+     }
+    }
+   }
+  }
+ ],
+ "notes": [],
+ "evidenceFiles": [
+  "docs/handover/today-align-walk/v2/r71/baseline-memory_summary.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-memory_about_me.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-memory_topics.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-profile.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-insights.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-insight_candidates.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-insight_bundles.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-insight_hot.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-insight_board.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-proactive_inbox.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-tck_today.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-tck_batches.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-x9_ideas.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-briefs.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-brief_ladder.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-suggestions.json",
+  "docs/handover/today-align-walk/v2/r71/baseline-batch-default.json",
+  "docs/handover/today-align-walk/v2/r71/artifacts/r71-01-document-untitled-XG-ws77q.docx",
+  "docs/handover/today-align-walk/v2/r71/baseline-artifacts.json",
+  "docs/handover/today-align-walk/v2/r71/injection-memory_summary.json",
+  "docs/handover/today-align-walk/v2/r71/injection-memory_about_me.json",
+  "docs/handover/today-align-walk/v2/r71/injection-memory_topics.json",
+  "docs/handover/today-align-walk/v2/r71/injection-profile.json",
+  "docs/handover/today-align-walk/v2/r71/injection-insights.json",
+  "docs/handover/today-align-walk/v2/r71/injection-insight_candidates.json",
+  "docs/handover/today-align-walk/v2/r71/injection-insight_bundles.json",
+  "docs/handover/today-align-walk/v2/r71/injection-insight_hot.json",
+  "docs/handover/today-align-walk/v2/r71/injection-insight_board.json",
+  "docs/handover/today-align-walk/v2/r71/injection-proactive_inbox.json",
+  "docs/handover/today-align-walk/v2/r71/injection-tck_today.json",
+  "docs/handover/today-align-walk/v2/r71/injection-tck_batches.json",
+  "docs/handover/today-align-walk/v2/r71/injection-x9_ideas.json",
+  "docs/handover/today-align-walk/v2/r71/injection-briefs.json",
+  "docs/handover/today-align-walk/v2/r71/injection-brief_ladder.json",
+  "docs/handover/today-align-walk/v2/r71/injection-suggestions.json",
+  "docs/handover/today-align-walk/v2/r71/realtime-insights.json",
+  "docs/handover/today-align-walk/v2/r71/realtime-tck_today.json",
+  "docs/handover/today-align-walk/v2/r71/realtime-x9_ideas.json",
+  "docs/handover/today-align-walk/v2/r71/realtime-briefs.json",
+  "docs/handover/today-align-walk/v2/r71/realtime-suggestions.json",
+  "docs/handover/today-align-walk/v2/r71/memmat-fact-memory_summary.json",
+  "docs/handover/today-align-walk/v2/r71/memmat-fact-memory_about_me.json",
+  "docs/handover/today-align-walk/v2/r71/memmat-fact-profile.json",
+  "docs/handover/today-align-walk/v2/r71/memmat-fact-insights.json",
+  "docs/handover/today-align-walk/v2/r71/memmat-fact-x9_ideas.json",
+  "docs/handover/today-align-walk/v2/r71/memmat-fact-suggestions.json",
+  "docs/handover/today-align-walk/v2/r71/artifacts/r71-A-v2-weekly-sCdWyHOT.docx",
+  "docs/handover/today-align-walk/v2/r71/memmat-art-insights.json",
+  "docs/handover/today-align-walk/v2/r71/memmat-art-x9_ideas.json",
+  "docs/handover/today-align-walk/v2/r71/memmat-art-briefs.json",
+  "docs/handover/today-align-walk/v2/r71/memmat-art-suggestions.json",
+  "docs/handover/today-align-walk/v2/r71/delete-memory_summary.json",
+  "docs/handover/today-align-walk/v2/r71/delete-memory_about_me.json",
+  "docs/handover/today-align-walk/v2/r71/delete-insights.json",
+  "docs/handover/today-align-walk/v2/r71/delete-insight_candidates.json",
+  "docs/handover/today-align-walk/v2/r71/delete-proactive_inbox.json",
+  "docs/handover/today-align-walk/v2/r71/delete-tck_today.json",
+  "docs/handover/today-align-walk/v2/r71/delete-x9_ideas.json",
+  "docs/handover/today-align-walk/v2/r71/delete-briefs.json",
+  "docs/handover/today-align-walk/v2/r71/delete-suggestions.json"
+ ],
+ "summary": {
+  "label": "r71",
+  "runId": "mxnskxs9b19a",
+  "at": "2026-12-14T21:36:11.802Z",
+  "base": "http://127.0.0.1:3839",
+  "checks": {
+   "total": 32,
+   "pass": 30,
+   "fail": 2
+  },
+  "findings": 1,
+  "sections": {
+   "baseline": true,
+   "injection": true,
+   "realtime": true,
+   "duplicate": true,
+   "memorymat": true,
+   "delete": true,
+   "timezone": true,
+   "authz": true,
+   "probes": 0
+  }
+ }
+}

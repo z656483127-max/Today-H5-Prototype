@@ -22,6 +22,7 @@ const BASE_URL = new URL(BASE);
 const LABEL = String(process.env.V2_LABEL || 'r71').replace(/[^a-z0-9_-]/gi, '');
 const AUTHN_DB = path.resolve(process.env.V2_AUTHN_DB || 'D:\\r3tmp\\run7\\r71-after-authn.sqlite');
 const DATA_DIR = path.resolve(process.env.V2_DATA_DIR || 'D:\\r3tmp\\run7\\r71-after-data');
+const COV_DATA_DIR = path.resolve(process.env.V2_COVERAGE_DATA_DIR || DATA_DIR); // D1 审查用干净最终 curated 基线（可只读指向 r71-final-data）
 const OUT_DIR = path.resolve(ROOT, process.env.V2_OUT_DIR || 'docs/handover/today-align-walk/v2');
 const EVID_DIR = path.join(OUT_DIR, LABEL);
 const RUN_ID = 'r' + Date.now().toString(36) + randomBytes(2).toString('hex');
@@ -128,7 +129,9 @@ async function main() {
     // 人类可读文本（跳过 evidence/basis 机器字段）；内部字段泄漏看 statement/askUser/text/… 等文案
     const machineToken = /^(pendingCount|threshold|createdAt|disposition)$/;
     const humanInternalRe = /pendingCount|threshold|createdAt|disposition|当前时间|处置状态\s*[a-zA-Z_]+|创建于\s*\d{4}|阈值\s*\d/;
-    const humanStrings = (v, outArr = [], depth = 0) => { if (depth > 10 || v == null) return outArr; if (typeof v === 'string') { if (v) outArr.push(v); } else if (Array.isArray(v)) { for (const x of v) humanStrings(x, outArr, depth + 1); } else if (typeof v === 'object') { for (const [k, x] of Object.entries(v)) { if (/^(evidence|basis|basisJson|raw|debug|metrics|sourceFingerprints)$/.test(k)) continue; humanStrings(x, outArr, depth + 1); } } return outArr; };
+    // 页面实际渲染的是 muse/layers 等人类文案；warnings/evidence/patterns/counts/defaults 为机器字段（页面未直接渲染）
+    const skipHumanKeys = /^(evidence|basis|basisJson|raw|debug|metrics|sourceFingerprints|warnings|counts|defaults|model|patterns|signals|diagnostics|confidence|confidencePolicy|advisoryPolicy|l4|modelReminders|modelMode|riskCounts|overflow)$/i;
+    const humanStrings = (v, outArr = [], depth = 0) => { if (depth > 10 || v == null) return outArr; if (typeof v === 'string') { if (v) outArr.push(v); } else if (Array.isArray(v)) { for (const x of v) humanStrings(x, outArr, depth + 1); } else if (typeof v === 'object') { for (const [k, x] of Object.entries(v)) { if (skipHumanKeys.test(k)) continue; humanStrings(x, outArr, depth + 1); } } return outArr; };
     for (const p of eps) {
       const r = await get(beta, p); const ss = humanStrings(r.json || {});
       const hits = ss.filter((s) => !machineToken.test(s.trim()) && humanInternalRe.test(s)).slice(0, 8).map((s) => s.slice(0, 200));
@@ -190,7 +193,7 @@ async function main() {
   // ============ D1 coverage conditional review ============
   {
     const covOut = path.join(EVID_DIR, 'coverage-r71.json'); const covMd = path.join(EVID_DIR, 'coverage-r71.md');
-    const r = spawnSync(process.execPath, [path.join(CODE_DIR, 'scripts/today-align/coverage-scan.mjs'), '--data', DATA_DIR, '--out', covOut, '--md', covMd], { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' }, timeout: 180000 });
+    const r = spawnSync(process.execPath, [path.join(CODE_DIR, 'scripts/today-align/coverage-scan.mjs'), '--data', COV_DATA_DIR, '--out', covOut, '--md', covMd], { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' }, timeout: 180000 });
     let rep = null; try { rep = JSON.parse(fs.readFileSync(covOut, 'utf8')); } catch { /* */ }
     const codeFiles = ['server/tomorrow/application/workOverview.js', 'scripts/today-align/coverage-scan.mjs'];
     const markers = {};
@@ -198,11 +201,11 @@ async function main() {
     // 独立重算：facts 中被 task.memoryRefs / artifact sources / sections.sourceRefs / fact.taskId 引用的保留事实
     let independent = null;
     try {
-      const mem = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'memory.json'), 'utf8'));
-      const wa = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'work-artifacts.json'), 'utf8'));
+      const mem = JSON.parse(fs.readFileSync(path.join(COV_DATA_DIR, 'memory.json'), 'utf8'));
+      const wa = JSON.parse(fs.readFileSync(path.join(COV_DATA_DIR, 'work-artifacts.json'), 'utf8'));
       const facts = mem.facts || []; const factIds = new Set(facts.map((f) => f.factId));
       const archivedIds = new Set((mem.archive || []).map((a) => a.factId || a.id).filter(Boolean));
-      const db = new DatabaseSync(path.join(DATA_DIR, 'app.sqlite'), { readOnly: true });
+      const db = new DatabaseSync(path.join(COV_DATA_DIR, 'app.sqlite'), { readOnly: true });
       const tasks = db.prepare('select id, name, owner_id, disposition, result_json from tasks').all(); db.close();
       const taskRef = new Set(); let taskWithRefs = 0;
       const incomingByFact = new Map(); // factId -> Set(referrer id)

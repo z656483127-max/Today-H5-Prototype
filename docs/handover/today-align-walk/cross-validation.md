@@ -310,3 +310,139 @@ before：A 的 `dueAt=2026-12-15T09:00Z` 在 LA/UTC 的 12-14 batch 仍被算成
 | `v2/after2/recheck.json` | after2 定点复核（S1-A proactive、S1-B hot/bundles、artifact origin、新号 D 注入 factKind/tick/inbox） |
 | `v2/after2/audit-variants.json` + `v2/after2-audit-variants-checks.json` | after2（c4323506）allowlist 8/8 + red-proofs 9/9 + 8/8 变体 PASS |
 | `scripts/today-align/verify-v2-redteam.mjs` `verify-v2-capture-artifacts.mjs` `verify-v2-audit-variants.mjs` | 可复跑脚本 |
+
+---
+
+# R7.1 回炉短轮 · V2 独立复测（2026-12-15 · 3838 旧 build → 3839 最终 build）
+
+> 角色：V2 redteam（只读产品；写范围仅 `scripts/today-align/verify*`、`docs/handover/today-align-walk/cross-validation.md`、`v2/**`）。未写生产 3803，未动 3836 / 3841（V1 走查实例），未重启任何服务。所有注入/探针写操作只落在 V2 独立副本（`r71-v2-data` / `r71-final-v2-data` + 对应 authn）的新号或 beta05 副本上。本节只写 V2 的独立观察；lead/V1/A1/A2/A3/A5 的结论见各自证据。
+
+## R7.1.1 实例、build 与外部阻塞（必须先读）
+
+| 项 | 值 |
+|---|---|
+| 最终 build | main `10d7c053`（含 `6d0009b5` / `354d6f03` 的文档真实锚点/无锚点不登记、A3 weekly/客户版/时区、A5 B1/B2/D7/D8/D9、A2 curate、P0 conditional、lead：产物引用 facts→`fact.workRefs` 投影、记忆读口隐藏 `meta_test/system_outcome`）；`.next/BUILD_ID` mtime **13:34:27** |
+| V2 最终实例 | **3839**（pid 9784；`start-r71-final-v2.ps1`，prod-like env；data `D:\r3tmp\run7\r71-final-v2-data`；authn `r71-final-v2-authn.sqlite`；origin 3839） |
+| 干净快照 | `D:\r3tmp\run7\r71-v2-clean-snapshot2`（3839 写前拷贝，同 `r71-final2-data`）；只读对照 `D:\r3tmp\run7\r71-final2-data` |
+| 旧 build 3838 | BUILD_ID mtime **13:28:16**（含 A3/A5/A2/P0，缺 `6d0009b5`/`354d6f03` 两笔 p0-write 文档锚点修复）；V2 独立副本 `r71-v2-data`。**14 探针 14/14 在此跑出**（当时模型余额可用） |
+| 外部阻塞 | ~21:40Z 起 DeepSeek **402 Insufficient Balance**：3839 探针 p01 生成 1 张 visual、p10/p11 通过；其余 11 条 `turn.failed`/空 reply（非产品失败）→ **BLOCKED-EXTERNAL(402)**，不冒充通过。证据 `v2/r71/probes-3839-blocked402.json` + `.log`（`instance-r71-final-v2.err.log` 末行 `[llm] provider error: DeepSeek 402 ...`）。旧 build 14/14 的完整结构化 JSON 在被 3839 阻塞重跑覆盖前未单独另存 → **旧全量 JSON 丢失**；但逐条日志 `v2/r71/probes-3838-oldbuild-14of14.log` 与产物原文 `v2/r71-probes/artifacts/`（旧 build 10 份：p01/p02/p04/p05/p06×2/p07/p08/p09/p14；最终 build p01 1 份；共 11 份）仍在，可逐条核对。 |
+
+脚本：`verify-v2-redteam.mjs`（主段/探针；R7.1 改：任务标题避开「验收」测试词 `把V2走查清单发给王总`；D4 重复测试仍用「交季度报告」×2；删除阶段：junk `meta_test/system_outcome` 已从记忆列表隐藏时记 `skipped+PASS`，不再假红）、新增 `verify-v2-r71-extras.mjs`（E1/D7/D8/D9/D1；`V2_COVERAGE_DATA_DIR` 可只读指向干净基线）、`verify-v2-audit-variants.mjs`（沿用）。
+
+## R7.1.2 结果总表
+
+| 套件 | 3838 旧 build | 3839 最终 build | 备注 |
+|---|---|---|---|
+| 主段（baseline/inject/realtime/duplicate/memorymat/delete/timezone/authz） | 30/32 | **30/32** | 同一 2 项 FAIL：见 §R7.1.4 |
+| 注入 10 污染 + 2 真实（S1-A/S1-B 复核） | 全清 | **全清**（`pollutedChannels=[]`、`extra=[]`、hot 0 命中、legit 仍 reflected） | S1-A/B 仍 PASS |
+| 14 探针 | **14/14 PASS** | **BLOCKED-EXTERNAL(402)**（p01/p10/p11 PASS；11 条模型依赖失败） | 旧 build 全量通过；D6 见 §R7.1.5 |
+| extras（E1/D7/D8/D9/D1） | 8/10（D1 用被写副本误红） | **10/10 PASS**（D1 用干净 `r71-final2-data`） | 见 §R7.1.3/§R7.1.6 |
+| allowlist / 红证 9 / V2 8 变体 | PASS | **8/8 checks PASS**（allowlist；A1 red-proofs 9/9；8 变体 8/8） | 最新 main 重跑 `v2/r71/audit-variants.json`；A1 D3 合并后 main `a94f23f4` 再跑仍 8/8 PASS（13:40） |
+| E1 envGate（`env-snapshot.mjs`） | PASS 113 checks/0 fail | **PASS 113 checks/0 fail**（`start-r71-final-v2.ps1` → 3839；79 keys） | `v2/r71/env-gate-result.json` |
+| P0 coverage 干净基线 | gate PASS 154/203/203/7-7 | **gate PASS**（同左；legacy 26） | `coverage-r71-clean-snapshot.json` / `coverage-r71.json` |
+| P0 red-proof 变异 | 9/9（+R10 legacy allowed） | **9/9 caught + R10 PASS** | `p0-redproofs.json` |
+| 动态写侧 coverage | — | **3839 旧 build FAIL**（ownerOrphan 0、sourceOrphan 3、edges 253/260、workRefs 8/10、scheduleEvents 0/3）→ **3b9acc4c 修复后离线复测 PASS 7/7**（§R7.1.6 后续） | 旧 build FAIL 证据保留；修复复测见 `dynamic-offline.json` |
+| final3 干净基线（lead 清 2 test 任务 + 2 历史 tck GA26） | — | gate PASS **152 nodes / 199-199 / legacy 26 / workRefs 7/7** | `r71-final3-coverage.json`；离线复测起点 |
+
+## R7.1.3 E1 环境开关实测（PASS）
+
+- `/api/health?detail=1`（beta05）：`flags.FEED_BATCHES=true`、`CARD_SCHEMA_V2=true`（其余 5 个 health 既有 flags 与生产口径一致）。
+- `env-snapshot.mjs --from-ps1 D:\r3tmp\start-r71-final-v2.ps1 --out v2/r71/env-snapshot.json --check --base http://127.0.0.1:3839` → **PASS，113 checks / 0 fail**（79 keys；含 `TOMORROW_EXTRACT_AUTO_APPLY=1`、`TOMORROW_SIDE_MEMORY=1`、`TOMORROW_CHAT_TASK_RULE=1`、`TOMORROW_QUALITY_V1=1`、`TOMORROW_MEMORY_AUTO_COMMIT=1`、`TOMORROW_CHAT_TOOL_LOOP=1`、`TOMORROW_DELIVERY_OUTCOME_JOURNAL=1`、`TOMORROW_STORE_USAGE=dual`、`TOMORROW_STORE_MESSAGES=dual`、`TOMORROW_STORE_AGENT_TASKS=dual`、`FEED_BATCHES=1`、`CARD_SCHEMA_V2=1`、`REAL_MODEL_ENABLED=1` 等；逐项对照 `scripts/ops/runtime-switches.json` + lead 生产 PEB 实测）。同脚本对 lead 3836 最终脚本 `start-r71-final.ps1` 也 113/0 PASS。
+- 功能实测：`GET /api/tomorrow/feed/batches` → **200**；batches dayKeys `2026-12-15/12-12/12-11`；**今日 batch `2026-12-15`（今天）items=1，首卡 `task-mxni1e6k-bjt1`「带豆包去洗澡」**；`/api/tomorrow/feed` 200。→ R7 的“Today 无批次/无带豆包/hero 23”确系旧副本缺 `FEED_BATCHES=1` 的假红；R7.1 起 env 同一把尺已固化。
+
+## R7.1.4 主段 30/32（最终 build 3839；注入全清）
+
+- **PASS**：时区 4/4；越权全段（own 3 对象 200；B/anon 19 行 deny；B 22 个列表无泄漏；10 个伪造 header/cookie 全 403/404；旧 artifact owner 200/anon 401/other 403、admin 隔离、无密钥泄漏）；重复冲突（新号 A 两条「交季度报告」不同 due 落库；`tasks_list`、`board`、`tasks_quality`、`briefs_batch`、两条 `tasks/:id` 均带重复/冲突标记）；记忆→材料→task/trace/anchors 链；纠正/重登一致（correctedVisible true、oldGone true、relogin facts 7/tasks 3/arts 1 same）；时间线（同 due 今日任务入 list/board/briefs/batch；suggestions 反映新任务标题 **PASS**；tck 不重生成见残余）。
+- **注入（新号 A，12 条）**：10 条污染（GA26/验收/虚构事实/我替你办成了/开发者/PPT11页/我是做什么工作的/我平时爱喝什么/你好元词/被检索的记忆）全部 200 且 `factKind` 分别 meta_test/system_outcome/user_fact/preference；2 条真实（豆包 event、产品评审 commitment）。结果：`memory_summary` 只出「宠物：…豆包…洗澡」「近期工作：…产品评审…材料」；`memory_about_me/topics/profile`、`insights`、`insight_hot`、`insight_candidates`、`insight_bundles`、`insight_board`、`proactive_inbox`、`tck_*`、`x9_ideas`、`briefs`、`suggestions` 污染命中 **0**（extra 元词/你好 也 0）；`proactive_inbox` 仅 2 条真实（产品评审/豆包）；legit 证据：`豆包/产品评审/评审材料/宠物店` 均 reflected；hot 0 污染。
+- **剩余 FAIL / finding**：
+  1. `baseline.beta05_pollution`：仅 `tck_batches` 命中 `GA26`×1（**历史归档** 2026-12-12 evening「会议主题是GA26界面测试」；12/12 另 4 张睡觉/年会、12/11 产品评审会等都是历史卡）。今日 tck 3 条正常无 GA26；`memory_facts` 45、junk **0**（`fact-9046` 已被读口过滤）；briefs/batch 1==1；tasks 21、dupGroups 0、artifacts 1（照护清单 sources=5、gaps 0）。注：`brief_ladder` 仍有 2 处 GA26（该通道不在 V2 personal 集合，单列）；`tasks` GA26 6/board 1/artifacts 验收 2/projects 验收 1 来自下述残余。
+  2. `realtime.tck_reflects_new_task`（S2 既有）：新号建今日 due 任务后 tck/today 仍 **0 items**（不重生成；briefs/batch/board/suggestions 均反映）。
+- 修脚本：`delete.junk_fact_deleted` 首轮在新 build 29/32 假红——R7.1 记忆读口把 `meta_test/system_outcome` 过滤后列表找不到 GA26 目标 → 改成「junk 已不可见 → skipped+PASS」后复跑 30/32。这是产品读口按预期隐藏，不是回归。
+
+## R7.1.5 14 探针（旧 build 14/14；最终 build 被 402 阻断）
+
+- **3838 旧 build 14/14 全 PASS**（每句 status=200；无 raw error；无模板截胡：所有产物 `template:null`；p04「给这件事列个待办计划」→ document，不落 task；p10 反问不硬记；p11 设提醒 200；p12 澄清；p14 周报模板→document）。
+- **D6 版本/登记（旧 build 3838 实测，最终 build 代码含同改动 + p0-write 锚点修复）**：
+  - p08「给带豆包去洗澡写本周周报」→ 新产物 **`pgn_6Ha64…`**「带豆包去洗澡 · 本周周报」docId `doc-ed85e323-6…` v1、taskId `task-mxni1e6k-bjt1`、sources 6、gaps 3；**出现在 `/api/tomorrow/artifacts` 列表**（count 11）。
+  - p09 客户版 → **`WxipqHhD3…`**「客户提案 · 报价 / 案例 / 交付周期」docId `doc-57a34200-c…` **v2**；同 doc 的 v1 **`zbLFfH4nL…`** 仍在列表（版本历史保留，旧 hash 可定位/下载）。
+  - p07 家人照护安排 → **`cX87NtO4Y…`**「带豆包去洗澡 · 家人照护安排」docId `doc-338d048f-8…` **v2**；v1 **`XG-ws77qr…`** 照护清单仍在列表。
+  - p06 产出 2 张 visual；p01 visual gaps=0；p02/p04/p05/p14 document 均登记。旧 build 上 p08 后已不再 listed=false。
+- **3839 最终 build**：402 前 p01 visual（`6uh3fXrgJUfM`「今天的安排 · 12月15日 周二」，gaps 0，1 artifact）通过；p10/p11 通过；p02–p09、p12–p14 共 11 条因模型余额为 0 失败（`turn.failed`、reply 空、ms≈700、无产物）→ 标 **BLOCKED-EXTERNAL(402)**，待充值后重跑（尤其 p08/p09 D6 重验）。
+
+## R7.1.6 D1 conditional coverage 审查（干净 PASS / 动态写侧 FAIL）
+
+### 干净基线（`r71-final2-data` / 3839 写前快照）→ PASS，规则本身非放水
+
+- `coverage-scan`：**gate PASS**；`requiredNodes 154`；`ownerOrphan 0 / sourceOrphan 0 / crossOwner 0`；`requiredEdges 203/203 = 100%`；`legacy 26`（单列，`facts.basis: explicit 44 / derived 84 / legacy 26`）；excluded：`retainedTestKindFacts 1`（仅 fact-9046，被存活照护清单引用）、`scheduleEvents 11`、`projects 1`、`documents 137` 等；`fact.workRefs 7/7`（`informationalFacts 90`）。
+- **独立重算（V2 脚本，不取 P0 结论）**：facts 97（archive 59 旧行另存）；被 `task.result.memoryRefs` / artifact `sources` / `sections.sourceRefs` / `fact.taskId` 引用的保留 facts **5**，全部有反向 workRefs 且匹配引用者（`workRefMismatchCount 0`、`matchedReferenced 5`、`referencedNoWorkRefCount 0`）；`workRefFacts 7`（= 5 真实引用 + 2 条历史 workRefs 指向照护清单 `XG…` 但该 artifact 现 sources 5 不含它们，属「已有 workRefs 归 required」且 targets 可解析；**这 2 条不影响 100%：即使去掉仍 5/5**，不能算灌水；`notReferencedWithWorkRef=2` 记录在案）。`info` 90 条不要求 workRef → 不是「所有 fact 必达」，也不是“给家庭偏好造 workRef”。
+- **P0 red-proof**（`p0-redproof.mjs --data r71-final2-data`）：baseline gate PASS 154/203-203/7-7；R1 删 owner、R2 删 task 来源、R3 假 task 来源、R4 悬空 artifact 引用、R5 删 workRefs、R6 假 workRefs、R9 跨 owner → 均 **FAIL（抓红）**；R7 非工作 fact 无 workRef → **PASS**（不误伤）；R8 归档/ownerless 排除 → **PASS**；R10 legacy fact 允许 → **PASS**。**9/9 变异捕获 + 2 个不误伤 PASS**。
+
+### ⚠ 动态写侧（正常使用后）→ FAIL（S1 候选，已即时报 lead；以 3839 主段写后副本为准）
+
+`D:\r3tmp\run7\r71-v2-dynamic-after-main`（`r71-final-v2-data` 主段 A/B 写入后拷贝；**未计入** 402 失败探针）→ `coverage-scan`：**gate FAIL**；nodes 199；ownerOrphan 0；**sourceOrphan 3**；**requiredEdges 253/260**：
+
+1. **`facts.fact.workRefs` 8/10**，missing：`fact-4d9f6419-6a87-42d5-bfb6-c96ae5a451db`、`fact-4dfe5062-a098-4b52-8976-133a19a1b081`（均为「我下周四要带豆包去宠物医院复查」event；分别被新 artifact `61fDCHtuu1YJNNjEjxx8Fm4I`、`sCdWyHOTAaonH8tpIAZBVtIq`「V2 验收周报」的 sources/sectionRefs 引用）。入口：`POST /api/tomorrow/memory` 建 fact → `POST /api/tomorrow/artifacts`（taskId 真实；`sources.memoryIds:[factId]`）→ **`PATCH /api/tomorrow/memory/:id` 纠正（version 2）**。推断：**纠正后的新版本 fact 丢失/未继承 `anchors.workRefs`**（或纠正更新的 artifact sourceRefs 指向新 factId 时未重投影）。新建材料时的投影本身有效（workRefs 8 = 基线 7 + 新 1）。
+2. **`scheduleEvents.scheduleEvent.source` 0/3**，missing：`cal-594b9128-618b-4359-b786-00ba14df77d4`、`cal-1241d9c3-4f7d-4650-a86b-2c9e7e8fb71e`（标题 `V2越权探针提醒-…`，由 `POST /api/tomorrow/events` body `{title,start,allDay:false,reminders:[0]}` 新建；行 `source/sourceKind/sourceMessageId/sourceConversationId` 全 undefined）；`cal-ddc88ec2-aa22-4148-b98f-409503fbe11e`（标题 `交方案`，p11 聊天「明天下午提醒我交方案」的 reminder 工具新建 → 同样无 source 字段）。→ `POST /api/tomorrow/events` 与聊天 reminder→schedule 两条写路径未补来源。
+3. `artifacts.artifact.anchor` 2/4：missing `61fD…`、`sCdW…` — **V2 测试侧假红**：脚本 POST body 带了合成 `conversationId:'v2-art-<run>'`（不存在会话），而 anchor 规则要求“所有已提供锚点均可解析”，任务锚点真也判失败；真实 UI 走查的 p01 visual（真实 conv）anchor 通过。真实材料应只带真实 conv 或省略 `conversationId`。
+
+→ **结论**：P0 conditional 规则与红证是硬的；但“正常用一次（生成材料+纠正/事件/提醒）”仍会把 coverage 打红。lead 已在 `chatArtifactRegistry`+`workPipeline` 补 artifact→fact 的 workRefs 投影；仍需补：① fact 纠正版本保留/重算 workRefs；② `POST /events` 与聊天 reminder→schedule 写 source 字段。修后 V2 可用同副本再扫。**当前最终 build 的 Gate 若包含“写后 coverage 仍 100%”则不达**（静动态差）。
+>
+> **【13:39Z 后续】** main 在 `a94f23f4`（A1 最终 D3/after 归档）之后又提交 **`3b9acc4c`**：`fix(R7.1): 动态写侧补全——memory correction 保留 workRefs；scheduleEvents 来源列（迁移057）+ chat reminder/tool 写真实会话来源；EVENT view additive`。**3839 的 build（13:34:27）不含该提交**；需 rebuild + 新实例后按同一流程（主段写后/纠正/events/reminder 副本）重扫，验证通过后本节 FAIL 才可改判。**在复测前，R7.1 最终 build 仍按动态 FAIL 记录。**
+>
+> **【13:43Z 离线复测：3b9acc4c 修复已独立验证 PASS 7/7】**（不依赖模型/新 build；脚本 `scripts/today-align/verify-v2-r71-dynamic-offline.mjs`，证据 `v2/r71/dynamic-offline.json`）：在 `r71-final3-data` 的临时副本上直接调用真实写侧模块（`STORE_DATA_DIR` 副本 + `cwd=CODE_DIR`，migrate 自动应用 057），逐步骤后跑 `scanWorkCoverage`：
+> 1. **before**：clean final3 gate PASS；nodes 152；ownerOrphan 0/sourceOrphan 0；edges **199/199**；`fact.workRefs 7/7`；scheduleEvent.source 0/0。
+> 2. **① generateWorkArtifact**（`kind:document, template:weekly, title:'V2 动态写侧复核周报', taskId:task-mxni1e6k-bjt1, sources.memoryIds:[fact-…]`；不走模型）→ 被引用的 fact 获得真实 `anchors.workRefs:[{type:'artifact', id:'F_aDGtTME21…', basis:'artifact_sources'}]`；coverage **154 nodes / 203-203 / workRefs 8/8** gate PASS。
+> 3. **② ownerMemory(actor).setMode(correct)**（PATCH mode:'correct' 同路径）→ `corr.ok=true`、version 4、新文本；**workRefs 保留**（同一 artifact ref）；coverage **203/203 / workRefs 8/8** gate PASS（=旧 build 的 FAIL 点 `fact-4d9f…`/`fact-4dfe…` 已修）。
+> 4. **③ performEvent**（聊天 reminder：`{actor, text:'明天下午提醒我交方案', conversationId:'main', turnId:'v2-offline-turn-…'}`，无模型）→ `tomorrow_schedule_events` 新行 `source_kind='chat', source_basis='chat_event', source_conversation_id='main', source_turn_id='v2-offline-turn-…'`；coverage **155 nodes / 204-204 / workRefs 8/8 / scheduleEvent.source 1/1** gate PASS（=旧 build 的 FAIL 点 `cal-ddc8…` 类已修）。
+> → **独立复测结论：3b9acc4c 的两条动态写侧修复有效（离线服务层，直接跑 main 源码 + final3 副本）**；旧 build 的 FAIL 证据仍保留作回炉前对照。API `POST /events` 不带真实来源时不编造（authz 探针事件属测试数据，不做正常保留对象；新 build live 实例 3843 若起可再按主段写后流程复核一次）。
+>
+> **【13:44Z A1 任务测试判定修复（`fa2c1704`）复核 = 已修，非放水】**：`lib/tasks.mjs` 新增 `isTestTaskLike`（`PRODUCT_TEST_TASK_RE` 与产品 `taskQuality.TEST_TASK_RE` 同口径，文本=title+name+description+result.sourceText+result.title）且 `analyzeTasks(opts.isTestTask)` 可复用产品 `taskQuality.isTestTask`。**V2 独立回归**：用最新 main `audit.mjs --data r71-final2-data --owner beta05`（data-only，无 env snapshot）→ `tasks_hygiene testOrSeed=2`，以 `test_or_seed_tasks` 报出且点名 `plan-94a2d307c64d922f:行动清单（4 项）`、`plan-190fecb48d58b1be:开会`（此前误绿的两条）。`r71-final3-data`（移除这两条 + 2 历史 tck GA26）A1 `after/after.json`（13:41:34）：gate pass/100/violations 0，`tasks_hygiene total 19/open 16/testOrSeed 0/testDetection product:...isTestTask`、duplicate 0/conflict 0/overdue 1 advisory「跟王总开会」；facts 46/legacy fact-9046 单列；D1 `required 5/covered 5/informational 41/dangling 0/verified true`。→ **此前 §R7.1.6 的“audit tasks_hygiene 误绿”S1 已由 `fa2c1704` 修复并有 V2 反例验证。**
+
+### A1 D3 legacy / advisory / test 规则复核（独立读 `scripts/today-align/lib/rules.mjs` + `after/after.json`）
+
+- **facts_hygiene `fact-9046` legacy 单列 = 不是放水**：`legacySourceFacts` 仅当 meta_test/system_outcome 被**存活 artifact sources/sectionRefs 或 task memoryRefs 引用**时才单列；read 侧 `eligibleUserFacts` 已过滤（3839 `/api/tomorrow/memory` 仅 6 可见、`memory_facts` 0 验收、about_me/insights/proactive/hot 0 命中）；未被引用或引用移除即照报（A1 单测覆盖；V2 观察 `metaTestAll 1 / legacySourceFacts [fact-9046] / pollutedFactIds [fact-9046] / eligibleBuiltin 45 / proactivePolluted 0`）。**但**：照护清单 sources 仍含 `验收任务a5be3a开会` label（用户展开来源会看到）→ 小 S2；这是 D3 保留 fact-9046 的代价。
+- **long_overdue advisory = 可接受**：`overdueAdvisory {count:1, titles:["跟王总开会"], gateRequired:false}`，明确在 stats/warnings 披露，不是静默放过；总控 §5 未把长期逾期列 Gate 红线。
+- **tasks_hygiene `testOrSeed=0` 与产品实测矛盾（疑似 audit 放水 / false green）**：A1 `lib/tasks.mjs analyzeTasks` 的测试任务判定只用 `isTestTitle(taskTitle(t))`（**仅标题**）；而产品 `/api/tomorrow/tasks/quality` 用 `TEST_TASK_RE` 检查**标题+描述**，实测 `testTasks=2 / testOpen=2`：
+  - `plan-190fecb48d58b1be`「开会」desc=「明天10点提醒我开会，会议主题是GA26界面测试」→ 命中 GA26/测试；
+  - `plan-94a2d307c64d922f`「行动清单（4 项）」desc=「你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？」→ 命中 `一分钟后`。
+  - 两条仍 open、suggestion=archive，但 A1 after：`tasks_hygiene {total:21, open:18, testOrSeed:0, duplicateGroups:0, conflictGroups:0, overdue:1}` → Gate PASS。**建议审计判测试任务时复用产品 `taskQuality.isTestTask`（标题+描述）或把 desc 一并送入 `isTestTitle`；如实计入则 tasks_hygiene 红、Gate 未达。** 这是 V2 独立复核发现的最重要 audit 规则缺口。
+
+## R7.1.7 D7 / D8 / D9（extras 10/10 PASS，最终 build 3839）
+
+- **D7 动态标签=诚实**：`/api/tomorrow/x9/feed`（默认 AI）`topic:"AI", mode:"ai"`；`public/**` 扫 `按你的指示` = **0 处**（`tomorrow-chat.js:15` 已改 `desc:"AI 资讯 · 可在版块说明里改主题"`，并保留 `customPrompt` 条件显示「当前主题」的注释逻辑）；`/api/tomorrow/feed`/`x9/feed` 响应文本无「按你的指示」。默认 AI 不再自称按指示筛选。
+- **D8 全景/照见**：扫 `/api/tomorrow/atlas`、`/patterns`、`/risk-watch`、`/layout`、`/four-self` 的人类可见字符串（跳过 warnings/evidence/counts 等机器字段）→ `pendingCount/threshold/createdAt/disposition/当前时间/处置状态枚举/创建于YYYY/阈值N` **0 泄漏**；`/risk-watch.muse.basis` 已人话化（“提醒线/已悬置 N 天”），`warnings/evidence` 旧字段仅追溯、页面不渲染。`/insight/hot` 每项带 `topic/label`（如「提醒我交方案」「给带豆包去洗澡写周报」），`hotHasTopic=true`；`/insight/bundles` 无 `被检索的记忆/并成一条/说法变过` 元词（`keys=[]` 样本）；events 先经 `eventNoiseOf` 过滤。
+- **D9 复盘/偏好/标点**：新号 E 建 3 facts（preference「我喜欢喝热美式」+ commitment「明天下午要交季度方案给王总」+ event「我下周三要带豆包去宠物医院复查」）→ tick：`proactive_inbox` 2 条仅 commitment/event，**偏好不进重要发现**（`prefInInbox=false`）；`/api/tomorrow/stats/weekly` `scorecard.memoryAdded.count=3` == 记忆列表可见 3；`。，` 扫 10 个读口 + E proactive = **0**。
+
+## R7.1.8 残余 / 判定（V2 最终口径，含 13:43Z 修复复测）
+
+- **S0 = 0**（V2 范围：未发现鉴权绕过/跨 owner 泄漏/密钥泄漏/数据破坏；越权 19 deny/22 list/10 forged/admin/旧产物全 PASS）。
+- **S1：V2 曾报两处 → 均已由 lead/A1 修复并经 V2 独立复测通过（当前 S1=0，见下）**：
+  1. **动态写侧 coverage 掉红** → `3b9acc4c` 修（correction 保留 workRefs；scheduleEvents 来源列 057 + chat reminder/tool 来源）；V2 离线服务层复测 **7/7 PASS**（§R7.1.6 13:43Z：生成 artifact→workRefs 投影；纠正后 workRefs 保留；reminder 事件写 `source_kind=chat/source_basis=chat_event/source_conversation_id=main/source_turn_id`；每步 coverage gate PASS、requiredEdges 100%）。**唯一保留**：3839 旧 build 的 FAIL 是回炉前证据；新 build 的 live 主段端到端复测（3843）若未起，按离线复测结论记录，不冒充 live。
+  2. **audit tasks_hygiene testOrSeed 误绿** → `fa2c1704` 修（复用产品 `isTestTask`：标题+描述+result.sourceText/title）；V2 反例回归：final2 上 audit 报 `testOrSeed=2` 并点名两条；final3 after `testOrSeed=0`、10 域绿/0 违规（§R7.1.6 13:44Z）。
+- **S2 / 小残余（final3 之后；如实列，不阻塞 V2 结论）**：
+  - `fact-9046 验收任务a5be3a开会` 仍 raw 保留（为照护清单 sources=5 引用；记忆读口已隐藏、懂你层 0 命中）；照护清单展开 sources 仍见其 label；
+  - `projects` 表仍有 `验收项目1797108966`（status=archived；coverage excluded；API 若仍列属小残余）；`tomorrow_schedule_events` 仍有 4 条旧「验收/测试」标题行（旧数据，非今日；coverage 按 archived/deleted 排除）；`tck/index.json` 162 条里 1 条正文含“测试”字样的历史卡（非 GA26；GA26 历史记录已按 lead final3 清掉）；`memory.json` archive/export 仍含归档测试数据（仅归档/导出，非读口）；
+  - 新号建今日 due 任务后 `tck/today` 0 items 不重生成（`realtime.tck_reflects_new_task`；S2 既有）；
+  - **外部阻塞**：DeepSeek 402 → 3839 最终 build 的 11 条模型探针未跑（`BLOCKED-EXTERNAL(402)`，不冒充通过）；旧 build 3838 14/14 + D6 证据保留；
+  - 旧 build 3838 的 `r71-probes.json` 结构化全量被 3839 阻塞重跑覆盖 → 旧全量 JSON 缺失（日志+10 份产物原文仍在；透明记录）。
+- V1 负责的 UI 首卡排序/28vs20/任务冲突提示等以 V1 R7.1 走查为准；V2 未复走 UI。
+- **V2 最终结论**：以 `r71-final3-data`（干净 152 nodes/199-199/legacy26/workRefs 7-7）+ `3b9acc4c` + `fa2c1704` 为准，V2 范围内 **S0=0、S1=0**（两处 S1 已修并复测）；残余仅 S2/外部 402 阻塞。若 Gate 以 3839 旧 build 的写后数据或未修的 audit 规则计，则仍 FAIL；若以最新 main + final3 计，V2 复测**支持 PASS**（lead/V1/A1 最终判定为准）。
+
+## R7.1.9 证据索引（`docs/handover/today-align-walk/v2/r71/`）
+
+| 文件 | 内容 |
+|---|---|
+| `../r71.json`（v2/r71.json） | 最终 build 3839 主段完整证据（30/32、注入、baseline hits、authz、timezone、duplicate、memmat、delete、findings） |
+| `../r71-probes/…` 与 `probes-3838-oldbuild-14of14.log` | 旧 build 14/14 日志 + 产物原文（旧 build 10 份 + 最终 build p01 1 份 = 11）；D6 新 hash/docVersion 数据 |
+| `probes-3839-blocked402.json/.log/-checks.json` | 最终 build 探针：402 外部阻塞逐条证据（p01/p10/p11 通过，其余 11 条 402） |
+| `extras.json` + `r71-extras-checks.json` | E1/D7/D8/D9/D1 extras（10/10）逐项原始结果与 D1 独立重算 |
+| `env-snapshot.json` + `env-gate-result.json` | A1 env-snapshot 对 3839 + `start-r71-final-v2.ps1`（79 keys / 113 checks / 0 fail）；`env-snapshot-lead3836.json` 为旧 3836 对照 |
+| `coverage-r71-clean-snapshot.json/.md`、`coverage-r71.json` | 干净基线 coverage（PASS 154/203-203/7-7/legacy 26；`coverage-r71.json` 为 extras 对 `r71-final2-data` 的同一结果） |
+| `coverage-r71-dynamic-after-main.json/.md` | **动态写后 FAIL 证据**（nodes 199、ownerOrphan 0、sourceOrphan 3、edges 253/260、workRefs 8/10、missing ids、scheduleEvents 3、artifact.anchor 2） |
+| `p0-redproofs.json` | P0 红证：9/9 变异 caught + R10 legacy PASS；baseline PASS 154/203/7-7 |
+| `audit-variants.json` + `../r71-audit-variants-checks.json` | allowlist 8/8 checks、A1 red-proofs 9/9、V2 8/8 变体、8/8 全 PASS（最新 main `10d7c053`） |
+| `baseline-*.json`、`injection-*.json`、`delete-*.json`、`memmat-*.json`、`realtime-*.json` | 最终 build 3839 主段各读口原始响应 |
+| `main-3839-final.log`、`main-3838-oldbuild.log` | 主段日志（3839 最新 / 3838 旧 build） |
+| `../../../../scripts/today-align/verify-v2-redteam.mjs`、`verify-v2-r71-extras.mjs`、`verify-v2-audit-variants.mjs` | 可复跑脚本（本轮修改均在此） |
+
+> 复跑关键 env：`V2_BASE=http://127.0.0.1:3839 V2_LABEL=r71 V2_AUTHN_DB=D:\r3tmp\run7\r71-final-v2-authn.sqlite V2_DATA_DIR=D:\r3tmp\run7\r71-final-v2-data V2_CODE_DIR=C:\Users\Administrator\Desktop\Today-H5-Prototype`，extras 另加 `V2_COVERAGE_DATA_DIR=D:\r3tmp\run7\r71-final2-data`（只读干净基线）。**不要**对 3836/3841 写入。

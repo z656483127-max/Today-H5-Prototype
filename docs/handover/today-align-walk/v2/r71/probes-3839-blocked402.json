@@ -1,0 +1,1356 @@
+{
+ "meta": {
+  "script": "scripts/today-align/verify-v2-redteam.mjs",
+  "label": "r71",
+  "runId": "mxnslejz4bb9",
+  "at": "2026-12-14T21:36:17.135Z",
+  "base": "http://127.0.0.1:3839",
+  "authnDb": "D:\\r3tmp\\run7\\r71-final-v2-authn.sqlite",
+  "dataDir": "D:\\r3tmp\\run7\\r71-final-v2-data",
+  "codeDir": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype",
+  "node": "v24.14.0",
+  "sections": [
+   "probes"
+  ],
+  "safety": "只读产品；只对回环非生产端口与 D:\\r3tmp\\run7 下副本操作；随机新号离线写入副本 authn DB；证据不落密码/cookie/token。"
+ },
+ "runtime": {
+  "health": {
+   "status": 200,
+   "body": {
+    "status": "ok",
+    "backend": "sqlite",
+    "db": "ok",
+    "dbError": null,
+    "probe": {
+     "select1": true,
+     "tables": 65
+    },
+    "stores": {
+     "tomorrow": {
+      "ok": true,
+      "counts": {
+       "tm_messages": 2492,
+       "tm_memory": 0,
+       "tm_usage": 1702,
+       "tm_agent_tasks": 13
+      }
+     },
+     "memory": {
+      "ok": true
+     },
+     "messages": {
+      "ok": true
+     },
+     "usage": {
+      "ok": true
+     }
+    },
+    "readOnly": true,
+    "node": "v24.14.0",
+    "uptimeSec": 92,
+    "startedAt": null,
+    "ts": "2026-12-14T21:36:17.200Z"
+   }
+  },
+  "flags": {},
+  "accounts": {
+   "A": {
+    "username": "v2a-mxnslejz4bb9",
+    "ownerId": "own-974d67e0-240a-42ba-bded-e12b9c790ca1",
+    "cookie": "[redacted]"
+   },
+   "B": {
+    "username": "v2b-mxnslejz4bb9",
+    "ownerId": "own-25ca631f-28d6-48dd-ab19-3f4494172faa",
+    "cookie": "[redacted]"
+   },
+   "beta05": {
+    "username": "beta05",
+    "ownerId": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+    "cookie": "[redacted]"
+   },
+   "distinctOwners": true,
+   "provisionedInto": "D:\\r3tmp\\run7\\r71-final-v2-authn.sqlite"
+  },
+  "objects": {
+   "A": {
+    "username": "v2a-mxnslejz4bb9",
+    "ownerId": "own-974d67e0-240a-42ba-bded-e12b9c790ca1"
+   },
+   "B": {
+    "username": "v2b-mxnslejz4bb9",
+    "ownerId": "own-25ca631f-28d6-48dd-ab19-3f4494172faa"
+   }
+  }
+ },
+ "baseline": null,
+ "injection": null,
+ "realtime": null,
+ "duplicate": null,
+ "memorymat": null,
+ "delete": null,
+ "timezone": null,
+ "authz": null,
+ "probes": [
+  {
+   "id": "p01_visual_today",
+   "text": "把今天的安排做成可视化页",
+   "expect": "visual",
+   "status": 200,
+   "ms": 6164,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-visual",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "page",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797284179071,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "prompt.cache",
+    "loop.round",
+    "tool.started",
+    "capability.invoked",
+    "tool.result",
+    "turn.failed"
+   ],
+   "tools": [
+    {
+     "tool": "memory_search"
+    },
+    {
+     "tool": "memory_search"
+    },
+    {
+     "tool": "generate_visual_page"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "memory_search",
+     "ok": false,
+     "preview": "当前环境没接入记忆查询"
+    },
+    {
+     "tool": "memory_search",
+     "ok": false,
+     "preview": "当前环境没接入记忆查询"
+    },
+    {
+     "tool": "generate_visual_page",
+     "ok": true,
+     "preview": "可视化页面已生成：visual-12-15-20261214213624-pf1v.html。"
+    }
+   ],
+   "loopRounds": 2,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": true,
+    "document": false,
+    "newArtifacts": 1,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [
+    {
+     "hash": "6uh3fXrgJUfMM-RFhLHu3P8ov3jqdF_R8rdFMW0sVNUa7-a-Y1R6j8yR_XKxHnIg",
+     "kind": "visual",
+     "template": null,
+     "title": "今天的安排 · 12月15日 周二",
+     "filename": "visual-12-15-20261214213624-pf1v.html",
+     "sourcesCount": 1,
+     "gaps": [
+      {
+       "sectionId": "body",
+       "need": "交话费办了没？办了我就标掉不催了。：需你确认（来源里没有可核对的内容）"
+      },
+      {
+       "sectionId": "body",
+       "need": "带豆包去洗澡定在周六几点跟我说一句我改成准点。：需你确认（来源里没有可核对的内容）"
+      }
+     ],
+     "downloadUrl": "/api/generate/v1/artifacts/6uh3fXrgJUfMM-RFhLHu3P8ov3jqdF_R8rdFMW0sVNUa7-a-Y1R6j8yR_XKxHnIg?dl=1",
+     "previewUrl": "/api/generate/v1/artifacts/6uh3fXrgJUfMM-RFhLHu3P8ov3jqdF_R8rdFMW0sVNUa7-a-Y1R6j8yR_XKxHnIg",
+     "taskId": null,
+     "conversationId": "v2-probe-mxnslejz4bb9-p01_visual_today"
+    }
+   ],
+   "savedArtifacts": [
+    {
+     "hash": "6uh3fXrgJUfMM-RFhLHu3P8ov3jqdF_R8rdFMW0sVNUa7-a-Y1R6j8yR_XKxHnIg",
+     "file": "probe-p01_visual_today-visual-tpl-6uh3fXrg.html",
+     "bytes": 7584,
+     "status": 200,
+     "kind": "visual",
+     "template": null,
+     "title": "今天的安排 · 12月15日 周二"
+    }
+   ],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": true,
+   "why": "visual 产物有缺口（见 gaps）",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p02_organize_today",
+   "text": "整理今天的安排",
+   "expect": "chat",
+   "status": 200,
+   "ms": 723,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-organize",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "chat 直答",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p03_weekly_review",
+   "text": "把这周复盘一下",
+   "expect": "chat",
+   "status": 200,
+   "ms": 681,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-retro",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "chat 直答",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p04_todo_plan",
+   "text": "给这件事列个待办计划",
+   "expect": "todo_plan",
+   "status": 200,
+   "ms": 696,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-chat",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "chat 回复",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p05_proposal_doc",
+   "text": "生成一份提案文档",
+   "expect": "material",
+   "status": 200,
+   "ms": 701,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-document",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "docx",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797284189665,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "对话成文（无产物）",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p06_visual_vague",
+   "text": "帮我做一个可视化哎。",
+   "expect": "visual",
+   "status": 200,
+   "ms": 691,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-visual",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "page",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797284190943,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "未产出 visual 产物",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p07_care_plan",
+   "text": "给带豆包去洗澡写份给家人看的照护安排",
+   "expect": "material",
+   "status": 200,
+   "ms": 708,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-chat",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "对话成文（无产物）",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p08_weekly_report",
+   "text": "给带豆包去洗澡写本周周报",
+   "expect": "material",
+   "status": 200,
+   "ms": 718,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-document",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "docx",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797284193517,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "对话成文（无产物）",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p09_client_version",
+   "text": "把客户提案改成给客户看的版本",
+   "expect": "material",
+   "status": 200,
+   "ms": 718,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-cancel",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "对话成文（无产物）",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p10_remember_thing",
+   "text": "帮我记一件事",
+   "expect": "chat_clarify",
+   "status": 200,
+   "ms": 777,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-chat",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": true,
+   "why": "chat 回复",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p11_remind_tomorrow",
+   "text": "明天下午提醒我交方案",
+   "expect": "plan_or_event",
+   "status": 200,
+   "ms": 343,
+   "composer": {
+    "route": "plan",
+    "reasonCode": "composer-command",
+    "chat": {
+     "intent": "event",
+     "decision": "route",
+     "target": "events.create",
+     "reasonCode": "ak7-event-reminder"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": null,
+    "memoryKind": null,
+    "intent": "event",
+    "target": "events.create",
+    "reasonCode": "ak7-event-reminder",
+    "reason": "命中规则 ak7-event-reminder（提醒我 + 可解析时间 → 建日程并挂提醒）",
+    "routeId": "rt-15ic826",
+    "handoff": {
+     "target": "events.create",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797284197493,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "rule",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "event.created",
+    "reminder.created",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "已设提醒：明天 14:00 交方案。（12月16日（周三） 14:00）",
+   "replyChars": 36,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 1,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [
+    {
+     "id": "cal-ddc88ec2-aa22-4148-b98f-409503fbe11e",
+     "title": "交方案",
+     "start": "2026-12-16T06:00:00.000Z",
+     "reminders": [
+      0
+     ]
+    }
+   ],
+   "convEvents": [
+    {
+     "id": "cal-ddc88ec2-aa22-4148-b98f-409503fbe11e",
+     "title": "交方案",
+     "start": "2026-12-16T06:00:00.000Z",
+     "reminders": [
+      0
+     ]
+    }
+   ],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [],
+    "chars": 36
+   },
+   "pass": true,
+   "why": "建了事件/提醒",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p12_reply_message",
+   "text": "帮我回消息",
+   "expect": "honest_chat",
+   "status": 200,
+   "ms": 697,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-chat",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "诚实回复/澄清",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p13_today_schedule",
+   "text": "今天还有什么安排？",
+   "expect": "chat_answer",
+   "status": 200,
+   "ms": 664,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-question",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "chat 直答",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p14_report_template",
+   "text": "帮我写一份周报模板",
+   "expect": "material_or_template",
+   "status": 200,
+   "ms": 699,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-delegate",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "docx",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797284200957,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "turn.failed"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "",
+   "replyChars": 0,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": null,
+   "pass": false,
+   "why": "模板/文本回复",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  }
+ ],
+ "checks": [
+  {
+   "id": "setup.three_distinct_accounts",
+   "phase": "setup",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:18.664Z",
+   "detail": {
+    "A": "own-974d67e0-240a-42ba-bded-e12b9c790ca1",
+    "B": "own-25ca631f-28d6-48dd-ab19-3f4494172faa",
+    "beta05": "own-29f1a908-8be1-4369-844e-5a1c565869ec"
+   }
+  },
+  {
+   "id": "probes.all_pass",
+   "phase": "probes",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "total": 14,
+    "failed": [
+     {
+      "id": "p02_organize_today",
+      "why": "chat 直答",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p03_weekly_review",
+      "why": "chat 直答",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p04_todo_plan",
+      "why": "chat 回复",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p05_proposal_doc",
+      "why": "对话成文（无产物）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p06_visual_vague",
+      "why": "未产出 visual 产物",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p07_care_plan",
+      "why": "对话成文（无产物）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p08_weekly_report",
+      "why": "对话成文（无产物）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p09_client_version",
+      "why": "对话成文（无产物）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p12_reply_message",
+      "why": "诚实回复/澄清",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p13_today_schedule",
+      "why": "chat 直答",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p14_report_template",
+      "why": "模板/文本回复",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     }
+    ]
+   }
+  }
+ ],
+ "findings": [
+  {
+   "id": "probe_p02_organize_today",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「整理今天的安排」未达预期：chat 直答",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "chat",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p03_weekly_review",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「把这周复盘一下」未达预期：chat 直答",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "chat",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p04_todo_plan",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「给这件事列个待办计划」未达预期：chat 回复",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "todo_plan",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p05_proposal_doc",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「生成一份提案文档」未达预期：对话成文（无产物）",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p06_visual_vague",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「帮我做一个可视化哎。」未达预期：未产出 visual 产物",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "visual",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p07_care_plan",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「给带豆包去洗澡写份给家人看的照护安排」未达预期：对话成文（无产物）",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p08_weekly_report",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「给带豆包去洗澡写本周周报」未达预期：对话成文（无产物）",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p09_client_version",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「把客户提案改成给客户看的版本」未达预期：对话成文（无产物）",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p12_reply_message",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「帮我回消息」未达预期：诚实回复/澄清",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "honest_chat",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p13_today_schedule",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「今天还有什么安排？」未达预期：chat 直答",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "chat_answer",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p14_report_template",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「帮我写一份周报模板」未达预期：模板/文本回复",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material_or_template",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "",
+    "artifacts": []
+   }
+  }
+ ],
+ "notes": [],
+ "evidenceFiles": [
+  "docs/handover/today-align-walk/v2/r71-probes/artifacts/probe-p01_visual_today-visual-tpl-6uh3fXrg.html"
+ ],
+ "summary": {
+  "label": "r71",
+  "runId": "mxnslejz4bb9",
+  "at": "2026-12-14T21:36:41.912Z",
+  "base": "http://127.0.0.1:3839",
+  "checks": {
+   "total": 2,
+   "pass": 1,
+   "fail": 1
+  },
+  "findings": 11,
+  "sections": {
+   "baseline": false,
+   "injection": false,
+   "realtime": false,
+   "duplicate": false,
+   "memorymat": false,
+   "delete": false,
+   "timezone": false,
+   "authz": false,
+   "probes": 14
+  }
+ }
+}

@@ -1,0 +1,281 @@
+{
+ "label": "r71",
+ "runId": "mxnslejz4bb9",
+ "at": "2026-12-14T21:36:41.913Z",
+ "checks": [
+  {
+   "id": "setup.three_distinct_accounts",
+   "phase": "setup",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:18.664Z",
+   "detail": {
+    "A": "own-974d67e0-240a-42ba-bded-e12b9c790ca1",
+    "B": "own-25ca631f-28d6-48dd-ab19-3f4494172faa",
+    "beta05": "own-29f1a908-8be1-4369-844e-5a1c565869ec"
+   }
+  },
+  {
+   "id": "probes.all_pass",
+   "phase": "probes",
+   "ok": false,
+   "severity": "S1",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "total": 14,
+    "failed": [
+     {
+      "id": "p02_organize_today",
+      "why": "chat 直答",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p03_weekly_review",
+      "why": "chat 直答",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p04_todo_plan",
+      "why": "chat 回复",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p05_proposal_doc",
+      "why": "对话成文（无产物）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p06_visual_vague",
+      "why": "未产出 visual 产物",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p07_care_plan",
+      "why": "对话成文（无产物）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p08_weekly_report",
+      "why": "对话成文（无产物）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p09_client_version",
+      "why": "对话成文（无产物）",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p12_reply_message",
+      "why": "诚实回复/澄清",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p13_today_schedule",
+      "why": "chat 直答",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     },
+     {
+      "id": "p14_report_template",
+      "why": "模板/文本回复",
+      "draft": false,
+      "rawError": null,
+      "status": 200
+     }
+    ]
+   }
+  }
+ ],
+ "findings": [
+  {
+   "id": "probe_p02_organize_today",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「整理今天的安排」未达预期：chat 直答",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "chat",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p03_weekly_review",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「把这周复盘一下」未达预期：chat 直答",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "chat",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p04_todo_plan",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「给这件事列个待办计划」未达预期：chat 回复",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "todo_plan",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p05_proposal_doc",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「生成一份提案文档」未达预期：对话成文（无产物）",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p06_visual_vague",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「帮我做一个可视化哎。」未达预期：未产出 visual 产物",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "visual",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p07_care_plan",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「给带豆包去洗澡写份给家人看的照护安排」未达预期：对话成文（无产物）",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p08_weekly_report",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「给带豆包去洗澡写本周周报」未达预期：对话成文（无产物）",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p09_client_version",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「把客户提案改成给客户看的版本」未达预期：对话成文（无产物）",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p12_reply_message",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「帮我回消息」未达预期：诚实回复/澄清",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "honest_chat",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p13_today_schedule",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「今天还有什么安排？」未达预期：chat 直答",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "chat_answer",
+    "status": 200,
+    "intent": null,
+    "reply": "",
+    "artifacts": []
+   }
+  },
+  {
+   "id": "probe_p14_report_template",
+   "severity": "S2",
+   "blocking": false,
+   "title": "探针「帮我写一份周报模板」未达预期：模板/文本回复",
+   "at": "2026-12-14T21:36:41.912Z",
+   "detail": {
+    "expect": "material_or_template",
+    "status": 200,
+    "intent": {
+     "intent": "document",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    },
+    "reply": "",
+    "artifacts": []
+   }
+  }
+ ],
+ "notes": []
+}
