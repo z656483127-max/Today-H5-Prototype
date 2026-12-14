@@ -619,6 +619,7 @@
     "server/tomorrow/work-health.test.mjs",
     "server/tomorrow/work-memory-links.test.mjs",
     "server/tomorrow/work-memory.test.mjs",
+    "server/tomorrow/work-overview.test.mjs",
     "server/tomorrow/work-receipts.test.mjs",
     "server/tomorrow/work-round2.test.mjs",
     "server/tomorrow/work-routing.test.mjs",
