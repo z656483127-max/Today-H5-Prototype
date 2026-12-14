@@ -10,16 +10,26 @@ import { businessDayKey } from '../businessDay.js';
 import { resolveRelativeDays } from '../relativeDayNote.js';
 import { createMemoryStore } from '../memory.js';
 import { taskMatchesFact } from '../memory/taskLink.js';
+import { taskMemoryLinks, taskMemoryRefIds } from './workMemoryLinks.js';
 // G4 治理（2026-12-11）：按账号灰度的统一读法（全关/白名单/全开）
 import { flagEnabled } from '../contracts/flagRollout.js';
 
+// P1-D（记忆 ↔ 工作 写入侧链接）：把已落盘的 result.memoryRefs / result.memoryLinks 以只增字段
+// memoryRefs（factId 列表，保序去重）回显在任务读口；没有落盘记忆关联的任务形状不变。
+function withTaskMemoryRefs(task) {
+  if (!task || !task.id) return task;
+  const ids = taskMemoryRefIds(task);
+  if (!ids.length || (Array.isArray(task.memoryRefs) && task.memoryRefs.length)) return task;
+  return { ...task, memoryRefs: ids };
+}
+
 export function listTasks(actor, limit) {
-  return storeForOwner(actor).tasks.list({ limit }).map(projectTask);
+  return storeForOwner(actor).tasks.list({ limit }).map(projectTask).map(withTaskMemoryRefs);
 }
 
 export function getTask(actor, id) {
   const task = storeForOwner(actor).tasks.get(id);
-  return task ? projectTask(task) : null;
+  return task ? withTaskMemoryRefs(projectTask(task)) : null;
 }
 
 export async function changeTaskDisposition(actor, taskId, action, options = {}) {
@@ -31,7 +41,7 @@ export async function changeTaskDisposition(actor, taskId, action, options = {})
         : r.status === 'needs_reconciliation' ? 'demo.reconciliation_required' : 'demo.storage_error';
       return { status: r.status === 404 ? 404 : 409, body: errorBody(code, r.error || '失败') };
     }
-    return { status: 200, body: { object: 'task', task: projectTask(r.task), recovered: r.recovered,
+    return { status: 200, body: { object: 'task', task: withTaskMemoryRefs(projectTask(r.task)), recovered: r.recovered,
       executed: r.executed, duplicate: r.duplicate, action } };
   }
   // ② cancel 的版本校验（可选）：客户端带 expectedVersion 时先做入参校验；
@@ -48,7 +58,7 @@ export async function changeTaskDisposition(actor, taskId, action, options = {})
     return { status: r.status, body: errorBody(code, message) };
   }
   if (!r.unchanged) linkTaskMemory(actor, r.task || store.tasks.get(taskId), action);
-  return { status: 200, body: { object: 'task', task: projectTask(r.task), unchanged: r.unchanged, action } };
+  return { status: 200, body: { object: 'task', task: withTaskMemoryRefs(projectTask(r.task)), unchanged: r.unchanged, action } };
 }
 
 // 记忆成熟度 #2：任务完成/取消 → 同一件事的计划类记忆失效（可撤回）；恢复任务 → 复原。开关 TOMORROW_MEMORY_TASK_LINK=1（默认关）。
@@ -94,7 +104,7 @@ export function changeTaskDueAt(actor, taskId, { dueAt, expectedVersion } = {}) 
     if (r && r.code === 'not_found') return { status: 404, body: errorBody('demo.not_found', '任务不存在') };
     return { status: 500, body: errorBody('demo.storage_error', (r && r.error) || '存储更新失败') };
   }
-  return { status: 200, body: { object: 'task', task: projectTask(store.tasks.get(taskId)), action: 'reschedule', dueAt } };
+  return { status: 200, body: { object: 'task', task: withTaskMemoryRefs(projectTask(store.tasks.get(taskId))), action: 'reschedule', dueAt } };
 }
 
 // DSH 任务单 ③（2026-12-06）：任务页「删除」。最小实现：删 tasks 行本身；
@@ -164,9 +174,24 @@ export function dueProvenance(userText, dueMs, nowMs = Date.now()) {
 }
 
 // duePrecision 绑定它描述的那个 dueAt（dueFor）：之后在任务页或聊天里改了时间，出处自动失效，不会留下过期的「没说几点」。
-export async function settleChatTask(store, taskId, title, { duePrecision = null, dueFor = null } = {}) {
+export async function settleChatTask(store, taskId, title, { duePrecision = null, dueFor = null, memoryRefs = [], memoryLinks = [] } = {}) {
   const name = String(title || '').trim() || '未命名任务';
+  // P1-D：创建任务的收口结果里带上相关记忆 factId 列表 + 有界明细（detail 只保留白名单字段）；
+  // 没有命中时保持旧 result 形状不变（不写空数组/空明细）。重跑同任务由 runOne claim 幂等保证不重复堆。
+  const merged = [];
+  const seen = new Set();
+  for (const src of [Array.isArray(memoryLinks) ? memoryLinks : [], Array.isArray(memoryRefs) ? memoryRefs : []]) {
+    for (const item of src) {
+      const factId = typeof item === 'string' ? item.trim() : (item && typeof item === 'object' ? String(item.factId || item.memoryId || item.id || '').trim() : '');
+      if (!factId || seen.has(factId)) continue;
+      seen.add(factId);
+      merged.push(item);
+    }
+  }
+  const linked = taskMemoryLinks({ result: { memoryLinks: merged } }).slice(0, 10);
+  const linkedIds = linked.map((x) => x.factId);
   return runOne(store, () => ({ title: name, items: [],
-    uncertainties: [], mode: 'chat', modeLabel: '聊天里记下', sourceText: name, progress: 100, ...(duePrecision && Number.isFinite(dueFor) ? { duePrecision, dueFor } : {}) }),
+    uncertainties: [], mode: 'chat', modeLabel: '聊天里记下', sourceText: name, progress: 100, ...(duePrecision && Number.isFinite(dueFor) ? { duePrecision, dueFor } : {}),
+    ...(linkedIds.length ? { memoryRefs: linkedIds, memoryLinks: linked } : {}) }),
     { workerId: 'chat-task', taskId, operationId: 'chat-task:' + taskId, now: Date.now });
 }

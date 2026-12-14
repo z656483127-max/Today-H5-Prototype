@@ -189,10 +189,13 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
   return {
     // R3（2026-12-13 DSH）：开关判定必须带 actor——账号灰度白名单下不带身份一律算关（Codex 交接单问题 3）。
     enabled: (actor = null) => agentTasksEnabled(env, actor),
-    create({ actor, conversationId = 'main', name, kind = 'generic', brief, originTurnId = null } = {}) {
+    create({ actor, conversationId = 'main', name, kind = 'generic', brief, originTurnId = null,
+      userTaskId = null, linkedTaskId = null, workTaskId = null, projectId = null, workLinkBasis = null } = {}) {
       if (!agentTasksEnabled(env, actor)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
       sweep(actor);
-      const created = store.create({ actor, conversationId, name, kind, brief, originTurnId });
+      // P1-D：显式任务/项目关联透传落盘（未提供时不写字段；校验/裁剪在 store.create）。
+      const created = store.create({ actor, conversationId, name, kind, brief, originTurnId,
+        userTaskId, linkedTaskId, workTaskId, projectId, workLinkBasis });
       if (!created.ok) return created;
       const job = enqueue(actor, created.task.taskId);
       return { ok: true, task: created.task, job };

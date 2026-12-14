@@ -1,0 +1,230 @@
+{
+  "at": "2026-12-14T16:11:35.304Z",
+  "steps": [
+    {
+      "step": "chat1",
+      "status": 200,
+      "reply": "已经建好，在任务页能看到，排在周日 12 月 20 日。要是想改到周六，跟我说一声。",
+      "events": [
+        "turn.started",
+        "intent.route",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ]
+    },
+    {
+      "step": "chat2",
+      "status": 200,
+      "reply": "照护清单做好了，文档可以下载。里面按出门前、路上要带的东西、洗澡时、接它时检查、回家后这几段来写，最后还留了一栏，记下这次洗澡的店名和日期，下次照着就知道洗过。 【文件】豆包周末洗澡照护清单.docx｜/api/generate/v1/artifacts/Q6Rh-VWbw15ZYw0_NK4_KKnUZMqL0uV9R2Gs-NyuV1TNqwghHxEvuiaoWIROHz9p?dl=1",
+      "events": [
+        "turn.started",
+        "intent.route",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ]
+    }
+  ],
+  "tasksShape": [
+    "object",
+    "items"
+  ],
+  "tasksBefore": 50,
+  "newestTask": {
+    "id": "task-mxngzy1x-3xbz",
+    "title": "带豆包去洗澡",
+    "projectId": null,
+    "memoryRefs": [
+      "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0"
+    ],
+    "conversationId": "r4d-main-mxngzua1"
+  },
+  "taskWork": {
+    "status": 200,
+    "keys": [
+      "object",
+      "task",
+      "project",
+      "artifacts",
+      "memoryRefs",
+      "process",
+      "agentTasks",
+      "audit",
+      "trace",
+      "updatedAt",
+      "limitations"
+    ],
+    "memoryRefs": [
+      {
+        "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "text": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+        "topic": "工作",
+        "goal": false,
+        "type": "fact",
+        "available": true
+      },
+      {
+        "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+        "topic": "其他",
+        "goal": false,
+        "type": "fact",
+        "available": true
+      },
+      {
+        "factId": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+        "text": "用户下周要进行产品评审，需要把准备工作拆成待办步骤",
+        "topic": "工作",
+        "goal": true,
+        "type": "goal",
+        "available": true
+      }
+    ]
+  },
+  "trace": {
+    "status": 200,
+    "keys": [
+      "object",
+      "scope",
+      "task",
+      "project",
+      "agentTask",
+      "artifacts",
+      "sources",
+      "documents",
+      "memoryRefs",
+      "taskActions",
+      "agentTasks",
+      "runs",
+      "audit",
+      "updatedAt",
+      "limitations"
+    ],
+    "sources": []
+  },
+  "artifacts": {
+    "status": 200,
+    "keys": [
+      "ok",
+      "object",
+      "items",
+      "count"
+    ],
+    "n": 1
+  },
+  "newestArtifact": {
+    "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+    "title": "客户提案",
+    "taskId": null,
+    "projectId": null,
+    "sourcesCount": 5,
+    "storedSources": 0
+  },
+  "traceAfterArtifact": {
+    "sources": []
+  },
+  "anchors": [
+    {
+      "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "status": 200,
+      "workRefs": [
+        {
+          "kind": "task",
+          "id": "task-mxngzy1x-3xbz",
+          "title": "带豆包去洗澡",
+          "at": "2026-12-14T16:11:40.197Z",
+          "via": "task.result.memoryRefs"
+        }
+      ]
+    },
+    {
+      "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "status": 200,
+      "workRefs": [
+        {
+          "kind": "task",
+          "id": "task-mxngzy1x-3xbz",
+          "title": "带豆包去洗澡",
+          "at": "2026-12-14T16:11:40.197Z",
+          "via": "task.result.memoryRefs"
+        }
+      ]
+    },
+    {
+      "factId": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+      "status": 200,
+      "workRefs": [
+        {
+          "kind": "task",
+          "id": "task-mxngzy1x-3xbz",
+          "title": "带豆包去洗澡",
+          "at": "2026-12-14T16:11:40.197Z",
+          "via": "task.result.memoryRefs"
+        }
+      ]
+    }
+  ],
+  "judgments": {
+    "status": 200,
+    "counts": {
+      "memory": 126,
+      "task": 234,
+      "event": 4,
+      "artifact": 2,
+      "claim": 0,
+      "verifier": 6,
+      "route": 7
+    },
+    "recent": [
+      {
+        "kind": "memory",
+        "summary": "记住：给豆包做一份照护清单，就是周末带豆包去洗澡那件事",
+        "source": "memory.changeLog"
+      },
+      {
+        "kind": "artifact",
+        "summary": "生成产物：文档（Q6Rh-VWbw15Z）",
+        "source": "chat.artifact"
+      },
+      {
+        "kind": "route",
+        "summary": "意图路由 → document（ak7-document-generate；高置信；命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具））",
+        "source": "chat.route"
+      },
+      {
+        "kind": "memory",
+        "summary": "记住：我替你办成了：任务《带豆包去洗澡》已经完成",
+        "source": "memory.changeLog"
+      },
+      {
+        "kind": "task",
+        "summary": "后台任务执行完成：带豆包去洗澡",
+        "source": "task_events"
+      },
+      {
+        "kind": "task",
+        "summary": "建了任务：带豆包去洗澡",
+        "source": "tasks"
+      },
+      {
+        "kind": "route",
+        "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）",
+        "source": "chat.route"
+      },
+      {
+        "kind": "memory",
+        "summary": "合并重复记忆：我喜欢喝乌龙茶 → 记住：我喜欢喝乌龙茶",
+        "source": "memory.changeLog"
+      }
+    ]
+  }
+}

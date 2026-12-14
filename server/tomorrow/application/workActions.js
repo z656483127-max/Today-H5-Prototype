@@ -302,7 +302,7 @@ function artifactTitleOf(text, spec) {
   return title.slice(0, 40);
 }
 
-export async function performArtifactFromText({ actor, text, formatHint = null, nowMs = Date.now() } = {}) {
+export async function performArtifactFromText({ actor, text, formatHint = null, nowMs = Date.now(), conversationId = null, turnId = null } = {}) {
   const spec = workArtifactSpec(text, formatHint);
   if (!spec) return { ok: false, code: 'artifact.not_template', message: '这类产物还没接模板。' };
   const title = artifactTitleOf(text, spec);
@@ -313,7 +313,13 @@ export async function performArtifactFromText({ actor, text, formatHint = null, 
   } catch { projectId = null; }
   const r = await generateWorkArtifact({
     actor, nowMs,
-    request: { kind: spec.kind, template: spec.template, title, ...(projectId ? { projectId } : {}) },
+    // P1-D：规则生成也带本轮原文/会话，供管线确定性匹配任务/项目上下文并登记 conversationId。
+    request: {
+      kind: spec.kind, template: spec.template, title,
+      ...(projectId ? { projectId } : {}),
+      ...(conversationId ? { conversationId: String(conversationId).slice(0, 100) } : {}),
+      ...(String(text || '').trim() ? { userText: String(text).trim().slice(0, 2000) } : {}),
+    },
   });
   if (!r || r.ok !== true) {
     return { ok: false, code: (r && r.code) || 'artifact.failed', message: (r && r.message) || '产物没生成成功', status: r && r.status, gaps: (r && r.gaps) || [] };

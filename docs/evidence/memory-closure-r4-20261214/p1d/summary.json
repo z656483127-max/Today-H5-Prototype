@@ -1,0 +1,568 @@
+{
+  "at": "2026-12-14T15:54:20.451Z",
+  "dataDir": "D:\\记忆工作台\\p1d-evidence\\copy-chat-data",
+  "conversationId": "p1d-chat-drill-conv-1",
+  "turns": [
+    {
+      "text": "帮我记一件待办：在「验收项目1797108966」里，周末带豆包去洗澡",
+      "status": 200,
+      "rawLength": 2247
+    },
+    {
+      "text": "帮我给豆包做一份照护清单，就是「周末带豆包去洗澡」那件事",
+      "status": 200,
+      "rawLength": 2956
+    }
+  ],
+  "checks": [
+    {
+      "name": "POST /api/chat 第 1 轮 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "第 1 轮 SSE 含 task_create 工具结果",
+      "ok": true,
+      "detail": "event: turn.started\ndata: {\"turnId\":\"p1d-chat-turn-1\",\"model\":{\"provider\":\"deepseek\",\"model\":\"deepseek-chat\",\"providerConfigured\":true,\"providerEnabled\":true,\"gateOpen\":true,\"requestMode\":\"real\",\"lastRequestMode\":\"none\",\"budget\":{\"requests\":0,\"realRequests\":0,\"mockRequests\":0,\"realErrors\":0,\"refused"
+    },
+    {
+      "name": "chat createTask 建出任务",
+      "ok": true,
+      "detail": [
+        {
+          "id": "task-mxngdod9-r92h",
+          "name": "周末带豆包去洗澡"
+        },
+        {
+          "id": "task-mxkh0l06-1yyj",
+          "name": "睡觉"
+        },
+        {
+          "id": "task-mxkbsr15-ntqa",
+          "name": "睡觉"
+        }
+      ]
+    },
+    {
+      "name": "chat 建的任务带 conversationId",
+      "ok": true,
+      "detail": "p1d-chat-drill-conv-1"
+    },
+    {
+      "name": "chat 建的任务 projectId 已挂项目（唯一项目名命中）",
+      "ok": true,
+      "detail": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24"
+    },
+    {
+      "name": "chat 建的任务 result.memoryRefs 非空（本轮原文检索命中）",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0"
+      ]
+    },
+    {
+      "name": "chat 建的任务 result.memoryLinks 明细落盘",
+      "ok": true,
+      "detail": [
+        {
+          "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "topic": "工作",
+          "type": "fact",
+          "source": "对话抽取 · 你确认的"
+        },
+        {
+          "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "label": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "topic": "其他",
+          "type": "fact",
+          "source": "对话抽取 · 你确认的"
+        },
+        {
+          "factId": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+          "label": "用户下周要进行产品评审，需要把准备工作拆成待办步骤",
+          "topic": "工作",
+          "type": "goal",
+          "source": "对话抽取（模型 · 待确认） · 自动记忆"
+        }
+      ]
+    },
+    {
+      "name": "POST /api/chat 第 2 轮 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "第 2 轮响应含产物生成成功（artifact_generate 或规则路径）",
+      "ok": true,
+      "detail": "event: turn.started\ndata: {\"turnId\":\"p1d-chat-turn-2\",\"model\":{\"provider\":\"deepseek\",\"model\":\"deepseek-chat\",\"providerConfigured\":true,\"providerEnabled\":true,\"gateOpen\":true,\"requestMode\":\"real\",\"lastRequestMode\":\"none\",\"budget\":{\"requests\":0,\"realRequests\":0,\"mockRequests\":0,\"realErrors\":0,\"refused"
+    },
+    {
+      "name": "chat 链路产物登记到 work-artifacts",
+      "ok": true,
+      "detail": [
+        {
+          "title": "豆包照护清单",
+          "taskId": "task-mxngdod9-r92h",
+          "conversationId": "p1d-chat-drill-conv-1"
+        },
+        {
+          "title": "客户提案",
+          "taskId": null,
+          "conversationId": null
+        }
+      ]
+    },
+    {
+      "name": "chat 产物带 taskId（本轮原文完整标题命中）",
+      "ok": true,
+      "detail": {
+        "taskId": "task-mxngdod9-r92h",
+        "basis": "task_title_match"
+      }
+    },
+    {
+      "name": "chat 产物带 projectId（由任务带出）",
+      "ok": true,
+      "detail": {
+        "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "basis": "task"
+      }
+    },
+    {
+      "name": "chat 产物 sources 明细落盘（含 memory factId）",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8"
+      ]
+    },
+    {
+      "name": "chat 产物 sources 明细含任务落盘的全部 memoryRefs",
+      "ok": true,
+      "detail": {
+        "memIds": [
+          "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0"
+        ],
+        "stored": [
+          "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+          "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+          "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+          "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+          "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+          "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+          "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+          "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+          "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8"
+        ]
+      }
+    },
+    {
+      "name": "GET taskWork 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "taskWork.memoryRefs 非空且含落盘 factId",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8"
+      ]
+    },
+    {
+      "name": "taskWork.artifacts 含 chat 产物",
+      "ok": true,
+      "detail": [
+        "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D"
+      ]
+    },
+    {
+      "name": "trace(task).sources 非空且含 factId",
+      "ok": true,
+      "detail": [
+        "project:prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "task:task-mxngdod9-r92h",
+        "memory:fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "memory:fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "memory:fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+        "task:plan-7b60115962334d82",
+        "task:plan-94a2d307c64d922f",
+        "task:task-mxa5s3tj-jvxh",
+        "task:task-mx8fvftc-ifkr",
+        "memory:fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "memory:fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "memory:fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "memory:fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "memory:fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "task:plan-a8e483e550eb928f",
+        "event:cal-c3704fb5-12fd-4fec-92ae-697a1285130c",
+        "event:cal-b4f42622-c758-4d47-8645-943b2bc12416",
+        "memory:fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "memory:fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "memory:fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8"
+      ]
+    },
+    {
+      "name": "anchors workRefs 含 chat 任务 + chat 产物 (fact-3c4cd)",
+      "ok": true,
+      "detail": [
+        {
+          "kind": "task",
+          "id": "task-mxngdod9-r92h",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "project",
+          "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "artifact",
+          "id": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+          "via": "artifact.sourceRefs"
+        }
+      ]
+    },
+    {
+      "name": "anchors workRefs 含 chat 任务 + chat 产物 (fact-db731)",
+      "ok": true,
+      "detail": [
+        {
+          "kind": "task",
+          "id": "task-mxngdod9-r92h",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "project",
+          "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "artifact",
+          "id": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+          "via": "artifact.sourceRefs"
+        }
+      ]
+    },
+    {
+      "name": "anchors workRefs 含 chat 任务 + chat 产物 (fact-2da7c)",
+      "ok": true,
+      "detail": [
+        {
+          "kind": "task",
+          "id": "task-mxngdod9-r92h",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "project",
+          "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "artifact",
+          "id": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+          "via": "artifact.sourceRefs"
+        }
+      ]
+    },
+    {
+      "name": "重读 taskWork 稳定（memoryRefs/artifacts 不堆）",
+      "ok": true
+    }
+  ],
+  "result": {
+    "taskId": "task-mxngdod9-r92h",
+    "taskResult": {
+      "memoryRefs": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0"
+      ],
+      "memoryLinks": [
+        {
+          "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "excerpt": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "topic": "工作",
+          "type": "fact",
+          "source": "对话抽取 · 你确认的",
+          "matchedBy": "memory_search_lexical"
+        },
+        {
+          "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "label": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "excerpt": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "topic": "其他",
+          "type": "fact",
+          "source": "对话抽取 · 你确认的",
+          "matchedBy": "memory_search_lexical"
+        },
+        {
+          "factId": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+          "label": "用户下周要进行产品评审，需要把准备工作拆成待办步骤",
+          "excerpt": "用户下周要进行产品评审，需要把准备工作拆成待办步骤",
+          "topic": "工作",
+          "type": "goal",
+          "source": "对话抽取（模型 · 待确认） · 自动记忆",
+          "matchedBy": "memory_search_lexical"
+        }
+      ]
+    },
+    "artifact": {
+      "hash": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+      "taskId": "task-mxngdod9-r92h",
+      "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+      "taskLinkBasis": "task_title_match",
+      "projectLinkBasis": "task",
+      "sourcesCount": 26,
+      "storedSources": 20,
+      "memorySources": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8"
+      ]
+    },
+    "taskWork": {
+      "memoryRefs": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8"
+      ],
+      "artifacts": [
+        {
+          "hash": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+          "taskId": "task-mxngdod9-r92h",
+          "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+          "sourceDetailsCount": 20
+        }
+      ]
+    },
+    "traceSources": [
+      {
+        "ref": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "type": "project"
+      },
+      {
+        "ref": "task-mxngdod9-r92h",
+        "type": "task"
+      },
+      {
+        "ref": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "type": "memory"
+      },
+      {
+        "ref": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "type": "memory"
+      },
+      {
+        "ref": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+        "type": "memory"
+      },
+      {
+        "ref": "plan-7b60115962334d82",
+        "type": "task"
+      },
+      {
+        "ref": "plan-94a2d307c64d922f",
+        "type": "task"
+      },
+      {
+        "ref": "task-mxa5s3tj-jvxh",
+        "type": "task"
+      },
+      {
+        "ref": "task-mx8fvftc-ifkr",
+        "type": "task"
+      },
+      {
+        "ref": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "type": "memory"
+      },
+      {
+        "ref": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "type": "memory"
+      },
+      {
+        "ref": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "type": "memory"
+      },
+      {
+        "ref": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "type": "memory"
+      },
+      {
+        "ref": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "type": "memory"
+      },
+      {
+        "ref": "plan-a8e483e550eb928f",
+        "type": "task"
+      },
+      {
+        "ref": "cal-c3704fb5-12fd-4fec-92ae-697a1285130c",
+        "type": "event"
+      },
+      {
+        "ref": "cal-b4f42622-c758-4d47-8645-943b2bc12416",
+        "type": "event"
+      },
+      {
+        "ref": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "type": "memory"
+      },
+      {
+        "ref": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "type": "memory"
+      },
+      {
+        "ref": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+        "type": "memory"
+      }
+    ],
+    "anchors": {
+      "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807": {
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxngdod9-r92h",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "project",
+            "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+            "via": "artifact.sourceRefs"
+          }
+        ]
+      },
+      "fact-db731290-1d5c-4da6-830f-51f385512ad3": {
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxngdod9-r92h",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "project",
+            "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+            "via": "artifact.sourceRefs"
+          }
+        ]
+      },
+      "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0": {
+        "status": 200,
+        "workRefs": [
+          {
+            "kind": "task",
+            "id": "task-mxngdod9-r92h",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "project",
+            "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+            "via": "task.result.memoryRefs"
+          },
+          {
+            "kind": "artifact",
+            "id": "9xajxGyDewAW4X-qLNK15Mp8SkBlESU_JE_n5nNzxZ4FVIMbyec4UAX_fxWUOS0D",
+            "via": "artifact.sourceRefs"
+          }
+        ]
+      }
+    },
+    "modelCalls": [
+      {
+        "key": "帮我记一件待办：在「验收项目1797108966」里，周末带豆包去洗澡",
+        "n": 1
+      },
+      {
+        "key": "帮我记一件待办：在「验收项目1797108966」里，周末带豆包去洗澡",
+        "n": 2
+      },
+      {
+        "key": "记忆条目（关于他自己）：\nm1：我养了一只叫豆丁的橘猫，三岁了\nm2：用户这周四下午要去协和医院复查\nm3：用户最近在研",
+        "n": 1
+      },
+      {
+        "key": "他之前说过：\n- 帮我记住，下周三之前要交季度报告\n- 记住我的车牌是沪K11111\n- 记住：客户王总的电话是 138",
+        "n": 1
+      },
+      {
+        "key": "帮我给豆包做一份照护清单，就是「周末带豆包去洗澡」那件事\n\n（系统提醒，只对这一轮：这轮要真的生成文件：先调用 gene",
+        "n": 1
+      },
+      {
+        "key": "记忆条目：\nm1：用户养的柯基犬豆包很粘人。\nm2：虚构事实验收-04bf7b88\nm3：虚构事实验收-ca557803",
+        "n": 1
+      },
+      {
+        "key": "帮我给豆包做一份照护清单，就是「周末带豆包去洗澡」那件事\n\n（系统提醒，只对这一轮：这轮要真的生成文件：先调用 gene",
+        "n": 1
+      },
+      {
+        "key": "【系统提示·工具步数到上限】不要再调用任何工具。请只依据上面的画像、记忆索引和已经拿到的工具结果，用自然的话回答用户刚才",
+        "n": 1
+      },
+      {
+        "key": "记忆条目（关于他自己）：\nm1：我养了一只叫豆丁的橘猫，三岁了\nm2：用户这周四下午要去协和医院复查\nm3：用户最近在研",
+        "n": 1
+      },
+      {
+        "key": "他之前说过：\n- 我有什么忌口\n- 我睡得好不好\n- 我老婆叫什么\n- 我平时爱喝什么\n- 我是做什么工作的\n- 我养的",
+        "n": 1
+      }
+    ]
+  }
+}

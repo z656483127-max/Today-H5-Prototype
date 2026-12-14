@@ -1,0 +1,490 @@
+{
+  "status": 200,
+  "counts": {
+    "memory": 127,
+    "task": 234,
+    "event": 4,
+    "artifact": 3,
+    "claim": 0,
+    "verifier": 6,
+    "route": 7
+  },
+  "items": [
+    {
+      "at": "2026-12-14T16:12:30.795Z",
+      "kind": "memory",
+      "summary": "记住：我替你办成了：生成了文件《豆包周末洗澡照护清单.docx》",
+      "refs": {
+        "factId": "fact-ae08b91a-7966-42dc-aaf8-bb3181e6f418"
+      },
+      "basis": [
+        "来源：我替你办的事 · file_created · 豆包周末洗澡照护清单.docx",
+        "类型：fact"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T16:12:30.759Z",
+      "kind": "artifact",
+      "summary": "生成文档：豆包周末洗澡照护清单",
+      "refs": {
+        "artifactId": "pslIXWQbt9hqdZ2NQDR4yRZjYlT_HBRVAtkK7tNNDTjCZreYUZ6ldUId3ik2ekLy",
+        "taskId": "task-mxngzy1x-3xbz",
+        "docId": "doc-1edd1e00-e04e-4e4f-9bf6-182150855fbc"
+      },
+      "basis": [
+        "模板：proposal",
+        "来源：9 条",
+        "缺口：4 项",
+        "文档：doc-1edd1e00-e04e-4e4f-9bf6-182150855fbc v2",
+        "章节：6 节 · 来源引用 8 条"
+      ],
+      "source": "work-artifacts.json"
+    },
+    {
+      "at": "2026-12-14T16:11:53.063Z",
+      "kind": "memory",
+      "summary": "记住：给豆包做一份照护清单，就是周末带豆包去洗澡那件事",
+      "refs": {
+        "factId": "fact-a2dd13f1-2894-4e08-b489-c9ed5df514b5"
+      },
+      "basis": [
+        "来源：side:r4d-main-mxngzua1",
+        "类型：fact"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T16:11:52.195Z",
+      "kind": "artifact",
+      "summary": "生成产物：文档（Q6Rh-VWbw15Z）",
+      "refs": {
+        "hash": "Q6Rh-VWbw15ZYw0_NK4_KKnUZMqL0uV9R2Gs-NyuV1TNqwghHxEvuiaoWIROHz9p",
+        "artifactKind": "document",
+        "docId": "doc-1edd1e00-e04e-4e4f-9bf6-182150855fbc",
+        "docVersion": 1,
+        "turnId": "r4d-t2-mxngzua1",
+        "conversationId": "r4d-main-mxngzua1"
+      },
+      "basis": [
+        "模板：文档",
+        "文档：doc-1edd1e00-e04e-4e4f-9bf6-182150855fbc v1"
+      ],
+      "source": "chat.artifact"
+    },
+    {
+      "at": "2026-12-14T16:11:48.422Z",
+      "kind": "route",
+      "summary": "意图路由 → document（ak7-document-generate；高置信；命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具））",
+      "refs": {
+        "target": "documents.generate",
+        "decision": "route",
+        "reasonCode": "ak7-document-generate",
+        "routeId": "rt-cbnwea",
+        "turnId": "r4d-t2-mxngzua1",
+        "conversationId": "r4d-main-mxngzua1",
+        "confidence": "high",
+        "intent": "document",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-document-generate",
+        "目标：documents.generate",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）"
+      ],
+      "source": "chat.route"
+    },
+    {
+      "at": "2026-12-14T16:11:40.243Z",
+      "kind": "memory",
+      "summary": "记住：我替你办成了：任务《带豆包去洗澡》已经完成",
+      "refs": {
+        "factId": "fact-65120f76-be7f-4ae6-8522-fc33fd251fee"
+      },
+      "basis": [
+        "来源：我替你办的事 · task_done · 带豆包去洗澡",
+        "类型：fact"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T16:11:40.228Z",
+      "kind": "task",
+      "summary": "后台任务执行完成：带豆包去洗澡",
+      "refs": {
+        "taskId": "task-mxngzy1x-3xbz",
+        "attemptId": "att-cf147b86-e085-4f6a-874c-5aed463c7e21"
+      },
+      "basis": [
+        "事件：执行完成",
+        "任务状态：succeeded"
+      ],
+      "source": "task_events"
+    },
+    {
+      "at": "2026-12-14T16:11:40.197Z",
+      "kind": "task",
+      "summary": "建了任务：带豆包去洗澡",
+      "refs": {
+        "taskId": "task-mxngzy1x-3xbz"
+      },
+      "basis": [
+        "原话：带豆包去洗澡",
+        "到期：2026-12-20T02:00:00.000Z"
+      ],
+      "source": "tasks"
+    },
+    {
+      "at": "2026-12-14T16:11:38.762Z",
+      "kind": "route",
+      "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）",
+      "refs": {
+        "target": "tasks.create",
+        "decision": "route",
+        "reasonCode": "ak7-task-explicit",
+        "routeId": "rt-i4o3md",
+        "turnId": "r4d-t1-mxngzua1",
+        "conversationId": "r4d-main-mxngzua1",
+        "confidence": "high",
+        "intent": "task",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-task-explicit",
+        "目标：tasks.create",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create"
+      ],
+      "source": "chat.route"
+    },
+    {
+      "at": "2026-12-14T16:08:44.554Z",
+      "kind": "memory",
+      "summary": "合并重复记忆：我喜欢喝乌龙茶 → 记住：我喜欢喝乌龙茶",
+      "refs": {
+        "factId": "fact-3fb29722-8e40-4543-83b5-0e3f325cee9f"
+      },
+      "basis": [
+        "理由：和「记住：我喜欢喝乌龙茶」是同一件事，合并成一条",
+        "保留：记住：我喜欢喝乌龙茶"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T16:08:44.529Z",
+      "kind": "memory",
+      "summary": "记住：用户最喜欢的颜色是墨绿色。",
+      "refs": {
+        "factId": "fact-eefe49df-23a3-46bc-a8da-daa0799017f6"
+      },
+      "basis": [
+        "来源：对话 · 你说的",
+        "类型：fact"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T16:08:43.515Z",
+      "kind": "route",
+      "summary": "意图路由 → memory（ak7-memory-statement；高置信；命中规则 ak7-memory-statement（自述事实/“记住：”模板）→ 路由记忆服务 memory.append（轮后候选管线，待确认落库））",
+      "refs": {
+        "target": "memory.append",
+        "decision": "route",
+        "reasonCode": "ak7-memory-statement",
+        "routeId": "rt-106lgtg",
+        "turnId": "r4c-main2-1797264522943",
+        "conversationId": "main",
+        "confidence": "high",
+        "intent": "memory",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-memory-statement",
+        "目标：memory.append",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-memory-statement（自述事实/“记住：”模板）→ 路由记忆服务 memory.append（轮后候选管线，待确认落库）"
+      ],
+      "source": "chat.route"
+    },
+    {
+      "at": "2026-12-14T16:08:35.837Z",
+      "kind": "route",
+      "summary": "意图路由 → routine（ak7-routine-create；高置信；命中规则 ak7-routine-create（每天/每周/每月 + 时间 → 建定时任务例程，不建 N 条任务））",
+      "refs": {
+        "target": "routines.create",
+        "decision": "route",
+        "reasonCode": "ak7-routine-create",
+        "routeId": "rt-1o3m6ci",
+        "turnId": "r4c-main-1797264514867",
+        "conversationId": "main",
+        "confidence": "high",
+        "intent": "routine",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-routine-create",
+        "目标：routines.create",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-routine-create（每天/每周/每月 + 时间 → 建定时任务例程，不建 N 条任务）"
+      ],
+      "source": "chat.route"
+    },
+    {
+      "at": "2026-12-14T16:08:19.169Z",
+      "kind": "memory",
+      "summary": "记住：我家的门牌号是松林路 18 号",
+      "refs": {
+        "factId": "fact-e2448995-bd48-4b3b-bed2-d9111297eb72"
+      },
+      "basis": [
+        "来源：side:r4c-mxnguq1d-2",
+        "类型：fact"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T16:08:13.598Z",
+      "kind": "memory",
+      "summary": "记住：记住：我喜欢喝乌龙茶",
+      "refs": {
+        "factId": "fact-2a2557aa-4bc2-45df-9c05-a02882b78f63"
+      },
+      "basis": [
+        "来源：side:r4c-mxnguq1d-1",
+        "类型：fact"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T16:08:12.862Z",
+      "kind": "route",
+      "summary": "意图路由 → memory（ak7-memory-statement；高置信；命中规则 ak7-memory-statement（自述事实/“记住：”模板）→ 路由记忆服务 memory.append（轮后候选管线，待确认落库））",
+      "refs": {
+        "target": "memory.append",
+        "decision": "route",
+        "reasonCode": "ak7-memory-statement",
+        "routeId": "rt-106lgtg",
+        "turnId": "r4c-turn-mxnguq1d-1",
+        "conversationId": "r4c-mxnguq1d-1",
+        "confidence": "high",
+        "intent": "memory",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-memory-statement",
+        "目标：memory.append",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-memory-statement（自述事实/“记住：”模板）→ 路由记忆服务 memory.append（轮后候选管线，待确认落库）"
+      ],
+      "source": "chat.route"
+    },
+    {
+      "at": "2026-12-14T16:08:12.348Z",
+      "kind": "memory",
+      "summary": "记住：我喜欢喝乌龙茶",
+      "refs": {
+        "factId": "fact-3fb29722-8e40-4543-83b5-0e3f325cee9f"
+      },
+      "basis": [
+        "来源：对话 · 你说的",
+        "类型：fact"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T16:08:08.157Z",
+      "kind": "memory",
+      "summary": "记住：我养了一只叫团子的柴犬",
+      "refs": {
+        "factId": "fact-0b96a099-e328-44a7-a961-037ae0cd9ae9"
+      },
+      "basis": [
+        "来源：side:r4c-mxnguq1d-0",
+        "类型：fact"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T16:08:06.486Z",
+      "kind": "route",
+      "summary": "意图路由 → memory（ak7-memory-statement；高置信；命中规则 ak7-memory-statement（自述事实/“记住：”模板）→ 路由记忆服务 memory.append（轮后候选管线，待确认落库））",
+      "refs": {
+        "target": "memory.append",
+        "decision": "route",
+        "reasonCode": "ak7-memory-statement",
+        "routeId": "rt-106lgtg",
+        "turnId": "r4c-turn-mxnguq1d-0",
+        "conversationId": "r4c-mxnguq1d-0",
+        "confidence": "high",
+        "intent": "memory",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-memory-statement",
+        "目标：memory.append",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-memory-statement（自述事实/“记住：”模板）→ 路由记忆服务 memory.append（轮后候选管线，待确认落库）"
+      ],
+      "source": "chat.route"
+    },
+    {
+      "at": "2026-12-14T16:07:50.580Z",
+      "kind": "route",
+      "summary": "意图路由 → memory（ak7-memory-statement；高置信；命中规则 ak7-memory-statement（自述事实/“记住：”模板）→ 路由记忆服务 memory.append（轮后候选管线，待确认落库））",
+      "refs": {
+        "target": "memory.append",
+        "decision": "route",
+        "reasonCode": "ak7-memory-statement",
+        "routeId": "rt-106lgtg",
+        "turnId": "r4q-turn-mxnguq1d-2",
+        "conversationId": "r4q-mxnguq1d-2",
+        "confidence": "high",
+        "intent": "memory",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-memory-statement",
+        "目标：memory.append",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-memory-statement（自述事实/“记住：”模板）→ 路由记忆服务 memory.append（轮后候选管线，待确认落库）"
+      ],
+      "source": "chat.route"
+    },
+    {
+      "at": "2026-12-14T16:04:12.118Z",
+      "kind": "event",
+      "summary": "建了日程：开项目周会",
+      "refs": {
+        "eventId": "cal-2f20b4a4-49f7-4a79-b37c-8ce7936a4e3b"
+      },
+      "basis": [
+        "开始：2026-12-16T07:00:00.000Z",
+        "提醒：提前 15 分钟"
+      ],
+      "source": "tomorrow_schedule_events"
+    },
+    {
+      "at": "2026-12-14T15:59:17.538Z",
+      "kind": "event",
+      "summary": "建了日程：验收提醒-通知中心",
+      "refs": {
+        "eventId": "cal-9b70b50b-2dfa-4ac5-a956-ee97f7761f85"
+      },
+      "basis": [
+        "开始：2026-12-14T16:05:17.000Z",
+        "结束：2026-12-14T16:35:17.000Z",
+        "地点：线上验收",
+        "提醒：提前 5 分钟"
+      ],
+      "source": "tomorrow_schedule_events"
+    },
+    {
+      "at": "2026-12-14T15:37:11.391Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": {},
+      "basis": [
+        "原因：user_forget"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T15:37:11.315Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": {},
+      "basis": [
+        "原因：user_forget"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T15:36:36.041Z",
+      "kind": "memory",
+      "summary": "合并重复记忆：用户需在2026年12月16日（下周三）前提交季度报告 → 我下周三要交季度报告",
+      "refs": {
+        "factId": "fact-342c2b63-6f10-4750-9629-a2b99b8c1133"
+      },
+      "basis": [
+        "理由：和「我下周三要交季度报告」是同一件事，合并成一条",
+        "保留：我下周三要交季度报告"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T13:51:08.211Z",
+      "kind": "memory",
+      "summary": "记住：我替你办成了：生成了文件《客户提案.docx》",
+      "refs": {
+        "factId": "fact-46ca2559-dfaf-4265-beeb-a39cd5cf4cd2"
+      },
+      "basis": [
+        "来源：我替你办的事 · file_created · 客户提案.docx",
+        "类型：fact"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T13:51:08.142Z",
+      "kind": "artifact",
+      "summary": "生成文档：客户提案",
+      "refs": {
+        "artifactId": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+        "docId": "doc-16738f06-e7e0-4cf0-8347-a12859462ae7"
+      },
+      "basis": [
+        "模板：proposal",
+        "来源：5 条",
+        "缺口：1 项",
+        "文档：doc-16738f06-e7e0-4cf0-8347-a12859462ae7 v1",
+        "章节：6 节 · 来源引用 11 条"
+      ],
+      "source": "work-artifacts.json"
+    },
+    {
+      "at": "2026-12-14T08:51:41.667Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": {},
+      "basis": [
+        "原因：user_forget"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.634Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": {},
+      "basis": [
+        "原因：user_forget"
+      ],
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.600Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": {},
+      "basis": [
+        "原因：user_forget"
+      ],
+      "source": "memory.changeLog"
+    }
+  ]
+}

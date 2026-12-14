@@ -1,0 +1,133 @@
+{
+  "status": 200,
+  "object": "memoryRelationProfile",
+  "rule": "关系人画像（只读）：按关系图谱人物聚合 subject=other 的事实；默认不注入提示词、不进画像。",
+  "generatedAt": "2026-12-14T16:13:05.602Z",
+  "people": [
+    {
+      "name": "王丽",
+      "aliases": [
+        "老婆",
+        "媳妇",
+        "妻子",
+        "爱人"
+      ],
+      "relation": "老婆",
+      "relations": [
+        "老婆"
+      ],
+      "depth": "core",
+      "status": "active",
+      "statusText": "",
+      "count": 2,
+      "latestAt": "2026-12-09T19:00:27.778Z",
+      "topics": [
+        "饮食",
+        "家人朋友"
+      ],
+      "facts": [
+        {
+          "factId": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+          "text": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+          "topic": "饮食",
+          "at": "2026-12-09T19:00:27.778Z"
+        },
+        {
+          "factId": "fact-c8b8ed75-3252-496f-81dc-0c94da537fc1",
+          "text": "用户的妻子是王丽",
+          "topic": "家人朋友",
+          "at": "2026-12-09T13:32:55.119Z"
+        }
+      ],
+      "omitted": 0
+    },
+    {
+      "name": "张总",
+      "aliases": [],
+      "relation": "",
+      "relations": [],
+      "depth": "peripheral",
+      "status": "active",
+      "statusText": "",
+      "count": 1,
+      "latestAt": "2026-12-09T13:32:55.381Z",
+      "topics": [
+        "工作"
+      ],
+      "facts": [
+        {
+          "factId": "fact-925f11fd-2dca-4f8c-bbd6-4ed6622437a4",
+          "text": "张总是用户的客户",
+          "topic": "工作",
+          "at": "2026-12-09T13:32:55.381Z"
+        }
+      ],
+      "omitted": 0
+    }
+  ],
+  "unlinked": {
+    "count": 4,
+    "omitted": 0,
+    "facts": [
+      {
+        "factId": "fact-52af13ae-d805-41f6-a53b-f262c57945d9",
+        "text": "第三个客户姓陈，是浙江人。",
+        "topic": "工作",
+        "at": "2026-12-09T13:32:55.514Z"
+      },
+      {
+        "factId": "fact-64f8bc07-35c8-4281-a3f8-12fcddd0cb68",
+        "text": "用户与王总有工作上的会议安排",
+        "topic": "工作",
+        "at": "2026-12-09T13:32:55.417Z"
+      },
+      {
+        "factId": "fact-abdfa4f9-2906-4815-b557-9f5d75a1eca4",
+        "text": "王总是用户的汇报对象，用户需要向王总汇报工作",
+        "topic": "工作",
+        "at": "2026-12-09T13:32:55.395Z"
+      },
+      {
+        "factId": "fact-b9ad31e5-4151-4506-b7ce-25713c7b3e5a",
+        "text": "李经理相关事项由用户负责催办",
+        "topic": "工作",
+        "at": "2026-12-09T13:32:55.369Z"
+      }
+    ]
+  },
+  "counts": {
+    "otherFacts": 10,
+    "eligible": 7,
+    "excluded": {
+      "taboo": 0,
+      "denied": 0,
+      "inferred": 0,
+      "expired": 0,
+      "suppressed": 0,
+      "sensitive": 3,
+      "invalid": 0
+    },
+    "graphPeople": 6,
+    "peopleWithFacts": 2,
+    "people": 2,
+    "peopleOmitted": 0,
+    "linkedFacts": 3,
+    "attributedFacts": 3,
+    "unlinkedFacts": 4,
+    "factsShown": 3,
+    "factsOmitted": 0
+  },
+  "limits": {
+    "people": 20,
+    "factsPerPerson": 8,
+    "unlinkedFacts": 8,
+    "textChars": 200,
+    "nameChars": 40,
+    "aliasChars": 20,
+    "aliasesPerPerson": 8,
+    "relationChars": 20,
+    "relationsPerPerson": 3,
+    "topicChars": 12,
+    "topicsPerPerson": 5
+  }
+}

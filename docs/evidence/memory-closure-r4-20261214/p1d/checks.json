@@ -1,0 +1,698 @@
+{
+  "total": 60,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "selectRelevantMemoryRefs 命中真实 factId 1..3 条",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d"
+      ]
+    },
+    {
+      "name": "tasks.create",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "id": "task-p1d-drill-1",
+        "created": true
+      }
+    },
+    {
+      "name": "task → project 归属写入",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "changed": true,
+        "task": {
+          "id": "task-p1d-drill-1",
+          "name": "周末带豆包去洗澡",
+          "title": "周末带豆包去洗澡",
+          "description": "",
+          "status": "queued",
+          "disposition": "pending",
+          "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+          "parentId": null,
+          "priority": null,
+          "tags": [],
+          "dependsOn": [],
+          "boardStatus": "todo",
+          "boardOrder": 0,
+          "createdAt": "2026-12-14T03:59:55.000Z",
+          "updatedAt": "2026-12-14T15:53:08.649Z",
+          "dueAt": null,
+          "completedAt": null,
+          "version": 2,
+          "sourceKind": null
+        }
+      }
+    },
+    {
+      "name": "result.memoryRefs 落盘",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d"
+      ]
+    },
+    {
+      "name": "result.memoryLinks 落盘",
+      "ok": true,
+      "detail": [
+        {
+          "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+          "topic": "工作",
+          "type": "fact",
+          "source": "对话抽取 · 你确认的"
+        },
+        {
+          "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "label": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "topic": "其他",
+          "type": "fact",
+          "source": "对话抽取 · 你确认的"
+        },
+        {
+          "factId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+          "label": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+          "topic": "家人朋友",
+          "type": "fact",
+          "source": null
+        }
+      ]
+    },
+    {
+      "name": "产物生成 ok",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "chat 产物自动带 taskId",
+      "ok": true,
+      "detail": {
+        "taskId": "task-p1d-drill-1",
+        "taskLinkBasis": "task_title_match"
+      }
+    },
+    {
+      "name": "chat 产物自动带 projectId",
+      "ok": true,
+      "detail": {
+        "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "projectLinkBasis": "task"
+      }
+    },
+    {
+      "name": "work-artifacts sources 明细落盘",
+      "ok": true,
+      "detail": {
+        "count": 20
+      }
+    },
+    {
+      "name": "sources 含真实 memory 明细（factId）",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+        "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0"
+      ]
+    },
+    {
+      "name": "sources 有界（≤20；label≤120；excerpt≤200）",
+      "ok": true,
+      "detail": {
+        "count": 20,
+        "maxLabel": 27,
+        "maxExcerpt": 53
+      }
+    },
+    {
+      "name": "agentTask 创建（显式 linkedTaskId/projectId）",
+      "ok": true,
+      "detail": {
+        "taskId": "at-4581ba3b866d",
+        "linkedTaskId": "task-p1d-drill-1",
+        "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "workLinkBasis": "task_title_match"
+      }
+    },
+    {
+      "name": "agentTask 完成态",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "task": {
+          "taskId": "at-4581ba3b866d",
+          "name": "豆包照护资料调研",
+          "kind": "research",
+          "status": "succeeded",
+          "brief": "调研豆包日常照护注意事项并整理清单",
+          "conversationId": "p1d-drill-agent-conv",
+          "createdAt": "2026-12-14T15:53:08.736Z",
+          "updatedAt": "2026-12-14T15:53:08.748Z",
+          "startedAt": "2026-12-14T15:53:08.740Z",
+          "finishedAt": "2026-12-14T15:53:08.748Z",
+          "inputs": [],
+          "steps": [],
+          "result": {
+            "summary": "整理了豆包照护要点（副本演练脚本结果）",
+            "report": "副本演练：不联网。",
+            "sources": [
+              {
+                "title": "演练夹具",
+                "url": "https://example.test/x"
+              }
+            ]
+          },
+          "error": null,
+          "delivered": false,
+          "usage": {
+            "calls": 1,
+            "tokens": 16
+          },
+          "question": null,
+          "linkedTaskId": "task-p1d-drill-1",
+          "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+          "workLinkBasis": "task_title_match"
+        }
+      }
+    },
+    {
+      "name": "GET tasks/:id/work 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "taskWork.task.memoryRefs 非空且=落盘",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d"
+      ]
+    },
+    {
+      "name": "taskWork.memoryRefs 非空且含落盘 factId",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+        "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0"
+      ]
+    },
+    {
+      "name": "taskWork.artifacts 含新产物（taskId 关联）",
+      "ok": true,
+      "detail": [
+        {
+          "hash": "NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP",
+          "taskId": "task-p1d-drill-1"
+        }
+      ]
+    },
+    {
+      "name": "taskWork.artifacts[].sourceDetails 读取 sources 明细",
+      "ok": true,
+      "detail": 20
+    },
+    {
+      "name": "taskWork.agentTasks 含显式关联 agentTask",
+      "ok": true,
+      "detail": [
+        "at-4581ba3b866d"
+      ]
+    },
+    {
+      "name": "taskWork.process 含 memory 事件",
+      "ok": true,
+      "detail": [
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807"
+      ]
+    },
+    {
+      "name": "GET work/trace?taskId 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "trace(task).sources 非空且含落盘 factId",
+      "ok": true,
+      "detail": [
+        {
+          "ref": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+          "type": "project"
+        },
+        {
+          "ref": "task-p1d-drill-1",
+          "type": "task"
+        },
+        {
+          "ref": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "type": "memory"
+        },
+        {
+          "ref": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "type": "memory"
+        },
+        {
+          "ref": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+          "type": "memory"
+        },
+        {
+          "ref": "plan-7b60115962334d82",
+          "type": "task"
+        },
+        {
+          "ref": "plan-94a2d307c64d922f",
+          "type": "task"
+        },
+        {
+          "ref": "task-mxa5s3tj-jvxh",
+          "type": "task"
+        },
+        {
+          "ref": "task-mx8fvftc-ifkr",
+          "type": "task"
+        },
+        {
+          "ref": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+          "type": "memory"
+        },
+        {
+          "ref": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+          "type": "memory"
+        },
+        {
+          "ref": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+          "type": "memory"
+        },
+        {
+          "ref": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+          "type": "memory"
+        },
+        {
+          "ref": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+          "type": "memory"
+        },
+        {
+          "ref": "plan-a8e483e550eb928f",
+          "type": "task"
+        },
+        {
+          "ref": "cal-c3704fb5-12fd-4fec-92ae-697a1285130c",
+          "type": "event"
+        },
+        {
+          "ref": "cal-b4f42622-c758-4d47-8645-943b2bc12416",
+          "type": "event"
+        },
+        {
+          "ref": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+          "type": "memory"
+        },
+        {
+          "ref": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+          "type": "memory"
+        },
+        {
+          "ref": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+          "type": "memory"
+        }
+      ]
+    },
+    {
+      "name": "trace(task).artifacts[].sources.detailsStored=true 且能枚举 sectionRefs 外来源",
+      "ok": true,
+      "detail": {
+        "stored": false,
+        "detailsStored": true,
+        "detailsCount": 20,
+        "refs": [
+          "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+          "task-p1d-drill-1",
+          "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+          "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+          "plan-7b60115962334d82",
+          "plan-94a2d307c64d922f",
+          "task-mxa5s3tj-jvxh",
+          "task-mx8fvftc-ifkr",
+          "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+          "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+          "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+          "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+          "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+          "plan-a8e483e550eb928f",
+          "cal-c3704fb5-12fd-4fec-92ae-697a1285130c",
+          "cal-b4f42622-c758-4d47-8645-943b2bc12416",
+          "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+          "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+          "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0"
+        ]
+      }
+    },
+    {
+      "name": "GET work/trace?artifactId 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "trace(artifact).sources 非空且含 factId",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+        "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0"
+      ]
+    },
+    {
+      "name": "trace(artifact).memoryRefs 含落盘 factId",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+        "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0"
+      ]
+    },
+    {
+      "name": "GET projects/:id/work 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "projectWork.memoryRefs 含任务落盘 factId",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+        "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+        "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+        "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0"
+      ]
+    },
+    {
+      "name": "projectWork.artifacts 含新产物",
+      "ok": true
+    },
+    {
+      "name": "projectWork.timeline 含显式关联 agentTask",
+      "ok": true,
+      "detail": {
+        "tasks": 1,
+        "total": 1,
+        "done": 0,
+        "todo": 1,
+        "cancelled": 0,
+        "inProgress": 0,
+        "artifacts": 1,
+        "memoryRefs": 11,
+        "agentTasks": 1
+      }
+    },
+    {
+      "name": "GET memory/:id/anchors 200 (fact-3c4cde0)",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "anchors.workRefs 含 task (fact-3c4cde0)",
+      "ok": true,
+      "detail": [
+        "task:task-p1d-drill-1",
+        "project:prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "artifact:NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP"
+      ]
+    },
+    {
+      "name": "anchors.workRefs 含 artifact (fact-3c4cde0)",
+      "ok": true,
+      "detail": [
+        "task:task-p1d-drill-1",
+        "project:prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "artifact:NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP"
+      ]
+    },
+    {
+      "name": "GET memory/:id/anchors 200 (fact-db73129)",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "anchors.workRefs 含 task (fact-db73129)",
+      "ok": true,
+      "detail": [
+        "task:task-p1d-drill-1",
+        "project:prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "artifact:NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP"
+      ]
+    },
+    {
+      "name": "anchors.workRefs 含 artifact (fact-db73129)",
+      "ok": true,
+      "detail": [
+        "task:task-p1d-drill-1",
+        "project:prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "artifact:NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP"
+      ]
+    },
+    {
+      "name": "GET memory/:id/anchors 200 (fact-dcfc16f)",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "anchors.workRefs 含 task (fact-dcfc16f)",
+      "ok": true,
+      "detail": [
+        "task:task-p1d-drill-1",
+        "project:prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "artifact:NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP"
+      ]
+    },
+    {
+      "name": "anchors.workRefs 含 artifact (fact-dcfc16f)",
+      "ok": true,
+      "detail": [
+        "task:task-p1d-drill-1",
+        "project:prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "artifact:NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP"
+      ]
+    },
+    {
+      "name": "anchors.taskRef.via=task.result.memoryRefs",
+      "ok": true,
+      "detail": [
+        {
+          "kind": "task",
+          "id": "task-p1d-drill-1",
+          "title": "周末带豆包去洗澡",
+          "at": "2026-12-14T03:59:55.000Z",
+          "via": "task.result.memoryRefs"
+        },
+        {
+          "kind": "artifact",
+          "id": "NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP",
+          "title": "豆包照护清单",
+          "at": "2026-12-14T04:00:00.000Z",
+          "via": "artifact.sourceRefs"
+        }
+      ]
+    },
+    {
+      "name": "anchors.artifactRef.via=artifact.sourceRefs",
+      "ok": true,
+      "detail": [
+        {
+          "kind": "artifact",
+          "id": "NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP",
+          "title": "豆包照护清单",
+          "at": "2026-12-14T04:00:00.000Z",
+          "via": "artifact.sourceRefs"
+        }
+      ]
+    },
+    {
+      "name": "anchors.workRefs 无重复",
+      "ok": true,
+      "detail": [
+        "task:task-p1d-drill-1",
+        "project:prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "artifact:NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP"
+      ]
+    },
+    {
+      "name": "trace(agentTask) 200 且 scope 含显式关联任务（conversation 不同）",
+      "ok": true,
+      "detail": [
+        "task-p1d-drill-1"
+      ]
+    },
+    {
+      "name": "trace(agentTask).agentTask.linkBasis=anchor 且带 linkedTaskId",
+      "ok": true,
+      "detail": {
+        "taskId": "at-4581ba3b866d",
+        "name": "豆包照护资料调研",
+        "kind": "research",
+        "status": "succeeded",
+        "statusLabel": "已完成",
+        "createdAt": "2026-12-14T15:53:08.736Z",
+        "updatedAt": "2026-12-14T15:53:08.748Z",
+        "finishedAt": "2026-12-14T15:53:08.748Z",
+        "conversationId": "p1d-drill-agent-conv",
+        "originTurnId": null,
+        "linkBasis": "anchor",
+        "linkedTaskId": "task-p1d-drill-1",
+        "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "workLinkBasis": "task_title_match",
+        "resultPreview": "整理了豆包照护要点（副本演练脚本结果）"
+      }
+    },
+    {
+      "name": "产物重复请求 duplicate=true 且同 hash",
+      "ok": true,
+      "detail": {
+        "duplicate": true,
+        "hash": "NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP"
+      }
+    },
+    {
+      "name": "重复请求不新增登记",
+      "ok": true,
+      "detail": {
+        "before": 2,
+        "after": 2
+      }
+    },
+    {
+      "name": "重复请求 sources 明细不重复堆",
+      "ok": true,
+      "detail": {
+        "before": 20,
+        "after": 20
+      }
+    },
+    {
+      "name": "重复 settleChatTask 不改写 result",
+      "ok": true,
+      "detail": {
+        "ok": true
+      }
+    },
+    {
+      "name": "重复读 anchors workRefs 稳定不堆",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "重复检索 factId 一致",
+      "ok": true,
+      "detail": [
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d"
+      ]
+    },
+    {
+      "name": "beta04 跨 owner taskWork → 404",
+      "ok": true,
+      "detail": {
+        "status": 404,
+        "code": "work.not_found"
+      }
+    },
+    {
+      "name": "beta04 跨 owner traceArtifact → 404",
+      "ok": true,
+      "detail": {
+        "status": 404,
+        "code": "work.not_found"
+      }
+    },
+    {
+      "name": "beta04 跨 owner anchors → 404",
+      "ok": true,
+      "detail": {
+        "status": 404,
+        "code": "memory.not_found"
+      }
+    },
+    {
+      "name": "beta04 跨 owner projectWork → 404",
+      "ok": true,
+      "detail": {
+        "status": 404,
+        "code": "work.not_found"
+      }
+    },
+    {
+      "name": "beta04 响应不泄漏: 周末带豆包去洗澡",
+      "ok": true
+    },
+    {
+      "name": "beta04 响应不泄漏: 豆包照护清单",
+      "ok": true
+    },
+    {
+      "name": "beta04 响应不泄漏: NTUFH86Db6xDXFgiGO",
+      "ok": true
+    },
+    {
+      "name": "beta04 响应不泄漏: fact-3c4cde0e-8faf",
+      "ok": true
+    },
+    {
+      "name": "beta04 响应不泄漏: 柯基犬豆包很粘人",
+      "ok": true
+    },
+    {
+      "name": "beta04 产物列表不含 beta05 新产物",
+      "ok": true
+    }
+  ]
+}

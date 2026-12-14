@@ -1,0 +1,274 @@
+{
+  "generatedAt": "2026-12-14T16:05:07.146Z",
+  "owner": "p1e-evidence-owner",
+  "other": "p1e-evidence-other",
+  "evidenceDir": "C:\\Windows\\TEMP\\judgment-capture-evidence-h7xEBJ",
+  "judgmentsPath": "C:\\Windows\\TEMP\\judgment-capture-evidence-h7xEBJ\\store\\judgments.json",
+  "judgmentsFileExists": true,
+  "judgmentKinds": [
+    "memory",
+    "task",
+    "event",
+    "artifact",
+    "claim",
+    "verifier",
+    "route"
+  ],
+  "turns": [
+    {
+      "turnId": "ev-turn-event-1",
+      "label": "event 规则路由",
+      "modelCalls": 0,
+      "events": [
+        "intent.route",
+        "event.created",
+        "reminder.created"
+      ]
+    },
+    {
+      "turnId": "ev-turn-task-1",
+      "label": "task 路由",
+      "modelCalls": 1,
+      "events": [
+        "intent.route"
+      ]
+    },
+    {
+      "turnId": "ev-turn-chat-1",
+      "label": "chat.claim",
+      "modelCalls": 1,
+      "events": [
+        "chat.claim"
+      ],
+      "claim": {
+        "claim": "记下了",
+        "corrected": true,
+        "kind": "memory"
+      }
+    },
+    {
+      "turnId": "ev-turn-artifact-1",
+      "label": "artifact（generate_document）",
+      "modelCalls": 2,
+      "events": [
+        "intent.route",
+        "tool.result"
+      ],
+      "artifactHash": "1_7UHC52XDjhj9EKPnKFYr6XWbari396cuquok-Ey-iG-QCESeqnk4_mKXgkLDLo"
+    },
+    {
+      "turnId": "ev-turn-guard-1",
+      "label": "chat.guard",
+      "modelCalls": 1,
+      "events": [
+        "chat.guard"
+      ],
+      "guardCodes": [
+        "g7.internal_guide"
+      ]
+    },
+    {
+      "turnId": "ev-turn-other-1",
+      "label": "other owner 隔离轮",
+      "modelCalls": 0,
+      "events": [
+        "intent.route",
+        "event.created"
+      ]
+    }
+  ],
+  "ownerTally": {
+    "total": 6,
+    "kinds": {
+      "claim": 2,
+      "artifact": 1,
+      "route": 3
+    },
+    "sources": {
+      "chat.claim": 2,
+      "chat.artifact": 1,
+      "chat.route": 3
+    }
+  },
+  "otherTally": {
+    "total": 1,
+    "kinds": {
+      "route": 1
+    },
+    "sources": {
+      "chat.route": 1
+    }
+  },
+  "artifact": {
+    "at": "2026-12-14T16:05:06.983Z",
+    "kind": "artifact",
+    "summary": "生成产物：文档（1_7UHC52XDjh）",
+    "refs": {
+      "hash": "1_7UHC52XDjhj9EKPnKFYr6XWbari396cuquok-Ey-iG-QCESeqnk4_mKXgkLDLo",
+      "artifactKind": "document",
+      "turnId": "ev-turn-artifact-1",
+      "conversationId": "ev-conv-4"
+    },
+    "basis": [
+      "模板：文档"
+    ],
+    "source": "chat.artifact"
+  },
+  "routeSamples": [
+    {
+      "summary": "意图路由 → document（ak7-document-generate；高置信；命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具））",
+      "refs": {
+        "target": "documents.generate",
+        "decision": "route",
+        "reasonCode": "ak7-document-generate",
+        "routeId": "rt-cbnwea",
+        "turnId": "ev-turn-artifact-1",
+        "conversationId": "ev-conv-4",
+        "confidence": "high",
+        "intent": "document",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-document-generate",
+        "目标：documents.generate",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）"
+      ],
+      "source": "chat.route"
+    },
+    {
+      "summary": "意图路由 → task（ak7-task-explicit；高置信；命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create）",
+      "refs": {
+        "target": "tasks.create",
+        "decision": "route",
+        "reasonCode": "ak7-task-explicit",
+        "routeId": "rt-i4o3md",
+        "turnId": "ev-turn-task-1",
+        "conversationId": "ev-conv-2",
+        "confidence": "high",
+        "intent": "task",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-task-explicit",
+        "目标：tasks.create",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create"
+      ],
+      "source": "chat.route"
+    },
+    {
+      "summary": "意图路由 → event（ak7-event-reminder；高置信；命中规则 ak7-event-reminder（提醒我 + 可解析时间 → 建日程并挂提醒））",
+      "refs": {
+        "target": "events.create",
+        "decision": "route",
+        "reasonCode": "ak7-event-reminder",
+        "routeId": "rt-15ic826",
+        "turnId": "ev-turn-event-1",
+        "conversationId": "ev-conv-1",
+        "confidence": "high",
+        "intent": "event",
+        "hop": 0,
+        "maxHops": 3
+      },
+      "basis": [
+        "规则：ak7-event-reminder",
+        "目标：events.create",
+        "决策：route",
+        "置信：high",
+        "理由：命中规则 ak7-event-reminder（提醒我 + 可解析时间 → 建日程并挂提醒）"
+      ],
+      "source": "chat.route"
+    }
+  ],
+  "claimSamples": [
+    {
+      "summary": "输出守卫：g7.internal_guide（filtered=true）",
+      "refs": {
+        "claim": "g7.internal_guide",
+        "corrected": true,
+        "kind": "output_guard",
+        "guards": "G7",
+        "violationCount": 2,
+        "routeId": "rt-uxnnct",
+        "turnId": "ev-turn-guard-1",
+        "conversationId": "ev-conv-5"
+      },
+      "basis": [
+        "claim:g7.internal_guide",
+        "guard:G7",
+        "filtered:true",
+        "violations:2"
+      ],
+      "source": "chat.claim"
+    },
+    {
+      "summary": "声明纠正：记下了（corrected）",
+      "refs": {
+        "claim": "记下了",
+        "corrected": true,
+        "kind": "memory",
+        "routeId": "rt-uxnnct",
+        "turnId": "ev-turn-chat-1",
+        "conversationId": "ev-conv-3"
+      },
+      "basis": [
+        "claim:记下了",
+        "corrected:true",
+        "kind:memory"
+      ],
+      "source": "chat.claim"
+    }
+  ],
+  "filters": {
+    "kind=route&limit=2": {
+      "status": 200,
+      "kind": "route",
+      "total": 3,
+      "count": 2,
+      "kinds": [
+        "route"
+      ]
+    },
+    "kind=claim": {
+      "status": 200,
+      "total": 2,
+      "count": 2,
+      "claims": [
+        "g7.internal_guide",
+        "记下了"
+      ]
+    },
+    "kind=artifact": {
+      "status": 200,
+      "total": 1,
+      "count": 1,
+      "hash": "1_7UHC52XDjhj9EKPnKFYr6XWbari396cuquok-Ey-iG-QCESeqnk4_mKXgkLDLo",
+      "summary": "生成产物：文档（1_7UHC52XDjh）"
+    },
+    "kind=nope": {
+      "status": 400,
+      "code": "demo.invalid_input"
+    },
+    "otherRouteOnly": {
+      "status": 200,
+      "total": 1,
+      "turnIds": [
+        "ev-turn-other-1"
+      ]
+    }
+  },
+  "limitations": [
+    "chat.claim / chat.guard 仍在对话流 SSE 实时下发；本批起聊天管线（chat/reply.js）同时把真实事件经 recordJudgment(kind=claim) 写入 judgments.json（只记 claim code/corrected/kind 等枚举摘要，不存用户原文/回复正文）。接线前的历史轮次仍无留痕，claim 只覆盖新轮次；同一 owner+轮/claim 去重。",
+    "意图路由本批起在 SSE 实际下发 intent.route / route.failed 时记 kind=route（target/decision/reasonCode/routeId/置信/短理由，不存用户原文）；普通聊天未发 intent.route 不单独记；每条 route 按 owner+轮/routeId 去重，接线前的历史轮次无留痕。",
+    "聊天里成功生成的产物另记 kind=artifact（source=chat.artifact，judgments.json；只记 hash/模板/文档/任务 ID/缺口计数/版本，不存标题正文）；work-artifacts.json 的既有归集不变，工具结果未回传 sourcesCount 时不列来源数。",
+    "任务改期无独立历史表（tasks.updated_at 只保留最后值）；本读口列任务创建与完成/取消态、task_events 后台执行完成事件，改期历史未单列。",
+    "runLedger 只列有实际能力步骤或失败/有费用的运行（纯 quality:true 通过轮次不逐条列，避免刷屏）；按 refs.runId 可在运行账查完整步骤。",
+    "nightlyRuns 不单独成条（nightly 版本变更已由 memory.changeLog 的 nightly 项体现）；模型判定的合并/过时依赖模型，本批未验证。",
+    "work-artifacts 只登记 sourcesCount + sections[].sourceRefs，不存 sources 明细；产物判断的 basis 以模板/来源数/缺口/版本为主。"
+  ]
+}

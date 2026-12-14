@@ -80,6 +80,12 @@ export function publicTask(t) {
     inputs: (t.inputs || []).map((x) => ({ at: x.at, text: x.text })), steps: (t.steps || []).slice(-MAX_STEPS),
     result: t.result || null, error: t.error || null, delivered: !!t.delivered, usage: t.usage || { calls: 0, tokens: 0 },
     question: t.question || null, // 在等他回答的问题（pending_user_answer 时有；回答后留着最后一次）
+    // P1-D 只增字段：与用户任务/项目的显式关联（只有写入过才出现；旧条目形状不变）。
+    ...(t.userTaskId ? { userTaskId: t.userTaskId } : {}),
+    ...(t.linkedTaskId ? { linkedTaskId: t.linkedTaskId } : {}),
+    ...(t.workTaskId ? { workTaskId: t.workTaskId } : {}),
+    ...(t.projectId ? { projectId: t.projectId } : {}),
+    ...(t.workLinkBasis ? { workLinkBasis: t.workLinkBasis } : {}),
   };
 }
 
@@ -143,7 +149,8 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
   const own = (state, actor, taskId) => state.tasks.find((t) => t.actor === actor && t.taskId === taskId) || null;
 
   return {
-    create({ actor, name, kind = 'generic', brief, conversationId = 'main', originTurnId = null } = {}) {
+    create({ actor, name, kind = 'generic', brief, conversationId = 'main', originTurnId = null,
+      userTaskId = null, linkedTaskId = null, workTaskId = null, projectId = null, workLinkBasis = null } = {}) {
       if (!validActor(actor)) return fail('agent_tasks.invalid_input', '需要有效账号');
       const b = String(brief || '').trim();
       const n = String(name || '').trim();
@@ -156,7 +163,14 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
           return fail('agent_tasks.too_many_active', '同时在跑的后台任务最多 ' + MAX_ACTIVE_PER_ACTOR + ' 个，等它们跑完或停掉一个再派');
         }
         const at = now();
+        // P1-D：显式工作关联（只增字段；只接受非空字符串，裁剪到安全长度；未提供不写）。
+        const link = {};
+        for (const [k, v] of [['userTaskId', userTaskId], ['linkedTaskId', linkedTaskId], ['workTaskId', workTaskId], ['projectId', projectId]]) {
+          if (typeof v === 'string' && v.trim()) link[k] = v.trim().slice(0, 100);
+        }
+        if (Object.keys(link).length && typeof workLinkBasis === 'string' && workLinkBasis.trim()) link.workLinkBasis = workLinkBasis.trim().slice(0, 40);
         const task = { taskId: id(), actor, name: n, kind, brief: b, conversationId: clip(conversationId || 'main', 100), ...(originTurnId ? { originTurnId: clip(originTurnId, 80) } : {}),
+          ...link,
           status: 'queued', createdAt: at, updatedAt: at, inputs: [], steps: [], result: null, error: null, delivered: false, usage: { calls: 0, tokens: 0 } };
         state.tasks.push(task);
         // 每人最多保留 50 条：超出时丢最早的已结束任务（在跑的不丢）

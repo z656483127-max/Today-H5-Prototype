@@ -1,5 +1,6 @@
 // 判断留痕读口（W3 · 2026-12-14）：GET /api/tomorrow/judgments?limit=&kind=
-// 只读归集本人已落盘的真实判断记录（memory/task/event/artifact/claim/verifier），按时间倒序；owner 隔离。
+// 只读归集本人已落盘的真实判断记录（memory/task/event/artifact/claim/verifier/route），按时间倒序；owner 隔离。
+// kind 白名单直接跟随 application/judgments.js 的 JUDGMENT_KINDS（P1-E 起含 route / claim / artifact 新留痕）。
 // 返回 { object:'judgments', kind, limit, total, count, counts, items:[{at,kind,summary,refs,basis,source}], limitations, generatedAt }
 // 注：本文件被测试直接 import（deps 注入可测），故用相对路径。
 import { ownerSession } from '../../../../server/tomorrow/ownerRead.js';

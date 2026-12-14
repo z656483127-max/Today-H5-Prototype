@@ -305,10 +305,22 @@ export function memoryAnchorsFor(actor, factId, deps = {}) {
   }
   for (const t of (Array.isArray(taskList) ? taskList : [])) {
     if (!t || !t.id) continue;
-    let memRefs = [];
-    if (t.result && Array.isArray(t.result.memoryRefs)) memRefs = t.result.memoryRefs;
-    else if (Array.isArray(t.memoryRefs)) memRefs = t.memoryRefs;
-    if (!memRefs.map(String).includes(id)) continue;
+    // P1-D：兼容 sqlite 的 result 对象、json 后端的 result_json 字符串、顶层 memoryRefs 以及 memoryLinks 明细。
+    let result = t.result && typeof t.result === 'object' ? t.result : null;
+    if (!result && typeof t.result_json === 'string' && t.result_json) { try { result = JSON.parse(t.result_json); } catch { result = null; } }
+    const memIds = new Set();
+    const addMem = (x) => {
+      if (typeof x === 'string' && x) memIds.add(x);
+      else if (x && typeof x === 'object') {
+        const k = x.factId || x.memoryId || x.id;
+        if (typeof k === 'string' && k) memIds.add(k);
+      }
+    };
+    if (result && Array.isArray(result.memoryRefs)) for (const x of result.memoryRefs) addMem(x);
+    if (Array.isArray(t.memoryRefs)) for (const x of t.memoryRefs) addMem(x);
+    if (result && Array.isArray(result.memoryLinks)) for (const x of result.memoryLinks) addMem(x);
+    if (Array.isArray(t.memoryLinks)) for (const x of t.memoryLinks) addMem(x);
+    if (!memIds.has(id)) continue;
     addRef({ kind: 'task', id: String(t.id), ...(taskTitleOf(t) ? { title: taskTitleOf(t) } : {}), ...(t.createdAt ? { at: iso(t.createdAt) } : {}), via: 'task.result.memoryRefs' });
     if (t.projectId) addProject(t.projectId, iso(t.createdAt), 'task.result.memoryRefs');
   }
@@ -323,12 +335,17 @@ export function memoryAnchorsFor(actor, factId, deps = {}) {
       addRef({ kind: 'event', id: String(r.id), title: clip('计划：' + String(r.text || ''), 60), ...(r.createdAt ? { at: iso(r.createdAt) } : {}), via: 'runs.memoryRefs' });
     }
   }
-  // 5c) 产物 sections[].sourceRefs（登记表不存 sources 明细）
+  // 5c) 产物 sections[].sourceRefs + P1-D 落盘的 sources 明细（factId/memoryId/id；旧条目无明细仍只按 sourceRefs）
   for (const a of (Array.isArray(artifactList) ? artifactList : [])) {
     if (!a || !a.hash) continue;
     const refs = new Set();
     for (const s of (Array.isArray(a.sections) ? a.sections : [])) for (const x of (Array.isArray(s && s.sourceRefs) ? s.sourceRefs : [])) refs.add(String(x));
-    for (const s of (Array.isArray(a.sources) ? a.sources : [])) if (s && s.type === 'memory' && s.id != null) refs.add(String(s.id));
+    for (const s of (Array.isArray(a.sources) ? a.sources.slice(0, 50) : [])) {
+      if (!s || typeof s !== 'object') continue;
+      if (s.type === 'memory' || s.type === 'fact' || s.type === 'goal') {
+        for (const key of ['factId', 'memoryId', 'id']) if (s[key] != null && s[key] !== '') refs.add(String(s[key]));
+      }
+    }
     if (!refs.has(id) && !refs.has('memory:' + id)) continue;
     addRef({ kind: 'artifact', id: String(a.hash), ...(a.title ? { title: String(a.title) } : {}), ...(a.createdAt ? { at: iso(a.createdAt) } : {}), via: 'artifact.sourceRefs' });
     if (a.projectId) addProject(a.projectId, iso(a.createdAt), 'artifact.sourceRefs');
@@ -336,9 +353,14 @@ export function memoryAnchorsFor(actor, factId, deps = {}) {
   const workRefs = [...refMap.values()].sort((a, b) => (Date.parse(a.at || '') || 0) - (Date.parse(b.at || '') || 0));
   const attempted = [taskList !== null, runList !== null, artifactList !== null];
   const workRefsCoverage = attempted.every(Boolean) ? 'complete' : (attempted.some(Boolean) ? 'partial' : 'unknown');
-  notes.push('workRefs 扫描 tasks（supersededNote.taskId / result.memoryRefs）、runs.memoryRefs、work-artifacts.sections[].sourceRefs；events/routines 当前无 factId 外键，未纳入。');
+  notes.push('workRefs 扫描 tasks（supersededNote.taskId / result.memoryRefs / memoryLinks）、runs.memoryRefs、work-artifacts.sections[].sourceRefs 与 sources 明细（factId/memoryId）；events/routines 当前无 factId 外键，未纳入。');
   if (Array.isArray(artifactList) && artifactList.length === 0) notes.push('产物登记表当前无本人产物条目（或 work-artifacts.json 不存在）；产物来源只按已登记 sections[].sourceRefs 匹配。');
-  if (Array.isArray(artifactList) && artifactList.length) notes.push('产物登记表只持久化 sections[].sourceRefs 与 sourcesCount，不存 sources 明细；workRefs 只按 sourceRefs 命中事实 id。');
+  if (Array.isArray(artifactList) && artifactList.length) {
+    const withDetails = artifactList.some((a) => a && Array.isArray(a.sources) && a.sources.some((s) => s && typeof s === 'object' && (s.type === 'memory' || s.factId || s.memoryId)));
+    notes.push(withDetails
+      ? '产物登记表保存有界 sources 明细（P1-D 起；sources[].factId/memoryId）与 sections[].sourceRefs，均用于命中事实 id；旧条目没有明细时只按 sourceRefs。'
+      : '产物登记表只持久化 sections[].sourceRefs 与 sourcesCount，不存 sources 明细；workRefs 只按 sourceRefs 命中事实 id。');
+  }
   for (const w of workErrors) notes.push(w + '，workRefs 可能不全。');
 
   const body = {

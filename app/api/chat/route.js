@@ -7,6 +7,7 @@ import { duePlan } from '@/server/tomorrow/dueTime';
 import { agentTaskService, agentTaskContextText, agentTasksEnabled } from '@/server/tomorrow/application/agentTasks.js';
 import { attachToTurn, chatFilesContext } from '@/server/tomorrow/application/chatFiles.js';
 import { detachEnabled, openRun, sseFrame } from '@/server/tomorrow/application/chatRuns.js';
+import { selectRelevantMemoryRefs, resolveWorkLink, assignTaskProject, TASK_MEMORY_REFS_MAX } from '@/server/tomorrow/application/workMemoryLinks.js';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -70,7 +71,26 @@ export async function POST(req) {
     agentTasks: {
       enabled: () => agentTasksEnabled(process.env, session.actor),
       contextText: () => agentTaskContextText(session.actor),
-      create: (input) => agentTaskService().create({ actor: session.actor, conversationId: conversationId || 'main', name: input && input.name, kind: input && input.kind, brief: input && input.brief, originTurnId: turnId || null }),
+      // P1-D：派后台任务时，从本轮原文/任务名/brief 做确定性的任务/项目上下文匹配并显式落盘（linkedTaskId/projectId/workLinkBasis）；
+      // 歧义/短标题不猜（匹配规则见 workMemoryLinks.resolveWorkLink）；显式传了合法 taskId 才写 userTaskId=linkedTaskId。
+      create: (input) => {
+        const i = input && typeof input === 'object' ? input : {};
+        let links = { taskId: null, projectId: null, taskLinkBasis: null };
+        try {
+          links = resolveWorkLink(session.actor, {
+            text: [text, i.name, i.brief].filter((x) => typeof x === 'string' && x).join('\n'),
+            taskId: i.taskId || i.linkedTaskId || i.userTaskId || null,
+            projectId: i.projectId || null,
+          });
+        } catch { /* 关联解析失败不影响派活 */ }
+        return agentTaskService().create({
+          actor: session.actor, conversationId: conversationId || 'main', name: i.name, kind: i.kind, brief: i.brief, originTurnId: turnId || null,
+          ...(links.taskId && i.userTaskId ? { userTaskId: links.taskId } : {}),
+          ...(links.taskId ? { linkedTaskId: links.taskId } : {}),
+          ...(links.projectId ? { projectId: links.projectId } : {}),
+          ...(links.taskId && links.taskLinkBasis ? { workLinkBasis: links.taskLinkBasis } : {}),
+        });
+      },
       list: () => agentTaskService().list({ actor: session.actor, limit: 10 }),
       message: (input) => agentTaskService().message({ actor: session.actor, name: input && input.name, text: input && input.text }),
       stop: (input) => agentTaskService().stop({ actor: session.actor, name: input && input.name }),
@@ -136,6 +156,8 @@ export async function POST(req) {
         const { storeForOwner } = await import('@/server/tomorrow/application/persistence');
         const store = storeForOwner(session.actor);
         const title = String((input && input.title) || '未命名任务').slice(0, 120);
+        // P1-D：chat 里建的任务带 conversationId（真实上下文；让 taskWork 的 conversationId 口径 / agentTask 关联可用）。
+        const taskConversationId = typeof conversationId === 'string' && conversationId.trim() ? conversationId.trim().slice(0, 100) : null;
         /* P0 修复（GAP 实测）：sqlite 的 tasks.create 要 id/name，只传 title 会报
            "Provided value cannot be bound to SQLite parameter 1"。三个键都给，兼容两种 schema。 */
         const taskId = 'task-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
@@ -147,6 +169,7 @@ export async function POST(req) {
           status: 'queued',
           taskType: 'plan',
           source: 'tool',
+          ...(taskConversationId ? { conversationId: taskConversationId } : {}),
           createdAt: new Date().toISOString(),
         });
         if (!created || created.ok === false) {
@@ -164,12 +187,30 @@ export async function POST(req) {
             return { ok: false, message: '任务已创建，但截止时间没写进任务：' + String((updated && (updated.error || updated.message)) || '写入失败') };
           }
         }
+        /* P1-D（记忆 ↔ 工作 写入侧链接）：用本轮原文（其次任务标题）检索本人当前生效记忆 topN（≤3，排除污染/失效/taboo），
+           把 factId 列表与明细落盘到任务收口结果 result.memoryRefs / result.memoryLinks；noMemory 轮不写。
+           检索/关联失败不阻断建任务（如实留空，不猜）。 */
+        let memoryLinks = [];
+        try {
+          if (parsed.body.noMemory !== true) {
+            memoryLinks = selectRelevantMemoryRefs(session.actor, { query: text, limit: TASK_MEMORY_REFS_MAX });
+            if (!memoryLinks.length) memoryLinks = selectRelevantMemoryRefs(session.actor, { query: title, limit: TASK_MEMORY_REFS_MAX });
+          }
+        } catch { memoryLinks = []; }
+        // P1-D：任务归属项目——仅当原文/标题里完整出现唯一项目名时挂靠（不按任务标题反推，避免把新任务错挂到别的项目）。
+        try {
+          const link = resolveWorkLink(session.actor, { text: [text, title].filter(Boolean).join('\n'), allowTaskMatch: false });
+          if (link.projectId) assignTaskProject(session.actor, taskId, link.projectId);
+        } catch { /* 项目关联失败不影响建任务 */ }
         // 没有要执行的整理步骤：直接收口为已记下，任务页不再永远「排队中」（收口失败不影响已建成）
         try {
           const { settleChatTask, dueProvenance } = await import('@/server/tomorrow/application/tasks');
           // 修复：原先引用未定义的 dueMs（ReferenceError 被 catch 吞掉，收口永远不执行）
           const dueMs = dueMeta.dueAt;
-          await settleChatTask(store, taskId, title, { duePrecision: dueMs === null ? null : dueProvenance(text, dueMs), dueFor: dueMs });
+          await settleChatTask(store, taskId, title, {
+            duePrecision: dueMs === null ? null : dueProvenance(text, dueMs), dueFor: dueMs,
+            memoryRefs: memoryLinks.map((x) => x.factId), memoryLinks,
+          });
         } catch { /* 留在 queued，下次仍可见 */ }
         let task = null;
         try { task = typeof store.tasks.get === 'function' ? store.tasks.get(taskId) : null; } catch { task = null; }
@@ -242,7 +283,12 @@ export async function POST(req) {
         const { generateWorkArtifact } = await import('@/server/tomorrow/generate/workPipeline');
         return await generateWorkArtifact({
           actor: session.actor,
-          request: { ...(input || {}), conversationId: input && input.conversationId ? input.conversationId : (conversationId || 'main') },
+          request: {
+            ...(input || {}),
+            conversationId: input && input.conversationId ? input.conversationId : (conversationId || 'main'),
+            // P1-D：本轮原文仅供管线做确定性任务/项目上下文匹配（不落库）；命中依据写 taskLinkBasis/projectLinkBasis。
+            userText: (typeof text === 'string' && text.trim() ? text : said).slice(0, 2000),
+          },
         });
       } catch (e) { return { ok: false, code: 'artifact.failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
@@ -251,7 +297,7 @@ export async function POST(req) {
       try {
         const mod = await import('@/server/tomorrow/application/workActions');
         if (kind === 'taboo') return mod.applyExplicitTaboo({ actor: session.actor, text, nowMs: Date.now() });
-        if (kind === 'artifact') return mod.performArtifactFromText({ actor: session.actor, text, formatHint, nowMs: Date.now() });
+        if (kind === 'artifact') return mod.performArtifactFromText({ actor: session.actor, text, formatHint, nowMs: Date.now(), conversationId: conversationId || null, turnId: turnId || null });
         if (kind === 'followup') return mod.applyFollowupReply({ actor: session.actor, text, followup, eventId, conversationId: conversationId || 'main', nowMs: Date.now() });
         if (kind === 'past') return mod.performPast({ actor: session.actor, text, nowMs: Date.now() });
         return mod.performWorkAction({ actor: session.actor, kind, text, nowMs: Date.now(), conversationId, turnId });

@@ -1,0 +1,240 @@
+{
+  "owner": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+  "hash": "NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP",
+  "kind": "document",
+  "template": "proposal",
+  "title": "豆包照护清单",
+  "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+  "taskId": "task-p1d-drill-1",
+  "conversationId": "p1d-drill-conv-1",
+  "requestKey": "auto:3f1989c88b97543df4a40534ad72ef058d5ebe5c47d4e328906b676b65ea752d",
+  "filename": "豆包照护清单.docx",
+  "downloadUrl": "/api/generate/v1/artifacts/NTUFH86Db6xDXFgiGOFqGg48BI48JPkSPah_P3AQjelxDhpvfi-EuuAmfB7zLVIP?dl=1",
+  "previewUrl": null,
+  "docId": "doc-d2f8641f-0720-449d-b11f-c925385927d5",
+  "docVersion": 1,
+  "gaps": [
+    {
+      "sectionId": "pricing",
+      "need": "需要你确认报价（来源里没有可核对的数字/内容）"
+    },
+    {
+      "sectionId": "cases",
+      "need": "需要你确认案例（来源里没有可核对的数字/内容）"
+    }
+  ],
+  "sourcesCount": 25,
+  "sections": [
+    {
+      "id": "background",
+      "kind": "text",
+      "title": "背景",
+      "sourceRefs": [
+        "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+        "task-p1d-drill-1",
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "plan-7b60115962334d82",
+        "plan-94a2d307c64d922f"
+      ]
+    },
+    {
+      "id": "approach",
+      "kind": "bullets",
+      "title": "方案",
+      "sourceRefs": [
+        "task-mxa5s3tj-jvxh",
+        "task-mx8fvftc-ifkr",
+        "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+        "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+        "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17"
+      ]
+    },
+    {
+      "id": "pricing",
+      "kind": "bullets",
+      "title": "报价",
+      "sourceRefs": []
+    },
+    {
+      "id": "cases",
+      "kind": "bullets",
+      "title": "案例",
+      "sourceRefs": []
+    },
+    {
+      "id": "delivery",
+      "kind": "bullets",
+      "title": "交付",
+      "sourceRefs": [
+        "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+        "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+        "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+        "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd"
+      ]
+    },
+    {
+      "id": "risks",
+      "kind": "risks",
+      "title": "风险",
+      "sourceRefs": [
+        "task-mxa5s3tj-jvxh",
+        "task-mx8fvftc-ifkr"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "type": "project",
+      "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+      "label": "验收项目1797108966",
+      "excerpt": "项目：验收项目1797108966"
+    },
+    {
+      "type": "task",
+      "id": "task-p1d-drill-1",
+      "label": "周末带豆包去洗澡",
+      "excerpt": "任务：周末带豆包去洗澡"
+    },
+    {
+      "type": "task",
+      "id": "plan-7b60115962334d82",
+      "label": "行动清单（2 项）",
+      "excerpt": "任务：行动清单（2 项）（succeeded）"
+    },
+    {
+      "type": "task",
+      "id": "plan-94a2d307c64d922f",
+      "label": "行动清单（4 项）",
+      "excerpt": "任务：行动清单（4 项）（succeeded）"
+    },
+    {
+      "type": "task",
+      "id": "task-mxa5s3tj-jvxh",
+      "label": "验收任务a5be3a（开会）",
+      "excerpt": "任务：验收任务a5be3a（开会）（queued） 截止 2026-12-06T07:00:00.000Z"
+    },
+    {
+      "type": "task",
+      "id": "task-mx8fvftc-ifkr",
+      "label": "回归验证任务355817",
+      "excerpt": "任务：回归验证任务355817（queued）"
+    },
+    {
+      "type": "task",
+      "id": "plan-a8e483e550eb928f",
+      "label": "下周行动清单（2 项）",
+      "excerpt": "任务：下周行动清单（2 项）（succeeded） 截止 2026-12-13T15:59:00.000Z"
+    },
+    {
+      "type": "event",
+      "id": "cal-c3704fb5-12fd-4fec-92ae-697a1285130c",
+      "label": "验收日程1797108966",
+      "excerpt": "日程：验收日程1797108966 2026-12-13T10:00:00.000Z"
+    },
+    {
+      "type": "event",
+      "id": "cal-b4f42622-c758-4d47-8645-943b2bc12416",
+      "label": "风险一验证1797109302",
+      "excerpt": "日程：风险一验证1797109302 2026-12-13T14:00:00.000Z"
+    },
+    {
+      "type": "memory",
+      "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "factId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "memoryId": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+      "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+      "excerpt": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+      "source": "对话抽取 · 你确认的"
+    },
+    {
+      "type": "memory",
+      "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "memoryId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "label": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+      "excerpt": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+      "source": "对话抽取 · 你确认的"
+    },
+    {
+      "type": "memory",
+      "id": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+      "factId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+      "memoryId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+      "label": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+      "excerpt": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。"
+    },
+    {
+      "type": "memory",
+      "id": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+      "factId": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+      "memoryId": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+      "label": "用户养的柯基犬豆包很粘人。",
+      "excerpt": "用户养的柯基犬豆包很粘人。",
+      "source": "对话抽取 · 你确认的"
+    },
+    {
+      "type": "memory",
+      "id": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+      "factId": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+      "memoryId": "fact-17f38ceb-14fe-48e9-807a-f0d6b9cdd596",
+      "label": "虚构事实验收-04bf7b88",
+      "excerpt": "虚构事实验收-04bf7b88"
+    },
+    {
+      "type": "memory",
+      "id": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+      "factId": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+      "memoryId": "fact-d1cae903-6d16-423a-9d00-10288cc1c205",
+      "label": "虚构事实验收-ca557803",
+      "excerpt": "虚构事实验收-ca557803"
+    },
+    {
+      "type": "memory",
+      "id": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+      "factId": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+      "memoryId": "fact-6639869d-aa3c-46a5-8707-efa039314df0",
+      "label": "虚构事实验收-zzz62630b",
+      "excerpt": "虚构事实验收-zzz62630b"
+    },
+    {
+      "type": "memory",
+      "id": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+      "factId": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+      "memoryId": "fact-f4e22d5a-fae8-4975-ac12-46b76de569cd",
+      "label": "虚构事实验收-260af02a",
+      "excerpt": "虚构事实验收-260af02a"
+    },
+    {
+      "type": "memory",
+      "id": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+      "factId": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+      "memoryId": "fact-c9bbff0e-7c97-4c72-ae65-6b4d0c4abc68",
+      "label": "虚构事实验收-24d03c4e",
+      "excerpt": "虚构事实验收-24d03c4e"
+    },
+    {
+      "type": "memory",
+      "id": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+      "factId": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+      "memoryId": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+      "label": "用户同事老张最近总加班，项目挺赶",
+      "excerpt": "用户同事老张最近总加班，项目挺赶",
+      "source": "对话抽取 · 你确认的"
+    },
+    {
+      "type": "memory",
+      "id": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+      "factId": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+      "memoryId": "fact-6db8ad32-ee97-4dee-8d02-e84dfe96fbe0",
+      "label": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+      "excerpt": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+      "source": "对话抽取 · 你确认的"
+    }
+  ],
+  "taskLinkBasis": "task_title_match",
+  "projectLinkBasis": "task",
+  "createdAt": "2026-12-14T04:00:00.000Z"
+}

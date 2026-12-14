@@ -326,6 +326,7 @@ test('judgments：从 memory/tasks/task_events/runs/agent-tasks/run-ledger/sched
   assert.equal(body.counts.event, 1);
   assert.equal(body.counts.artifact, 1);
   assert.equal(body.counts.claim, 0);
+  assert.equal(body.counts.route, 0, 'route 是 P1-E 新增 kind，logEntries 为空时为 0');
   assert.equal(body.counts.verifier, 1);
   // 倒序
   for (let i = 1; i < body.items.length; i++) assert.ok(Date.parse(body.items[i - 1].at) >= Date.parse(body.items[i].at), '按时间倒序');
@@ -380,6 +381,10 @@ test('judgments：从 memory/tasks/task_events/runs/agent-tasks/run-ledger/sched
   assert.ok(body.limitations.some((l) => /chat\.claim/.test(l) && /SSE/.test(l)));
   assert.ok(body.limitations.some((l) => /任务改期无独立历史表/.test(l)));
   assert.ok(body.limitations.some((l) => /意图路由/.test(l)));
+  // P1-E 起 claim/route 已由聊天管线留痕：旧「claim 0 条 / 路由未落盘」文案不得再出现。
+  assert.ok(body.limitations.some((l) => /chat\.claim/.test(l) && /judgments\.json/.test(l)));
+  assert.ok(body.limitations.some((l) => /意图路由/.test(l) && /intent\.route/.test(l)));
+  assert.equal(body.limitations.some((l) => /claim 0 条|未落盘/.test(l)), false);
 
   // kind 过滤 + limit + 总数
   const memOnly = collectJudgments('u1', { ...deps, kind: 'memory', limit: 2 });
@@ -421,17 +426,26 @@ test('judgmentLog：recordJudgment 独立 hook 可写可读（owner 隔离），
   assert.equal(recordJudgment('j1', { kind: 'nope', summary: 'x' }).ok, false);
   assert.equal(recordJudgment('j1', { kind: 'claim', summary: '   ' }).ok, false);
   assert.equal(readJudgmentLog('j1').items.length, 1);
+  // P1-E：新增 kind=route 可写可读，并入同一读口。
+  const routeRec = recordJudgment('j1', { kind: 'route', summary: '意图路由 → event（ak7-event-time；高置信）', refs: { target: 'events.create', reasonCode: 'ak7-event-time' }, basis: ['规则：ak7-event-time'], source: 'chat.route' });
+  assert.equal(routeRec.ok, true);
+  assert.equal(readJudgmentLog('j1').items.length, 2);
   // 并入 judgments（其它来源用空数组注入；留痕读默认走 env 临时目录）
   const store = createMemoryStore({ filePath: path.join(dir, 'jlog-memory.json'), now: clock(), fts: false });
   store.save('j1', { text: '我住在上海', scope: 'global', certainty: 'stated' });
   const res = collectJudgments('j1', { store, ...emptyDeps, logEntries: undefined });
   assert.equal(res.ok, true);
   assert.equal(res.body.counts.claim, 1);
+  assert.equal(res.body.counts.route, 1);
   const claim = res.body.items.find((it) => it.kind === 'claim');
   assert.equal(claim.summary, '聊天里纠正了无依据的完成态声明');
   assert.equal(claim.refs.turnId, 'turn-7');
   assert.deepEqual(claim.basis, ['chat.claim: artifact_unbacked corrected', '依据：本轮没有产物落库']);
   assert.equal(claim.source, 'chat.claim');
+  const route = res.body.items.find((it) => it.kind === 'route');
+  assert.equal(route.summary, '意图路由 → event（ak7-event-time；高置信）');
+  assert.equal(route.refs.target, 'events.create');
+  assert.equal(route.source, 'chat.route');
   assert.ok(!JSON.stringify(res.body.items).includes('别人的判断'));
 });
 

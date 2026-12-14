@@ -5,7 +5,7 @@
 // 字段契约：docs/plan/2026-12-14-work-aggregate-contract.md（新增接口，旧接口不动）。
 import { storeForOwner } from '../authn/ownerStore.js';
 import { projectTask } from '../taskProjection.js';
-import { listWorkArtifacts, getWorkArtifact } from '../workArtifactStore.js';
+import { listWorkArtifacts, getWorkArtifact, sanitizeArtifactSources, MAX_ARTIFACT_SOURCES } from '../workArtifactStore.js';
 import { createMemoryStore } from '../memory.js';
 import { createAgentTaskStore } from '../agentTasks/store.js';
 import { createRunLedger } from '../runtime/runLedger.js';
@@ -15,6 +15,7 @@ import { getDocument } from '../documents/entityService.js';
 import { getScheduleEvent } from '../calendar/eventStore.js';
 import { boardColumnOf } from '../contracts/taskBoard.js';
 import { errorBody } from '../errorEnvelope.js';
+import { taskMemoryLinks, taskMemoryRefIds } from './workMemoryLinks.js';
 
 export const WORK_LIMIT_DEFAULT = 50;
 export const WORK_LIMIT_MAX = 100;
@@ -40,9 +41,10 @@ const RUN_STATUS_LABEL = Object.freeze({
 // limitations 固定口径（真实覆盖边界，供前端/验收直接展示；不编造缺失记录）。
 export const WORK_LIMITATIONS = Object.freeze({
   history: '任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。',
-  artifactSources: '产物登记表（work-artifacts.json）只保存 sourcesCount 与 sections[].sourceRefs，不保存 ArtifactModel.sources 的完整明细（label/excerpt/memoryId）：来源由 projectId/taskId + sourceRefs 反查；未被任何 section 引用的来源无法枚举（sourcesCount 可能大于可解析来源数）。',
-  memoryRefs: 'memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、计划运行 runs.memoryRefs、以及产物 sections[].sourceRefs 中的 fact-* 引用；不按关键词猜配。',
-  agentLink: 'agentTasks 与用户任务/项目没有外键：仅按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上预留的显式 userTaskId/linkedTaskId 字段（当前存储未写入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。',
+  artifactSources: '产物登记表（work-artifacts.json）只保存 sourcesCount 与 sections[].sourceRefs（旧条目 / 未带明细的条目），不保存 ArtifactModel.sources 的完整明细（label/excerpt/memoryId）：来源由 projectId/taskId + sourceRefs 反查；未被任何 section 引用的来源无法枚举（sourcesCount 可能大于可解析来源数）。',
+  artifactSourcesBounded: 'P1-D 起新登记的产物另存有界 sources 明细（sources[]，最多 ' + MAX_ARTIFACT_SOURCES + ' 条；label≤120字 / excerpt≤200字；写入时脱敏截断）：trace.sources 会同时用明细反查，旧条目与超出上限/未保存的来源仍按 projectId/taskId + sections[].sourceRefs 反查（sourcesCount 可能大于可解析条数）。',
+  memoryRefs: 'memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、任务自身落盘的 memoryRefs（result.memoryRefs / result.memoryLinks，写入时来自本轮原文的本人生效记忆检索命中或产物来源，最多 3 条）、计划运行 runs.memoryRefs、以及产物 sources 明细 / sections[].sourceRefs 中的 fact-* 引用；读口不按关键词猜配。',
+  agentLink: 'agentTasks 与用户任务/项目没有外键：按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上显式 userTaskId/linkedTaskId/workTaskId/projectId 字段（P1-D 起写入，仅由写入侧确定性上下文匹配或显式传入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。',
   audit: 'chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。',
   ledgerScope: 'run-ledger 每人只保留最近 200 次运行 / 7 天；按 conversationId 关联的聊天运行可能包含同一对话的其它轮次（linkBasis=conversation），不是「该任务专属运行」的证明。',
   execution: '任务执行台账（task_attempts/task_events/receipts）与计划运行（runs）依赖 SQLite 存储后端；JSON 后端或存储不可用时为空。',
@@ -198,7 +200,17 @@ function artifactRefs(entry) {
   for (const sec of Array.isArray(entry.sections) ? entry.sections : []) {
     for (const ref of Array.isArray(sec && sec.sourceRefs) ? sec.sourceRefs : []) add(ref, 'sectionRef');
   }
+  // P1-D：登记表里已持久化的 sources 明细（有界/脱敏）也参与反查；未被任何 section 引用的来源也能枚举。
+  for (const src of storedSourcesOf(entry)) {
+    const id = src.type === 'memory' ? (src.factId || src.memoryId || src.id) : src.id;
+    add(id, 'storedSource');
+  }
   return out;
+}
+
+function storedSourcesOf(entry) {
+  if (!entry || !Array.isArray(entry.sources)) return [];
+  try { return sanitizeArtifactSources(entry.sources); } catch { return []; }
 }
 
 function resolveArtifactSources(actor, entry, ctx) {
@@ -207,8 +219,13 @@ function resolveArtifactSources(actor, entry, ctx) {
     const resolved = resolveSourceRef(actor, id, ctx);
     if (resolved) items.push({ ...resolved, origins });
   }
+  const stored = storedSourcesOf(entry);
   return {
     stored: false,
+    // P1-D 只增字段：旧 W2 字段 stored 保持 false（不保证「完整」明细）；detailsStored 表示本条带持久化有界明细。
+    detailsStored: stored.length > 0,
+    detailsCount: stored.length,
+    detailsLimit: MAX_ARTIFACT_SOURCES,
     sourcesCount: Number.isFinite(Number(entry.sourcesCount)) ? Number(entry.sourcesCount) : 0,
     refs: items.map((x) => x.ref),
     items,
@@ -234,6 +251,7 @@ function lookupDocument(actor, docId) {
 // ---------- 产物摘要 / 记忆 refs ----------
 function artifactSummary(entry) {
   const sourcesCount = Number.isFinite(Number(entry.sourcesCount)) ? Number(entry.sourcesCount) : 0;
+  const sourceDetails = storedSourcesOf(entry);
   return {
     hash: entry.hash,
     filename: entry.filename || null,
@@ -248,6 +266,10 @@ function artifactSummary(entry) {
     ...(entry.docId ? { docId: entry.docId, docVersion: Number.isFinite(Number(entry.docVersion)) ? Number(entry.docVersion) : null } : {}),
     projectId: entry.projectId || null,
     taskId: entry.taskId || null,
+    // P1-D 只增字段：产物区直接可读的来源明细（有界/脱敏；trace 的 artifacts[].sources 是解析后的反查对象）。
+    ...(sourceDetails.length ? { sourceDetails, sourceDetailsCount: sourceDetails.length } : {}),
+    ...(entry.taskLinkBasis ? { taskLinkBasis: entry.taskLinkBasis } : {}),
+    ...(entry.projectLinkBasis ? { projectLinkBasis: entry.projectLinkBasis } : {}),
   };
 }
 const cmpArtifacts = (a, b) => (msOf(b && b.createdAt) - msOf(a && a.createdAt)) || String((a && a.hash) || '').localeCompare(String((b && b.hash) || ''));
@@ -264,6 +286,8 @@ function memoryRefIdsForScope({ tasks = [], entries = [], planRuns = [], memory 
   const ids = [];
   const rawList = memory && memory.raw ? [...memory.raw.values()] : [];
   for (const task of tasks) {
+    // P1-D：任务写入时落盘的 memoryRefs/memoryLinks 优先（本轮原文检索命中或产物/任务显式来源）。
+    for (const id of taskMemoryRefIds(task)) ids.push(id);
     const linked = rawList
       .filter((f) => f && (f.taskId === task.id || (f.supersededNote && f.supersededNote.taskId === task.id)))
       .sort((a, b) => msOf(b.updatedAt || b.createdAt) - msOf(a.updatedAt || a.createdAt));
@@ -302,13 +326,25 @@ function buildMemoryRefs(actor, memory, ids) {
 
 function linkedFactsOfTask(task, memory) {
   if (!memory || !memory.raw) return [];
-  return [...memory.raw.values()]
+  const out = [...memory.raw.values()]
     .filter((f) => f && (f.taskId === task.id || (f.supersededNote && f.supersededNote.taskId === task.id)))
     .sort((a, b) => msOf(b.updatedAt || b.createdAt) - msOf(a.updatedAt || a.createdAt));
+  const have = new Set(out.map((f) => f.factId));
+  for (const link of taskMemoryLinks(task)) {
+    if (have.has(link.factId)) continue;
+    have.add(link.factId);
+    let fact = (memory.visible && memory.visible.get(link.factId)) || (memory.raw && memory.raw.get(link.factId)) || null;
+    out.push({
+      factId: link.factId,
+      text: fact ? String(fact.text || '') : String(link.excerpt || link.label || ''),
+      createdAt: task.createdAt || task.updatedAt || null,
+    });
+  }
+  return out;
 }
 
 // ---------- 后台任务关联 ----------
-function matchAgentTasks(all, { taskIds = new Set(), conversationIds = [] } = {}) {
+function matchAgentTasks(all, { taskIds = new Set(), conversationIds = [], projectId = null } = {}) {
   const conv = new Set((conversationIds || []).filter((x) => typeof x === 'string' && x));
   const out = [];
   for (const at of Array.isArray(all) ? all : []) {
@@ -316,6 +352,7 @@ function matchAgentTasks(all, { taskIds = new Set(), conversationIds = [] } = {}
     const explicit = at.userTaskId || at.linkedTaskId || at.workTaskId || null;
     let basis = null;
     if (explicit && taskIds.has(explicit)) basis = 'explicit';
+    else if (projectId && at.projectId === projectId) basis = 'project';
     else if (at.conversationId && conv.has(at.conversationId)) basis = 'conversation';
     if (basis) out.push({ task: at, basis });
   }
@@ -353,6 +390,12 @@ function agentTraceItem(at, basis) {
     conversationId: at.conversationId || null,
     originTurnId: at.originTurnId || null,
     linkBasis: basis || null,
+    // P1-D 只增字段：agentTask 上显式保存的任务/项目关联（没有时不出现）。
+    ...(at.userTaskId ? { userTaskId: at.userTaskId } : {}),
+    ...(at.linkedTaskId ? { linkedTaskId: at.linkedTaskId } : {}),
+    ...(at.workTaskId ? { workTaskId: at.workTaskId } : {}),
+    ...(at.projectId ? { projectId: at.projectId } : {}),
+    ...(at.workLinkBasis ? { workLinkBasis: at.workLinkBasis } : {}),
     ...(preview ? { resultPreview: preview } : {}),
     ...(at.error && at.error.message ? { errorPreview: String(at.error.message).slice(0, 160) } : {}),
   };
@@ -595,6 +638,7 @@ function taskBrief(task) {
     createdAt: task.createdAt || null,
     updatedAt: task.updatedAt || null,
     ...(task.completedAt ? { completedAt: task.completedAt } : {}),
+    ...(taskMemoryRefIds(task).length ? { memoryRefs: taskMemoryRefIds(task) } : {}),
   };
 }
 function categoryOfTask(task) {
@@ -640,6 +684,10 @@ export function getTaskWork(actor, taskId, { limit, env = process.env } = {}) {
   if (!memory.ok) limitations.push('记忆存储暂时读不了：memoryRefs 为空，不代表没有相关记忆。');
   const refIds = memoryRefIdsForScope({ tasks: [task], entries: scopedEntries, planRuns: ownerRuns, memory });
   const memoryRefs = buildMemoryRefs(actor, memory, refIds);
+  // P1-D：任务写入时落盘的 factId 列表在 task 上只增回显（result.memoryRefs / memoryLinks 仍原样保留）。
+  const explicitTaskRefs = taskMemoryRefIds(task);
+  const taskOut = explicitTaskRefs.length && !(Array.isArray(task.memoryRefs) && task.memoryRefs.length)
+    ? { ...task, memoryRefs: explicitTaskRefs } : task;
 
   // 后台任务（conversationId 口径：任务本身 + 产物所在的对话）
   const conversationIds = uniq([task.conversationId, ...scopedEntries.map((a) => a.conversationId)].filter((x) => typeof x === 'string' && x.trim()));
@@ -667,6 +715,7 @@ export function getTaskWork(actor, taskId, { limit, env = process.env } = {}) {
     limitations.push('该任务暂无产物登记（work-artifacts.json 中没有 taskId 指向该任务的条目）。');
   } else {
     limitations.push(WORK_LIMITATIONS.artifactSources);
+    if (scopedEntries.some((e) => storedSourcesOf(e).length > 0)) limitations.push(WORK_LIMITATIONS.artifactSourcesBounded);
   }
   if (memoryRefs.length === 0) limitations.push('未命中任何关联记忆（fact.taskId / supersededNote.taskId、runs.memoryRefs、产物 sourceRefs 均未给出 factId）。');
   if (agentTasks.length === 0) limitations.push('未关联到后台任务（没有 conversationId 与任务或产物相同的 agentTask；不按名称猜配）。');
@@ -695,7 +744,7 @@ export function getTaskWork(actor, taskId, { limit, env = process.env } = {}) {
     status: 200,
     body: {
       object: 'taskWork',
-      task,
+      task: taskOut,
       project: projectRow ? { id: projectRow.id, name: projectRow.name } : null,
       artifacts,
       memoryRefs,
@@ -767,7 +816,7 @@ export function getProjectWork(actor, projectId, { limit, env = process.env } = 
     ...projectTasks.map((t) => t.conversationId), ...scopedEntries.map((a) => a.conversationId),
   ].filter((x) => typeof x === 'string' && x.trim()));
   const allAgent = loadAgentTasks(actor);
-  const linkedAgentItems = matchAgentTasks(allAgent, { taskIds, conversationIds });
+  const linkedAgentItems = matchAgentTasks(allAgent, { taskIds, conversationIds, projectId: project.id });
 
   // 时间线（最近 L 条，倒序）
   const executions = new Map();
@@ -791,7 +840,10 @@ export function getProjectWork(actor, projectId, { limit, env = process.env } = 
   limitations.push(WORK_LIMITATIONS.agentLink);
   if (projectTasks.length === 0) limitations.push('该项目下暂无任务（tasks.projectId 无匹配；项目任务不按名称推断）。');
   if (artifacts.length === 0) limitations.push('该项目暂无产物登记（products 无 projectId 指向该项目，也无 projectId 为空但 taskId 属于项目任务的条目）。');
-  else limitations.push(WORK_LIMITATIONS.artifactSources);
+  else {
+    limitations.push(WORK_LIMITATIONS.artifactSources);
+    if (scopedEntries.some((e) => storedSourcesOf(e).length > 0)) limitations.push(WORK_LIMITATIONS.artifactSourcesBounded);
+  }
   if (memoryRefs.length === 0) limitations.push('未命中任何关联记忆（项目任务的 fact.taskId / supersededNote.taskId / runs.memoryRefs 与产物 sourceRefs 均未给出 factId）。');
   if (linkedAgentItems.length === 0) limitations.push('项目未关联到后台任务（项目任务/产物 conversationId 均为空，或没有同 conversationId 的 agentTask）。');
   if (timeline.truncated) limitations.push('时间线共 ' + timeline.total + ' 条，仅返回最近 ' + L + ' 条（可用 limit 调至 ' + WORK_LIMIT_MAX + '）。');
@@ -949,11 +1001,17 @@ export function getWorkTrace(actor, input = {}, { env = process.env } = {}) {
   } else if (agentAnchor) {
     kind = 'agentTask';
     const conv = typeof agentAnchor.conversationId === 'string' ? agentAnchor.conversationId : '';
-    scopeTasks = conv ? allOwnerTasks.filter((t) => t.conversationId === conv) : [];
+    // P1-D：显式 userTaskId/linkedTaskId/workTaskId/projectId 与 conversationId 同口径纳入后台任务锚点范围。
+    const explicitIds = new Set([agentAnchor.userTaskId, agentAnchor.linkedTaskId, agentAnchor.workTaskId].filter(Boolean).map(String));
+    const anchorProjectId = typeof agentAnchor.projectId === 'string' && agentAnchor.projectId ? agentAnchor.projectId : null;
+    scopeTasks = allOwnerTasks.filter((t) => t && (
+      explicitIds.has(String(t.id)) || (conv && t.conversationId === conv) || (anchorProjectId && t.projectId === anchorProjectId)
+    ));
     const ids = new Set(scopeTasks.map((t) => t.id));
     if (artifactsLoad.ok) {
       scopeEntries = artifactsLoad.items.filter((a) => a && (
         (a.conversationId && a.conversationId === conv) || (a.taskId && ids.has(a.taskId))
+        || (anchorProjectId && a.projectId === anchorProjectId)
       )).sort(cmpArtifacts);
     }
   } else if (task) {
@@ -994,7 +1052,8 @@ export function getWorkTrace(actor, input = {}, { env = process.env } = {}) {
   } else {
     const taskIds = new Set(scopeTasks.map((t) => t.id));
     // 仅当任务/产物确有 conversationId 时才按对话关联；agentAnchor 不在此分支
-    linkedAgentItems = matchAgentTasks(allAgent, { taskIds, conversationIds: convIds });
+    // P1-D：project 锚点额外纳入 projectId 显式指向本项目（或本项目任务）的 agentTask；task/artifact 锚点不按项目泛化。
+    linkedAgentItems = matchAgentTasks(allAgent, { taskIds, conversationIds: convIds, projectId: kind === 'project' && project ? project.id : null });
   }
   const agentTasksTruncated = linkedAgentItems.length > L;
   const pickedAgentItems = linkedAgentItems.slice(0, L);
@@ -1037,6 +1096,7 @@ export function getWorkTrace(actor, input = {}, { env = process.env } = {}) {
     const rawList = memory && memory.raw ? [...memory.raw.values()] : [];
     for (const t of scopeTasks) {
       if (task && t.id === task.id) continue;
+      for (const id of taskMemoryRefIds(t)) refIds.push(id);
       const linked = rawList.filter((f) => f && (f.taskId === t.id || (f.supersededNote && f.supersededNote.taskId === t.id)))
         .sort((a, b) => msOf(b.updatedAt || b.createdAt) - msOf(a.updatedAt || a.createdAt));
       for (const f of linked) refIds.push(f.factId);
@@ -1062,7 +1122,10 @@ export function getWorkTrace(actor, input = {}, { env = process.env } = {}) {
   limitations.push(WORK_LIMITATIONS.audit);
   limitations.push(WORK_LIMITATIONS.memoryRefs);
   limitations.push(WORK_LIMITATIONS.agentLink);
-  if (pickedEntries.length > 0) limitations.push(WORK_LIMITATIONS.artifactSources);
+  if (pickedEntries.length > 0) {
+    limitations.push(WORK_LIMITATIONS.artifactSources);
+    if (pickedEntries.some((e) => storedSourcesOf(e).length > 0)) limitations.push(WORK_LIMITATIONS.artifactSourcesBounded);
+  }
   if (collected.runs.length > 0) limitations.push(WORK_LIMITATIONS.ledgerScope);
   if (taskActions.length > 0) {
     const anyExec = taskActions.some((a) => a.attempts.length || a.events.length || a.receipts.length || a.runs.length);

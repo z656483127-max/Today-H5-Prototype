@@ -22,7 +22,7 @@ import { explicitTabooIntent } from '../intentRouter.js';
 import { detectStatementConflicts } from '../memory/conflictReconcile.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
-import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE, ONE_OFF_REQUEST } from '../memory/autoCommit.js';
+import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE, ONE_OFF_REQUEST, isJunkFact } from '../memory/autoCommit.js';
 // G4 治理（2026-12-11）：按账号灰度的统一读法（全关/白名单/全开），不在这里直接读 env
 import { flagEnabled } from '../contracts/flagRollout.js';
 
@@ -344,7 +344,7 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
     const sideText = String(text || '').trim().slice(0, 120);
     // 2026-12-12 语义闸（A 方案）：侧聊只沉淀"用户陈述的事实/结论"。
     // 问句、助手"没听你提过/没有记录"类错误回复一律跳过——否则注入后模型看到"问句"更困惑。
-    if (!sideSemanticGate(sideText)) {
+    if (!sideSemanticGate(sideText) || isJunkFact(sideText)) {
       // 可观测：跳过原因能回溯（cc 式：静默 = 永远不知道坏了）
       try { console.warn('[chat] memory.side_skip:', JSON.stringify({ conversationId, reason: 'semantic_gate', text: String(sideText).slice(0, 60) })); } catch (_) { /* logging 失败不影响 */ }
     } else {

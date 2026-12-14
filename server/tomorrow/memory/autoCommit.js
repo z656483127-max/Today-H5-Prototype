@@ -20,6 +20,50 @@ const DAY_DATE = /\d{1,2}\s*月\s*\d{1,2}\s*[日号]|\d{4}-\d{1,2}-\d{1,2}/u;
 const TIME_REF = /周[一二三四五六日天]|星期[一二三四五六日天]|今天|昨天|前天|今早|今晚|昨晚|上午|下午|早上|中午|晚上|刚才|刚刚|这周|上周|上个?星期/u; // 说的是某个时候做了的事
 const MILESTONE = /生日|纪念日|出生|入职|离职|结婚|毕业|搬家|搬到|考上|升职/u;
 const QUESTION = /[？?]\s*$|[吗呢么]\s*[。！!]?\s*$/u;
+// ── 2026-12-14 第三轮 P0-quality：只记陈述性自述；问句/寒暄/纯请求不是关于用户的事实 ────────────────
+// 事故：AUTO_COMMIT=1 下「我睡得好不好」「你好」「我是做什么工作的」被自动抽取/直写进 facts。
+// 口径：① 候选事实本身像问句/寒暄/纯请求 → 不直写（splitForCommit 会让问句进待确认，不丢给用户确认的机会）；
+//      ② 原话本身是问句/寒暄/纯请求、且没说「记住/记一下…」→ 从它抽出的候选也不直写（避免把提问当回答）；
+//      ③ 明确「记住/记一下/记下来…」仍照常直写（既有契约）；陈述性自述完全不受影响。
+// 问句判定（保守）：问号、疑问语气词（吗/呢/么/嘛）、A不A（好不好/是不是/有没有…）、疑问词（什么/怎么/哪里/谁/几点/多少…；
+// 排除「什么都/什么也/哪怕」这类陈述用法）、询问前缀（请问/想知道）。
+const QUESTION_PARTICLE = /(?:吗|呢|么|嘛)\s*[。！!～~…]*\s*$/u;
+const A_NOT_A = /([\u4e00-\u9fa5])不\1|([\u4e00-\u9fa5])没\1/u;
+const INTERROGATIVE_CORE = /(?:什么|怎么|怎样|如何|为什么|为啥|哪个|哪些|哪里|哪儿|哪(?:家|天|次|位|条|年|月|样|边|儿|里)?(?=$|[。！!？?～~…\s，,、])|谁|几点|几号|几个|几天|几次|几岁|多少|多久|多远|多大|多高|多长|多重|何时|是否|咋|啥)(?!都|也)/u;
+const QUESTION_PREFIX = /^(?:请问|问一下|问下|想知道|想问问|我想知道|我想问)/u;
+const GREETING_OR_ACK = /^(?:你好|您好|嗨|哈喽|哈啰|嗨喽|hello|hi|hey|早上好|上午好|中午好|下午好|晚上好|早安|午安|晚安|在吗|在不在|谢谢|多谢|辛苦(?:了)?|拜拜|再见|嗯+|哦+|噢+|好+的?|好吧|行吧|可以|ok|okay|收到|知道了?|明白了?|懂了|对|是的?|没问题|没关系|不客气|哈哈+|呵呵)[啊呀吧哈～~！!。，,、\s]*$/iu;
+// 纯请求/指令（没有陈述内容）：帮我/请/麻烦/告诉我/提醒我/查一下/写一份/做一份/生成/整理/总结/推荐/建议…
+// 注意：带「记住/记一下/记下来/记一笔/记着/记录/保存」的句子是记忆指令（可含事实），不算纯请求。
+const REQUEST_PREFIX = /^(?:请|麻烦|帮我|帮忙|给我|替我|告诉我|提醒我|叫我|查一下|查查|查一查|找一下|看一下|说说|讲讲|写一[份个张]|做一[份个张]|生成|整理|总结|列一下|列举|翻译|解释|推荐|建议|能不能|可不可以|可以帮|要不要|请你|麻烦你)/u;
+const REQUEST_EMBED = /(?:帮我|帮忙|给我|替我|告诉我|提醒我)/u;
+const EXPLICIT_REMEMBER = /(?:记住|记一下|记下来|记一笔|记着|记下|记录一下|记录下|保存一下|写下来|存下来|存一下)/u;
+
+export function isGreetingOrAck(text) {
+  const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  return !!s && s.length <= 40 && GREETING_OR_ACK.test(s);
+}
+
+export function isQuestionLike(text) {
+  const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!s) return false;
+  if (/[？?]/.test(s)) return true;
+  if (QUESTION_PREFIX.test(s)) return true;
+  if (QUESTION_PARTICLE.test(s)) return true;
+  if (A_NOT_A.test(s)) return true;
+  if (INTERROGATIVE_CORE.test(s)) return true;
+  return false;
+}
+
+export function isRequestLike(text) {
+  const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!s) return false;
+  if (REQUEST_PREFIX.test(s)) return true;
+  return REQUEST_EMBED.test(s);
+}
+
+export function isExplicitRemember(text) {
+  return EXPLICIT_REMEMBER.test(String(text == null ? '' : text));
+}
 // 12-10 敏感类先问再记（对齐 Today 隐私口径）：健康（病、药、怀孕、心理）、钱（收入、存款、负债）、信仰与性取向——
 // 他说了也不直写，进待确认让他点一下（过敏、忌口这类关乎安全的照常直写）
 export const SENSITIVE = /确诊|诊断|患有|得了[^，。]{0,6}(?:病|症|癌)|抑郁|焦虑症|双相|精神科|心理咨询|吃药|服药|处方|癌|肿瘤|糖尿病|高血压|心脏病|乙肝|艾滋|HIV|怀孕|备孕|流产|不孕|手术|住院|化疗|月薪|年薪|工资|收入|存款|积蓄|负债|欠债|欠了|借了[^，。]{0,6}钱|贷款|房贷|信用卡|网贷|炒股亏|亏了[^，。]{0,4}万|信仰|宗教|信教|性取向|同性恋|双性恋/u;
@@ -35,6 +79,11 @@ export function autoCommitEligible(fact, originText = '', { allowSensitive = fal
   if (![undefined, null, 'fact', 'goal'].includes(fact.type)) return false;
   if (!['self', 'other', undefined, null].includes(fact.subject)) return false;
   if (QUESTION.test(text)) return false;
+  // P0-quality：问句/寒暄/纯请求不是关于他的事实 → 不直写（splitForCommit 把问句留在待确认，不丢确认机会）。
+  if (isQuestionLike(text) || isGreetingOrAck(text) || isRequestLike(text)) return false;
+  // 原话本身是问句/寒暄/纯请求（且没明说「记住…」）→ 从它抽出的候选也不直写（避免把提问/请求当成自述）。
+  const originStr = String(originText || '');
+  if (originStr && !isExplicitRemember(originStr) && (isQuestionLike(originStr) || isGreetingOrAck(originStr) || isRequestLike(originStr))) return false;
   if (!allowSensitive && SENSITIVE.test(text)) return false; // 敏感类：进待确认，不直写（他主动上传的文件除外：上传本身就是「帮我记住」）
   if (RELATIVE_TIME.test(text) && !ABSOLUTE_DATE.test(text)) return false;
   if (/模板「提醒我」/u.test(String(fact.source || ''))) return false;
@@ -93,6 +142,8 @@ export function isJunkFact(text) {
   if (compact.replace(JUNK_ACK_TOKEN, '') === '') return true;
   if (JUNK_TEST_RESIDUE.test(value)) return true;
   if (JUNK_FRAGMENT_TAIL.test(value) || JUNK_QUESTION_FRAGMENT.test(value) || JUNK_DISMISS.test(value)) return true;
+  // P0-quality：纯寒暄/应答（你好/早上好/在吗/谢谢…）不是事实（问句保留给待确认；由 autoCommitEligible 拦直写）。
+  if (isGreetingOrAck(value)) return true;
   if (JUNK_KINSHIP.test(compact) || JUNK_TITLE.test(compact)) return true;
   if (value.replace(JUNK_TIME_TOKEN, '') === '') return true;
   if (junkMeaningLen(value) <= 3 && !JUNK_PREDICATE_CUE.test(value)) return true;

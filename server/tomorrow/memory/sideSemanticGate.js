@@ -14,6 +14,9 @@
 
 const MAX_LEN = 300;
 const MIN_LEN = 2;
+// 2026-12-14 第三轮 P0-quality：复用 autoCommit 的非陈述判定（问句/寒暄/纯请求）；
+// 事故：「我睡得好不好」（A不A 问句）与「你好」（寒暄）曾从侧聊写入 facts。
+import { isQuestionLike, isGreetingOrAck, isRequestLike, isExplicitRemember } from './autoCommit.js';
 
 // 问号结尾 / 语气词结尾（"…吗 / …呢"）
 const QUESTION_TAIL = /[？?]\s*$|[吗呢]\s*[。！!～~…]?\s*$/u;
@@ -45,6 +48,7 @@ export function sideSemanticGate(text) {
     // 原话是问句 → 整体跳过（问句本身不是事实）
     if (QUESTION_MARK.test(ask) || QUESTION_TAIL.test(ask)) return false;
     if (INTERROGATIVE.test(ask)) return false;
+    if (isQuestionLike(ask) || isGreetingOrAck(ask) || (isRequestLike(ask) && !isExplicitRemember(ask))) return false;
     // 助手结论是"没查到/不知道" → 跳过（错误回复不沉淀）
     if (NO_ANSWER.test(conclusion)) return false;
     return conclusion.length >= MIN_LEN;
@@ -52,6 +56,7 @@ export function sideSemanticGate(text) {
 
   // 没有分隔：整句判（问号/语气词/疑问词）
   if (QUESTION_MARK.test(s) || QUESTION_TAIL.test(s)) return false;
+  if (isGreetingOrAck(s) || isQuestionLike(s) || (isRequestLike(s) && !isExplicitRemember(s))) return false;
   if (INTERROGATIVE.test(s)) {
     // 例外：疑问词出现在引号/书名号里（引用），放行
     if (!/["'「『《][^"'」』》]*["'」』》]/u.test(s)) return false;
