@@ -86,3 +86,66 @@ test('账号清除（ownerPurge）会删库里的用量', async () => {
   assert.deepEqual(r.find((d) => d.name === 'tomorrow-sqlite-usage'), { name: 'tomorrow-sqlite-usage', removed: 1 });
   closeTomorrowDb(s.env.TOMORROW_SQLITE_PATH);
 });
+
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { openTomorrowDb } from './storage/tomorrowDb.js';
+
+function repairFixture(t) {
+  const {dir,env} = envOf('dual');
+  const data = path.join(dir,'messages.json');
+  const actor = 'test-owner';
+  const items = ['regular','private','redacted','tombstone'].map((id,i)=>({
+    id,role:i===0?'assistant':'user',text:i<2?id:'[已撤回]',ts:new Date(T0+i).toISOString(),
+    ...(i===1?{private:true}:i>=2?{redacted:true}:{})
+  }));
+  fs.writeFileSync(data,JSON.stringify({version:1,conversations:[
+    {actor,conversationId:'main',items},
+    {actor:'another',conversationId:'main',items:items.slice(0,1)}
+  ]}));
+  for (const model of ['same','same','last']) {
+    assert.ok(recordUsage({actor,kind:'chat',model,now:T0,env:{...env,TOMORROW_STORE_USAGE:'json'}}).ok);
+  }
+  const mirror = path.join(dir,'mirror.sqlite');
+  const db = openTomorrowDb(mirror);
+  db.prepare("INSERT INTO tm_messages VALUES(?, 'deleted', 175, 'gone','user','stale','{}')").run(actor);
+  db.prepare("INSERT INTO tm_usage(actor,at,body) VALUES('deleted',0,'{}')").run();
+  closeTomorrowDb(mirror);
+  t.after(()=>{closeTomorrowDb(mirror);fs.rmSync(dir,{recursive:true,force:true});});
+  const run = (target=dir) => spawnSync(process.execPath,[
+    fileURLToPath(new URL('../../scripts/repair-owner-stores.mjs',import.meta.url)), 'parity',target,'--apply'
+  ], {encoding:'utf8',env:{...process.env,...env,STORE_DATA_DIR:dir,TOMORROW_MESSAGES_PATH:data,TOMORROW_SQLITE_PATH:mirror}});
+  return {run,dir,mirror,items};
+}
+
+test('副本修复：自定义路径、跨账号、墓碑与私密序号、删除会话、同刻重复用量、20轮、幂等', t=>{
+  const {run,mirror,items,dir}=repairFixture(t);
+  const first=run();
+  assert.equal(first.status,0,first.stderr);
+  const result=JSON.parse(first.stdout.trim().split('\n').at(-1));
+  for(const key of ['messages','usage']) assert.deepEqual(result.storeParity[key],{reads:20,writes:20,mismatches:0});
+  const db=openTomorrowDb(mirror);
+  const rows=db.prepare("SELECT seq,body FROM tm_messages WHERE actor='test-owner' ORDER BY seq").all();
+  assert.deepEqual(rows.map(r=>[r.seq,JSON.parse(r.body)]),items.map((item,i)=>[i+1,item]));
+  assert.equal(db.prepare('SELECT count(*) n FROM tm_messages').get().n,5);
+  const events=()=>db.prepare('SELECT id,body FROM tm_usage ORDER BY id').all();
+  const before=events();
+  assert.deepEqual(before.map(r=>JSON.parse(r.body).model),['same','same','last']);
+  const again=run();
+  assert.equal(again.status,0,again.stderr);
+  assert.match(again.stdout,/"before":\{"messages":0,"usage":0\}/);
+  assert.deepEqual(events(),before);
+  assert.ok(fs.readdirSync(dir).some(name=>name.startsWith('before-parity-')));
+});
+
+test('副本修复：注入探针写入失败，两域一起回滚，拒绝生产路径', t=>{
+  const {run,mirror}=repairFixture(t);
+  assert.equal(run('C:\\todaycap\\view-data').status,1);
+  const db=openTomorrowDb(mirror);
+  db.exec("CREATE TRIGGER reject_probe BEFORE INSERT ON tm_messages WHEN NEW.seq=5 BEGIN SELECT RAISE(ABORT,'probe'); END");
+  const failed=run();
+  assert.equal(failed.status,1);
+  assert.match(failed.stderr,/Probe failed: messages/);
+  assert.deepEqual(db.prepare('SELECT conversation_id FROM tm_messages').all().map(r=>r.conversation_id),['deleted']);
+  assert.deepEqual(db.prepare('SELECT actor FROM tm_usage').all().map(r=>r.actor),['deleted']);
+});

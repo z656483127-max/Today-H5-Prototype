@@ -2,14 +2,13 @@
 // Stop writers first. Only use parity on a JSON-authoritative mirror, never a sqlite primary.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync, backup } from 'node:sqlite';
 import { createMemoryStore } from '../server/tomorrow/memory.js';
 import { inferLabels } from '../server/tomorrow/memory/goal.js';
 import { TOPICS } from '../server/tomorrow/memory/topics.js';
 import { saveSubmittedFact } from '../server/store/memoryFacts.js';
-import { importMessagesToSqlite } from '../server/tomorrow/messageStore.js';
-import { importUsageToSqlite } from '../server/tomorrow/usageLedger.js';
 
+// parity requires a stopped copy under os.tmpdir(). Pass the same path overrides
+// as the copied instance. Mirror-only records (including deleted chats) are removed.
 const [action, dir, flag] = process.argv.slice(2);
 if (!dir || !path.isAbsolute(dir) || !['labels','parity'].includes(action) ||
     (flag && flag !== '--apply')) throw Error('Expected labels|parity /absolute/data [--apply]');
@@ -56,20 +55,6 @@ if (action === 'labels') {
     }
   }
 } else {
-  const dbPath = file('tomorrow.sqlite');
-  const { conversations } = read('messages.json');
-  const { actors } = read('usage.json');
-  if (!conversations.length || !Object.keys(actors).length ||
-      !Object.values(actors).every(v => Array.isArray(v.events))) throw Error('Missing or invalid source');
-  console.log({apply, conversations:conversations.length, actors:Object.keys(actors).length});
-  if (apply) {
-    const dest = snapshot(['messages.json','usage.json']);
-    const db = new DatabaseSync(dbPath,{readOnly:true});
-    try { await backup(db,path.join(dest,'tomorrow.sqlite')); } finally { db.close(); }
-    const messages = importMessagesToSqlite({filePath:file('messages.json'),dbPath,resync:true});
-    if (!messages.ok) throw Error('Message sync failed');
-    const usage = importUsageToSqlite({env:{STORE_DATA_DIR:dir,TOMORROW_SQLITE_PATH:dbPath},resync:true});
-    if (!usage.ok) throw Error('Usage sync failed');
-    console.log({messages,usage});
-  }
+  const { repairParity } = await import('./repair-parity.mjs');
+  await repairParity(dir, apply);
 }

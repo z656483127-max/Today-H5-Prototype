@@ -751,3 +751,4 @@ export function createConversationStore({ filePath = conversationFilePath(), now
     },
   };
 }
+export { readState as readMessageSnapshot };

@@ -92,7 +92,29 @@ export function openTomorrowDb(file = tomorrowDbPath()) {
 }
 
 /** 事务：fn 抛错就回滚 */
+// Offline repair only. Route the normal store clients through the already
+// locked connection, without running schema migrations or opening another DB.
+const repairConnections = new WeakSet();
+export function withRepairTransaction(file, db, fn) {
+  const key = path.resolve(file);
+  if (pool().has(key)) throw Error('Database already open');
+  return inTx(db, () => {
+    pool().set(key, db);
+    repairConnections.add(db);
+    try { return fn(); }
+    finally { repairConnections.delete(db); pool().delete(key); }
+  });
+}
+
 export function inTx(db, fn) {
+  if (repairConnections.has(db)) {
+    db.exec('SAVEPOINT mirror_operation');
+    try { const result = fn(); db.exec('RELEASE mirror_operation'); return result; }
+    catch (error) {
+      db.exec('ROLLBACK TO mirror_operation; RELEASE mirror_operation');
+      throw error;
+    }
+  }
   db.exec('BEGIN IMMEDIATE');
   try { const out = fn(); db.exec('COMMIT'); return out; }
   catch (e) { try { db.exec('ROLLBACK'); } catch { /* already */ } throw e; }
