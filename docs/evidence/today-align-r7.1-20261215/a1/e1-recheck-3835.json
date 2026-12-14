@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "today-align-e1-recheck-v1",
+  "generatedAt": "2026-12-14T21:23:44.752Z",
+  "base": "http://127.0.0.1:3835",
+  "envGate": "pass",
+  "healthFlags": {
+    "TOMORROW_CHAT_RULE_CLARIFICATIONS": false,
+    "TOMORROW_CHAT_LONG_TASK_CONTEXT": false,
+    "TOMORROW_CHAT_NATIVE_STREAM": false,
+    "FEED_BATCHES": true,
+    "CARD_SCHEMA_V2": true,
+    "MANAGE_BYPASS": false,
+    "JUDGE_IMPORTANCE_V2": false
+  },
+  "feedBatches": {
+    "status": 200,
+    "dayKey": "2026-12-15",
+    "count": 1,
+    "firstIds": [
+      "task-mxni1e6k-bjt1"
+    ]
+  },
+  "briefs": {
+    "status": 200,
+    "businessDate": "2026-12-15",
+    "asOf": "2026-12-14T21:23:44.657Z",
+    "dataVersion": "sha256:a01c5de70f216cc4d6e5ba7283a23ba10f148533656bcc1ec5a70c5d52067052",
+    "counts": {
+      "cards": 1,
+      "firstCard": {
+        "id": "task-mxni1e6k-bjt1",
+        "title": "带豆包去洗澡"
+      },
+      "pendingTasks": 28
+    },
+    "liveText": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:23）",
+    "morning": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+    "evening": "今天完成 0 件，还有 28 件未处理。"
+  },
+  "tasksQuality": {
+    "status": 200,
+    "counts": {
+      "totalPlan": 33,
+      "open": 29,
+      "pending": 28,
+      "duplicateGroups": 0,
+      "conflictGroups": 3,
+      "groups": 3,
+      "testTasks": 2,
+      "testOpen": 2,
+      "longOverdue": 3
+    },
+    "groups": 3
+  },
+  "boardCounts": {
+    "todo": 29,
+    "in_progress": 0,
+    "done": 4
+  },
+  "note": "E1 prod-like env recheck (3835): feed/batches 200 + today batch; brief counts; tasks counts; read-only"
+}
