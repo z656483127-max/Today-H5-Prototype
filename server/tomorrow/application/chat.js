@@ -23,6 +23,153 @@ import { createModelFallbackRecorder } from './modelFallback.js';
 import { recordChatTurn, recordVoiceTurn, recordInjectionEvent } from '../../store/eventCommands.js';
 import { injectionSnapshotOf } from '../memory/injectionSnapshot.js';
 
+// 2026-12-14 P0-4（历史回执可重建，additive）：把聊天轮里 generateReply emit 的领域事件收成 receipts，
+// 随 assistant 消息一起落库（旧消息没有该字段照常可读）。只增不改既有 SSE/消息字段；
+// 采集发生在 application/chat.js 这一层（规则分支、工具分支、followup 的 reminder.created 都经过这里的 emit）。
+const RECEIPT_MAX = 64;
+const RECEIPT_DOC_TEMPLATES = new Set(['proposal', 'weekly', 'review', 'plan']);
+const RECEIPT_VISUAL_TEMPLATES = new Set(['project-status', 'timeline', 'compare', 'data-report', 'retro']);
+const receiptInt = (value) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+};
+// 事件视图里的 reminders 是分钟数字数组（normalizeReminders → [0,15,...]）；兼容对象形状 [{minutesBefore}]。
+const reminderMinutesOf = (list) => {
+  const out = [];
+  for (const item of Array.isArray(list) ? list : []) {
+    const m = typeof item === 'number' ? item
+      : (item && typeof item === 'object' ? (item.minutesBefore ?? item.minutes) : null);
+    if (Number.isInteger(m) && m >= 0 && !out.includes(m)) out.push(m);
+  }
+  return out.sort((a, b) => a - b);
+};
+
+export function createReceiptCollector() {
+  const receipts = [];
+  const eventsById = new Map(); // eventId -> { title, start, reminders: number[] }（补工具分支的 reminder 回执用）
+  const reminderSeen = new Set();
+  const reminderOrdinal = new Map();
+
+  const push = (event, data) => {
+    if (!data || typeof data !== 'object' || receipts.length >= RECEIPT_MAX) return;
+    if (event === 'event.created') {
+      const ev = data.event;
+      if (!ev || typeof ev !== 'object' || ev.id === undefined || ev.id === null) return;
+      const eventId = String(ev.id);
+      const title = typeof ev.title === 'string' ? ev.title : '';
+      const start = typeof ev.start === 'string' ? ev.start : null;
+      eventsById.set(eventId, { title, start, reminders: reminderMinutesOf(ev.reminders) });
+      receipts.push({
+        kind: 'event', eventId, title, start,
+        ...(typeof ev.end === 'string' && ev.end ? { end: ev.end } : {}),
+        allDay: ev.allDay === true,
+      });
+      return;
+    }
+    if (event === 'reminder.created') {
+      if (data.eventId === undefined || data.eventId === null) return;
+      const eventId = String(data.eventId);
+      const known = eventsById.get(eventId) || null;
+      const dataMinutes = receiptInt(data.minutesBefore);
+      const dataFireAt = typeof data.fireAt === 'string' && Number.isFinite(Date.parse(data.fireAt)) ? data.fireAt : null;
+      let minutesBefore = dataMinutes;
+      const startMs = known && typeof known.start === 'string' ? Date.parse(known.start) : NaN;
+      const ordinal = reminderOrdinal.get(eventId) || 0;
+      reminderOrdinal.set(eventId, ordinal + 1);
+      // 现有 event 视图只用分钟数字；若上游 reminder.created 丢了 minutesBefore（undefined），
+      // 用同轮 event.created 的 event.reminders + start 反推，保证回执里 eventId/minutesBefore/fireAt 可用。
+      if (minutesBefore === null && known && known.reminders.length) {
+        let picked = null;
+        if (dataFireAt && Number.isFinite(startMs)) {
+          const hit = known.reminders.find((m) => startMs - m * 60000 === Date.parse(dataFireAt));
+          if (hit !== undefined) picked = hit;
+        }
+        if (picked === null) picked = known.reminders[ordinal] ?? known.reminders[known.reminders.length - 1];
+        if (picked !== undefined && picked !== null) minutesBefore = picked;
+      }
+      if (minutesBefore === null && dataFireAt && Number.isFinite(startMs)) {
+        const diff = Math.round((startMs - Date.parse(dataFireAt)) / 60000);
+        if (diff >= 0) minutesBefore = diff;
+      }
+      if (minutesBefore === null) minutesBefore = 0;
+      let fireAt = dataFireAt;
+      if (Number.isFinite(startMs)) {
+        const computed = new Date(startMs - minutesBefore * 60000).toISOString();
+        // 以 event.start − minutesBefore 为准（上游 payload 少了 minutesBefore 时 fireAt 可能也是按 0 算的）
+        if (dataMinutes === null || !fireAt || Date.parse(fireAt) !== Date.parse(computed)) fireAt = computed;
+      }
+      const title = typeof data.title === 'string' && data.title ? data.title : (known ? known.title : '');
+      const key = eventId + '|' + minutesBefore + '|' + (fireAt || '');
+      if (reminderSeen.has(key)) return;
+      reminderSeen.add(key);
+      receipts.push({ kind: 'reminder', eventId, title, minutesBefore, ...(fireAt ? { fireAt } : {}) });
+      return;
+    }
+    if (event === 'routine.created') {
+      const r = data.routine;
+      if (!r || typeof r !== 'object' || r.id === undefined || r.id === null) return;
+      receipts.push({
+        kind: 'routine', routineId: String(r.id), title: typeof r.title === 'string' ? r.title : '',
+        schedule: r.schedule && typeof r.schedule === 'object' ? r.schedule : null,
+      });
+      return;
+    }
+    if (event === 'artifact.created') {
+      const hash = typeof data.hash === 'string' ? data.hash : '';
+      if (!hash) return;
+      const template = typeof data.template === 'string' && data.template ? data.template : null;
+      // 规则分支的 artifact.created 带 data.kind；工具分支（reply.js runTools）只带 template → 按模板族反推。
+      const kind2 = data.kind === 'document' || data.kind === 'visual' ? data.kind
+        : template && RECEIPT_DOC_TEMPLATES.has(template) ? 'document'
+        : template && RECEIPT_VISUAL_TEMPLATES.has(template) ? 'visual' : null;
+      receipts.push({
+        kind: 'artifact', hash, title: typeof data.title === 'string' ? data.title : '', template,
+        ...(kind2 ? { kind2 } : {}),
+        downloadUrl: typeof data.downloadUrl === 'string' ? data.downloadUrl : null,
+        previewUrl: typeof data.previewUrl === 'string' ? data.previewUrl : null,
+        gaps: Array.isArray(data.gaps) ? data.gaps : [],
+        ...(data.docId ? { docId: data.docId } : {}),
+        ...(data.docId && data.docVersion !== undefined ? { docVersion: data.docVersion } : {}),
+      });
+      return;
+    }
+    if (event === 'memory.updated' && data.via === 'explicit' && Array.isArray(data.items)) {
+      const first = data.items[0];
+      if (first && first.type === 'taboo') {
+        const factId = first.factId !== undefined && first.factId !== null && String(first.factId) ? String(first.factId) : null;
+        receipts.push({ kind: 'taboo', ...(factId ? { factId } : {}), text: typeof first.text === 'string' ? first.text : '' });
+        return;
+      }
+      // 普通 explicit 记忆（记一下：…）：additive 的 memory 回执，历史消息也能重建「记忆已更新」行。
+      for (const item of data.items) {
+        if (receipts.length >= RECEIPT_MAX) break;
+        if (!item || typeof item.text !== 'string' || !item.text.trim()) continue;
+        const factId = item.factId !== undefined && item.factId !== null && String(item.factId) ? String(item.factId) : null;
+        receipts.push({ kind: 'memory', ...(factId ? { factId } : {}), text: item.text, ...(item.op ? { op: String(item.op) } : {}) });
+      }
+    }
+  };
+
+  const finish = () => {
+    // 工具分支 event_create 带 reminders 时只发 event.created：补出与规则分支同形的 reminder 回执。
+    for (const [eventId, ev] of eventsById) {
+      if (receipts.length >= RECEIPT_MAX) break;
+      const startMs = typeof ev.start === 'string' ? Date.parse(ev.start) : NaN;
+      if (!Number.isFinite(startMs)) continue;
+      for (const minutesBefore of ev.reminders) {
+        if (receipts.length >= RECEIPT_MAX) break;
+        const fireAt = new Date(startMs - minutesBefore * 60000).toISOString();
+        const key = eventId + '|' + minutesBefore + '|' + fireAt;
+        if (reminderSeen.has(key)) continue;
+        reminderSeen.add(key);
+        receipts.push({ kind: 'reminder', eventId, title: ev.title, minutesBefore, fireAt });
+      }
+    }
+    return receipts.map((item) => ({ ...item }));
+  };
+  return { push, finish, size: () => receipts.length };
+}
+
 // P0-1：用户这一轮的原文进事件层（channel=chat|voice，带 conversationId/turnId/messageId 原文锚点）。
 // 事件层此前完全看不到聊天/语音，A9 行为标签、T1-T9 维度、照见与日状态自述都缺最大信息源。
 // 观察属于旁路：写失败只少一条事件，绝不阻断对话；同一轮重放由 sourceKey 幂等。
@@ -130,6 +277,13 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
 
 async function runChatInner(turn, noTools, signal, emit, toolContext = null, thinking) {
   const { actor, turnId, conversationId, replay } = turn;
+  // P0-4：本轮领域事件 → receipts（只随本轮 assistant 消息落库；不改 SSE 事件本身）。
+  const receiptCollector = createReceiptCollector();
+  const baseEmit = emit;
+  emit = (event, data) => {
+    try { receiptCollector.push(event, data); } catch { /* 回执收集失败不阻断事件/回复 */ }
+    return baseEmit(event, data);
+  };
   const cancelled = () => {
     try { emit('turn.cancelled', { ok: false, turnId, code: 'chat.cancelled', reason: 'client_aborted' }); } catch {}
   };
@@ -215,7 +369,8 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
       emit('turn.failed', { ok: false, turnId, code: 'chat.empty_reply', message: '回复为空，请重试', retryable: !dispatch?.hasDispatched() });
       return;
     }
-    const assistant = turn.saveReply(text, mode, generated.suite || null);
+    // P0-4：保存回复时把本轮回执一并落库（没有回执时不写 receipts 字段，既有消息键集不变）。
+    const assistant = turn.saveReply(text, mode, generated.suite || null, receiptCollector.finish());
     if (!assistant.ok) {
       const details = dispatch?.hasDispatched()
         ? { ok: false, code: 'billing.reconciliation_required', message: '模型已响应，但回复保存失败。请核对本轮记录再发起新请求。', retryable: false }

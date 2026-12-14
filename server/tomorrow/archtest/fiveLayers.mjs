@@ -21,6 +21,12 @@ additions.set('server/tomorrow/workTime.js','shared-contract');
 additions.set('server/tomorrow/application/workActions.js',4);
 additions.set('server/tomorrow/workArtifactStore.js',3);
 additions.set('server/tomorrow/generate/workPipeline.js',4);
+// 第二轮（2026-12-14）：追问跟进状态（L3）+ 到点投递记录（L3）+ 到点投递应用（L4）
+additions.set('server/tomorrow/workFollowupStore.js',3);
+additions.set('server/tomorrow/workDeliveryStore.js',3);
+additions.set('server/tomorrow/application/workDelivery.js',4);
+// P0-6 内测运维（2026-12-14）：health detail 的 work 只读观测门面（L4，读 L3 日程/例程/产物/运行账；L5 health 路由相邻调用）。
+additions.set('server/tomorrow/application/workHealth.js',4);
 // Application gateway ports; existing rule evaluation is read via its L3 model.
 additions.set('server/tomorrow/application/proactiveGateway.js',4);
 additions.set('server/tomorrow/application/dynamicsGateway.js',4);

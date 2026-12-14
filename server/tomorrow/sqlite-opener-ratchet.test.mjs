@@ -18,6 +18,7 @@ const ALLOWED = {
   'server/tomorrow/application/adminMetrics.js': [1, '内测看数：只读上报任务/文件（F2，2026-12-11）'],
   'app/api/auth/login/password/route.js': [1, '登录读 authn 库（待收口到 authn/store）'],
   'app/api/health/route.js': [2, '健康探针只读主库 + 热数据库 tomorrow.sqlite（2026-12-13 扩库）'],
+  'server/tomorrow/application/workHealth.js': [1, '健康探针 work 观测只读主库 tomorrow_schedule_events（2026-12-14 P0-6）'],
   'server/tomorrow/storage/tomorrowDb.js': [1, 'E0 迁移热数据库 tomorrow.sqlite 唯一创建点（2026-12-11）'],
 };
 // memory.js 的 FTS 旁库用 sqliteDatabaseSync 别名构造，单独登记

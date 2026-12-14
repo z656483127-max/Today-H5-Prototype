@@ -16,6 +16,8 @@ export const historyCharCap = () => Math.floor(chatBudget().inputBudget / 0.6);
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
 import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement, workArtifactSpec } from '../intentRouter.js';
+import { parseFollowupReply } from '../workTime.js';
+import { getPendingFollowup, clearPendingFollowup } from '../workFollowupStore.js';
 import { autoLookupPlan } from './lookupDispatch.js';
 import { suiteIntentFor, suiteGuidanceText, isStrongWebQuery } from './suiteIntent.js';
 import { documentPart } from '../memory/dsFiles.js';
@@ -418,7 +420,19 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
     /* 2026-12-14 工作闭环：工作域工具成功回执的领域事件（加性；前端旧版忽略未知事件，下一批接卡片/回执行）。 */
     if (result && result.ok) {
       try {
-        if (name === 'event_create' && result.data && result.data.event) emit('event.created', { object: 'event', event: result.data.event });
+        if (name === 'event_create' && result.data && result.data.event) {
+          emit('event.created', { object: 'event', event: result.data.event });
+          // 第二轮：工具建的 Event 若带 reminders，同步补 reminder.created（与规则分支同事件形状；receipts 可重建「提前提醒」）
+          const evRem = Array.isArray(result.data.event.reminders) ? result.data.event.reminders : [];
+          for (const mRaw of evRem) {
+            const m = typeof mRaw === 'number' ? mRaw : Number(mRaw && mRaw.minutesBefore);
+            if (!Number.isFinite(m)) continue;
+            emit('reminder.created', {
+              object: 'reminder', eventId: result.data.event.id, title: result.data.event.title, minutesBefore: m,
+              fireAt: new Date(Date.parse(result.data.event.start) - m * 60000).toISOString(), via: 'tool',
+            });
+          }
+        }
         if (name === 'routine_create' && result.data && result.data.routine) emit('routine.created', { object: 'routine', routine: result.data.routine });
         if (name === 'artifact_generate' && result.data && result.data.hash) {
           emit('artifact.created', {
@@ -709,6 +723,44 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   const lastUser = history && history.length ? [...history].reverse().find((m) => m && m.role === 'user') : null;
   const stampedMeta = normalizeRouteMeta(routeMeta);
   const intent = routeIntentStamped(lastUser && lastUser.content, stampedMeta);
+  /* P0-1（第二轮）：会话级追问跟进——上一条「无提醒 Event」之后（同 owner + 同会话，TTL 10 分钟）：
+     要/好/行/可以 → 提前 15 分钟；提前X/半小时/1小时/8点半提醒我 → 按该事件 start 反推；不用/算了 → 不设；
+     无关的话/已过 TTL → 清 pending，正常走原路由（绝不劫持后续消息）。只改该 Event 的 reminders，不新建第二个事件。 */
+  if (!replay && workMeta && workMeta.actor) {
+    const fuConv = workMeta.conversationId || 'main';
+    const pendingFu = getPendingFollowup(workMeta.actor, fuConv, Date.now());
+    if (pendingFu) {
+      const fuText = messageText(lastUser && lastUser.content);
+      const fu = parseFollowupReply(fuText, { nowMs: Date.now(), eventStart: pendingFu.start });
+      if (fu) {
+        const fuMode = pendingFu.mode === 'adjust' ? 'adjust' : 'ask';
+        // 第二轮：钟点型「提醒时间晚于日程开始」的 invalid（如上一场 6:45，用户说「9点半提醒我」）不算在回应这条日程：
+        // 视为无关新话 → 清 pending（ask）并正常走原路由（通常会得到「是哪天？」反问），不劫持。
+        // 仅「提前X」型 invalid 仍接管为追问（如提前 99 小时早于现在 → 请换小一点）。
+        if (fu.kind === 'invalid' && !/提前/.test(fuText)) {
+          if (fuMode !== 'adjust') clearPendingFollowup(workMeta.actor, fuConv);
+        } else
+        // 已有提醒的日程（mode:adjust）：只有「提前X / 8点半提醒我」这类调整才接管；「要/好的/不用」等其它话不劫持，正常走原路由。
+        if (fuMode === 'adjust' && !(fu.kind === 'lead' || fu.kind === 'invalid')) {
+          // 不返回 followup；pending 保留到 TTL（用户可能接着说「提前15分钟提醒我」）
+        } else {
+        return {
+          ok: true,
+          intent: { ...intent, intent: 'chat', decision: 'followup', reasonCode: 'ak7-followup-' + fu.kind,
+            reason: '命中规则 ak7-followup-' + fu.kind + '（回应上一条日程的「要提前提醒吗？」→ 只改该日程 reminders，不新建事件）' },
+          model: { ...model, requestMode: 'rule' },
+          tools: undefined, questions: [], asks: [], toolContext, thinking,
+          workAction: {
+            kind: 'followup', text: fuText, followup: fu, eventId: pendingFu.eventId,
+            turnId: workMeta.turnId || null, conversationId: fuConv,
+          },
+        };
+        }
+      }
+      // 与这条日程无关的话（ask 模式）→ 清掉 pending，正常走原路由（不劫持后续消息）
+      if ((pendingFu.mode || 'ask') !== 'adjust') clearPendingFollowup(workMeta.actor, fuConv);
+    }
+  }
   if (intent && intent.ok === false && intent.decision === 'route_failed') {
     /* ②③④ hop 超上限/回环：显式“路由失败回执”——规则模式、不调模型、不开工具；
        文案说出口（message.delta），route.failed 事件透出，绝不与“问了不回=慢”混淆。 */
@@ -733,9 +785,13 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   if (!replay && intent && intent.ok !== false
       && (intent.intent === 'event' || intent.intent === 'routine'
         || (intent.intent === 'document' && workArtifactSpec(messageText(lastUser && lastUser.content), intent.formatHint))
+        || intent.reasonCode === 'ak7-past-time'
+        || (intent.decision === 'ask' && intent.reasonCode === 'ak7-ask-date')
         || (intent.intent === 'memory' && intent.memoryKind === 'taboo'))) {
     const waKind = intent.intent === 'memory' ? 'taboo'
-      : intent.intent === 'document' ? 'artifact' : intent.intent;
+      : intent.intent === 'document' ? 'artifact'
+      : intent.reasonCode === 'ak7-past-time' ? 'past'
+      : intent.reasonCode === 'ak7-ask-date' ? 'clarify' : intent.intent;
     return {
       ok: true,
       intent,
@@ -749,6 +805,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
         kind: waKind,
         text: messageText(lastUser && lastUser.content) || String((lastUser && lastUser.content) || ''),
         ...(intent.intent === 'document' ? { formatHint: intent.formatHint || null } : {}),
+        ...(intent.reasonCode === 'ak7-ask-date' ? { question: Array.isArray(intent.asks) && intent.asks[0] ? intent.asks[0] : '没说是哪天——比如「明天9点提醒我」。' } : {}),
         turnId: workMeta && workMeta.turnId ? String(workMeta.turnId) : null,
         conversationId: workMeta && workMeta.conversationId ? String(workMeta.conversationId) : 'main',
       },
@@ -1138,8 +1195,10 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     try {
       // 执行器由聊天入口（L5）注入：L2 不直接依赖 L4 应用服务，也不跨层 import。
       const run = reply.toolContext && typeof reply.toolContext.runWorkAction === 'function' ? reply.toolContext.runWorkAction : null;
-      worked = run
-        ? await run({ kind: wa.kind, text: wa.text, formatHint: wa.formatHint || null, turnId: wa.turnId, conversationId: wa.conversationId })
+      worked = wa.kind === 'clarify'
+        ? { ok: true, receiptText: String(wa.question || '没说是哪天——比如「明天9点提醒我」。') }
+        : run
+        ? await run({ kind: wa.kind, text: wa.text, formatHint: wa.formatHint || null, turnId: wa.turnId, conversationId: wa.conversationId, followup: wa.followup || null, eventId: wa.eventId || null })
         : { ok: false, code: 'work.unavailable', message: '这类事目前没接通，稍后再试。' };
     } catch (error) {
       worked = { ok: false, code: 'work.failed', message: '这次没办成，稍后再试。' };

@@ -43,10 +43,14 @@ function validMessage(item) {
     //    citations 供刷新后仍能显示「参考来源」。两条都只允许出现在 assistant 消息上，且各有大小上限。
     && (item.serverToolCalls === undefined || (item.role === 'assistant' && validServerToolCalls(item.serverToolCalls)))
     && (item.citations === undefined || (item.role === 'assistant' && validCitationList(item.citations)))
+    // 2026-12-14 P0-4（历史回执可重建，additive）：receipts 只允许出现在 assistant 消息上；
+    // 旧消息没有该字段（undefined）照常通过校验与读取，不做旧库迁移（SQLite 的 body 存整条 JSON，自动带上）。
+    && (item.receipts === undefined || (item.role === 'assistant' && validReceiptList(item.receipts)))
     && (item.interruptedAt === undefined || (typeof item.interruptedAt === 'string' && Number.isFinite(Date.parse(item.interruptedAt))));
 }
 const SERVER_TOOL_CALLS_MAX = 262144;
 const CITATIONS_MAX = 131072;
+const RECEIPTS_MAX = 131072;
 function validServerToolCalls(value) {
   if (!Array.isArray(value) || value.length > 64) return false;
   try { return JSON.stringify(value).length <= SERVER_TOOL_CALLS_MAX; } catch { return false; }
@@ -55,6 +59,11 @@ function validCitationList(value) {
   if (!Array.isArray(value) || value.length > 32) return false;
   if (!value.every((c) => c && typeof c.url === 'string' && /^https?:\/\//i.test(c.url))) return false;
   try { return JSON.stringify(value).length <= CITATIONS_MAX; } catch { return false; }
+}
+function validReceiptList(value) {
+  if (!Array.isArray(value) || value.length > 128) return false;
+  if (!value.every((r) => r && typeof r === 'object' && !Array.isArray(r) && typeof r.kind === 'string' && r.kind.length > 0)) return false;
+  try { return JSON.stringify(value).length <= RECEIPTS_MAX; } catch { return false; }
 }
 
 function readState(filePath) {
@@ -171,9 +180,9 @@ function createMessageSqliteStore({ dbPath, now = () => new Date().toISOString()
   const put = (actor, conversationId, seq, item) => db.prepare('UPDATE tm_messages SET body = ? WHERE actor = ? AND conversation_id = ? AND seq = ?').run(JSON.stringify(item), actor, conversationId, seq);
   const guard = (fn) => { try { return fn(); } catch (e) { return fail('messages.storage_error', '消息写入失败'); } };
   return {
-    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId, private: priv, serverToolCalls, citations } = {}) {
+    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId, private: priv, serverToolCalls, citations, receipts } = {}) {
       const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }), ...(planRunId === undefined ? {} : { planRunId }), ...(priv === true ? { private: true } : {}),
-        ...(serverToolCalls === undefined ? {} : { serverToolCalls }), ...(citations === undefined ? {} : { citations }) };
+        ...(serverToolCalls === undefined ? {} : { serverToolCalls }), ...(citations === undefined ? {} : { citations }), ...(receipts === undefined ? {} : { receipts }) };
       if (!validActor(actor) || !validMessageKey(conversationId) || !validMessage(item)) return fail('messages.invalid_input', '消息字段不合法');
       return guard(() => inTx(db, () => {
         const hit = db.prepare('SELECT seq, body FROM tm_messages WHERE actor = ? AND conversation_id = ? AND id = ?').get(actor, conversationId, id);
@@ -244,7 +253,7 @@ function createMessageSqliteStore({ dbPath, now = () => new Date().toISOString()
             if (items[i + 1] && items[i + 1].role === 'assistant' && !isRedacted(items[i + 1])) hit.push(i + 1);
             for (const k of hit) {
               const it = items[k];
-              it.text = REDACTED_TEXT; it.redacted = true; delete it.planRunId; delete it.gloss;
+              it.text = REDACTED_TEXT; it.redacted = true; delete it.planRunId; delete it.gloss; delete it.receipts;
               put(actor, c.conversation_id, rows[k].seq, it);
               redacted.push({ conversationId: c.conversation_id, id: it.id, role: it.role });
             }
@@ -406,9 +415,9 @@ function sideConversationsOf(rows, actor) {
 // 序号从 1 开始，按 actor 与会话独立递增。历史分页按首次快照倒序；增量按序号升序。
 function createMessageJsonStore({ filePath = fileOf(), now = () => new Date().toISOString() } = {}) {
   return {
-    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId, private: priv, serverToolCalls, citations } = {}) {
+    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId, private: priv, serverToolCalls, citations, receipts } = {}) {
       const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }), ...(planRunId === undefined ? {} : { planRunId }), ...(priv === true ? { private: true } : {}),
-        ...(serverToolCalls === undefined ? {} : { serverToolCalls }), ...(citations === undefined ? {} : { citations }) };
+        ...(serverToolCalls === undefined ? {} : { serverToolCalls }), ...(citations === undefined ? {} : { citations }), ...(receipts === undefined ? {} : { receipts }) };
       if (!validActor(actor) || !validMessageKey(conversationId) || !validMessage(item)) {
         return fail('messages.invalid_input', '消息字段不合法');
       }
@@ -511,7 +520,7 @@ function createMessageJsonStore({ filePath = fileOf(), now = () => new Date().to
             const next = row.items[i + 1];
             if (next && next.role === 'assistant' && !isRedacted(next)) hit.push(next);
             for (const it of hit) {
-              it.text = REDACTED_TEXT; it.redacted = true; delete it.planRunId; delete it.gloss;
+              it.text = REDACTED_TEXT; it.redacted = true; delete it.planRunId; delete it.gloss; delete it.receipts;
               redacted.push({ conversationId: row.conversationId, id: it.id, role: it.role });
             }
           });

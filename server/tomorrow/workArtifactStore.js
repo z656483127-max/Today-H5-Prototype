@@ -76,7 +76,7 @@ export function registerWorkArtifact(entry, { env = process.env } = {}) {
       s.items.push(entry);
       writeStore(file, s);
       return { ok: true, entry, duplicate: false };
-    });
+    }, { waitMs: 3000 });
   } catch { return fail('artifact.storage_error', '产物登记失败'); }
 }
 

@@ -1,0 +1,360 @@
+{
+  "at": "2026-12-14T13:04:21.428Z",
+  "base": "http://127.0.0.1:3809",
+  "cases": [
+    {
+      "id": "P0-1-a",
+      "title": "我明天7点15分体检 →（回执问要提前提醒吗）→「要」→ 提前15分钟 + reminder.created + 不新建事件",
+      "ok": true,
+      "detail": {
+        "summary": "已设提醒：提前 15 分钟（12月15日（周二） 7:00） 体检。",
+        "askReceipt": "已记到日程：12月15日（周二） 7:15 体检。要提前提醒吗？",
+        "reminderEvent": {
+          "object": "reminder",
+          "eventId": "cal-4b4c59a7-a62f-45db-8e95-c92d7983bb53",
+          "title": "体检",
+          "minutesBefore": 15,
+          "fireAt": "2026-12-14T23:00:00.000Z",
+          "via": "followup",
+          "turnId": "ev2-mxnab6g1-5st"
+        },
+        "eventId": "cal-4b4c59a7-a62f-45db-8e95-c92d7983bb53",
+        "reminders": [
+          15
+        ],
+        "eventsDelta": 1,
+        "repeat": "同事件再确认不叠加（单测 + 下方幂等）"
+      }
+    },
+    {
+      "id": "P0-1-b",
+      "title": "「提前半小时提醒我」→ 上一条日程 reminders=[30]（不是 task、不建任务）",
+      "ok": true,
+      "detail": {
+        "summary": "已设提醒：提前 30 分钟（12月15日（周二） 6:50） 复诊。",
+        "reminders": [
+          30
+        ],
+        "eventsDelta": 1
+      }
+    },
+    {
+      "id": "P0-1-c",
+      "title": "「提前15分钟提醒我」（裸句）→ 上一条日程提醒 15 分钟，不再落到 task",
+      "ok": true,
+      "detail": {
+        "summary": "已设提醒：提前 15 分钟（12月15日（周二） 7:10） 答辩。",
+        "reminders": [
+          15
+        ]
+      }
+    },
+    {
+      "id": "P0-1-d",
+      "title": "「不用」→ 不设提醒（reminders=[]），回执「好，不设提醒」",
+      "ok": true,
+      "detail": {
+        "summary": "好，不设提醒。",
+        "reminders": []
+      }
+    },
+    {
+      "id": "P0-1-e",
+      "title": "换话题（今天天气怎么样）→ 清 pending；再说「要」不劫持、不设提醒、不建事件",
+      "ok": true,
+      "detail": {
+        "summary": "（mock 模式）你说的是「要」。当前只作演示回复，真实模型仍未启用。",
+        "reminders": [],
+        "unrelatedReply": "（mock）今天上海多云转晴，13–21°C，东南风 2 级，适合出门。需要我把明天的天气也放进早报"
+      }
+    },
+    {
+      "id": "P0-2",
+      "title": "7 个实测缺口真机行为（下个月5号/每两周/昨天/区间/无日期追问/交报告归属）",
+      "ok": true,
+      "detail": {
+        "rows": [
+          {
+            "input": "下个月5号上午9点体检",
+            "ok": true,
+            "reply": "已记到日程：1月5日（周二） 9:00 体检。要提前提醒吗？",
+            "event": {
+              "title": "体检",
+              "start": "2027-01-05T01:00:00.000Z"
+            }
+          },
+          {
+            "input": "每两周周五9点提醒我",
+            "ok": true,
+            "reply": "「每两周」这种间隔的定时任务暂不支持，先没建（不会当成普通日程）。可以换成「每天9点」「每周一9点」这种说法；要提醒的事也可以直接说「明天9点提醒我…」记成一条"
+          },
+          {
+            "input": "昨天9点上课",
+            "ok": true,
+            "reply": "这已经是过去的时间了（12月13日（周日） 9:00 上课），就不新建日程/任务了。要记到别的日期直接说新的时间；想回忆那天的事可以问我。"
+          },
+          {
+            "input": "明天6点45分到7点45分培训",
+            "ok": true,
+            "reply": "已记到日程：12月15日（周二） 6:45–07:45 培训。要提前提醒吗？",
+            "event": {
+              "start": "2026-12-14T22:45:00.000Z",
+              "end": "2026-12-14T23:45:00.000Z"
+            }
+          },
+          {
+            "input": "9点半提醒我",
+            "ok": true,
+            "reply": "没说是哪天——比如「明天9点到10点开会」「明天8点半提醒我」。"
+          },
+          {
+            "input": "9点到10点开会",
+            "ok": true,
+            "reply": "没说是哪天、几点到几点——比如「明天9点到10点开会」「明天8点半提醒我」。"
+          },
+          {
+            "input": "明天9点提醒我交报告",
+            "ok": true,
+            "reply": "已设提醒：明天 9:00 交报告。（12月15日（周二） 9:00）"
+          }
+        ],
+        "eventsDelta": 3,
+        "routinesDelta": 0
+      }
+    },
+    {
+      "id": "P0-5-http",
+      "title": "越权/不存在：artifact taskId/projectId → 404；事件 PATCH 不存在/他人 → 404",
+      "ok": true,
+      "detail": {
+        "badTask": {
+          "s": 404,
+          "code": "artifact.not_found"
+        },
+        "badProject": {
+          "s": 404,
+          "code": "artifact.not_found"
+        },
+        "badPatch": {
+          "s": 404,
+          "code": "demo.not_found"
+        }
+      }
+    },
+    {
+      "id": "P0-3-reminder",
+      "title": "真实到点提醒：now+70s 到点 → 服务端投递记录出现（去重 1 条）",
+      "ok": true,
+      "detail": {
+        "eventId": "cal-846a5df7-2ba5-4b62-b5f5-766fa2a34232",
+        "fireAt": "2026-12-14T13:05:46.384Z",
+        "firstSeenAt": "2026-12-14T13:05:49.104Z",
+        "latencySec": 3,
+        "polls": 14,
+        "notification": {
+          "id": "ntf-1ad6juj",
+          "owner": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "kind": "reminder",
+          "refId": "cal-846a5df7-2ba5-4b62-b5f5-766fa2a34232",
+          "title": "投递证据-提醒",
+          "text": "提前 15 分钟提醒：投递证据-提醒",
+          "fireAt": "2026-12-14T13:05:46.384Z",
+          "meta": {
+            "eventId": "cal-846a5df7-2ba5-4b62-b5f5-766fa2a34232",
+            "occurrenceStart": "2026-12-14T13:20:46.384Z",
+            "minutesBefore": 15
+          },
+          "createdAt": "2026-12-14T13:05:47.175Z",
+          "seenAt": null
+        },
+        "countAfterSecondGet": 1
+      }
+    },
+    {
+      "id": "P0-3-routine",
+      "title": "真实到点例程：loopScheduler 到点执行 → lastRun.ok + 通知 1 条 + 主会话消息可见",
+      "ok": true,
+      "detail": {
+        "routineId": "routine-10c055f9-3413-4bf0-9bc5-e7095e76b230",
+        "at": "21:06",
+        "lastRun": {
+          "at": "2026-12-14T13:06:00.261Z",
+          "ok": true,
+          "kind": "message",
+          "targetId": "routine-msg-10c055f9-3413-4bf0-9bc5-e7095e76b230-mxnad6f9"
+        },
+        "notification": {
+          "id": "ntf-1lzycn0",
+          "owner": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "kind": "routine",
+          "refId": "routine-10c055f9-3413-4bf0-9bc5-e7095e76b230",
+          "title": "投递证据-例程",
+          "text": "投递证据-例程提醒",
+          "fireAt": "2026-12-14T13:06:00.261Z",
+          "meta": {
+            "routineId": "routine-10c055f9-3413-4bf0-9bc5-e7095e76b230",
+            "actionType": "message",
+            "targetId": "routine-msg-10c055f9-3413-4bf0-9bc5-e7095e76b230-mxnad6f9",
+            "scheduleText": "每天 21:06"
+          },
+          "createdAt": "2026-12-14T13:06:02.279Z",
+          "seenAt": null
+        },
+        "messageInMain": true,
+        "routinePolls": 3,
+        "latencySec": 10
+      }
+    },
+    {
+      "id": "P0-3-missed",
+      "title": "错过补发：fireAt 已过（20 分钟前）且从未记过 → GET 惰性补记 1 条；再 GET 不重复",
+      "ok": true,
+      "detail": {
+        "eventId": "cal-242b9510-7bad-4105-97c0-619d5359cbbe",
+        "fireAt": "2026-12-14T12:46:11.817Z",
+        "firstGet": 1,
+        "secondGet": 1
+      }
+    },
+    {
+      "id": "P0-4",
+      "title": "历史回执：GET messages 的 assistant 消息带 receipts（event/reminder/routine/artifact/taboo），旧消息读取正常",
+      "ok": true,
+      "detail": {
+        "messages": 36,
+        "withReceipts": 11,
+        "kinds": [
+          "event",
+          "reminder"
+        ],
+        "sampleKinds": [
+          [
+            "event"
+          ],
+          [
+            "reminder"
+          ],
+          [
+            "event"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "P0-6-health",
+      "title": "/api/health?detail=1 带 work 观测（events/artifacts/routines/…）",
+      "ok": true,
+      "detail": {
+        "keys": [
+          "events",
+          "eventsDue",
+          "routines",
+          "routinesDue",
+          "artifacts",
+          "reminderDeliveries",
+          "reminderDeliveryFailures",
+          "modelErrors",
+          "pendingExtraction"
+        ],
+        "sample": {
+          "events": 13,
+          "eventsDue": 9,
+          "routines": 1,
+          "routinesDue": 1,
+          "artifacts": 0,
+          "reminderDeliveries": 3,
+          "reminderDeliveryFailures": 0,
+          "modelErrors": 0,
+          "pendingExtraction": 1
+        }
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-14T13:04:36.519Z",
+      "step": "reminder-created",
+      "eventId": "cal-846a5df7-2ba5-4b62-b5f5-766fa2a34232",
+      "status": 201,
+      "fireAt": "2026-12-14T13:05:46.384Z"
+    },
+    {
+      "at": "21:06",
+      "step": "routine-created",
+      "id": "routine-10c055f9-3413-4bf0-9bc5-e7095e76b230",
+      "status": 200,
+      "nextRunAt": "2026-12-14T13:06:00.000Z"
+    }
+  ],
+  "baseline": {
+    "events": 2,
+    "tasks": 50,
+    "routines": 0
+  },
+  "delivery": {
+    "requestedAt": "2026-12-14T13:04:36.384Z",
+    "fireAt": "2026-12-14T13:05:46.384Z",
+    "start": "2026-12-14T13:20:46.384Z",
+    "firstSeenAt": "2026-12-14T13:05:49.104Z",
+    "polls": 14,
+    "routineSeenAt": "2026-12-14T13:06:04.849Z",
+    "routinePolls": 3,
+    "missedCatchUp": {
+      "eventId": "cal-242b9510-7bad-4105-97c0-619d5359cbbe",
+      "fireAt": "2026-12-14T12:46:11.817Z",
+      "firstGet": 1,
+      "secondGet": 1
+    },
+    "restartCheck": {
+      "pending": true,
+      "reminderEventId": "cal-846a5df7-2ba5-4b62-b5f5-766fa2a34232",
+      "missedEventId": "cal-242b9510-7bad-4105-97c0-619d5359cbbe"
+    }
+  },
+  "receipts": {
+    "messages": 36,
+    "withReceipts": 11,
+    "kinds": [
+      "event",
+      "reminder"
+    ],
+    "sample": [
+      {
+        "role": "assistant",
+        "receipts": [
+          {
+            "kind": "reminder",
+            "eventId": "cal-4b4c59a7-a62f-45db-8e95-c92d7983bb53",
+            "title": "体检",
+            "minutesBefore": 15,
+            "fireAt": "2026-12-14T23:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "receipts": [
+          {
+            "kind": "event",
+            "eventId": "cal-4b4c59a7-a62f-45db-8e95-c92d7983bb53",
+            "title": "体检",
+            "start": "2026-12-14T23:15:00.000Z",
+            "allDay": false
+          }
+        ]
+      }
+    ]
+  },
+  "healthWork": {
+    "events": 13,
+    "eventsDue": 9,
+    "routines": 1,
+    "routinesDue": 1,
+    "artifacts": 0,
+    "reminderDeliveries": 3,
+    "reminderDeliveryFailures": 0,
+    "modelErrors": 0,
+    "pendingExtraction": 1
+  },
+  "failures": []
+}

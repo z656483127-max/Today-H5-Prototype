@@ -143,14 +143,18 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
       return generateReply({ actor, reply, signal, dispatch, emit, onUsage: (usage) => countTokens(actor, reply.model, usage) });
     },
     emotion() { return deriveEmotion({ actor, text: text.trim() }); },
-    saveReply(text, mode, meta = null) {
+    saveReply(text, mode, meta = null, receipts = null) {
       // ② 联网轮次的调用块/引用随回复持久化（多轮由 history 原样回传 signature；引用供刷新后展示）。
       //    大小/形状归一在 lib/llm.js 生成回复时已做（suiteCallsPersistable / suiteCitationsPersistable）；
       //    这里只做数组守卫，附加字段异常不把已生成的回复判失败。
       const serverToolCalls = meta && Array.isArray(meta.serverToolCalls) && meta.serverToolCalls.length ? meta.serverToolCalls : null;
       const citations = meta && Array.isArray(meta.citations) && meta.citations.length ? meta.citations : null;
+      // 2026-12-14 P0-4：工作域回执（event/reminder/routine/artifact/taboo/memory）随 assistant 消息落库；
+      // 空数组/缺省不写该字段（旧消息与新普通消息键集保持原样）。
+      const receiptList = Array.isArray(receipts) && receipts.length ? receipts : null;
       return store.append({ ...scope, id: assistantId, role: 'assistant', text, mode,
-        ...(serverToolCalls ? { serverToolCalls } : {}), ...(citations ? { citations } : {}) });
+        ...(serverToolCalls ? { serverToolCalls } : {}), ...(citations ? { citations } : {}),
+        ...(receiptList ? { receipts: receiptList } : {}) });
     },
     // PF-05：断流持久标记（刷新/换设备后仍能提示）；同 turnId 重试成功时清掉旧标记。
     markInterrupted(interrupted) {

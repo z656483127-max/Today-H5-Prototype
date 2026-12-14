@@ -7,6 +7,7 @@ import { loopSnapshot, loopAlertSnapshot } from '../../../server/tomorrow/loopHe
 import loopSchedulerState from '../../../server/tomorrow/loopSchedulerState.cjs';
 import { parityStats } from '../../../server/tomorrow/storage/parity.js';
 import { readMemoryState } from '../../../server/tomorrow/memory/backend.js';
+import { workHealthSnapshot } from '../../../server/tomorrow/application/workHealth.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,8 @@ export async function GET(request) {
       alerts: loopAlertSnapshot(),
       // E0 存储迁移（12-11）：dual 双写期各域对账（messages / usage / agent_tasks）；mismatches 应为 0，last 是最近一次差异
       storeParity: parityStats(),
+      // P0-6 内测运维（12-14，additive）：工作域只读观测（全 owner 聚合；缺失/读失败回 0，不影响 200）
+      work: workHealthSnapshot(),
     }, { headers });
   }
 

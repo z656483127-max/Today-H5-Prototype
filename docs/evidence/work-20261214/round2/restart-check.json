@@ -1,0 +1,44 @@
+{
+  "at": "2026-12-14T13:06:40.878Z",
+  "restarted": true,
+  "notificationsTotal": 3,
+  "reminderAfterRestart": 1,
+  "missedCatchUpAfterRestart": 1,
+  "routineAfterRestart": 1,
+  "duplicates": [],
+  "kinds": [
+    {
+      "kind": "routine",
+      "title": "投递证据-例程",
+      "fireAt": "2026-12-14T13:06:00.261Z"
+    },
+    {
+      "kind": "reminder",
+      "title": "投递证据-提醒",
+      "fireAt": "2026-12-14T13:05:46.384Z"
+    },
+    {
+      "kind": "reminder",
+      "title": "投递证据-错过补发",
+      "fireAt": "2026-12-14T12:46:11.817Z"
+    }
+  ],
+  "healthWork": {
+    "events": 13,
+    "eventsDue": 9,
+    "routines": 1,
+    "routinesDue": 1,
+    "artifacts": 0,
+    "reminderDeliveries": 3,
+    "reminderDeliveryFailures": 0,
+    "modelErrors": 0,
+    "pendingExtraction": 1
+  },
+  "isolation": {
+    "copy": "9|6",
+    "prod": "0|0",
+    "prodTomorrowMtime": "2026-12-14T10:30:57.357Z",
+    "copyTomorrowMtime": "2026-12-14T10:30:57.357Z"
+  },
+  "ok": true
+}
