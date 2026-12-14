@@ -21,6 +21,7 @@ export async function POST(request) {
   if (!session.ok) return session.response;
   const parsed = await parseJsonObject(request);
   if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
-  const result = createRoutine(session.actor, parsed.body);
+    // P0-1 写侧来源（R7.1，additive）：用户手动经 API 新建的例程 → 真实来源标记 manual（仅写侧字段，不改入参/回执）。
+    const result = createRoutine(session.actor, parsed.body, { source: { origin: 'manual', sourceKind: 'manual', sourceBasis: 'user_manual' } });
   return Response.json(result.body, { status: result.status, headers: session.headers });
 }

@@ -73,14 +73,18 @@ function explicitBodyOk(body, whole) {
   return true;
 }
 
-export function rememberExplicit(actor, text, { store = null } = {}) {
+export function rememberExplicit(actor, text, { store = null, source = null } = {}) {
   const body = explicitMemoryText(text);
   if (!body) return null;
   try {
     const mem = store || createMemoryStore();
     let beforeText = new Map();
     try { beforeText = new Map((mem.list({ actor, scope: 'global' }).items || []).map((f) => [f.factId, f.text])); } catch {}
-    const saved = mem.saveAs('chat', actor, attachTimeContext({ text: body, scope: 'global', certainty: 'stated', source: SOURCE }));
+    // P0-1 写侧来源（R7.1，additive）：明说「记住」的事实带真实 origin + 会话/消息/轮次上下文（有才写，无则省略）。
+    const s = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
+    const pick = (key, max) => (typeof s[key] === 'string' && s[key].trim() ? { [key]: s[key].trim().slice(0, max) } : {});
+    const sourceFields = { origin: 'user_statement', ...pick('conversationId', 100), ...pick('messageId', 120), ...pick('turnId', 100), ...pick('sourceKind', 40) };
+    const saved = mem.saveAs('chat', actor, attachTimeContext({ text: body, scope: 'global', certainty: 'stated', source: SOURCE, ...sourceFields }));
     if (!saved || !saved.ok || !saved.fact) return null;
     // 同一属性的新值覆盖旧值（memory/slots 槽位对账）：回执带上被替换的旧说法，回复不再反问"哪个是现在的"
     const superseded = (saved.slotUpdates || []).filter((u) => u.op === 'supersede')
