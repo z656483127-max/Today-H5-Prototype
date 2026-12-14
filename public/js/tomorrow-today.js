@@ -5,8 +5,12 @@
    ============================================================================ */
 "use strict";
   /* ================= 明天页 ================= */
+  /* A5/G8：全页业务日统一 Asia/Shanghai（UTC+8，无夏令时）；不随设备本地时区漂移。
+     服务端 /api/tomorrow/brief 也按同一业务日给卡片数/首卡/待处置与 asOf。 */
+  function bizNow(){ return new Date(Date.now() + 8 * 3600000); }
+  function bizDateKey(){ var d = bizNow(); return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0"); }
   function greetingWord(){
-    var h = new Date().getHours();
+    var h = bizNow().getUTCHours();
     return h < 6 ? "夜深了" : (h < 11 ? "早上好" : (h < 14 ? "中午好" : (h < 18 ? "下午好" : "晚上好")));
   }
   /* ---------- 布局建议区（消费 /api/tomorrow/layout 的 modelSuggestions；失败/为空不显示，不打扰） ---------- */
@@ -161,10 +165,11 @@
     loadProactiveInbox();
     relationPersonsFetch(); renderRelationLine();
     renderCapacity();
-    var d = new Date();
-    var wk = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][d.getDay()];
+    /* 头部日期与今日批次/简报同用 Asia/Shanghai 业务日（原用设备本地日，PST 下会差一天） */
+    var d = bizNow();
+    var wk = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][d.getUTCDay()];
     var hd = $("#heroDate");
-    if(hd){ hd.textContent = (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 · " + wk + (S.ref.weather.text ? " · " + S.ref.weather.text : ""); }
+    if(hd){ hd.textContent = (d.getUTCMonth() + 1) + " 月 " + d.getUTCDate() + " 日 · " + wk + (S.ref.weather.text ? " · " + S.ref.weather.text : ""); }
     var ht = $(".hero-t");
     if(ht){ ht.textContent = greetingWord() + (S.name ? "，" + S.name : "") + "。"; }
     var shown = givenCards().length;
@@ -176,9 +181,8 @@
       else { ledeParts.push("今天还没有卡片要给你，有新的我会放在这里。"); }
       lede.innerHTML = ledeParts.join("");
     }
-    var bt = $("#briefText");
-    if(bt){ bt.textContent = S.brief || composeBrief(); }
-    brief3Fetch(); renderBrief3(); /* 简报三份：后端有早报/晚报/健康时追加显示，没有则本机简报不动 */
+    /* A5/G1：今日简报/早报/晚报/健康都读服务端同源实时快照（每次 renderToday 重取，不用 localStorage 旧 S.brief 冒充今天） */
+    renderTodayBriefLive();
     renderCounts();
     renderNowPanel();
     renderTodayBatches();
@@ -189,6 +193,54 @@
     renderLayoutSuggestions();
     renderAsk();
     hgRenderToday();
+  }
+  /* ---------- A5 今日简报实时同源（GET /api/tomorrow/brief；无跨请求缓存） ----------
+     服务端把「卡片数/首卡/待处置/业务日/asOf/dataVersion」用同一份 counts 生成文案；
+     本机只负责展示。数据变化后任意 refreshMain(['page-today']) 会重新 renderToday → 重新取快照；
+     同日旧快照仅作加载中的占位（其文案自带「更新于 HH:mm」），跨日不显示。 */
+  var TODAY_BRIEF_LIVE = null, todayBriefLiveSeq = 0;
+  function todayBriefApply(snap){
+    if(!snap || typeof snap !== "object" || !snap.counts) return false;
+    TODAY_BRIEF_LIVE = snap;
+    var bt = $("#briefText");
+    if(bt){
+      bt.textContent = snap.liveText || snap.morning || ("今天有 " + snap.counts.cards + " 张卡片等你看。");
+      bt.setAttribute("data-as-of", snap.asOf || "");
+      bt.setAttribute("data-version", snap.dataVersion || "");
+    }
+    var host = $("#brief3Host");
+    if(host){
+      host.innerHTML = "";
+      var secs = [];
+      if(snap.morning) secs.push(["早报", snap.morning]);
+      if(snap.evening) secs.push(["晚报", snap.evening]);
+      if(snap.health) secs.push(["健康", snap.health]);
+      host.hidden = !secs.length;
+      secs.forEach(function(pair){
+        var s = document.createElement("div"); s.className = "brief3-sec";
+        var h = document.createElement("h4"); h.textContent = pair[0];
+        var p = document.createElement("p"); p.textContent = String(pair[1] == null ? "" : pair[1]).trim();
+        s.appendChild(h); s.appendChild(p); host.appendChild(s);
+      });
+    }
+    return true;
+  }
+  function renderTodayBriefLive(){
+    var bt = $("#briefText");
+    if(!apiOn()){ if(bt){ bt.textContent = composeBrief(); } return; }
+    var seq = ++todayBriefLiveSeq;
+    var fresh = TODAY_BRIEF_LIVE && TODAY_BRIEF_LIVE.businessDate === bizDateKey();
+    if(bt && !fresh){ bt.textContent = "正在读取今天的简报…"; }
+    TomorrowAPI.get("/api/tomorrow/brief").then(function(d){
+      if(seq !== todayBriefLiveSeq){ return; } /* 过期响应不覆盖新结果 */
+      if(!d || typeof d !== "object" || !d.counts || !d.businessDate){
+        if(bt && !fresh){ bt.textContent = "今天的简报暂时没读到，稍后刷新再试。"; }
+        return;
+      }
+      todayBriefApply(d);
+    }).catch(function(){
+      if(seq === todayBriefLiveSeq && bt && !fresh){ bt.textContent = "今天的简报暂时没读到，稍后刷新再试。"; }
+    });
   }
   /* ---------- B2 #42 主动建议：GET /api/tomorrow/ask → 有内容时今日页顶部插「我可以帮你」卡（采纳=跳对话） ---------- */
   function renderAsk(){

@@ -26,7 +26,20 @@ export function tckToday(request, deps = {}) {
       return runs.ok ? { object: 'tckRuns', items: runs.items } : NextResponse.json({ object: 'error', code: runs.code ?? 'tck.store_error' }, { status: runs.status ?? 503 });
     }
     try { store.touchVisit?.({ ownerId: actor }); } catch {} // 打开今天页 = 活跃信号（定时预生成只照顾近 3 天打开过的人）
-    const result = store.list({ ownerId: actor });
+    // A5/G8：显式 timeZone 参数（与 /api/tomorrow/brief、/briefs 同口径）→ 按该时区的业务日取当日 TCK 卡包；
+    // 不传时保持原行为（businessDayKey，默认 Asia/Shanghai）。卡片按 (owner, dayKey) 存储，不跨日借卡。
+    let day;
+    const tz = new URL(request.url).searchParams.get('timeZone');
+    if (tz) {
+      try {
+        const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+        day = fmt.format(new Date());
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('bad day');
+      } catch (_) {
+        return NextResponse.json({ object: 'error', code: 'demo.invalid_time_zone', message: '无效时区' }, { status: 400, headers: { 'Cache-Control': 'private, no-store' } });
+      }
+    }
+    const result = store.list({ ownerId: actor, ...(day ? { day } : {}) });
     if (!result.ok) {
       return NextResponse.json({ object: 'error', code: result.code ?? 'tck.store_error' }, { status: result.status ?? 503 });
     }

@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
 import { snapshotSources } from '@/server/tomorrow/collect/collector';
+import { probeH5Sources } from '@/server/tomorrow/collect/h5Sources';
 
 export const runtime = 'nodejs';
 
@@ -14,7 +15,14 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const kind = searchParams.get('kind') || undefined;
   const status = searchParams.get('status') || undefined;
-  const sources = snapshotSources().filter(s =>
+  // A5/G7：先做真 probe（同 /collect/status），active 只给有真实证据的源；device/MCP 未接不标 active。
+  let probe = { sources: {} };
+  try { probe = probeH5Sources(actor); } catch (_) { probe = { sources: {} }; }
+  const stats = {};
+  for (const [id, p] of Object.entries(probe.sources || {})) {
+    stats[id] = { itemCount: p.itemCountToday ?? 0, lastCollectedAt: p.lastCollectedAt ?? null };
+  }
+  const sources = snapshotSources(stats, probe.sources || {}).filter(s =>
     (!kind || s.kind === kind) && (!status || s.status === status)
   );
   return NextResponse.json({

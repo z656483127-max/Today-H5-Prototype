@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
 import { getTaskBoard } from '@/server/tomorrow/application/taskBoard';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
+import { analyzeTasks, hygieneSummary } from '@/server/tomorrow/taskQuality';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,5 +16,8 @@ export async function GET(request) {
   }
   const projectId = new URL(request.url).searchParams.get('projectId');
   const result = getTaskBoard(v.actor, { projectId: projectId || null });
-  return NextResponse.json(result.body, { status: result.status, headers: { 'Cache-Control': 'private, no-store' } });
+  // A5/G5：看板同带质量报告（additive；只提示，不自动合并/删除）。
+  let hygiene = null;
+  try { hygiene = hygieneSummary(analyzeTasks(storeForOwner(v.actor).tasks.list({ limit: -1 }))); } catch (_) { hygiene = null; }
+  return NextResponse.json({ ...result.body, ...(hygiene ? { hygiene } : {}) }, { status: result.status, headers: { 'Cache-Control': 'private, no-store' } });
 }

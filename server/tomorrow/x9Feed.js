@@ -12,6 +12,48 @@ export const DEFAULT_FEED_PROMPT = '为我打造一个关于 AI 每日新闻资�
 export const FEED_CACHE_MS = 30 * 60 * 1000; // 30 分钟缓存，避免每次请求都抓 RSS
 export const FEED_MAX_POSTS = 12;
 
+// A5/G6：真正的「按版块指示筛」——从 prompt 提取主题关键词（非 AI 指示不再被忽略）；
+// AI 类指示沿用 AI 关键词；识别不到主题时如实标 personalized:false（不假装个性化）。
+const AI_INTENT_RE = /AI|人工智能|大模型|模型|智能|科技|技术/i;
+const AI_TERMS = ['AI', '人工智能', '大模型', '模型', '智能', '芯片', '算法', 'agent', 'LLM', 'OpenAI', 'Anthropic', 'Gemini', 'GPT'];
+const PROMPT_STOP = new Set([
+  '为我', '帮我', '打造', '一个', '关于', '动态', '版块', '每日', '每天', '新闻', '资讯', '内容', '简洁',
+  '直接', '保持', '快速', '浏览', '确保', '尽量', '避免', '点击', '诱饵', '我要', '想看', '关注', '跟踪',
+  '最新', '消息', '信息', '相关', '行业', '领域', '方面', '一下', '请', '给我', '来点', '一些', '的', '和', '与', '及',
+]);
+
+// 纯函数：把版块指示（prompt）解析成可执行的筛选计划。
+export function describeFeedPrompt(prompt = DEFAULT_FEED_PROMPT) {
+  const text = String(prompt || '').trim() || DEFAULT_FEED_PROMPT;
+  if (AI_INTENT_RE.test(text)) {
+    return { mode: 'ai', topic: 'AI', keywords: AI_TERMS.slice(), personalized: true, matchedByKeywords: false };
+  }
+  let topicRaw = '';
+  const m = /关于\s*(.+?)(?:的)?(?:动态)?(?:版块|资讯|新闻|内容|信息|feed)/i.exec(text);
+  if (m) topicRaw = m[1];
+  if (!topicRaw) {
+    topicRaw = text.replace(/为我打造一个|打造一个|关于|动态版块|版块|每日|每天|新闻资讯|新闻|资讯|内容简洁直接|保持内容简洁直接|确保可快速浏览|尽量避免点击诱饵|请|帮我|我要看|想看|关注|跟踪/g, '');
+  }
+  const tokens = topicRaw
+    .replace(/[，。、,.;；:：!！?？"'“”‘’（）()【】\[\]\/\\|]+/g, ' ')
+    .split(/\s+/).map((s) => s.trim()).filter(Boolean);
+  const out = [];
+  for (const t of tokens) {
+    if (/^[A-Za-z0-9+#.-]{2,}$/.test(t)) { if (!PROMPT_STOP.has(t.toLowerCase())) out.push(t); continue; }
+    if (/^[\u4e00-\u9fff]{2,}$/.test(t)) {
+      let rest = t;
+      for (const w of [...PROMPT_STOP].sort((a, b) => b.length - a.length)) rest = rest.split(w).join(' ');
+      for (const p of rest.split(/\s+/)) if (p.length >= 2) out.push(p);
+    }
+  }
+  const keywords = [...new Set(out)].slice(0, 8);
+  return keywords.length
+    ? { mode: 'keywords', topic: keywords.join(' / '), keywords, personalized: true, matchedByKeywords: true }
+    : { mode: 'generic', topic: '综合资讯', keywords: [], personalized: false, matchedByKeywords: false };
+}
+
+function escapeRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
 // 资讯源（真实 RSS；服务器端抓取）
 export const FEED_SOURCES = [
   { url: 'https://sspai.com/feed', name: '少数派', icon: '📮' },
@@ -133,37 +175,50 @@ function hash32(s) {
   return h;
 }
 
-// 抓取真实资讯：按版块指示做关键词过滤（指示含"AI/人工智能"→ 优先 AI 相关条目）
-export async function fetchFeedPosts({ prompt = DEFAULT_FEED_PROMPT, limit = FEED_MAX_POSTS } = {}) {
+// 抓取真实资讯：按版块指示做真实筛选/排序（AI 指示→AI 词；其它指示→prompt 主题关键词参与筛选并优先命中数）。
+// 抓取失败显式 ok:false；筛选后 0 条如实空 + 说明（不拿无关条目充数，也不谎称抓取失败）。
+// sources/fetchImpl 可注入（测试用 stub，不访问外网）。
+export async function fetchFeedPosts({ prompt = DEFAULT_FEED_PROMPT, limit = FEED_MAX_POSTS, sources = FEED_SOURCES, fetchImpl = globalThis.fetch } = {}) {
+  const plan = describeFeedPrompt(prompt);
   const all = [];
   const errors = [];
-  const aiWanted = /AI|人工智能|大模型|模型|智能|科技|技术/i.test(prompt);
-  const aiRe = /AI|人工智能|大模型|模型|智能|芯片|算法|agent|Agent|LLM|OpenAI|Anthropic|Gemini|GPT/i;
-  for (const s of FEED_SOURCES) {
+  let fetchedItems = 0;
+  const keywordRes = plan.keywords.map((k) => new RegExp(escapeRe(k), 'i'));
+  for (const s of sources) {
     try {
-      const r = await fetch(s.url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'Mozilla/5.0 TomorrowPrototype' } });
+      const r = await fetchImpl(s.url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'Mozilla/5.0 TomorrowPrototype' } });
       if (!r.ok) { errors.push(s.name + ' HTTP ' + r.status); continue; }
       const xml = await r.text();
       const items = parseRssItems(xml, s.name, s.icon);
       if (!items.length) { errors.push(s.name + ' 无条目'); continue; }
+      fetchedItems += items.length;
       for (const it of items) {
-        const hit = aiRe.test(it.title + ' ' + it.desc);
-        if (aiWanted && !hit) continue; // 指示要 AI 资讯 → 过滤非 AI
-        all.push(it);
+        const hay = it.title + ' ' + it.desc;
+        const hitKeywords = plan.keywords.filter((k, i) => keywordRes[i].test(hay));
+        // 有明确主题（AI 或关键词）：只保留命中项；generic（无主题）不筛，personalized:false 如实标。
+        if ((plan.mode === 'ai' || plan.mode === 'keywords') && hitKeywords.length === 0) continue;
+        all.push({ ...it, match: { topic: plan.topic, keywords: hitKeywords, score: hitKeywords.length } });
       }
     } catch (e) {
       errors.push(s.name + ' ' + String((e && e.message) || e).slice(0, 60));
     }
   }
-  // 去重（按标题）+ 按时间倒序 + 截断
+  // 去重（按标题）+ 命中数优先、再按时间倒序 + 截断
   const seen = new Set();
   const posts = all
     .filter((p) => { const k = p.title.slice(0, 30); if (seen.has(k)) return false; seen.add(k); return true; })
-    .sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0))
+    .sort((a, b) => (b.match.score - a.match.score) || ((b.publishedAt || 0) - (a.publishedAt || 0)))
     .slice(0, limit);
+  const meta = {
+    personalized: plan.personalized, topic: plan.topic, mode: plan.mode, keywords: plan.keywords,
+    aiFiltered: plan.mode === 'ai', fetchedCount: fetchedItems, matchedCount: posts.length,
+  };
   if (!posts.length) {
-    // 红线：抓取失败显式失败，不返回假资讯
-    return { ok: false, posts: [], errors, message: '资讯抓取失败：' + (errors.join('；') || '无可用条目') };
+    if (fetchedItems === 0 || errors.length) {
+      // 红线：抓取失败显式失败，不返回假资讯
+      return { ok: false, posts: [], errors, ...meta, message: '资讯抓取失败：' + (errors.join('；') || '无可用条目') };
+    }
+    return { ok: true, posts: [], errors, ...meta, empty: true, message: '按当前版块指示「' + plan.topic + '」筛选后，今天没有匹配的资讯。' };
   }
-  return { ok: true, posts, errors, aiFiltered: aiWanted };
+  return { ok: true, posts, errors, ...meta };
 }
