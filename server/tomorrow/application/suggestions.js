@@ -216,6 +216,12 @@ export function checkSuggestionRoute(text, action) {
   if (!expected.intents.includes(intent.intent)) issues.push('intent:' + intent.intent);
   if (expected.formatHint && intent.formatHint !== expected.formatHint) issues.push('formatHint:' + String(intent.formatHint));
   if (DRAFT_TEXT_RE.test(s)) issues.push('draft-text');
+  // 与静态面/routes 审计同口径的类别硬闸（A1 audit judgeRoute）：避免真实标题把文档句带进 organize/retro/真任务类别而错配。
+  // - 「提醒我/待办提醒」= 真任务/提醒句（应 plan/event；本服务不生成 → 丢弃）；
+  // - 命中 organizer/retro 类别的句子必须走 chat（document/visual 句丢弃，换其他候选补位）。
+  if (/提醒我|待办提醒/.test(s)) issues.push('true-task-text');
+  if (/(?:整理|梳理).{0,10}(?:安排|任务|日程|待办|清单)|帮我整理今天|列个待办|待办计划|帮我记一下.*待办/.test(s) && intent.intent !== 'chat') issues.push('organize-category-intent');
+  if (/复盘/.test(s) && intent.intent !== 'chat') issues.push('retro-category-intent');
   return {
     ok: issues.length === 0,
     issues,

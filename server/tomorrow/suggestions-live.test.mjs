@@ -305,6 +305,12 @@ test('路由底线：旧 6 句只作回归仍合法；真任务/提醒仍走 pla
   assert.equal(S.checkSuggestionRoute('明天要做什么？', 'chat').ok, true);
   assert.equal(S.checkSuggestionRoute('明天开会', 'organize').ok, false, '真任务句不能标成 organize');
   assert.equal(S.checkSuggestionRoute('', 'chat').ok, false);
+  // 与 A1 audit judgeRoute 同口径的类别硬闸：真实标题带「复盘」/organizer 词时，document 句须丢弃；真任务词丢弃。
+  assert.equal(S.checkSuggestionRoute('给「周复盘会」准备一份会前清单', 'document').ok, false, '复盘类→必须 chat，document 句丢弃');
+  assert.equal(S.checkSuggestionRoute('围绕「月末复盘」，帮我列个下一步清单', 'document').ok, false);
+  assert.equal(S.checkSuggestionRoute('把「复盘」拆成待办步骤', 'chat').ok, true, '复盘问句走 chat 合法');
+  assert.equal(S.checkSuggestionRoute('给「整理任务清单」准备一份会前清单', 'document').ok, false, 'organizer 类→必须 chat，document 句丢弃');
+  assert.equal(S.checkSuggestionRoute('有 1 条待办提醒，帮我看看', 'chat').ok, false, '真任务/提醒词句不生成');
 });
 
 test('事实过滤：question/greeting/meta/test/system/敏感/禁忌/非 normal 敏感度/agent 全部丢弃', () => {
@@ -436,6 +442,64 @@ test('前端灵感不再默认展示写死 6 句：PROMPTS 仅留作 allowlist/�
   for (const p of fb) assert.ok(!LEGACY.includes(p), '兜底不得复用旧 6 句: ' + p);
   // 源码中旧 6 句只出现在 PROMPTS 声明里（整文件只出现一次「帮我记一件事」等）
   for (const p of LEGACY) assert.equal(src.split(p).length - 1, 1, '旧句只应出现一次（PROMPTS 声明）: ' + p);
+});
+
+test('S2/S3 快捷入口动态化：主聊/旁聊/Today 不再写死 4 句；容器走同一 API（surface=chat|side|today），点击只填输入框不自动发', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const htmlLive = html.replace(/<!--[\s\S]*?-->/g, ''); /* 历史说明注释不算渲染面 */
+  assert.ok(htmlLive.includes('id="todayQuick"'));
+  assert.ok(htmlLive.includes('data-tmn-quick="today"'), 'Today 快捷应为空动态容器');
+  assert.ok(htmlLive.includes('data-tmn-quick="chat"'), '主聊快捷应为空动态容器');
+  assert.ok(!/data-today-quick=/.test(htmlLive), 'Today 快捷不得再写死 data-today-quick 按钮');
+  assert.ok(!/data-chip="/.test(htmlLive), '主聊快捷不得再写死 data-chip 按钮');
+  assert.ok(!/data-vizchip/.test(htmlLive), '主聊快捷不得再写死 data-vizchip 按钮');
+  for (const old of ['今天还有什么安排？', '帮我整理今天的任务。', '今天有什么重要的事？', '帮我记一件事。']) {
+    assert.ok(!htmlLive.includes(old), 'HTML 不应再硬编码快捷句: ' + old);
+  }
+  const chat = fs.readFileSync(path.join(ROOT, 'public', 'js', 'tomorrow-chat.js'), 'utf8');
+  const m = /function sideStarterHtml\(\)\{([\s\S]*?)\n  \}/.exec(chat);
+  assert.ok(m, 'sideStarterHtml 仍应存在');
+  assert.ok(m[1].includes('data-tmn-quick="side"'), '旁聊 starter 应输出动态容器');
+  assert.ok(!/data-chip="|data-vizchip|帮我回一条消息/.test(m[1]), '旁聊 starter 不得再写死 4 句');
+  const insp = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-inspiration.js'), 'utf8');
+  assert.ok(!insp.includes('data-tmn-prompt'), '旧静态属性 data-tmn-prompt 不得残留（allowlist requiresNotLive）');
+  assert.ok(insp.includes('data-tmn-quick-text') && insp.includes('quickSurfaceOf') && insp.includes('upgradeQuickContainers'));
+  assert.ok(insp.includes("?surface=' + encodeURIComponent(surface)") || insp.includes("?surface="), '快捷应带 surface 参数');
+  assert.ok(insp.includes('ENDPOINT') && insp.includes('/api/tomorrow/suggestions'));
+  assert.ok(insp.includes('window.goTab'), 'Today 快捷点一下切到对话页');
+  assert.ok(!/addUserMsg|botReply/.test(insp), '动态快捷只填输入框，不调用自动发送函数');
+  assert.ok(insp.includes("surface === 'today' ? 4 : 3"), 'Today 取 4 条、主/旁聊取 3 条');
+});
+
+test('S5 空态起步动态化：v4Quick 不再写死三件套，改走 __tmnQuickFetch(surface=today)；空数据/失败诚实通用起步、点击只填输入框', () => {
+  const v4 = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-v4.js'), 'utf8');
+  const insp = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-inspiration.js'), 'utf8');
+  assert.ok(v4.includes("window.__tmnQuickFetch('today', 3)"), 'v4Quick 应复用同一动态建议服务（surface=today, 3 条）');
+  assert.ok(!v4.includes("data-q=\"note\""), 'v4Quick 不应再写死「记一件事」按钮');
+  assert.ok(!v4.includes('data-q="routine"'), 'v4Quick 不应再写死「设个定时提醒」按钮');
+  assert.ok(!v4.includes('设个定时提醒</b>'), 'v4Quick 不应再写死三件套文案');
+  assert.ok(v4.includes('data-tmn-v4q-text'), 'v4Quick 应由动态 items 构建按钮');
+  assert.ok(v4.includes('不是个性化推荐'), 'v4Quick 失败时须明示不是个性化推荐');
+  assert.ok(v4.includes("$('composerInput')") && !/addUserMsg|botReply/.test(v4.slice(v4.indexOf("window.__tmnQuickFetch('today', 3)"))), 'v4Quick 点击只填输入框不自动发');
+  assert.ok(insp.includes('window.__tmnQuickFetch = tmnQuickFetch'), 'inspiration 暴露同一动态建议取数 helper 给 v4Quick');
+  const helper = insp.slice(insp.indexOf('function tmnQuickFetch('));
+  assert.ok(helper.includes("'?surface=' + encodeURIComponent(surf)") && helper.includes('FALLBACK_STARTERS.slice(0, lim)'), 'helper 走同一 API，失败返回通用起步');
+});
+
+test('S7 输入框 placeholder 动态化：主输入框不再写死「发消息给 Tomorrow」，改为当前 top 动态建议/通用占位；语音状态不被覆盖', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const chat = fs.readFileSync(path.join(ROOT, 'public', 'js', 'tomorrow-chat.js'), 'utf8');
+  const insp = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-inspiration.js'), 'utf8');
+  assert.ok(!html.includes('发消息给 Tomorrow'), 'HTML 主输入框不再写死 placeholder');
+  assert.ok(!chat.includes('发消息给 Tomorrow'), '聊天脚本重置 placeholder 不再写死旧句');
+  assert.equal((chat.match(/^.*__tmnComposerPlaceholder.*$/gm) || []).length, 3, '语音三处重置应回到动态 placeholder');
+  assert.ok(insp.includes('window.__tmnComposerPlaceholder = composerPlaceholderText'));
+  assert.ok(insp.includes("return '试试：' + t"), 'placeholder 采用当前 top 建议（带「试试：」）');
+  assert.ok(insp.includes("return '说说你现在想做什么'"), '无建议时给不发日期的通用占位');
+  assert.ok(insp.includes("if (cur.indexOf('正在') === 0) { return; }"), '语音聆听/识别中不覆盖状态文案');
+  assert.ok(insp.includes('applyComposerPlaceholder();') && insp.includes('function applyComposerPlaceholder()'));
+  // 动态 placeholder 不写死日期/例子（如「明天下午提醒我交方案」不在 inspiration 里）
+  assert.ok(!insp.includes('明天下午提醒我交方案') && !insp.includes('补上时间，比如'));
 });
 
 // ———————————————————————— 6) in-process 真路由集成（demo 会话 + 临时 SQLite/JSON 存储） ————————————————————————

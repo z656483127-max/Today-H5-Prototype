@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T20:40:26.099Z",
+  "generatedAt": "2026-12-14T20:47:52.665Z",
   "mode": "authn(account) in-process route GET /api/tomorrow/suggestions",
   "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
   "businessDate": null,
@@ -27,7 +27,7 @@
       "surface": "inspiration",
       "businessDate": "2026-12-15",
       "timezone": "Asia/Shanghai",
-      "asOf": "2026-12-14T20:40:26.127Z",
+      "asOf": "2026-12-14T20:47:52.691Z",
       "version": "be38c1ed3cca74c5865887d4",
       "count": 4,
       "items": [
@@ -904,7 +904,7 @@
       "离「带豆包去洗澡」还有 4 天，做一条准备时间线",
       "《今天的安排》还有 1 处缺口，帮我列个补充清单"
     ],
-    "afterVersion": "69efc2989559a756f1d5ef8f",
+    "afterVersion": "138d7d0250e155b78af8329c",
     "afterTexts": [
       "离「交季度报告」还有 1 天，做一条准备时间线",
       "离「交房租」还有 1 天，做一条准备时间线",
@@ -921,8 +921,8 @@
   },
   "emptyAccount": {
     "provisioned": true,
-    "username": "a4-proof-empty-mxnqll6d",
-    "actor": "own-5adc0e18-50ba-4805-b4ec-89866e8eb084",
+    "username": "a4-proof-empty-mxnqv5qb",
+    "actor": "own-c2480804-55d0-4311-88f5-1f06a1d9e791",
     "status": 200,
     "body": {
       "object": "suggestions",
@@ -930,8 +930,8 @@
       "surface": "inspiration",
       "businessDate": "2026-12-15",
       "timezone": "Asia/Shanghai",
-      "asOf": "2026-12-14T20:40:27.086Z",
-      "version": "5c902472e2e9e11e841d20c8",
+      "asOf": "2026-12-14T20:47:53.634Z",
+      "version": "eed94a2ff58a869809ced4d9",
       "count": 4,
       "items": [
         {
@@ -1068,7 +1068,7 @@
     "businessDate": "2026-12-15",
     "timezone": "Asia/Shanghai",
     "version": "be38c1ed3cca74c5865887d4",
-    "asOf": "2026-12-14T20:40:26.127Z",
+    "asOf": "2026-12-14T20:47:52.691Z",
     "count": 4,
     "mode": "live",
     "personalized": true,

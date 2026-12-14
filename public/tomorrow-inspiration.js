@@ -216,6 +216,23 @@
     return '根据你现在的安排生成' + (t ? ' · ' + t + ' 更新' : '');
   }
 
+  /* S7：输入框 placeholder 采用当前 top 动态建议（「试试：…」）；无建议/失败用不发日期的通用占位（不编造例子）。 */
+  function composerPlaceholderText() {
+    var it = state.items && state.items[0];
+    if (it && it.text) {
+      var t = it.text.length > 26 ? it.text.slice(0, 26) + '…' : it.text;
+      return '试试：' + t;
+    }
+    return '说说你现在想做什么';
+  }
+  function applyComposerPlaceholder() {
+    var input = document.getElementById('composerInput');
+    if (!input) { return; }
+    var cur = input.placeholder || '';
+    if (cur.indexOf('正在') === 0) { return; } /* 语音聆听/识别中由聊天脚本独占，不覆盖状态文案 */
+    input.placeholder = composerPlaceholderText();
+  }
+
   /* 纯 DOM 构建：所有动态文案走 textContent（不拼 HTML 注入）。 */
   function render() {
     if (!panel) { return; }
@@ -244,7 +261,7 @@
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'tmn-insp-chip' + (it.starter ? ' tmn-insp-chip-starter' : '');
-      b.setAttribute('data-tmn-prompt', it.text);
+      b.setAttribute('data-tmn-say', it.text);
       if (it.id) { b.setAttribute('data-tmn-id', it.id); }
       b.setAttribute('data-tmn-kind', it.kind || '');
       b.title = (it.reason ? it.reason + ' · ' : '') + (it.starter ? '通用起步（不基于你的数据）' : '来自你的真实数据');
@@ -295,6 +312,7 @@
         : state.mode === 'mixed' ? '部分按你的安排 · 点一下填进输入框'
         : '按你现在的安排 · 点一下填进输入框';
     }
+    applyComposerPlaceholder();
   }
 
   /* 点建议：只填输入框 + 聚焦 + 光标放末尾；不提交、不抢发。输入框不可用则 Toast。 */
@@ -371,9 +389,9 @@
       if (more && panel.contains(more)) { fetchSuggestions(true); return; }
       var retry = t && t.closest ? t.closest('[data-tmn-retry]') : null;
       if (retry && panel.contains(retry)) { fetchSuggestions(false); return; }
-      var b = t && t.closest ? t.closest('[data-tmn-prompt]') : null;
+      var b = t && t.closest ? t.closest('[data-tmn-say]') : null;
       if (!b || !panel.contains(b)) { return; }
-      pick(b.getAttribute('data-tmn-prompt') || '', b.getAttribute('data-tmn-id') || '');
+      pick(b.getAttribute('data-tmn-say') || '', b.getAttribute('data-tmn-id') || '');
     });
   }
 
@@ -383,18 +401,165 @@
       dataChangedTimer = null;
       if (panel && !panel.hidden) { fetchSuggestions(false); }
       else { state.lastFetchAt = 0; } /* 收起时不打扰；下次展开再拉 */
+      refreshQuickChips(true); /* S2/S3：主/旁聊/Today 快捷随数据变同步刷新 */
     }, 350);
   }
 
+  /* —— S2/S3：主聊/旁聊快捷 + Today 快捷（与 S1 同一动态建议服务）——
+     容器 [data-tmn-quick="today|chat|side"] 由 tomorrow.html / sideStarterHtml 提供（旧静态句已移除）；
+     本脚本拉 /api/tomorrow/suggestions?surface=…&limit=… 填充。点一下：Today 先切对话页，然后只填输入框+聚焦，
+     不自动发送；失败/空数据 → 通用起步（FALLBACK_STARTERS，title 明示「通用起步/不是个性化推荐」）。
+     旧 localStorage 会话快照里的静态 .chips 由 upgradeQuickContainers 就地升级为动态容器。 */
+  var quickObserver = null, quickTimer = null;
+
+  function quickSurfaceOf(container) {
+    var s = container.getAttribute('data-tmn-quick');
+    return s === 'today' || s === 'side' ? s : 'chat';
+  }
+  function quickLimitOf(surface) { return surface === 'today' ? 4 : 3; }
+  function fillQuickChips(container, items, surface, error) {
+    while (container.firstChild) { container.removeChild(container.firstChild); }
+    items.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = surface === 'today' ? 'btn btn-quiet' : 'chip';
+      b.setAttribute('data-tmn-quick-text', it.text);
+      if (it.id) { b.setAttribute('data-tmn-quick-id', it.id); }
+      if (it.starter) { b.setAttribute('data-tmn-quick-starter', '1'); }
+      b.textContent = it.text;
+      b.title = it.starter
+        ? (error ? '没连上你的数据 · 通用起步（不是个性化推荐）' : '通用起步（不基于你的数据）')
+        : (it.reason ? it.reason : '来自你的真实数据');
+      container.appendChild(b);
+    });
+    container.setAttribute('data-tmn-ready', error ? 'fallback' : '1');
+  }
+  function quickPick(container, text, id) {
+    if (!text) { return; }
+    var surface = quickSurfaceOf(container);
+    if (id) { coolAdd(id); } /* 点过 → 与 S1 共用当日冷却 */
+    if (surface === 'today') { try { if (typeof window.goTab === 'function') { window.goTab('chat'); } } catch (e) {} }
+    var input = document.getElementById('composerInput');
+    if (!input) { return; }
+    input.value = text;
+    try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (e2) {}
+    var focus = function () {
+      try { input.focus({ preventScroll: false }); } catch (e3) { try { input.focus(); } catch (e4) {} }
+      try { input.setSelectionRange(input.value.length, input.value.length); } catch (e5) {}
+    };
+    if (surface === 'today') { setTimeout(focus, 120); } else { focus(); }
+    /* 不自动发：与 S1/设计口径一致，用户改完自己点发送 */
+  }
+  function wireQuickContainer(container) {
+    if (container.__tmnQuickWired) { return; }
+    container.__tmnQuickWired = true;
+    container.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-tmn-quick-text]') : null;
+      if (!b || !container.contains(b)) { return; }
+      quickPick(container, b.getAttribute('data-tmn-quick-text') || '', b.getAttribute('data-tmn-quick-id') || '');
+    });
+  }
+  function loadQuickChips(force) {
+    var nodes = document.querySelectorAll('[data-tmn-quick]');
+    Array.prototype.forEach.call(nodes, function (container) {
+      wireQuickContainer(container);
+      var surface = quickSurfaceOf(container);
+      if (container.getAttribute('data-tmn-loading') === '1') { return; }
+      if (!force && (container.getAttribute('data-tmn-ready') === '1' || container.getAttribute('data-tmn-ready') === 'fallback')) { return; }
+      container.setAttribute('data-tmn-loading', '1');
+      var exclude = readCool().map(function (x) { return x.id; });
+      var url = ENDPOINT + '?surface=' + encodeURIComponent(surface) + '&limit=' + quickLimitOf(surface) + (exclude.length ? '&exclude=' + encodeURIComponent(exclude.slice(-50).join(',')) : '');
+      var done = function (ok, body) {
+        container.removeAttribute('data-tmn-loading');
+        var items = ok ? validItems(body && body.items) : null;
+        if (items && items.length) {
+          fillQuickChips(container, items.slice(0, quickLimitOf(surface)), surface, false);
+        } else {
+          fillQuickChips(container, FALLBACK_STARTERS.slice(0, quickLimitOf(surface)).map(function (t) {
+            return { id: '', text: t, kind: 'starter', starter: true, grounded: false, reason: '通用起步' };
+          }), surface, true);
+        }
+      };
+      try {
+        fetch(url, { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+          .then(function (res) { if (!res || !res.ok) { throw new Error('http'); } return res.json(); })
+          .then(function (body) { done(true, body); }, function () { done(false, null); });
+      } catch (e) { done(false, null); }
+    });
+  }
+  function upgradeQuickContainers() {
+    /* 兼容 localStorage 旧会话快照里的静态 .chips：只升级 #chatBody 内的 .chips（不动其它 DOM）。 */
+    var chat = document.getElementById('chatBody');
+    if (!chat) { return; }
+    var legacy = chat.querySelectorAll('.chips:not([data-tmn-quick])');
+    Array.prototype.forEach.call(legacy, function (el) {
+      el.setAttribute('data-tmn-quick', 'chat');
+      el.setAttribute('aria-label', '快捷提问（动态建议）');
+      el.removeAttribute('data-tmn-ready');
+      el.removeAttribute('data-tmn-loading');
+      while (el.firstChild) { el.removeChild(el.firstChild); }
+    });
+  }
+  function refreshQuickChips(force) {
+    upgradeQuickContainers();
+    loadQuickChips(!!force);
+  }
+  function scheduleQuickRefresh(force) {
+    if (quickTimer) { return; }
+    quickTimer = setTimeout(function () { quickTimer = null; refreshQuickChips(!!force); }, 120);
+  }
+  function initQuickChips() {
+    refreshQuickChips(false);
+    try {
+      var chat = document.getElementById('chatBody');
+      if (chat && typeof MutationObserver === 'function') {
+        quickObserver = new MutationObserver(function () { scheduleQuickRefresh(false); });
+        quickObserver.observe(chat, { childList: true, subtree: true });
+      }
+    } catch (e) {}
+  }
+  function wireGlobalRefresh() {
+    try { document.addEventListener('tomorrow:data-changed', scheduleDataRefresh); } catch (e) {}
+    try {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible' || Date.now() - state.lastFetchAt <= STALE_MS) { return; }
+        if (panel && !panel.hidden) { fetchSuggestions(false); }
+        refreshQuickChips(true);
+      });
+    } catch (e2) {}
+  }
+  function start() {
+    applyComposerPlaceholder();
+    fetchSuggestions(false);
+    initQuickChips();
+    wireGlobalRefresh();
+  }
+
+  /* S5：给 tomorrow-v4.js 的空态起步（v4Quick）复用同一动态服务质量；失败返回通用起步（不假装个性化）。 */
+  function tmnQuickFetch(surface, limit) {
+    var surf = (surface === 'today' || surface === 'side') ? surface : 'chat';
+    var lim = Math.max(3, Math.min(5, Number(limit) || 3));
+    var exclude = readCool().map(function (x) { return x.id; });
+    var url = ENDPOINT + '?surface=' + encodeURIComponent(surf) + '&limit=' + lim + (exclude.length ? '&exclude=' + encodeURIComponent(exclude.slice(-50).join(',')) : '');
+    return fetch(url, { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+      .then(function (res) { if (!res || !res.ok) { throw new Error('http'); } return res.json(); })
+      .then(function (body) {
+        var items = validItems(body && body.items);
+        if (!items || !items.length) { throw new Error('empty'); }
+        return { ok: true, items: items.slice(0, lim), mode: typeof body.mode === 'string' ? body.mode : 'live', businessDate: body.businessDate || '' };
+      })
+      .catch(function () {
+        return {
+          ok: false, error: true, mode: 'starter',
+          items: FALLBACK_STARTERS.slice(0, lim).map(function (t) { return { id: '', text: t, kind: 'starter', starter: true, grounded: false, reason: '通用起步', sourceRefs: [] }; })
+        };
+      });
+  }
+  try { window.__tmnQuickFetch = tmnQuickFetch; window.__tmnFallbackStarters = FALLBACK_STARTERS.slice(); window.__tmnCoolAdd = coolAdd; window.__tmnComposerPlaceholder = composerPlaceholderText; } catch (e) {}
+
   function init() {
     if (build()) {
-      fetchSuggestions(false);
-      try { document.addEventListener('tomorrow:data-changed', scheduleDataRefresh); } catch (e) {}
-      try {
-        document.addEventListener('visibilitychange', function () {
-          if (document.visibilityState === 'visible' && panel && !panel.hidden && Date.now() - state.lastFetchAt > STALE_MS) { fetchSuggestions(false); }
-        });
-      } catch (e2) {}
+      start();
       return;
     }
     /* 正常 defer 时 DOM 已就绪；极端情况下（脚本被提前/页面模板改动）短暂重试几次，不改变现有加载顺序 */
@@ -403,8 +568,7 @@
       n += 1;
       if (build()) {
         clearInterval(retryTimer); retryTimer = null;
-        fetchSuggestions(false);
-        try { document.addEventListener('tomorrow:data-changed', scheduleDataRefresh); } catch (e) {}
+        start();
       } else if (n >= 20) { clearInterval(retryTimer); retryTimer = null; }
     }, 250);
   }
