@@ -146,6 +146,7 @@ additions.set('server/tomorrow/kernel/scheduler.js', 'shared-contract');
 // 归 L3（存储/读取），不新增跨级边。
 additions.set('server/tomorrow/budget/agentTaskBudget.js', 3);
 additions.set('server/tomorrow/application/memorySummary.js', 4);
+additions.set('server/tomorrow/application/extractAutoApply.js', 4); // 自动记忆清扫：候选后台直接落库（2026-12-14）
 additions.set('server/tomorrow/application/diaries.js', 4); // 日记应用层门面（cc 2026-12-09）
 additions.set('server/tomorrow/application/memoryFiles.js', 4); // 文件读进记忆（cc 2026-12-09）
 additions.set('server/tomorrow/application/chatFiles.js', 4); // 对话附件（cc 2026-12-10）：上传解析存副本 → 发消息带 fileId；用 L3 fileParse/fileLock

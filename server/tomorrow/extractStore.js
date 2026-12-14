@@ -59,6 +59,10 @@ function mutate(change) {
   }
 }
 
+export function listPendingActors() {
+  return [...new Set(read().pending.map((p) => p.actor))];
+}
+
 export function listPending(actor, { limit = 20 } = {}) {
   if (!actor) return [];
   const owned = read().pending.filter((p) => p.actor === actor);

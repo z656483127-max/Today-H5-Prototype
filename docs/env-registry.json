@@ -1405,6 +1405,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_EXTRACT_AUTO_APPLY",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-14",
+      "reviewBy": "2027-03-14",
+      "description": "自动记忆（2026-12-14 用户拍板，对齐 Today：自动记、可改删、不点确认）：开启后抽取候选由 loopScheduler 的 auto_memory_sweep 每 30s 走「确认入库」同一原语直接落库，不再等用户点「对」；禁忌(type=taboo)仍留待确认（自动改提醒行为有风险）。默认 0（保持候选待确认旧行为）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_EXTRACT_JUDGE",
       "category": "feature-flag",
       "default": "0",

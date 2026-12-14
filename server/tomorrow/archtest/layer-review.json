@@ -2518,5 +2518,12 @@
     "responsibility": "// Preserve the voice note API and stable ID helpers for existing callers.",
     "evidenceLine": 2,
     "evidence": "export {"
+  },
+  {
+    "file": "server/tomorrow/application/extractAutoApply.js",
+    "layer": 4,
+    "responsibility": "自动记忆清扫（2026-12-14 用户拍板，对齐 Today 自动记）：抽取候选由后台定时走「确认入库」同一写入原语直接落库，不再等用户点「对」；禁忌(type=taboo)保留待确认；供 loopScheduler.auto_memory_sweep 调用",
+    "evidenceLine": 9,
+    "evidence": "export function extractAutoApplyEnabled(env = process.env) {"
   }
 ]

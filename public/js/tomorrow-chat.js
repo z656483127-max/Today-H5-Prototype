@@ -5492,7 +5492,9 @@
 
   /* ---- 锚点落位 + 入口 ---- */
   function mountAll() {
-    if (!document.getElementById('extractList')) {
+    /* 2026-12-14 用户拍板：记忆自动落库，不再让用户逐条点「对」；确认卡默认关闭。
+       需要人工核对时可临时设 window.__EXTRACT_CONFIRM_UI = true。 */
+    if (window.__EXTRACT_CONFIRM_UI === true && !document.getElementById('extractList')) {
       var ex = document.createElement('div');
       ex.innerHTML = '<div class="card" style="margin-bottom:14px"><h3 style="font-size:var(--text-base);margin-bottom:4px">我猜的，对吗？</h3><div id="extractList"></div><p class="small" id="extractEmpty" hidden style="margin-top:10px">还没有需要确认的记忆。聊着聊着，我会把值得记住的挑出来放这里，你点一下确认才进记忆；不对就点「不对」，不进记忆。</p></div>';
       var fAnchor = document.getElementById('factList');

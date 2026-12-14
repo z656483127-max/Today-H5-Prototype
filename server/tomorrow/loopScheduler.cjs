@@ -258,6 +258,26 @@ function createLoopScheduler(options = {}) {
         },
         loadErrorLog: (error) => log.log(`[guardian] 天级调阈加载失败：${errorText(error)}`),
       },
+      {
+        // 自动记忆（2026-12-14 用户拍板，对齐 Today：自动记、可改删、不点确认）。
+        // 抽取候选由后台直接走「确认入库」同一写入原语落库；禁忌(type=taboo)仍留待确认（安全闸）。
+        name: 'auto_memory_sweep',
+        gate: () => env.TOMORROW_EXTRACT_AUTO_APPLY === '1',
+        firstDelayMs: 8000,
+        init: async () => {
+          const mod = await load('./application/extractAutoApply.js', 'extractAutoApply');
+          return {
+            everyMs: 30000,
+            enabledLog: () => log.log('[auto-memory] 自动记忆清扫已启用（候选不等确认，后台直接落库；禁忌留待确认）'),
+            run: () => {
+              const r = mod.sweepPendingExtractions({ env });
+              if (r && (r.applied || r.failed)) log.log('[auto-memory]', JSON.stringify(r));
+              return r;
+            },
+          };
+        },
+        loadErrorLog: (error) => log.log(`[auto-memory] 加载失败：${errorText(error)}`),
+      },
     ];
   }
 
