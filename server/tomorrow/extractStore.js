@@ -1,3 +1,4 @@
+import { inferLabels } from './memory/goal.js';
 // 记忆抽取「待确认队列」（gateway 接线 · 2026-11-30）
 // 记忆抽取模型/规则产出的候选先落这里，等用户确认（确认→POST /api/tomorrow/memory 落库；不对→移除）。
 // 设计约束：候选不自动落库；队列只存"待确认"，已确认/已否决即删；同一文本去重。
@@ -103,8 +104,9 @@ function appendAdmittedCandidates(state, actor, facts, {originText = '', originI
     const scope = f.scope || 'global';
     const subject = ['self','agent','other'].includes(f.subject) ? f.subject : 'self';
     // 记忆架构补强 #2：goal 候选保持独立类型（确认入库时按目标类落库）；老数据只有 fact/taboo。
-    const type = f.type === 'taboo' ? 'taboo' : (f.type === 'goal' || f.goal === true ? 'goal' : 'fact');
-    const topic = normalizeMemoryTheme(f.topic ?? f.theme) || null;
+    const labels = f.type === 'taboo' ? {} : inferLabels(text, subject);
+    const type = f.type === 'taboo' ? 'taboo' : (f.type === 'goal' || f.goal === true || (f.goal === undefined && labels.goal) ? 'goal' : 'fact');
+    const topic = normalizeMemoryTheme(f.topic ?? f.theme ?? labels.topic) || null;
     const goalReason = type === 'goal' && typeof f.goalReason === 'string' ? f.goalReason.slice(0, 80) : null;
     const existing = state.pending.find(p => p.actor === actor && p.text === text &&
       (p.scope || 'global') === scope && (p.subject || 'self') === subject);
@@ -165,8 +167,9 @@ function appendCandidates(state, actor, facts, originText) {
     if (!text) continue;
     const scope = f.scope || 'global';
     const subject = ['self', 'agent', 'other'].includes(f.subject) ? f.subject : 'self';
-    const type = f.type === 'taboo' ? 'taboo' : (f.type === 'goal' || f.goal === true ? 'goal' : 'fact');
-    const topic = normalizeMemoryTheme(f.topic ?? f.theme) || null;
+    const labels = f.type === 'taboo' ? {} : inferLabels(text, subject);
+    const type = f.type === 'taboo' ? 'taboo' : (f.type === 'goal' || f.goal === true || (f.goal === undefined && labels.goal) ? 'goal' : 'fact');
+    const topic = normalizeMemoryTheme(f.topic ?? f.theme ?? labels.topic) || null;
     const goalReason = type === 'goal' && typeof f.goalReason === 'string' ? f.goalReason.slice(0, 80) : null;
     const existing = state.pending.find(p => p.actor === actor && p.text === text &&
       (p.scope || 'global') === scope && (p.subject || 'self') === subject);

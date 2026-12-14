@@ -17,7 +17,9 @@ export function projectWrittenFact(store, actor, result, priorFact) {
   return projection.candidateAdmission ? {...result,candidateAdmission:projection.candidateAdmission} : result;
 }
 
-export function saveSubmittedFact(store, actor, input, {id, project}) {
+export function saveSubmittedFact(store, actor, input, {id, project, maintenanceLabels = false}) {
+  // Only trusted maintenance callers opt in. Never re-submit historical text as a new statement.
+  if (maintenanceLabels) return store.labelTopics(actor, input, { writer: 'steward' });
   // 候选确认：主题/目标类随候选一起入库（没有候选时 labels={}，行为不变）。
   const labels = candidateLabels(actor, input);
   const merged = {...input, ...labels, domain:input.domain ?? labels.domain};
