@@ -427,6 +427,55 @@ test('routes(A4 契约): sourceRefs 支持 {type,id,label} 对象；starter 通�
   assert.equal(bad.violations.filter((v) => v.rule === 'suggestion_dangling_source_ref').length, 1);
 });
 
+test('E1 env gate: prod-like snapshot 通过；缺 FEED_BATCHES / CARD_SCHEMA_V2=0 → fail（Gate 直接 fail）', async () => {
+  const { buildExpected, checkEnvGate } = await import('./env-snapshot.mjs');
+  const exp = buildExpected({ root: WORKTREE });
+  const env = { ...exp.switches, ...exp.critical };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ta-env-'));
+  try {
+    const p = path.join(tmp, 'env.json');
+    const write = (o) => fs.writeFileSync(p, JSON.stringify({ schemaVersion: 'today-align-env-snapshot-v1', keys: o }));
+    write(env);
+    let r = await checkEnvGate({ root: WORKTREE, envSnapshotPath: p, base: null });
+    assert.equal(r.status, 'pass', JSON.stringify(r.failures.slice(0, 5)));
+    assert.ok(r.checks.some((c) => c.name === 'critical:FEED_BATCHES' && c.pass));
+    const noFeed = { ...env }; delete noFeed.FEED_BATCHES; write(noFeed);
+    r = await checkEnvGate({ root: WORKTREE, envSnapshotPath: p, base: null });
+    assert.equal(r.status, 'fail');
+    assert.ok(r.failures.some((f) => /critical_missing:FEED_BATCHES/.test(f)), JSON.stringify(r.failures.slice(0, 4)));
+    write({ ...env, CARD_SCHEMA_V2: '0' });
+    r = await checkEnvGate({ root: WORKTREE, envSnapshotPath: p, base: null });
+    assert.equal(r.status, 'fail');
+    assert.ok(r.failures.some((f) => /critical_mismatch:CARD_SCHEMA_V2/.test(f)));
+    // 无快照 → fail（不能靠 live flags 自证全部生产开关）
+    r = await checkEnvGate({ root: WORKTREE, envSnapshotPath: path.join(tmp, 'missing.json'), base: null });
+    assert.equal(r.status, 'fail');
+    assert.ok(r.failures.some((f) => /missing env snapshot/.test(f)));
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('D1 conditional fact.workRefs: 只工作引用事实必达；未引用 facts informational；不造 workRef', async () => {
+  const { computeD1FactWorkRefs } = await import('./audit.mjs');
+  const fx = cleanFx();
+  let d = computeD1FactWorkRefs({ facts: fx.facts, artifacts: fx.artifacts, tasks: fx.tasks });
+  assert.equal(d.requiredCount, 1, 'fact-clean-1 referenced by artifact sources/sections');
+  assert.equal(d.coveredCount, 1);
+  assert.equal(d.informationalCount, 0);
+  assert.equal(d.verified, true);
+  // 加一条无工作关联的普通事实（爸爸钓鱼/家庭偏好类）→ informational，不要求 workRef，不计违规
+  const facts2 = [...fx.facts, { factId: 'fact-family-1', actor: OWNER, text: '用户的爸爸喜欢钓鱼，周末常去城郊的湖。', type: 'fact' }];
+  d = computeD1FactWorkRefs({ facts: facts2, artifacts: fx.artifacts, tasks: fx.tasks });
+  assert.equal(d.requiredCount, 1);
+  assert.equal(d.coveredCount, 1);
+  assert.equal(d.informationalCount, 1);
+  assert.equal(d.verified, true);
+  assert.ok(!('fact-family-1' in d.workRefs), 'informational fact must not get fabricated workRef');
+  // 被工作对象引用但 fact 已不存在（curate 误归档）→ dangling → verified false
+  d = computeD1FactWorkRefs({ facts: fx.facts.filter((f) => f.factId !== 'fact-clean-1'), artifacts: fx.artifacts, tasks: fx.tasks });
+  assert.equal(d.verified, false);
+  assert.ok(d.danglingWorkRefFacts.includes('fact-clean-1'));
+});
+
 test('domain registry: 10 域（9 内容域 + cross_reads）都在 DOMAIN_ORDER', () => {
   assert.deepEqual(DOMAIN_ORDER, ['static_surfaces', 'routes', 'brief_consistency', 'facts_hygiene', 'insights_quality', 'tasks_hygiene', 'materials_quality', 'feed_truth', 'source_truth', 'cross_reads']);
 });

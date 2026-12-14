@@ -13,6 +13,7 @@
 $ErrorActionPreference = 'Continue'
 $opts = @{
   Owner = 'beta05'; Data = $null; Base = $null; Authn = $null; Out = $null; Now = $null;
+  EnvSnapshot = $null; EnvPs1 = $null; Root = $null; SkipEnvCheck = $false; CoverageScript = $null;
   Strict = $false; Trend = $false; TrendFrom = $null;
   SkipRedProofs = $false; SkipSelfTest = $false; SkipCoverage = $false; WithP5 = $false;
 }
@@ -28,6 +29,15 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     'authn' { $opts.Authn = $val; $i++ }
     'out' { $opts.Out = $val; $i++ }
     'now' { $opts.Now = $val; $i++ }
+    'root' { $opts.Root = $val; $i++ }
+    'coveragescript' { $opts.CoverageScript = $val; $i++ }
+    'coverage-script' { $opts.CoverageScript = $val; $i++ }
+    'env-snapshot' { $opts.EnvSnapshot = $val; $i++ }
+    'envsnapshot' { $opts.EnvSnapshot = $val; $i++ }
+    'env-ps1' { $opts.EnvPs1 = $val; $i++ }
+    'envps1' { $opts.EnvPs1 = $val; $i++ }
+    'skip-env-check' { $opts.SkipEnvCheck = $true }
+    'skipenvcheck' { $opts.SkipEnvCheck = $true }
     'trendfrom' { $opts.TrendFrom = $val; $i++ }
     'trend-from' { $opts.TrendFrom = $val; $i++ }
     'strict' { $opts.Strict = $true }
@@ -112,8 +122,20 @@ function Run-Step([string]$name, [string]$logName, [string[]]$nodeArgs) {
 }
 
 # 1) audit
+# E1: Gate env snapshot. Explicit -EnvSnapshot/-EnvPs1; else auto-detect r71 gate ps1; else audit envGate fails (missing snapshot) -> gate fail.
+$envSnapshotArg = $opts.EnvSnapshot
+$envPs1Arg = $opts.EnvPs1
+if (-not $opts.SkipEnvCheck -and -not $envSnapshotArg -and -not $envPs1Arg) {
+  if ($env:TODAY_ALIGN_ENV_SNAPSHOT -and (Test-Path $env:TODAY_ALIGN_ENV_SNAPSHOT)) { $envSnapshotArg = $env:TODAY_ALIGN_ENV_SNAPSHOT }
+  elseif ($env:TODAY_ALIGN_ENV_PS1 -and (Test-Path $env:TODAY_ALIGN_ENV_PS1)) { $envPs1Arg = $env:TODAY_ALIGN_ENV_PS1 }
+  elseif (Test-Path 'D:\r3tmp\start-r71-gate.ps1') { $envPs1Arg = 'D:\r3tmp\start-r71-gate.ps1'; Write-Host "auto env-ps1: $envPs1Arg" }
+}
 $auditArgs = @('scripts/today-align/audit.mjs', '--owner', $opts.Owner, '--data', $data, '--json', (Join-Path $out 'audit.json'))
 if ($base) { $auditArgs += @('--base', $base) }
+if ($opts.Root) { $auditArgs += @('--root', $opts.Root) }
+if ($envSnapshotArg) { $auditArgs += @('--env-snapshot', $envSnapshotArg) }
+if ($envPs1Arg) { $auditArgs += @('--env-ps1', $envPs1Arg) }
+if ($opts.SkipEnvCheck) { $auditArgs += '--skip-env-check' }
 if ($authn) { $auditArgs += @('--authn', $authn) }
 if ($opts.Now) { $auditArgs += @('--now', $opts.Now) }
 if ($opts.Strict) { $auditArgs += '--strict' }
@@ -140,9 +162,11 @@ if (-not $opts.SkipSelfTest) {
 
 # 4) coverage-scan (P0 agent; optional — never created/modified by A1)
 $coverageExit = 0
-$covScript = Join-Path $repo 'scripts\today-align\coverage-scan.mjs'
+$covScript = if ($opts.CoverageScript) { $opts.CoverageScript } else { Join-Path $repo 'scripts\today-align\coverage-scan.mjs' }
 if (-not $opts.SkipCoverage -and (Test-Path $covScript)) {
-  $covArgs = @('scripts/today-align/coverage-scan.mjs', '--data', $data, '--out', (Join-Path $out 'coverage-scan.json'))
+  $covScriptArg = $covScript
+  if ($opts.Root -and -not $opts.CoverageScript) { $mainCov = Join-Path $opts.Root 'scripts\today-align\coverage-scan.mjs'; if (Test-Path $mainCov) { $covScriptArg = $mainCov } }
+  $covArgs = @($covScriptArg, '--data', $data, '--out', (Join-Path $out 'coverage-scan.json'))
   if ($ownerId) { $covArgs += @('--owner', $ownerId) }
   $coverageExit = Run-Step 'coverage-scan' 'coverage-scan.log' $covArgs
 } else {
@@ -161,7 +185,7 @@ $meta = [ordered]@{
   startedAt = $startedAt
   finishedAt = (Get-Date).ToUniversalTime().ToString('o')
   argv = @($args | ForEach-Object { [string]$_ })
-  config = [ordered]@{ owner = $opts.Owner; data = $data; base = $base; authn = $authn; out = $out; strict = $opts.Strict; trend = $opts.Trend }
+  config = [ordered]@{ owner = $opts.Owner; data = $data; base = $base; authn = $authn; out = $out; root = $opts.Root; envSnapshot = $envSnapshotArg; envPs1 = $envPs1Arg; skipEnvCheck = $opts.SkipEnvCheck; strict = $opts.Strict; trend = $opts.Trend }
   steps = $steps
   outputs = [ordered]@{
     audit = $auditJson

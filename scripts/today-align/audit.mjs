@@ -15,6 +15,43 @@ import {
 import { loadStore, loginBase, defaultAuthnFor } from './lib/store.mjs';
 import { scanStaticSurfaces } from './lib/staticScan.mjs';
 import { evaluateAll, summarize, DOMAIN_ORDER, DOMAIN_META } from './lib/rules.mjs';
+import { checkEnvGate } from './env-snapshot.mjs';
+
+// D1 conditional fact.workRefs（A1 侧只读核算，与 P0 coverage-scan 同口径）：
+// 仅「被工作对象引用（task memoryRefs/artifact sources/sections.sourceRefs）或带 taskId」的 fact 必达 workRefs；
+// 其余（爸爸钓鱼/家庭偏好等）informational，不要求造 workRef；legacy 单列不算 sourceOrphan。
+export function computeD1FactWorkRefs(store) {
+  const facts = store.facts || [];
+  const factIds = new Set(facts.map((f) => f.factId));
+  const refs = new Map(); // factId -> Set(workRef)
+  const add = (fid, ref) => { if (!fid || !String(fid).startsWith('fact-')) return; if (!refs.has(fid)) refs.set(fid, new Set()); refs.get(fid).add(ref); };
+  for (const a of store.artifacts || []) {
+    for (const s of a.sources || []) { if (s.type === 'memory' || s.type === 'fact') add(s.factId || s.id, 'artifact:' + a.hash); }
+    for (const sec of a.sections || []) for (const r of sec.sourceRefs || []) add(r, 'artifact:' + a.hash + '#' + (sec.id || sec.title || ''));
+  }
+  for (const t of store.tasks || []) {
+    const res = t.result || {};
+    const lists = [res.memoryRefs, res.memoryLinks, res.memoryRefIds].filter(Array.isArray);
+    for (const list of lists) for (const x of list) add(typeof x === 'string' ? x : (x && (x.factId || x.id || x.ref)), 'task:' + t.id);
+    if (t.taskId) { /* taskId only on facts, handled below */ }
+  }
+  for (const f of facts) if (f.taskId) add(f.factId, 'task:' + f.taskId);
+  const referenced = [...refs.keys()];
+  const covered = referenced.filter((fid) => factIds.has(fid) && refs.get(fid) && refs.get(fid).size > 0);
+  const informational = facts.filter((f) => !refs.has(f.factId)).map((f) => f.factId);
+  const danglingRefFacts = referenced.filter((fid) => !factIds.has(fid)); // 被工作对象引用但 fact 不存在（如 curate 归档后残留）
+  return {
+    rule: 'D1 conditional fact.workRefs (只工作引用事实必达；其余 informational；不造 workRef)',
+    totalFacts: facts.length,
+    requiredCount: referenced.length,
+    coveredCount: covered.length,
+    informationalCount: informational.length,
+    danglingWorkRefFacts: danglingRefFacts,
+    workRefs: Object.fromEntries(referenced.slice(0, 40).map((fid) => [fid, [...refs.get(fid)]])),
+    verified: danglingRefFacts.length === 0,
+    note: '由 A1 audit 独立从 task memoryRefs/artifact sources/sections.sourceRefs/taskId 反推；P0 coverage-scan 的 fact.workRefs 应为 conditional gateRequired=false（只对 required 集合）；audit 未修改 coverage-scan。',
+  };
+}
 
 export function parseArgs(argv = process.argv.slice(2)) {
   const out = { _: [] };
@@ -99,7 +136,40 @@ export async function runAudit(opts = {}) {
 
   const ctx = { root, now, strict, router, routerPath: routerError ? null : routerPath, routerError, staticScan, publicFiles, allowlist, warnings: [] };
   const domains = await evaluateAll(store, ctx);
+  const d1FactWorkRefs = computeD1FactWorkRefs(store);
+  domains.cross_reads.stats.d1FactWorkRefs = d1FactWorkRefs;
+  if (d1FactWorkRefs.danglingWorkRefFacts.length) {
+    domains.cross_reads.violations.push({
+      id: 'cross_reads:d1_workref_fact_missing', domain: 'cross_reads', rule: 'd1_workref_fact_missing', severity: 'p0',
+      title: `工作对象引用了不存在的 fact（D1 workRefs 条件必达）：${d1FactWorkRefs.danglingWorkRefFacts.length}`,
+      message: d1FactWorkRefs.danglingWorkRefFacts.slice(0, 8).join(', '), evidence: { dangling: d1FactWorkRefs.danglingWorkRefFacts },
+      suggestion: 'curate 不得归档被存活 artifact/task 引用的 fact；或同步清理工作对象引用',
+    });
+    domains.cross_reads.total = domains.cross_reads.violations.length;
+    domains.cross_reads.p0 = domains.cross_reads.violations.filter((v) => v.severity === 'p0').length;
+    domains.cross_reads.p1 = domains.cross_reads.violations.filter((v) => v.severity === 'p1').length;
+    domains.cross_reads.score = Math.max(0, 100 - Math.min(100, domains.cross_reads.violations.reduce((n, v) => n + (v.penalty != null ? v.penalty : (v.severity === 'p0' ? 25 : v.severity === 'p1' ? 10 : 4)), 0)));
+  }
   const summary = summarize(domains, store, ctx);
+
+  // E1 Gate env：prod-like critical flags + runtime-switches + live flags/feed-batches（fixture 模式不适用，不参与红证 gate）
+  let envGate;
+  if (store.fixtureMode) envGate = { schemaVersion: 'today-align-envgate-v1', status: 'not_applicable', reason: 'fixture mode: E1 env gate applies to real Gate/after audits only', failures: [] };
+  else if (opts.skipEnvCheck) envGate = { schemaVersion: 'today-align-envgate-v1', status: 'not_applicable', reason: '--skip-env-check', failures: [] };
+  else {
+    envGate = await checkEnvGate({
+      root, base, cookie: opts.cookie || cookie, env: process.env, now,
+      expectedDayKey: store.businessDate,
+      switchesPath: opts.switchesPath || null,
+      envSnapshotPath: opts.envSnapshotPath || null,
+      envPs1Path: opts.envPs1Path || null,
+    });
+    if (envGate.status !== 'pass') {
+      summary.gateReasons.push('env_gate: ' + (envGate.failures || []).slice(0, 8).join(' | '));
+      summary.gate = 'fail';
+    }
+  }
+  if (envGate.status === 'fail') summary.totals.envGateFailures = (envGate.failures || []).length;
 
   // top violations (p0 first)
   const topViolations = [];
@@ -129,6 +199,8 @@ export async function runAudit(opts = {}) {
     gate: summary.gate,
     gateReasons: summary.gateReasons,
     topViolations: topViolations.slice(0, 40),
+    envGate: { status: envGate.status, source: envGate.source || null, snapshot: envGate.snapshot || null, expected: envGate.expected || null, failures: envGate.failures || [], allowedOverrides: envGate.allowedOverrides || [], checks: envGate.checks || [], liveProbe: envGate.liveProbe || null, reason: envGate.reason || null, d1: { factWorkRefs: { conditional: true, rule: d1FactWorkRefs.rule, requiredCount: d1FactWorkRefs.requiredCount, coveredCount: d1FactWorkRefs.coveredCount, informationalCount: d1FactWorkRefs.informationalCount, totalFacts: d1FactWorkRefs.totalFacts, verified: d1FactWorkRefs.verified } } },
+    d1: { factWorkRefs: { conditional: true, rule: d1FactWorkRefs.rule, requiredCount: d1FactWorkRefs.requiredCount, coveredCount: d1FactWorkRefs.coveredCount, informationalCount: d1FactWorkRefs.informationalCount, totalFacts: d1FactWorkRefs.totalFacts, danglingWorkRefFacts: d1FactWorkRefs.danglingWorkRefFacts, verified: d1FactWorkRefs.verified, note: d1FactWorkRefs.note } },
     allowlist: {
       path: allowlist.path ? path.relative(root, allowlist.path).replace(/\\/g, '/') : null,
       version: allowlist.version, note: allowlist.note,
@@ -149,6 +221,8 @@ export async function runAudit(opts = {}) {
       artifacts: store.coverage.artifacts || null,
     },
     limits: [
+      'E1 Gate env：必须提供 env 快照（--env-snapshot 或 --env-ps1，或 env TODAY_ALIGN_ENV_SNAPSHOT）；缺关键 production flags（FEED_BATCHES=1/CARD_SCHEMA_V2=1/...）或 live flags/feed-batches 不对 → gate fail。fixture 模式不适用（红证只测规则）。',
+      'D1 conditional fact.workRefs：仅被工作对象引用/带 taskId 的 fact 必达 workRefs；其余 informational，不造 workRef；详见 report.d1 与 docs。',
       '只读体检：不修改 store/不调用写接口；--base 仅 GET（+ authn/login 建会话）。',
       '规则见 docs/plan/今天对齐标准-v1.md；allowlist 逐条明示原因，不允许将未修项塞入。',
       'brief/insights/candidates/collect/suggestions 的 live 读口需 --base；artifacts 细粒度 sections 需 --data（列表 API 不投影 sections）。',
@@ -172,6 +246,14 @@ export function toMarkdown(report) {
   lines.push(`- generatedAt: ${report.generatedAt} · businessDate: ${report.businessDate} · version: ${report.version}`);
   lines.push(`- mode: ${report.fixture ? 'fixture' : (report.base ? (report.dataDir ? 'hybrid data+base' : 'base-only') : 'data-only')} · dataDir: ${report.dataDir || '-'} · base: ${report.base || '-'}`);
   lines.push(`- **gate=${report.gate} · score=${report.score} · violations=${report.totals.violations} (p0=${report.totals.p0}, p1=${report.totals.p1}) · domains failed=${report.totals.failed}/${report.totals.domains}**`);
+  if (report.envGate) {
+    lines.push(`- E1 envGate: **${report.envGate.status}** · snapshot: ${report.envGate.snapshot ? report.envGate.snapshot.keyCount + ' keys @ ' + (report.envGate.snapshot.path || report.envGate.source) : 'missing'} · live: ${report.envGate.liveProbe && report.envGate.liveProbe.checks ? report.envGate.liveProbe.checks.map((c) => c.name + ':' + (c.pass ? 'ok' : 'FAIL')).join(', ') : 'n/a'}`);
+    for (const f of (report.envGate.failures || []).slice(0, 8)) lines.push(`  - envGate FAIL: ${f}`);
+  }
+  if (report.d1 && report.d1.factWorkRefs) {
+    const d = report.d1.factWorkRefs;
+    lines.push(`- D1 fact.workRefs conditional: required=${d.requiredCount} covered=${d.coveredCount} informational=${d.informationalCount} total=${d.totalFacts} verified=${d.verified}`);
+  }
   lines.push('');
   lines.push('| domain | score | violations | p0 | p1 | coverage |');
   lines.push('|---|---:|---:|---:|---:|---|');
@@ -203,6 +285,14 @@ function printSummary(report) {
   const out = [];
   out.push(`Today-Align audit · owner=${report.owner}${report.ownerAlias ? ` (${report.ownerAlias})` : ''} · mode=${report.fixture ? 'fixture' : (report.base ? (report.dataDir ? 'hybrid data+base' : 'base-only') : 'data-only')}`);
   out.push(`generatedAt=${report.generatedAt} businessDate=${report.businessDate} version=${report.version} gate=${report.gate} score=${report.score}`);
+  if (report.envGate) {
+    out.push(`E1 envGate=${report.envGate.status}${report.envGate.snapshot ? ` (${report.envGate.snapshot.keyCount} keys @ ${report.envGate.snapshot.path || report.envGate.source})` : ''}${report.envGate.liveProbe && report.envGate.liveProbe.checks ? ` live=[${report.envGate.liveProbe.checks.map((c) => c.name + ':' + (c.pass ? 'ok' : 'FAIL')).join(', ')}]` : ''}`);
+    for (const f of (report.envGate.failures || []).slice(0, 8)) out.push('  envGate FAIL: ' + f);
+  }
+  if (report.d1 && report.d1.factWorkRefs) {
+    const d = report.d1.factWorkRefs;
+    out.push(`D1 fact.workRefs conditional: required=${d.requiredCount} covered=${d.coveredCount} informational=${d.informationalCount} total=${d.totalFacts} verified=${d.verified}`);
+  }
   out.push('domains:');
   for (const d of DOMAIN_ORDER) {
     const x = report.domains[d];
@@ -235,6 +325,11 @@ async function main() {
     root: args.root || null,
     fixturePath: args.fixture || null,
     now: args.now || null,
+    envSnapshotPath: args['env-snapshot'] || null,
+    envPs1Path: args['env-ps1'] || (args['env-ps1'] === true ? null : null),
+    switchesPath: args.switches || null,
+    skipEnvCheck: !!args['skip-env-check'],
+    coverageJsonPath: args['coverage-json'] || null,
     quiet: !!args.quiet,
   };
   if (!opts.dataDir && !opts.base && !opts.fixturePath) {
