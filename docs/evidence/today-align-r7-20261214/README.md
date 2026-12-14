@@ -89,10 +89,10 @@
 ## 7. 门禁（lead 最终跑）
 | 项 | 结果 |
 |---|---|
-| 全量 p5 | 见 `p5-tail.txt`（main `run-p5` 最终结果；verify worktree 因 detached/Next 环境不可当结论） |
-| tsc / build / db-check | 见下（最终 build after2 `ta-build-final.log` 成功；tsc/db-check 最终跑） |
-| arch/layerReview/env/data-map | 新模块均登记（suggestions/briefLive/insightQuality/taskQuality/workOverview/chatArtifact etc）；`fix-layer-evidence`；arch 测试 21 pass 等（见最终跑） |
-| manifest | `p5TestFiles` 600；`scripts/p5-manifest.json cases 4783`（4783 = 4710 基线 + 新测试 73；含 platform skip 1） |
+| 全量 p5 | **4783 tests / 4782 pass / 0 fail / 1 skip，exit 0**（`p5-tail.txt`；main `run-p5` 最终跑；基线 4710 → 新测试 +73；第一次 main 跑 6 fail 已修为：hygiene asOf 非确定性/brief batch 超 50 窗口/动态 TIPS 与实时 brief 旧测试按新契约/ P0 workOverview 只读开库与覆盖扫描显式登记） |
+| tsc / build / db-check | `npx tsc --noEmit` **0**；`npm run build` 成功（p5 build 测试含最终树；after2 build 亦成功）；`node scripts/db-check.mjs` **PASS** |
+| arch/layerReview/env/data-map | 新模块均登记（suggestions/briefLive/insightQuality/taskQuality/workOverview/chatArtifact 等）；`fix-layer-evidence`；layerReview+fiveLayers+env-registry+data-map **21 pass / 0 fail** |
+| manifest | `p5TestFiles` **600**；`scripts/p5-manifest.json cases 4783`（4710 + 73；platform skip 1）；最终内容 hash 已按修后测试刷新（`update-p5-manifest.cjs 4783`） |
 | 生产/部署 | 未写生产、未部署、未 push master；只读 PEB/health 为 0 写；副本数据仅在 `D:\r3tmp\run7`；演示链未动 |
 
 ## 8. 判定 / 未做 / 需 lead 决策
