@@ -526,28 +526,35 @@ export async function loadStore(opts = {}) {
           },
         };
       }
-    } else if (dataDir && state.artifacts.length) {
-      try {
-        const wm = await import(pathToFileURL(path.join(root, 'server/tomorrow/application/workMemory.js')).href);
-        const env = { ...process.env, STORE_DATA_DIR: dataDir, STORE_BACKEND: process.env.STORE_BACKEND || 'sqlite' };
-        for (const a of state.artifacts.slice(0, 12)) {
-          try {
-            const r = wm.getWorkTrace(owner, { artifactId: a.hash }, { env });
-            state.traces[a.hash] = { status: r.status, body: r.body };
-          } catch (e) { state.traces[a.hash] = { status: 500, error: String((e && e.message) || e).slice(0, 200), body: null }; }
-        }
-        state.coverage.trace = { mode: 'data', complete: true, note: 'getWorkTrace direct (read-only)' };
-      } catch (e) {
-        state.traceError = String((e && e.message) || e).slice(0, 200);
-        state.coverage.trace = { mode: 'none', complete: false, missing: ['workMemory import failed'] };
-      }
     } else if (base) {
+      // hybrid/base：优先用 live 只读 trace 读口（与页面同源）；直接 import 仅作无 base 的 data-only 回退。
       const cookie = opts.cookie || '';
       for (const a of state.artifacts.slice(0, 12)) {
         const r = await apiGet(base, cookie, '/api/tomorrow/work/trace?artifactId=' + encodeURIComponent(a.hash));
         state.traces[a.hash] = { status: r.status, body: r.body };
       }
       state.coverage.trace = { mode: 'api', complete: true, note: '/api/tomorrow/work/trace' };
+    } else if (dataDir && state.artifacts.length) {
+      // 注意：data-only 直接调 getWorkTrace 必须让 ownerStore 走 authn 的 owner-scoped 投影；
+      // 否则 authnEnabled()=false 时 store.tasks.list 走全局/遗留投影（只有 8 条 legacy）→ 任务来源被误判 available:false。
+      const prevAuthn = process.env.TOMORROW_AUTHN_ENABLED;
+      process.env.TOMORROW_AUTHN_ENABLED = '1';
+      try {
+        const wm = await import(pathToFileURL(path.join(root, 'server/tomorrow/application/workMemory.js')).href);
+        const env = { ...process.env, STORE_DATA_DIR: dataDir, STORE_BACKEND: process.env.STORE_BACKEND || 'sqlite', TOMORROW_AUTHN_ENABLED: '1' };
+        for (const a of state.artifacts.slice(0, 12)) {
+          try {
+            const r = wm.getWorkTrace(owner, { artifactId: a.hash }, { env });
+            state.traces[a.hash] = { status: r.status, body: r.body };
+          } catch (e) { state.traces[a.hash] = { status: 500, error: String((e && e.message) || e).slice(0, 200), body: null }; }
+        }
+        state.coverage.trace = { mode: 'data', complete: true, note: 'getWorkTrace direct (read-only; owner-scoped authn projection enabled)' };
+      } catch (e) {
+        state.traceError = String((e && e.message) || e).slice(0, 200);
+        state.coverage.trace = { mode: 'none', complete: false, missing: ['workMemory import failed'] };
+      } finally {
+        if (prevAuthn === undefined) delete process.env.TOMORROW_AUTHN_ENABLED; else process.env.TOMORROW_AUTHN_ENABLED = prevAuthn;
+      }
     } else {
       state.coverage.trace = { mode: 'none', complete: false };
     }

@@ -7,7 +7,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `before.json` | before 体检报告（hybrid：冻结快照 `D:\r3tmp\run7\a1-before-data` + live 只读 3831；`generatedAt` 2026-12-14T20:41:53Z；`gate=fail`, `score=9`, `violations=96/p0=80/p1=16`, 10/10 域红） |
+| `before.json` | before 体检报告（hybrid：冻结快照 `D:\r3tmp\run7\a1-before-data` + live 只读 3831；`generatedAt` 2026-12-14T20:41:53Z；**修正后** `gate=fail`, `score=9`, `violations=96/p0=80/p1=16`, 10/10 域红；见 `corrigendum`：初版 100/84/16 含 4 条 task trace 假阳性已移除，cross_reads 9→5；gate/score 不变） |
 | `audit.json` | 同上（run 脚本写出的原始名） |
 | `before-summary.md` | before 每域分数/违规 top/例子摘要（与 before.json 对应） |
 | `audit-summary.txt` | `run-today-align.ps1` 的 audit 摘要输出（人类可读） |
@@ -40,6 +40,7 @@ node --test scripts/today-align/audit.test.mjs
 ## 结果摘要（before）
 
 - gate=fail，score=9，96 violations（p0=80，p1=16），10/10 域红。域分数：static 0 / routes 65 / brief 0 / facts 0 / insights 0 / tasks 0 / materials 0 / feed 50 / source 0 / cross_reads 0。
+- **corrigendum**：初版 before（20:41Z）为 100 violations/p0 84（cross_reads 9），其中 4 条 `trace_unavailable_source_ref`（全为 task 来源）是 data-mode 直调 `getWorkTrace` 未开启 owner-scoped authn 投影的假阳性；after 对照 live trace 后修复并修正 before.json→96/80/16、cross_reads 5。gate/score 不变（fail/9）。未改阈值/allowlist。
 - 红证 9/9（R1–R9 + R9b）；clean baseline gate=pass、score=100、0 违规；final clean 同。
 - 自测 18/18（含 A4 sourceRefs `{type,id,label}` 对象与 starter 空 refs 契约）。
 - 未做/限制：`--base` only 时 artifacts sections 细粒度不在列表 API（需 `--data`，否则 materials coverage incomplete→gate fail，不假绿）；`/api/chat` 实际路由只读用 `deterministicTaskEligible` 交叉核对（不 POST chat）；`coverage-scan.mjs` 属 P0 agent，本分支无文件，run 脚本/`cross_reads` 兼容其存在（合并后自动跑）；materials 无关源为可解释 bigram/黑名单启发式；未改产品代码、未合并/部署。

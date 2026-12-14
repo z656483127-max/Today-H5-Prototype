@@ -3492,8 +3492,8 @@
       "title": "跨读口/来源可追溯一致",
       "standard": "T7",
       "weight": 8,
-      "total": 9,
-      "p0": 8,
+      "total": 5,
+      "p0": 4,
       "p1": 1,
       "violations": [
         {
@@ -3559,116 +3559,6 @@
             "taskLinkBasis": null
           },
           "suggestion": "产物列表/详情补 origin（如 chat.document / task.panel / api.artifacts）与 taskLinkBasis；API list 同步投影 origin"
-        },
-        {
-          "id": "cross_reads:trace_unavailable_source_ref:HIroE9SQuE",
-          "domain": "cross_reads",
-          "rule": "trace_unavailable_source_ref",
-          "severity": "p0",
-          "title": "产物「客户提案」章节来源在 trace 中 available=false：2 个",
-          "message": "task-mxfoyyfp-4hki（task）, plan-88915812d3b2bee5（task）",
-          "evidence": {
-            "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
-            "title": "客户提案",
-            "unavailable": [
-              {
-                "ref": "task-mxfoyyfp-4hki",
-                "type": "task",
-                "available": false,
-                "label": null,
-                "origins": [
-                  "sectionRef"
-                ]
-              },
-              {
-                "ref": "plan-88915812d3b2bee5",
-                "type": "task",
-                "available": false,
-                "label": null,
-                "origins": [
-                  "sectionRef"
-                ]
-              }
-            ]
-          },
-          "suggestion": "章节 sourceRefs 必须指向 owner 内可解析对象；trace 查不到的任务/来源不得写入来源链（旧客户提案 task/plan 引用 available:false）"
-        },
-        {
-          "id": "cross_reads:trace_unavailable_source_ref:j7ElOxM29C",
-          "domain": "cross_reads",
-          "rule": "trace_unavailable_source_ref",
-          "severity": "p0",
-          "title": "产物「今天的安排」章节来源在 trace 中 available=false：1 个",
-          "message": "task-mxni1e6k-bjt1（task）",
-          "evidence": {
-            "hash": "j7ElOxM29C5wOVmVzJvYL6mNRhoUyRtHtnC4OLWl0ZkDHto1fHkIE0MGZCH183ex",
-            "title": "今天的安排",
-            "unavailable": [
-              {
-                "ref": "task-mxni1e6k-bjt1",
-                "type": "task",
-                "available": false,
-                "label": null,
-                "origins": [
-                  "sectionRef",
-                  "storedSource"
-                ]
-              }
-            ]
-          },
-          "suggestion": "章节 sourceRefs 必须指向 owner 内可解析对象；trace 查不到的任务/来源不得写入来源链（旧客户提案 task/plan 引用 available:false）"
-        },
-        {
-          "id": "cross_reads:trace_unavailable_source_ref:k3j2WMnP3k",
-          "domain": "cross_reads",
-          "rule": "trace_unavailable_source_ref",
-          "severity": "p0",
-          "title": "产物「带豆包去洗澡 · 周报」章节来源在 trace 中 available=false：1 个",
-          "message": "task-mxni1e6k-bjt1（task）",
-          "evidence": {
-            "hash": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
-            "title": "带豆包去洗澡 · 周报",
-            "unavailable": [
-              {
-                "ref": "task-mxni1e6k-bjt1",
-                "type": "task",
-                "available": false,
-                "label": null,
-                "origins": [
-                  "linkage",
-                  "sectionRef",
-                  "storedSource"
-                ]
-              }
-            ]
-          },
-          "suggestion": "章节 sourceRefs 必须指向 owner 内可解析对象；trace 查不到的任务/来源不得写入来源链（旧客户提案 task/plan 引用 available:false）"
-        },
-        {
-          "id": "cross_reads:trace_unavailable_source_ref:XG-ws77qrH",
-          "domain": "cross_reads",
-          "rule": "trace_unavailable_source_ref",
-          "severity": "p0",
-          "title": "产物「带豆包去洗澡 · 照护清单」章节来源在 trace 中 available=false：1 个",
-          "message": "task-mxni1e6k-bjt1（task）",
-          "evidence": {
-            "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
-            "title": "带豆包去洗澡 · 照护清单",
-            "unavailable": [
-              {
-                "ref": "task-mxni1e6k-bjt1",
-                "type": "task",
-                "available": false,
-                "label": null,
-                "origins": [
-                  "linkage",
-                  "sectionRef",
-                  "storedSource"
-                ]
-              }
-            ]
-          },
-          "suggestion": "章节 sourceRefs 必须指向 owner 内可解析对象；trace 查不到的任务/来源不得写入来源链（旧客户提案 task/plan 引用 available:false）"
         },
         {
           "id": "cross_reads:artifact_list_origin_dropped:XG-ws77qrH",
@@ -3756,12 +3646,12 @@
     "domains": 10,
     "passed": 0,
     "failed": 10,
-    "violations": 100,
-    "p0": 84,
+    "violations": 96,
+    "p0": 80,
     "p1": 16,
     "incompleteCoverage": [],
     "bySeverity": {
-      "p0": 84,
+      "p0": 80,
       "p1": 16,
       "p2": 0
     },
@@ -3791,7 +3681,7 @@
     "materials_quality: 14 violation(s) [p0=14, p1=0]",
     "feed_truth: 2 violation(s) [p0=2, p1=0]",
     "source_truth: 8 violation(s) [p0=8, p1=0]",
-    "cross_reads: 9 violation(s) [p0=8, p1=1]"
+    "cross_reads: 5 violation(s) [p0=4, p1=1]"
   ],
   "topViolations": [
     {
@@ -3849,34 +3739,6 @@
       "rule": "artifact_origin_missing",
       "severity": "p0",
       "title": "产物「今天的安排」缺 origin（来源/生成路径不可追溯）"
-    },
-    {
-      "domain": "cross_reads",
-      "id": "cross_reads:trace_unavailable_source_ref:HIroE9SQuE",
-      "rule": "trace_unavailable_source_ref",
-      "severity": "p0",
-      "title": "产物「客户提案」章节来源在 trace 中 available=false：2 个"
-    },
-    {
-      "domain": "cross_reads",
-      "id": "cross_reads:trace_unavailable_source_ref:j7ElOxM29C",
-      "rule": "trace_unavailable_source_ref",
-      "severity": "p0",
-      "title": "产物「今天的安排」章节来源在 trace 中 available=false：1 个"
-    },
-    {
-      "domain": "cross_reads",
-      "id": "cross_reads:trace_unavailable_source_ref:k3j2WMnP3k",
-      "rule": "trace_unavailable_source_ref",
-      "severity": "p0",
-      "title": "产物「带豆包去洗澡 · 周报」章节来源在 trace 中 available=false：1 个"
-    },
-    {
-      "domain": "cross_reads",
-      "id": "cross_reads:trace_unavailable_source_ref:XG-ws77qrH",
-      "rule": "trace_unavailable_source_ref",
-      "severity": "p0",
-      "title": "产物「带豆包去洗澡 · 照护清单」章节来源在 trace 中 available=false：1 个"
     },
     {
       "domain": "facts_hygiene",
@@ -4073,6 +3935,34 @@
       "rule": "spec_hijack",
       "severity": "p0",
       "title": "关键词模板截胡：「做个方案」被抢进 document/plan"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:spec_hijack:做一份客户提案",
+      "rule": "spec_hijack",
+      "severity": "p0",
+      "title": "关键词模板截胡：「做一份客户提案」被抢进 document/proposal"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:spec_hijack:做一个可视化页",
+      "rule": "spec_hijack",
+      "severity": "p0",
+      "title": "关键词模板截胡：「做一个可视化页」被抢进 visual/project-status"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:unlisted_source_ref:HIroE9SQuE",
+      "rule": "unlisted_source_ref",
+      "severity": "p0",
+      "title": "材料「客户提案」章节引用了 5 个未列入 sources 的来源"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:unrelated_source:j7ElOxM29C",
+      "rule": "unrelated_source",
+      "severity": "p0",
+      "title": "材料「今天的安排」混入 1 个无关/测试来源"
     }
   ],
   "allowlist": {
@@ -4248,5 +4138,10 @@
     "规则见 docs/plan/今天对齐标准-v1.md；allowlist 逐条明示原因，不允许将未修项塞入。",
     "brief/insights/candidates/collect/suggestions 的 live 读口需 --base；artifacts 细粒度 sections 需 --data（列表 API 不投影 sections）。",
     "工作材料无关源为可解释启发式（标题/关联任务 bigram 零重合 或 命中测试/系统/命令式黑名单），报告附带判定依据。"
-  ]
+  ],
+  "corrigendum": {
+    "at": "2026-12-14T20:55:55.650Z",
+    "removedViolations": 4,
+    "reason": "before.json 初版（20:41Z）中 cross_reads 的 trace_unavailable_source_ref 4 条（全为 task 来源 available:false）系 audit data-mode 直接调 getWorkTrace 时未启用 owner-scoped authn 投影（store.tasks.list 走 legacy 8 条）导致的假阳性；after 联调时对照 live /api/tomorrow/work/trace 发现并修复（hybrid 优先 live trace；data-only 直调设 TOMORROW_AUTHN_ENABLED=1）。修正后 cross_reads=5（4 origin missing + 1 API list origin dropped），totals violations 96→92、p0 80→76；gate/score 不变（fail/9）。未修改任何规则阈值/allowlist。"
+  }
 }
