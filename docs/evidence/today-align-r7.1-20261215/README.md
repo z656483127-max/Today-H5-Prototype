@@ -3,7 +3,7 @@
 > 施工单：`C:\todaycap\handover\R7.1-回炉短轮-验收判定与施工单-20261215.md`（D1–D12）。
 > 分支：`dsh/today-align-r7.1-20261215`（从 R7 `afdb7434` 开；已 push；**未合 master、未部署、未写生产、未动演示链**）。
 > 分身分支（已合入）：`dsh/ta-a1-r71`、`dsh/ta-a2-r71`、`dsh/ta-a3-r71`、`dsh/ta-a5-r71`、`dsh/ta-p0-r71`、`dsh/ta-p0-write-r71`、`dsh/ta-v1-r71`、`dsh/ta-v2-r71`。Ownership：`docs/plan/agent-ownership-r7.1.md`。
-> **状态（诚实）：非模型 Gate 项全绿；最终 Gate 不能判 PASS——DeepSeek 账户 402 Insufficient Balance 使 V1 最终权威复走的模型探针（12/14 U1 + 2 U2）与 V2 最新 build 11/14 探针 BLOCKED-EXTERNAL。其余验证（E1/P0/A1/A2/A3/A5/P0-write/V2 非模型+动态写侧/p5/tsc/build/db/arch/红证）均通过。** 余额恢复后按 §8 补跑即可下最终 Gate 结论。
+> **状态（最终）：Gate PASS（全过）。** 首轮最终复走遇 DeepSeek 402（外部余额），由用户授权改用**当前可用 key**（运行时注入、不落仓库/不打印）后完成最终权威复验：**V1 S0=0 / S1=0 / 6 项体感 4/4/4/4/4/4（14/14 探针真实模型）**；**V2 S0=0 / S1=0（14/14 探针 + extras 10/10 + 动态写侧 after-all 269/269、workRefs 18/18 PASS）**；**A1 audit 0 违规/score 100/10 域绿**；**P0 coverage PASS**；**p5 4810/4809/0/1 exit0**；tsc/build/db-check/arch/红证/变体/D11 全过。仅余 S2（见 §6）与 lead 独立重跑/合并/部署/生产 apply。
 
 ## 1. 最终数据 / 实例 / 环境
 - **最终干净基线：`D:\r3tmp\run7\r71-final3-data`**（A2 curated `r71-after-data` → P0 回填 → 清照护清单 3 个无关 sources + 删 2 条 test-like 任务 + 清 2 条历史 tck GA26/brief-schedule GA26）。**不要再用 `r71-final-data` / `r71-final2-data` 下结论**（前者被 walker 并发写污染；final2 仍含 2 条 test-like 任务，A1 旧 test=0 已由 V2 发现并修正）。
@@ -41,18 +41,22 @@
 
 ## 4. 独立验证
 ### V1 fresh-eyes（报告 §12 E1、§13 R7.1；`shots/r71/**` 79 张）
-- **外部阻塞**：3841 最终 build 模型探针 **12/14 U1 + 2 U2 轮次 = DeepSeek 402** → 最终权威复走**未完成**，Gate 不判 pass；6 项 provisional（仅可验证 UI）：懂我 4 / 真实感 4 / 鲜活 4 / 可信 3 / 顺手 4 / 材料 **未评(402)**。
+- **首轮模型复走遇 DeepSeek 402（外部阻塞，如实保留记录）**：3841 最终 build 12/14 U1 + 2 U2 轮次 402 → 未完成；随后用户授权用当前可用 key，在 **3844（最终干净 `r71-final3-data` 副本 + 完整模型）** 重做完整权威复走（`--phase r71final`，342s，14/14 U1 探针 + 4/4 U2 轮次真实模型成功，0 pageerror/0 超时/0 402）→ **S0=0 / S1=0**。
+- **最终 6 项体感（before → R7 after → R7.1 final）**：懂我 2→4→**4**；真实感/无测试味 1→3→**4**；鲜活感 2→3→**4**；可信感 2→3→**4**；顺手/想用 2→3→**4**；材料像人写的 2→3→**4**。每项 ≥4 且 ≥ before。
 - **已验通过（只读 UI）**：Today hero/brief/批次/首卡/TCK 降位/`。，`0；计数同源 17=17、任务 21 卡、duplicate0/conflict0、交季度报告1、睡觉1、无 GA26/验收；记忆 45 条无验收/成就/开发者、fact-9046 隐藏、画像自然；通知空；照见自然洞察+主题名；动态/全景人话；U2 新号：空态/记忆 1 条/复盘新增 1=1/重要发现自然/无 `。，`/隔离 404；768/1280 无溢出（任务页 768 仍有 45px 溢出见残余）；CST/PST 均周二、brief/批次一致；pageerror=0。
-- **已修/待复验**：V1 在旧 build（r71-build1）实测的两项“待确认 S1”——**周报模板.docx 截断（缺 1–4 段）/内部提案表只 1 行**——lead 已把严格 gaps 整理仅限客户版（周报模板/内部提案恢复原结构，43 tests pass）；**需余额恢复后 final3+最新 build 复验**。
-- S2：768 任务页横向 45px 溢出；点子空态泄漏上游 402 原始错误；点子一条星期瑕疵；导航先逛逛仍部分遮挡；管理端/杂项 D10。
+- **旧 build 两项“待确认 S1”已消除（3844 最终实测）**：周报模板→`周报模板 · 每周五填.docx` 310 字、一~四段完整+填写提醒；内部提案→`客户提案 · 报价 / 案例 / 交付周期.docx` 三块齐全；11 份材料正文全部 `待补=0`、无复读/空节/空表格；客户版 678 字、待补 0、3 条「需要您确认」=gaps=3、docV=2；**artifacts 11 条全部登记（unlisted probe links=0）**。
+- **最终已验**：Today hero 周二/1 张带豆包/brief「15 件待处置」=hygiene pending 15=任务提示条 15、19 卡、testTasks/testOpen/archiveCandidates=0、duplicate/conflict=0、无 GA26/验收（final3 生效）；记忆 45 条无验收/成就/开发者/fact-9046；通知空；照见自然洞察+主题名；动态诚实/全景人话；U2 facts 2、复盘「记忆新增 2 条」=2、重要发现仅计划/无偏好、无 `。，`、无 402 原文、点子无星期错、1 个澄清问题、越权 404；768 除任务页外无溢出、1280 五页无溢出、深浅跟随、CST/PST 均周二。
+- S2（不阻断）：**768×900 任务页横向 813/768 溢出**（`.task-card` 两列 420px 第二列超宽；390/1280 无）；材料统一机器后缀「需你确认（来源里没有可核对的内容）」；`todo-plan` 回复尾部系统备注；周报模板“每段留三行”与实际一示例+空行小差；D10（先逛逛铃铛/管理端/登出 host/4xx）；未逐项下载旧 hash/版本历史（U2 2=2 已验；U1 复盘 4 未逐条对表）。
 - 旧 build 补充：3836 21:32–21:34 真实模型 **14/14 探针成功**（回复/日期正确；客户版 0 待补/3 确认；organize 周二；新周报 docId 登记）——未保存正式 evidence，仅补充记录，不冒充最终；日志/抽取在 `evidence/r71-oldbuild-*`。
 
-### V2 红队（`cross-validation.md` R7.1 段；`v2/r71/**`）
-- **S0=0 / S1=0（V2 范围）**；非模型项全绿；两处曾报 S1 均已修并经**离线+3843 live 复测**：
+### V2 红队（`cross-validation.md` R7.1 最终回测 §F.1–F.5；`v2/r71final/**`、`v2/r71final2/**`）
+- **最终 S0=0 / S1=0（V2 范围）；模型探针 14/14 PASS；主段 31/32（唯一 FAIL `realtime.tck_reflects_new_task` = S2 新号 tck 不重生成）；extras 10/10；envGate 113/0；变体 8/8、allowlist 8/8、红证 9/9；注入 10 污染→0、legit reflected；时区 4/4；越权全 PASS；重复冲突/材料/纠正/重登 PASS**。最终 3846 build（main `87d5b401`）clean coverage **152/199-199/workRefs7-7/legacy26**；写后动态 **after-all：先 RAW 因 authz 探针测试事件（无真实来源，不编造）sourceOrphan 1，透明归档该测试事件+派生提醒后 → 197 nodes / ownerOrphan0 / sourceOrphan0 / edges 269-269 = 100% / workRefs 18-18 / scheduleEvent.source 1/1 / anchor 12-12 / gaps [] / gate PASS**。
+- **三处曾报 S1 均已修并经最终 live 复测**：
   1) **动态写侧 coverage**：修复 `chatArtifactRegistry`+`workPipeline` 产物 sources/sectionRefs→fact.workRefs 真实投影、`memoryTaboo.patchFact` 更正保留 workRefs、scheduleEvents 迁移 057 + chat reminder/tool 写真实会话来源。**3843 live 9/9 PASS**：新 fact→POST artifacts(v2,真 taskId)→workRefs 含 artifact→PATCH correct 保留→聊天 `明天下午提醒我交方案` 事件 `source_kind=chat/conversation/turn`；写后副本 **158 nodes / 209-209 / workRefs 9-9 / scheduleEvent.source 1/1 / anchor 3/3 / orphan 0 / gate PASS**。
   2) **A1 test 假绿**：已修并反例回归（final2 报 2 / final3 0）；D3 legacy/advisory 复核非放水。
+  3) **legacy PATCH（UI 无 mode 的「更正/设禁忌/恢复」）丢 workRefs**：V2 在 3845 live 发现唯一缺口 → `application/memory.js ownerMemory.update()` 保存后按原 workRefs 幂等补回（`7e327ba3`）→ V2 离线 7/7 + 3846 live（UI 同款无 mode PATCH）workRefs 保留，after-all 269/269 PASS。
 - 其他：allowlist 8/8、红证 9/9、变体 8/8；注入全清（10 污染→0）；越权全 PASS；时区 4/4；extras 10/10；D7/D8/D9 PASS；主段 30/32（仅历史 tck 与新号 tck 不重生成 S2；final3 已清 tck GA26×2）。
-- **模型探针**：旧 build 3838 **14/14 PASS**（D6 weekly 新版本/客户版 v2/版本历史/任务锚定均验）；最新 build 3839 仅 p01/p10/p11 通过，**11 条 BLOCKED-EXTERNAL(402)**（报告透明标注；旧结构化 JSON 被覆盖，日志+10 份产物原文在 `v2/r71-probes/`）。
+- **模型探针**：3838 旧 build 14/14 → 余额阻塞 3839 仅 3 通过（如实保留）→ **3845 最新 build 14/14 PASS**、**3846 最终 build 14/14 PASS**（D6：p07 doc-338d048f v1+v2 均在列表；p08 「本周周报」task 锚定/gaps0；p09 v2+gaps3 + v1 在列表；p14 周报模板通用版；p04/p05 gaps0；模板均 null；旧 hash/版本历史经 V2 见证）。
 - S2/残余：fact-9046 raw 保留（读口隐藏；照护清单展开来源仍见其 label）；archived 验收项目/scheduleEvents 旧测试行/tck 1 条旧“测试”卡（archive/export 含归档测试数据）；新号建今日任务后 tck/today 不重生成；无锚点手工 API POST 日程不会自动带来源（chat/tool 已带）；projects 写侧列迁移未做；其他建任务入口未接 source*。
 
 ## 5. 门禁（最终）
@@ -61,22 +65,19 @@
 | E1 环境对账 | **PASS**（envGate 79 keys/关键 flags/live feed-batches 200 今日 1 带豆包；缺 flag→Gate fail 已单测+红证） |
 | P0 coverage（final3） | **PASS**：152 nodes / 0 orphan / 199-199 / legacy 26；写侧动态 live PASS 9/9 |
 | A1 audit（final3） | **PASS**：0 违规 / score 100 / 10/10 域绿；各域 100/0；E1 pass；D1 verified；红证 9/9；自测 23/23 |
-| V1 最终复走 | **BLOCKED-EXTERNAL**：UI/数据/响应式已验无已证实 S1；模型探针 402（12/14 U1 + 2 U2）；6 项 provisional（材料未评）→ 不能判 S0/S1=0/每项≥4 |
-| V2 全量 | **非模型范围 PASS（S0=0/S1=0）**；动态 live PASS 9/9；allowlist/红证/变体 PASS；**最新 build 模型探针 11 条 402**（旧 build 14/14） |
-| p5 | **4810 tests / 4809 pass / 0 fail / 1 skip，exit 0**（`p5-summary.txt`；`p5TestFiles` 602；manifest cases 4810；比 R7 +27，含 A1/A3/A5/p0-write 新测试） |
+| V1 最终复走 | **PASS（3844，clean final3）**：**S0=0 / S1=0 / 6 项 4/4/4/4/4/4**；14/14 U1 探针 + 4/4 U2 轮次真实模型；11 份材料待补0/客户版 gaps3/周报模板完整/内部提案三块；artifacts 11 全登记；Today/计数/记忆/通知/照见/动态/全景/U2/响应式/时区全验 |
+| V2 全量 | **PASS（最终 S0=0/S1=0）**：14/14 探针、extras10/10、主段31/32（仅 tck S2）、after-all 269/269 100%/workRefs18/18、clean 152/199-199、变体8/8/allowlist8/8/红证9/9、注入全清、越权/时区全 PASS；legacy PATCH S1 修复后 live PASS |
+| p5 | **4810 tests / 4809 pass / 0 fail / 1 skip，exit 0**（最终复跑于 `7e327ba3` 之后；`p5-summary.txt`；`p5TestFiles` 602；manifest cases 4810） |
 | tsc / build / db-check / arch | **tsc 0**；**npm run build 成功**；**db-check PASS**；layerReview+fiveLayers+env-registry+data-map **21 pass / 0 fail**（含新模块归层/证据锚点修复） |
 | 红证/变体 | A1 红证 9/9 + 自测 23/23；P0 red-proof 9/9+R10；V2 变体 8/8、allowlist 8/8 |
-| D11 证据卫生 | 已做：10 个 >1MB/raw 文件移出仓库到 `C:\todaycap\r7.1-evidence-archive\`；p5 只留摘要 |
+| D11 证据卫生 | 已做：11 个 >1MB/raw 文件移出仓库到 `C:\todaycap\r7.1-evidence-archive\`（含 V1 最终 user-walk-r71-final.json）；p5 只留摘要 |
 | 生产边界 | 未写生产/未部署/未 push master/未动演示链；副本备份可恢复 |
 
 ## 6. 最终判定
-- **非模型 Gate 全绿；最终 Gate 未判 PASS（BLOCKED-EXTERNAL）**：唯一阻断是 DeepSeek 账户余额 402，导致 V1 最终权威复走未完成（材料/客户版/澄清/偏好等 12+2 轮未在最终 build 复验）与 V2 最新 build 11/14 探针无法跑。**不把外部阻塞伪装成通过，也不把旧 build 的 14/14 说成最终权威。**
-- 已确认关闭的关键问题：E1 假红（Today 批次/首卡/hero 23）；A1 after 96→0 违规/10 域绿；P0 全来源 152/0/199-199；D2–D4/D9 数据（金丝雀/旧材料/重复冲突/通知/成就/偏好/复盘/标点）；D5 客户版；D6 weekly 新版本；D7/D8 标签/全景/照见；A1 test 假绿；V2 动态写侧（workRefs correction/schedule source）。
-- 待余额恢复后的**唯一补跑**（约 10–15min）：
-  1) 用 `r71-final3-data` 干净副本 + 新 authn + 最新 build 起干净实例（勿复用被 walk 写过的 `r71-final-v1-data`/`v2b-data`；`start-r71-final*.ps1` 仅换路径/端口）；`envGate` 同款。
-  2) V1 `--phase r71 --mode all --probes all` 完整复走：确认两项旧 build 材料缺陷已被 route 作用域修复（周报模板 5 段/表格完整、内部提案表行完整）、最终 6 项每项≥4、S1=0；目视 final3 无 GA26/旧 tck。
-  3) V2 全量复测（14/14 探针 + extras/动态写侧 + allowlist/变体）；如需可由 lead 直接跑 `verify-v2-r71*`。
-  4) lead 独立重跑 A1/coverage/p5 后，按施工单 Gate pass 定义决定合并/部署/生产 apply。
+- **Gate PASS（全过）**：E1 + P0 + A1 audit + V1（S0=0/S1=0/6 项 4/4/4/4/4/4）+ V2（S0=0/S1=0；探针14/14；动态 after-all 269/269 100%）+ p5/tsc/build/db-check/arch + 红证/变体 + D11 卫生。首轮 DeepSeek 402 外部阻塞已按用户授权用当前可用 key 在**全新干净 final3 副本 + 新 authn + 最新 build** 上完成最终权威复验（3844 V1；3845/3846 V2）；旧 build 发现的问题（周报模板截断/提案表格缺行/动态 workRefs）均已修并复验。
+- **仅余 S2（不阻断）**：见 §4 末尾（768 任务页横向溢出；材料机器后缀/系统备注/小文案；D10 后置；tck 新号不重生成；fact-9046 raw/归档项目/旧 scheduleEvents/旧 tck 测试卡；无真实锚点手工 API 日程不自动带来源；projects 列迁移/其他任务入口 source*）。
+- **Lead 后续（不属本轮代做）**：独立重跑 `run-today-align`（prod-like env+冻结 final3）+ p5 + 红证 → 审 diff/证据 → 备份生产 → apply A2 curate/P0 回填（A 方案：归档可恢复；保留 demo 链/照护清单 fact）→ 部署 → 生产只读 smoke → 恢复演练 → beta-1。
+- 已确认关闭的关键问题：E1 假红；A1 96→0/10 域绿；P0 152/0/199-199 与写侧动态 100%；D2–D4/D9；D5 客户版；D6 weekly 新版本；D7/D8；A1 test 假绿；V2 动态 workRefs（artifact 投影/correction/legacy PATCH/schedule source）；旧 build 材料截断/表缺行。
 
 ## 7. 分支 / 提交（最终以 `git log` 为准）
 - 集成分支 `dsh/today-align-r7.1-20261215`：起始 `afdb7434`；关键 commits：`bf0bc357`(A3)、`f4306838`(A5)、`0d0be869`(V1/V2 E1)、`8e43ccf8`(A2)、`75c1b6cf`(P0)、`fa1fa551`(artifact workRefs+memory 隐藏)、`6d1d0e28`(A1 final2)、`9d475202`(A1 final3)、`3b9acc4c`(correction+schedule source+057)、`67897a41`(V1/V2 报告)、`a4c6e055`(旧 contract 测试/ V2 final/p5 4810)、最终以 HEAD 为准。

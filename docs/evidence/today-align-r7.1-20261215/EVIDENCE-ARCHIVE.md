@@ -15,6 +15,7 @@
 | `docs/handover/today-align-walk/evidence/user-walk-before.json`（1.41MB） | `docs__handover__today-align-walk__evidence__user-walk-before.json` |
 | `docs/handover/today-align-walk/evidence/user-walk-after.json`（1.25MB） | `docs__handover__today-align-walk__evidence__user-walk-after.json` |
 | `docs/handover/today-align-walk/evidence/user-walk-r71.json`（1.19MB） | `docs__handover__today-align-walk__evidence__user-walk-r71.json` |
+| `docs/handover/today-align-walk/evidence/user-walk-r71-final.json`（1.15MB，最终 3844 模型复走 raw；摘要/结论在报告 §14 与 `r71-final-3844-summary.json`） | `docs__handover__today-align-walk__evidence__user-walk-r71-final.json` |
 
 保留在仓库的替代摘要：
 - `docs/evidence/today-align-r7.1-20261215/p5-summary.txt`（p5 最终 tests/pass/fail/skip；全日志归档 `p5-r71-final.log`）
