@@ -857,10 +857,17 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
         // 更新路径不再用固定白名单重建事实：labelSensitivity/steward/合并/任务联动直写的扩展字段
         // （敏感标签、部分过时槽、复核/恢复注记、失效凭据等）原样带过，避免任何一次 save 静默丢字段。
         const carry = (keys) => { const out = {}; for (const k of keys) { if (old && old[k] !== undefined) out[k] = old[k]; } return out; };
+        // P0-1 写侧来源（R7.1，additive）：只带调用方给出的真实上下文（origin/conversationId/messageId/turnId/sourceKind）；
+        // 缺省/空串不落字段，不编造；更新路径未显式给来源时沿用旧值（一次更正不抹掉来源）。不改 factKind/权限/槽位规则。
+        const sourceFields = {};
+        for (const [key, max] of [['origin', 60], ['conversationId', 100], ['messageId', 120], ['turnId', 100], ['sourceKind', 40]]) {
+          const value = b[key] !== undefined ? b[key] : old?.[key];
+          if (typeof value === 'string' && value.trim()) sourceFields[key] = value.trim().slice(0, max);
+        }
         const f = {
           factId: old?.factId || 'fact-' + randomUUID(), actor, text, scope: b.scope,
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
-          source: b.source || null, provenance, subject, certainty, type,
+          source: b.source || null, provenance, subject, certainty, type, ...sourceFields,
           pinned: b.pinned !== undefined ? !!b.pinned : !!(old?.pinned),
           // P0-B 事实分型（A2）：新写/更新时按文本+元数据落 kind（系统动作/测试元问题也会被标出，读口过滤用；
           // 旧无 factKind 数据不迁移，读时由 factKind.js 推断）。taboo 是独立禁忌轴，不贴六分类。
@@ -907,6 +914,29 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
           }
         }
         return {ok:true,fact:f,...(updates.length ? {slotUpdates:updates} : {})};
+      }, actor);
+    },
+    // P0-1 写侧反向锚点（R7.1，additive）：只给真实被工作对象引用的 fact 追加 workRefs（{type:'task'|'artifact', id, at}），
+    // 幂等去重、不改正文/版本/历史/热度的语义；找不到 fact 或参数不合法直接 no-op（绝不造引用）。
+    addWorkRefs(actor, factIds, ref = {}) {
+      if (!validActor(actor) || !Array.isArray(factIds)) return { ok: true, updated: 0 };
+      const type = ref && (ref.type === 'task' || ref.type === 'artifact') ? ref.type : null;
+      const id = ref && typeof ref.id === 'string' && ref.id.trim() ? ref.id.trim().slice(0, 160) : '';
+      if (!type || !id) return { ok: true, updated: 0 };
+      const at = typeof ref.at === 'string' && ref.at.trim() ? ref.at.trim() : new Date(now()).toISOString();
+      return transaction(s => {
+        const changed = [];
+        for (const raw of factIds) {
+          const factId = typeof raw === 'string' ? raw : (raw && (raw.factId || raw.memoryId || raw.id)) || null;
+          if (!factId) continue;
+          const fact = s.facts.find(x => x && x.factId === factId && x.actor === actor);
+          if (!fact) continue;
+          const list = Array.isArray(fact.workRefs) ? fact.workRefs : [];
+          if (list.some(x => x && x.type === type && String(x.id) === id)) continue;
+          fact.workRefs = [...list, { type, id, at, ...(typeof ref.basis === 'string' && ref.basis.trim() ? { basis: ref.basis.trim().slice(0, 60) } : {}) }];
+          changed.push(factId);
+        }
+        return { ok: true, updated: changed.length, factIds: changed };
       }, actor);
     },
     // M1（cc 2026-12-08，见 memory/outdated.js）：本人的新说法让旧事实不再是现状 → 失效不删除（同规则槽 supersede：

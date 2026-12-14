@@ -300,7 +300,7 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     if (spokenDone) { try { emit('task.completed', { turnId, taskId: spokenDone.taskId, name: spokenDone.name, via: 'spoken' }); } catch {} }
     // 明说「记住 X」→ 先写入记忆（本轮注入就带上），再出 memory.updated（前端在消息里补一行「记忆已更新：X」）
     let remembered = null;
-    if (!replay) { try { remembered = rememberExplicit(actor, turn.text); } catch { remembered = null; } }
+    if (!replay) { try { remembered = rememberExplicit(actor, turn.text, { source: { conversationId: turn.conversationId, messageId: turn.user && turn.user.id, turnId: turn.turnId, sourceKind: 'explicit_remember' } }); } catch { remembered = null; } }
     const rememberedItems = memoryReceiptItems([remembered]);
     if (rememberedItems.length) { try { emit('memory.updated', { turnId, conversationId, via: 'explicit', items: rememberedItems }); } catch {} }
     // W1 语义召回预取（2026-12-14）：本轮问句 embedding + 懒同步索引，供 chat/context.js 的 loadOwnerMemories 同步读缓存（retrieve.js R6）。

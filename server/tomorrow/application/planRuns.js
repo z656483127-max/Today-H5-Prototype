@@ -107,7 +107,7 @@ async function preTurnEffects(turn, send) {
   const effects = { spokenDone: null, remembered: null };
   try { effects.spokenDone = await autoCompleteSpoken(turn.actor, turn.text); } catch { effects.spokenDone = null; }
   if (effects.spokenDone) send('task.completed', { turnId: turn.turnId, taskId: effects.spokenDone.taskId, name: effects.spokenDone.name, via: 'spoken' });
-  try { effects.remembered = rememberExplicit(turn.actor, turn.text); } catch { effects.remembered = null; }
+  try { effects.remembered = rememberExplicit(turn.actor, turn.text, { source: { conversationId: turn.conversationId, messageId: turn.user && turn.user.id, turnId: turn.turnId, sourceKind: 'explicit_remember' } }); } catch { effects.remembered = null; }
   if (effects.remembered) send('memory.updated', { turnId: turn.turnId, conversationId: turn.conversationId, via: 'explicit', items: [effects.remembered] });
   return effects;
 }

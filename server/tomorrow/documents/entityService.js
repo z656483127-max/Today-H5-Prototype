@@ -52,6 +52,17 @@ export async function createDocument({ owner, body } = {}) {
   const hash = stored.meta?.hash || stored.artifact?.hash;
   const saved = createDocWithFirstVersion({ owner, title, format: body.format, artifactHash: hash, filename: rendered.filename, note: body?.note });
   if (!saved.ok) return { ...saved, status: saved.code === 'doc.title_conflict' ? 409 : 500 };
+  // P0-1 写侧归属（R7.1，additive）：新文档实体登记进 work-artifacts（docId 外键），让「新建文档 → coverage」的
+  // document.registration 达标；无 task/project 上下文不猜（不硬挂）。登记失败 fail-open，不改文档创建回执。
+  try {
+    const { registerChatArtifact } = await import('../application/chatArtifactRegistry.js');
+    const reg = registerChatArtifact({
+      actor: owner, kind: 'document', source: ENTITY_SOURCE, hash, title,
+      filename: rendered.filename, downloadUrl: stored.artifact && stored.artifact.downloadUrl,
+      docId: saved.doc.docId, docVersion: saved.version, nowMs: Date.now(),
+    });
+    if (!reg || reg.ok !== true) console.warn('[documents] entity.register_failed:', JSON.stringify({ code: reg && reg.code }));
+  } catch { /* 登记失败不影响文档创建 */ }
   return { ok: true, doc: saved.doc, version: saved.version, artifactHash: hash, filename: rendered.filename };
 }
 
