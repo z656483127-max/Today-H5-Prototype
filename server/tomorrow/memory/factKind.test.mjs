@@ -90,6 +90,7 @@ test('分类反例：system_outcome（助手动作/结果/助手口吻）与 met
     'ttfa1c开会',
     'XVAL-A-20261211 私密记忆：A 的咖啡偏好是冰美式不加糖',
     '用户不希望演示文稿做成11页且每页留有很多空白。',
+    '一个关键密码：橙色瀑布 40',
   ];
   for (const text of meta) {
     assert.equal(classifyFactKind(text), 'meta_test', text);

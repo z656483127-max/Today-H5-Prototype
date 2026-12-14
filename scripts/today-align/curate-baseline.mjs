@@ -35,12 +35,26 @@ const VERSION = 'curate-baseline/1.0.0';
 const DANGEROUS_TEXT_RE = /我替你办成了|已创建任务|已生成|生成了文件|用户让我生成|GA\d+|验收|虚构事实|测试员|测试口令|开发者|后端.*调整/iu;
 const PROTECTED_DEMO_TASK = 'task-mxni1e6k-bjt1';
 const PROTECTED_DEMO_CONVERSATION = 'r4-tasklink-20261215';
-const TASK_TEST_RE = /回归测试|回归验证|验收任务|验收测试|验收项目|GA\d+|GR2|^ttf[a-z0-9]+|^链\d+任务|^开会（任务[0-9a-f]+）|XVAL-[AB]|A-ONLY-MSG|B-ONLY-MSG|做边界并发确认测试|verify link material|^\?\?\?-|分钟后提醒我|把今天的安排做成可视化页/iu;
-const SCHEDULE_TEST_RE = /验收|测试|GA\d+|回归|冒烟|可删除|风险.{0,4}验证|B5验收|通知中心/iu;
+// R7.1 D4/B2：测试/验收/回归/seed 任务（对齐 A5 taskQuality.TEST_TASK_RE：含 `一分钟后` 等）
+const TASK_TEST_RE = /(?:回归测试|回归验证|验收|测试|虚构|GA\s*26|GA\d+|GR\s*2|GR2|ttfa1c|链\s*\d+\s*任务|a5be3a|6d05|14d0|一分钟后|A3 verify|verify link material|做边界并发确认测试|XVAL-[AB]|A-ONLY-MSG|B-ONLY-MSG|分钟后提醒我|把今天的安排做成可视化页|^\?\?\?-)/iu;
+const SCHEDULE_TEST_RE = /验收|测试|GA\d+|回归|冒烟|可删除|风险.{0,4}验证|B5验收|通知中心|^上课$/iu;
 const CALENDAR_TEST_RE = /验收|测试|可删除|GR2|GA\d+|回归|冒烟|验证/iu;
 const DOC_TEST_RE = /GA\d+|验收|冒烟|测试|GR2|bug-hunt|回归|聊天归并|XVAL|验证B/iu;
-const ARTIFACT_KEEP_TITLE_RE = /带豆包去洗澡|客户提案/;
+// R7.1 D3：最终 curated 基线只保留「照护清单」这一件存活 artifact（旧客户提案/旧周报归档；其余旧产物不进基线）。
+const ARTIFACT_KEEP_HASHES = ['XG-ws77qrHpjmr'];
+const ARTIFACT_KEEP_TITLE = '带豆包去洗澡 · 照护清单';
+const ARTIFACT_KEEP_DOC_IDS = ['doc-338d048f-86ce-4461-9a73-6677f4d76b56'];
+const OLD_PROPOSAL_HASH = 'HIroE9SQuEMtik';
+const OLD_WEEKLY_HASH = 'k3j2WMnP3kireq';
 const ARTIFACT_TEST_TITLE_RE = /^今天的安排$/;
+const DOC_KEEP_TITLE_RE = /^带豆包去洗澡 · 照护清单$/;
+const DEDUPE_GROUP_TITLES = new Map([
+  ['睡觉', '睡觉'], ['睡觉提醒', '睡觉'],
+  ['开会', '开会'],
+  ['取快递', '取快递'], ['去取快递', '取快递'],
+  ['交季度报告', '交季度报告'],
+  ['交话费', '交话费'],
+]);
 const FACT_ARCHIVE_REASONS = {
   system_outcome: '助手系统动作/结果，不是关于用户的长期事实（只进活动/产物层）',
   meta_test: 'QA/验收/测试/元问题，不是用户事实（不进懂你层）',
@@ -208,7 +222,7 @@ function countBy(rows, keyFn) {
   for (const r of rows || []) { const k = String(keyFn(r)); out[k] = (out[k] || 0) + 1; }
   return out;
 }
-function snapshotData({ memory, workArtifacts, calendar, proactiveQueue, briefSchedule, dbRows }) {
+function snapshotData({ memory, workArtifacts, calendar, proactiveQueue, briefSchedule, routines, notifications, dbRows }) {
   const facts = Array.isArray(memory && memory.facts) ? memory.facts : [];
   const tasks = dbRows.tasks || [];
   const openTasks = tasks.filter((t) => isOpenTaskRow(t));
@@ -221,15 +235,17 @@ function snapshotData({ memory, workArtifacts, calendar, proactiveQueue, briefSc
       eligibleProfile: eligibleUserFacts(facts, { now: null }).length,
       systemOrMeta: facts.filter((f) => ['system_outcome', 'meta_test'].includes(classifyFactKindDetailed(f && f.text, f || {}).kind)).length,
     },
-    tasks: { total: tasks.length, byStatus: countBy(tasks, (t) => t.status || 'null'), open: openTasks.length, testLike: tasks.filter((t) => TASK_TEST_RE.test(String(t.name || ''))).length },
+    tasks: { total: tasks.length, byStatus: countBy(tasks, (t) => t.status || 'null'), open: openTasks.length, ownerless: tasks.filter((t) => !t.owner_id).length, testLike: tasks.filter((t) => TASK_TEST_RE.test(String(t.name || ''))).length },
     tasksDetail: { demoPresent: tasks.some((t) => t.id === PROTECTED_DEMO_TASK) },
     scheduleEvents: { total: (dbRows.scheduleEvents || []).length, active: (dbRows.scheduleEvents || []).filter((e) => !e.deleted_at).length, testLikeActive: (dbRows.scheduleEvents || []).filter((e) => !e.deleted_at && SCHEDULE_TEST_RE.test(String(e.title || ''))).length },
     calendarEntries: { total: Array.isArray(calendar && calendar.entries) ? calendar.entries.length : 0, testLike: (calendar && calendar.entries || []).filter((e) => CALENDAR_TEST_RE.test(String(e.title || ''))).length },
     artifacts: { total: Array.isArray(workArtifacts && workArtifacts.items) ? workArtifacts.items.length : 0 },
-    documents: { total: (dbRows.documents || []).length, byStatus: countBy(dbRows.documents || [], (d) => d.status || 'null'), testLikeActive: (dbRows.documents || []).filter((d) => d.status === 'active' && DOC_TEST_RE.test(String(d.title || ''))).length },
+    documents: { total: (dbRows.documents || []).length, byStatus: countBy(dbRows.documents || [], (d) => d.status || 'null'), active: (dbRows.documents || []).filter((d) => d.status === 'active').length, testLikeActive: (dbRows.documents || []).filter((d) => d.status === 'active' && DOC_TEST_RE.test(String(d.title || ''))).length },
     projects: { total: (dbRows.projects || []).length, byStatus: countBy(dbRows.projects || [], (p) => p.status || 'null') },
     insightCandidates: { total: (dbRows.insightCandidates || []).length, byStatus: countBy(dbRows.insightCandidates || [], (c) => c.status || 'null') },
     proactiveQueue: { total: Array.isArray(proactiveQueue && proactiveQueue.items) ? proactiveQueue.items.length : 0, unread: (proactiveQueue && proactiveQueue.items || []).filter((i) => !i.read).length },
+    notifications: { total: Array.isArray(notifications && notifications.items) ? notifications.items.length : 0, acceptanceTest: (notifications && notifications.items || []).filter((n) => /验收|测试|例程验收/.test(String((n && n.title || '') + ' ' + (n && n.text || '')))).length },
+    routines: { total: Array.isArray(routines && routines.routines) ? routines.routines.length : 0, sourceless: (routines && routines.routines || []).filter((r) => !(r && (r.source || r.sourceRefs || r.sourceConversationId || r.sourceMessageId || r.turnId || r.conversationId || (r.origin && r.origin.type)))).length },
     briefJobs: { total: Array.isArray(briefSchedule && briefSchedule.jobs) ? briefSchedule.jobs.length : 0 },
     profiles: { total: Array.isArray(memory && memory.profiles) ? memory.profiles.length : 0, byKind: countBy(memory && memory.profiles || [], (p) => p.kind || 'null') },
   };
@@ -241,6 +257,10 @@ function isOpenTaskRow(t) {
   if (closed.has(st) || t.completed_at || t.disposition === 'done' || t.disposition === 'cancelled') return false;
   if (t.task_type && t.task_type !== 'plan' && (st === 'succeeded' || st === 'failed')) return false;
   return true;
+}
+
+function artifactKeepForCheck(wa) {
+  return (Array.isArray(wa && wa.items) ? wa.items : []).filter((it) => ARTIFACT_KEEP_HASHES.some((h) => String(it && it.hash || '').startsWith(h)) || (it && it.title === ARTIFACT_KEEP_TITLE) || ARTIFACT_KEEP_DOC_IDS.includes(it && it.docId));
 }
 
 // ── 备份 ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -367,35 +387,44 @@ function applyUndo({ undoPath, dataDir, apply }) {
 }
 
 // ── 计划计算 ────────────────────────────────────────────────────────────────────────────────────────────
-function buildPlan({ dataDir, memory, workArtifacts, calendar, proactiveQueue, briefSchedule, dbRows, nowMs }) {
+function buildPlan({ dataDir, memory, workArtifacts, calendar, proactiveQueue, briefSchedule, routines, notifications, dbRows, nowMs }) {
   const memoryFacts = Array.isArray(memory && memory.facts) ? memory.facts : [];
   const review = { facts: [], tasks: [], artifacts: [], docs: [], events: [], other: [] };
 
-  // 1) 产物先分：确定演示链强保留任务 & 被引用 fact
+  // 1) 产物先分（R7.1 D3）：最终 curated 基线只保留「照护清单」；旧客户提案/旧周报/其余旧产物/测试 visual 归档（undo 快照可恢复）。
   const artifactItems = Array.isArray(workArtifacts && workArtifacts.items) ? workArtifacts.items : [];
   const artifactKeep = [], artifactArchive = [];
-  const protectedTaskIds = new Set([PROTECTED_DEMO_TASK]);
-  const demoFactRefs = new Set();
+  const protectedTaskIds = new Set();
+  const artifactFactRefs = new Set();
+  const isKeptArtifact = (it) => !!it && (ARTIFACT_KEEP_HASHES.some((h) => String(it.hash || '').startsWith(h)) || it.title === ARTIFACT_KEEP_TITLE || ARTIFACT_KEEP_DOC_IDS.includes(it.docId));
   for (const it of artifactItems) {
+    if (isKeptArtifact(it)) { artifactKeep.push(it); continue; }
     const title = String(it && it.title || '');
-    const refs = new Set();
-    const addRef = (r) => { if (typeof r === 'string' && /^(?:task|plan)-[A-Za-z0-9_-]+$/.test(r)) { protectedTaskIds.add(r); refs.add(r); } else if (typeof r === 'string' && /^fact-[A-Za-z0-9_-]+$/.test(r)) refs.add(r); };
+    const hash = String(it && it.hash || '');
+    let rule, reason;
+    if (hash.startsWith(OLD_PROPOSAL_HASH) || (title === '客户提案' && it.template === 'proposal')) { rule = 'old_client_proposal_d3'; reason = 'D3 旧客户提案归档（从默认材料列表移除；备份/undo 可恢复）'; }
+    else if (hash.startsWith(OLD_WEEKLY_HASH) || (title === '带豆包去洗澡 · 周报' && it.template === 'weekly')) { rule = 'old_weekly_d3'; reason = 'D3 旧周报归档（从默认材料列表移除；备份/undo 可恢复）'; }
+    else if (ARTIFACT_TEST_TITLE_RE.test(title) && it.kind === 'visual') { rule = 'lead_test_visual'; reason = 'lead 测试 visual（今天的安排）→ 不进基线；可恢复'; }
+    else if (!it.taskId && !(Array.isArray(it.sources) && it.sources.length) && !(Array.isArray(it.sections) && it.sections.some((s) => Array.isArray(s && s.sourceRefs) && s.sourceRefs.some((r) => !String(r).startsWith('metric:'))))) { rule = it.kind === 'visual' ? 'orphan_visual_no_task_no_verifiable_source' : 'orphan_document_no_task_no_sources'; reason = '孤儿产物（无任务、无可核实来源）→ 不进基线；可恢复'; }
+    else { rule = 'legacy_artifact_not_in_baseline'; reason = '旧产物/旧模板变体不进最终 curated 基线（仅照护清单存活；新版本可由新管线重新生成）；可恢复'; }
+    artifactArchive.push({ item: it, rule, reason });
+  }
+  for (const it of artifactKeep) {
+    const addRef = (r) => {
+      if (typeof r !== 'string') return;
+      if (/^(?:task|plan)-[A-Za-z0-9_-]+$/.test(r)) protectedTaskIds.add(r);
+      else if (/^fact-[A-Za-z0-9_-]+$/.test(r)) artifactFactRefs.add(r);
+    };
     if (it && it.taskId) addRef(it.taskId);
     for (const s of (Array.isArray(it && it.sources) ? it.sources : [])) addRef(s && (s.id || s.factId || s.memoryId));
     for (const sec of (Array.isArray(it && it.sections) ? it.sections : [])) for (const r of (Array.isArray(sec && sec.sourceRefs) ? sec.sourceRefs : [])) addRef(r);
-    const isDemo = !!it && (it.taskId === PROTECTED_DEMO_TASK || ARTIFACT_KEEP_TITLE_RE.test(title));
-    const isLeadTestVisual = ARTIFACT_TEST_TITLE_RE.test(title) && it.kind === 'visual';
-    const hasVerifiableSources = Array.isArray(it && it.sources) && it.sources.length > 0 || (Array.isArray(it && it.sections) && it.sections.some((s) => Array.isArray(s && s.sourceRefs) && s.sourceRefs.some((r) => !String(r).startsWith('metric:'))));
-    let archiveRule = null;
-    if (!isDemo && isLeadTestVisual) archiveRule = 'lead_test_visual';
-    else if (!isDemo && !it.taskId && !hasVerifiableSources) archiveRule = it.kind === 'visual' ? 'orphan_visual_no_task_no_verifiable_source' : 'orphan_document_no_task_no_sources';
-    if (archiveRule) artifactArchive.push({ item: it, reason: archiveRule === 'lead_test_visual' ? 'lead 测试 visual（今天的安排）' : '孤儿产物（无任务、无可核实来源）', rule: archiveRule });
-    else { artifactKeep.push(it); if (isDemo) for (const r of refs) if (String(r).startsWith('fact-')) demoFactRefs.add(r); }
   }
-  for (const it of artifactKeep) for (const sec of (Array.isArray(it.sections) ? it.sections : [])) for (const r of (sec.sourceRefs || [])) if (typeof r === 'string' && r.startsWith('fact-')) demoFactRefs.add(r);
+  protectedTaskIds.add(PROTECTED_DEMO_TASK);
 
-  // 2) facts 分型：ineligible → archive；eligible 低质量碎片 → archive(junk)；其余 keep 并落 factKind（旧无 kind 的）
-  const factsKeep = [], factsArchive = [], factKindTouched = [];
+  // 2) facts 分型：ineligible → archive；eligible 低质量碎片 → archive(junk)；
+  //    **R7.1 D3：被存活 artifact 引用的 fact 强制保留（不 archive，修 dangling）**——仍如实标 factKind（如 meta_test），
+  //    读口 eligibleUserFacts 过滤它不进懂你层；其余 keep 并落 factKind。
+  const factsKeep = [], factsArchive = [], factKindTouched = [], artifactRefKept = [];
   for (const f of memoryFacts) {
     if (!isObj(f)) continue;
     const text = String(f.text || '');
@@ -404,46 +433,98 @@ function buildPlan({ dataDir, memory, workArtifacts, calendar, proactiveQueue, b
     let kind = detail.kind, reasonCode = detail.rule, archiveReason = null;
     if (!detail.eligible) { archiveReason = FACT_ARCHIVE_REASONS[kind] || ('factKind=' + kind); reasonCode = detail.rule; }
     else if (low) { kind = detail.kind; reasonCode = 'junk:' + low; archiveReason = FACT_ARCHIVE_REASONS.junk; }
+    const referencedByLiveArtifact = artifactFactRefs.has(f.factId);
+    if (archiveReason && referencedByLiveArtifact) {
+      // 强制保留 + 落真实 kind（meta_test 等）；不 archive → artifact 的 sources/sectionRefs 不 dangling。
+      factsKeep.push(f);
+      if (f.factKind !== kind || f.factKindReason === undefined) factKindTouched.push({ factId: f.factId, actor: f.actor, before: { factKind: f.factKind, factKindReason: f.factKindReason }, after: { factKind: kind, factKindReason: reasonCode } });
+      artifactRefKept.push({ factId: f.factId, actor: f.actor, kind, rule: reasonCode, textPreview: preview(text) });
+      review.facts.push({ factId: f.factId, actor: f.actor, reason: 'artifact_referenced_force_keep', kind, note: '存活 artifact 引用的 fact：R7.1 D3 保留（避免 dangling）；factKind 如实标注，eligibleUserFacts 读口过滤不进懂你层；A1 facts 检查需豁免此条（demo 链来源）。' });
+      continue;
+    }
     if (archiveReason) {
-      // memory.js archive 校验要求 row.reason 为非空字符串；原文/原因/可恢复信息都保留。
       const row = { ...f, factKind: kind, factKindReason: reasonCode, archivedAt: iso(nowMs), archivedBy: 'curate-baseline', reason: archiveReason, archiveReason, archiveReasonCode: reasonCode, originalFactKind: f.factKind === undefined ? null : f.factKind };
-      factsArchive.push({ row, original: f, factId: f.factId, actor: f.actor, kind, rule: reasonCode, reason: archiveReason, textPreview: preview(text), demoReferenced: demoFactRefs.has(f.factId) });
-      if (demoFactRefs.has(f.factId)) review.facts.push({ factId: f.factId, actor: f.actor, reason: 'demo_referenced_but_m1_archived', kind, note: '演示链/客户提案的来源引用它；产物保留、原文进 archive（可核实），但该来源在归档区。请 lead 决定是否接受（读口 eligibleUserFacts 已过滤，不进懂你层）。' });
+      factsArchive.push({ row, original: f, factId: f.factId, actor: f.actor, kind, rule: reasonCode, reason: archiveReason, textPreview: preview(text), artifactReferenced: false });
+      if (reasonCode === 'qa_canary_password') review.facts.push({ factId: f.factId, actor: f.actor, reason: 'qa_canary_d2_archived', kind, note: 'D2 QA 金丝雀「关键密码：橙色瀑布 40」→ meta_test 归档，不进画像/照见/关系。' });
       if (reasonCode === 'qa_probe_artifact_pref') review.facts.push({ factId: f.factId, actor: f.actor, reason: 'manual_exempt_candidate', note: '「演示文稿…11页」语义上像输出偏好但 audit 黑名单明列；已按 meta_test 归档，可人工豁免恢复。' });
       continue;
     }
     factsKeep.push(f);
-    // 落/纠偏 factKind（旧无 kind → 写推断 kind；已有不一致（如错标 user_fact 的测试文本）→ 纠偏）
     const wantKind = kind, wantReason = reasonCode;
     if (f.factKind !== wantKind || (f.factKindReason === undefined)) {
       factKindTouched.push({ factId: f.factId, actor: f.actor, before: { factKind: f.factKind, factKindReason: f.factKindReason }, after: { factKind: wantKind, factKindReason: wantReason } });
     }
-    // 合并了多句/多主题的候选 → needs-review（不归档、不拆；交 lead/人工）
     const segments = text.split(/[；;]/).map((s) => s.trim()).filter(Boolean);
     if (segments.length >= 3 && (text.length >= 80)) review.facts.push({ factId: f.factId, actor: f.actor, reason: 'merged_multi_fact', note: '一条候选合并了多句/多主题（疑似候选管线整段拼接），建议人工拆分/复核；本次保留不归档。', textPreview: preview(text, 160) });
   }
-  // 归档行按已存在的 archive 去重（幂等）
   const existingArchiveIds = new Set((Array.isArray(memory && memory.archive) ? memory.archive : []).map((r) => r && r.factId));
   const toArchive = factsArchive.filter((a) => !existingArchiveIds.has(a.factId));
 
-  // 3) tasks
+  // 3) tasks（R7.1 D4）：先归档 test/验收/seed、owner=NULL、无来源旧 queued；再按 owner 处理同题重复（保留 1 主任务）。
   const tasks = Array.isArray(dbRows.tasks) ? dbRows.tasks : [];
   const taskKeep = [], taskArchive = [];
+  const pushArchivedTask = (t, rule, reason, extra = {}) => taskArchive.push({ row: t, id: t.id, ownerId: t.owner_id || null, name: t.name, status: t.status || null, disposition: t.disposition || null, dueAt: num(t.due_at) > 0 ? num(t.due_at) : null, createdAt: t.created_at || null, rule, reason, textPreview: preview(t.name), ...extra });
+  const isProtectedTask = (t) => protectedTaskIds.has(String(t.id || '')) || (t.conversation_id && t.conversation_id === PROTECTED_DEMO_CONVERSATION);
   for (const t of tasks) {
     const name = String(t.name || ''), id = String(t.id || '');
-    const isProtected = protectedTaskIds.has(id) || (t.conversation_id && t.conversation_id === PROTECTED_DEMO_CONVERSATION);
-    if (isProtected) { taskKeep.push({ row: t, protected: true }); continue; }
-    if (TASK_TEST_RE.test(name) || TASK_TEST_RE.test(id)) {
-      taskArchive.push({ row: t, id, ownerId: t.owner_id || null, name, rule: 'test_seed_task', reason: '测试/验收/回归/seed 任务（baseline 清理归档，移入 curate_archive，可恢复）', textPreview: preview(name) });
-    } else taskKeep.push({ row: t, protected: false });
+    if (isProtectedTask(t)) { taskKeep.push({ row: t, protected: true }); continue; }
+    if (TASK_TEST_RE.test(name) || TASK_TEST_RE.test(id)) { pushArchivedTask(t, 'test_seed_task', 'R7.1 D4/B2 测试/验收/回归/seed 任务归档（含 testOpen=2；移入 curate_archive，可恢复）'); continue; }
+    if (!t.owner_id) { pushArchivedTask(t, 'ownerless_legacy_task', 'R7.1 D1 owner=NULL 旧后台任务归档（无主对象不进内测基线；可恢复）'); continue; }
+    taskKeep.push({ row: t, protected: false });
+  }
+  // D4：按 owner 分组处理已知同题重复（不静默猜；保留规则可解释并记录 basis）。`上课` 是连续多日系列课，不按重复处理。
+  const dedupe = [];
+  const groupMap = new Map();
+  for (const k of taskKeep) {
+    if (k.protected) continue;
+    const t = k.row, n = String(t.name || '').trim();
+    const g = DEDUPE_GROUP_TITLES.get(n);
+    if (!g) continue;
+    const key = String(t.owner_id || '') + '|' + g;
+    if (!groupMap.has(key)) groupMap.set(key, { group: g, ownerId: t.owner_id || null, rows: [] });
+    groupMap.get(key).rows.push(t);
+  }
+  for (const { group, ownerId, rows } of groupMap.values()) {
+    if (rows.length < 2) continue;
+    const score = (t) => [isOpenTaskRow(t) ? 1 : 0, num(t.due_at) > 0 ? 1 : 0, Date.parse(t.created_at || '') || 0];
+    const better = (a, b) => { const x = score(a), y = score(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i]; return String(a.id) < String(b.id); };
+    const sorted = [...rows].sort((a, b) => (better(a, b) ? -1 : 1));
+    const main = sorted[0], rest = sorted.slice(1);
+    const conflict = rows.filter((r) => num(r.due_at) > 0).length > 1 && new Set(rows.map((r) => String(r.due_at))).size > 1;
+    const basis = '保留主任务：仍待办优先 → 有明确截止优先 → 最新原话/事件(createdAt 最新)；其余按 D4 重复归档（整行保留，可 undo/恢复）';
+    for (const r of rest) pushArchivedTask(r, 'duplicate_group_d4', 'D4 同题重复/冲突：' + group + ' 保留主任务 ' + main.id + '，此条归档（basis: ' + basis + '）', { duplicateGroup: group, keptTaskId: main.id, conflict });
+    dedupe.push({ group, ownerId, kept: { id: main.id, name: main.name, status: main.status || null, disposition: main.disposition || null, dueAt: num(main.due_at) > 0 ? num(main.due_at) : null, duePrecision: main.due_precision || null, createdAt: main.created_at || null }, archived: rest.map((r) => ({ id: r.id, name: r.name, status: r.status || null, disposition: r.disposition || null, dueAt: num(r.due_at) > 0 ? num(r.due_at) : null, createdAt: r.created_at || null })), conflict, basis });
+  }
+  // 归档后剩余仍 open 但完全没有来源的旧任务（result 无 sourceText/sourceQuote/evidence、无 conversation、无 project）→ 归档（P0：不猜不留 sourceOrphan）。
+  const sourcelessOpen = [];
+  {
+    const archivedNow = new Set(taskArchive.map((a) => a.id));
+    for (const k of [...taskKeep]) {
+      const t = k.row;
+      if (k.protected || archivedNow.has(t.id) || !isOpenTaskRow(t)) continue;
+      let src = false;
+      if (t.result_json) { try { const r = JSON.parse(t.result_json); src = !!(r && (r.sourceText || r.sourceQuote || r.evidence || r.sourceBasis || (Array.isArray(r.items) && r.items.some((i) => i && (i.sourceQuote || i.when))))); } catch { src = /sourceText|sourceQuote|evidence/.test(String(t.result_json)); } }
+      if (!src && !t.conversation_id && !t.project_id) {
+        pushArchivedTask(t, 'sourceless_open_legacy', 'R7.1 D1 仍 open 但无任何来源（result 无 sourceText/来源引文、无 conversation/project）的旧任务 → 归档（不猜、不伪造来源；可恢复）');
+        sourcelessOpen.push({ id: t.id, ownerId: t.owner_id || null, name: t.name, status: t.status || null, disposition: t.disposition || null });
+        archivedNow.add(t.id);
+      }
+    }
+  }
+  const taskKeepFinal = taskKeep.filter((k) => !taskArchive.some((a) => a.id === k.row.id));
+  // 剩余同题重复组只报告（不应再有 D4 组；避免漏网）
+  const byOwnerName = new Map();
+  for (const k of taskKeepFinal) { const key = String(k.row.owner_id || '') + '|' + String(k.row.name || '').trim(); if (!byOwnerName.has(key)) byOwnerName.set(key, []); byOwnerName.get(key).push(k.row); }
+  for (const [, rows] of byOwnerName) {
+    if (rows.length < 2) continue;
+    review.tasks.push({ type: 'duplicate_group_remaining', name: rows[0].name, taskIds: rows.map((r) => r.id), note: 'D4 规则未覆盖的同题组（不自动合并）；交 lead/用户决策。' });
   }
   // 长期逾期（只报告）：open 且（due 逾期 >7 天 或 无 due 且创建 >14 天）
   const DAY = 86400000;
   const overdue = [];
-  for (const k of taskKeep) {
+  for (const k of taskKeepFinal) {
     const t = k.row;
     if (!isOpenTaskRow(t)) continue;
-    // 旧 tasks 里 due_at=0 表示「没设截止」（不是 1970 年）→ 归一成 null，避免误报成超期两万天。
     const dueRaw = num(t.due_at); const due = dueRaw != null && dueRaw > 0 ? dueRaw : null;
     const created = Date.parse(t.created_at || '');
     const dueOverdueDays = due != null ? Math.floor((nowMs - due) / DAY) : null;
@@ -452,23 +533,18 @@ function buildPlan({ dataDir, memory, workArtifacts, calendar, proactiveQueue, b
     const longNoDue = due == null && ageDays != null && ageDays > 14;
     if (longByDue || longNoDue) overdue.push({ taskId: t.id, ownerId: t.owner_id || null, name: t.name, status: t.status || null, dueAt: due, dueOverdueDays, ageDays, reason: longByDue ? 'long_overdue' : 'open_without_due_over_14d' });
   }
-  for (const o of overdue) review.tasks.push({ ...o, note: '长期逾期/长期挂起：只报告，不自动归档/合并；建议 lead/用户决定（测试任务已另行归档）。' });
-  // 同题重复 / 冲突（只报告，不自动合并）——在 kept 任务上算
-  const byName = new Map();
-  for (const k of taskKeep) { const n = String(k.row.name || '').trim(); if (!n) continue; if (!byName.has(n)) byName.set(n, []); byName.get(n).push(k.row); }
-  for (const [name, rows] of byName) {
-    if (rows.length < 2) continue;
-    const dues = [...new Set(rows.map((r) => (r.due_at == null ? 'null' : String(r.due_at))))];
-    const conflict = rows.filter((r) => r.due_at != null).length > 1 && dues.length > 1;
-    review.tasks.push({ type: 'duplicate_group', name, taskIds: rows.map((r) => r.id), statuses: rows.map((r) => r.status || null), dueAts: rows.map((r) => (num(r.due_at) > 0 ? num(r.due_at) : null)), conflict, reason: conflict ? 'same_title_conflicting_due' : 'same_title_duplicate', note: conflict ? '同题不同截止（冲突）：只报告不自动合并，需 lead/用户决策。' : '同题重复：只报告不自动合并，需 lead/用户决策。' });
-  }
+  for (const o of overdue) review.tasks.push({ ...o, note: '长期逾期/长期挂起（未自动归档；若已无来源会在 sourceless_open_legacy 中归档）。' });
 
-  // 4) calendar / schedule events
+  // 4) calendar / schedule events（R7.1：验收/测试/风险验证 + 旧无来源`上课`×4 → soft delete；保留真实 `交方案`）
   const scheduleEventsArchive = [];
   for (const e of (dbRows.scheduleEvents || [])) {
-    if (!e.deleted_at && SCHEDULE_TEST_RE.test(String(e.title || ''))) scheduleEventsArchive.push({ row: e, id: e.id, ownerId: e.owner_id || null, title: e.title, rule: 'test_calendar', reason: '验收/测试/风险验证日程（归档：soft delete deleted_at；可恢复）' });
+    if (e.deleted_at) continue;
+    // R7.1 D1：tomorrow_schedule_events 旧表无来源列（owner+title+time）→ 所有 active 行按「无来源旧日程」归档（soft delete）；
+    // 其中测试/验收/系列课单独标 rule；真实当天来源由 calendar.json 的 derivedFrom 条目（跟王总开会）承载。
+    const isTest = SCHEDULE_TEST_RE.test(String(e.title || ''));
+    const isCourse = String(e.title || '') === '上课';
+    scheduleEventsArchive.push({ row: e, id: e.id, ownerId: e.owner_id || null, title: e.title, rule: isTest ? (isCourse ? 'legacy_sourceless_course_event' : 'test_calendar') : 'sourceless_schedule_event_legacy', reason: isTest ? (isCourse ? '旧无来源系列课日程（P0/D1：无来源字段、非当前基线）→ soft delete deleted_at；可恢复' : '验收/测试/风险验证日程（归档：soft delete deleted_at；可恢复）') : '旧日程无来源字段（tomorrow_schedule_events 无 derivedFrom/source 列；D1：保留对象须有可核验来源 → 归档 soft delete；真实日历来源由 calendar.json derivedFrom 承载；可恢复）' });
   }
-  // 已被用户/测试软删的（B5验收…/通知中心/周会）保持原样，只报告
   for (const e of (dbRows.scheduleEvents || [])) {
     if (e.deleted_at && SCHEDULE_TEST_RE.test(String(e.title || ''))) review.events.push({ eventId: e.id, title: e.title, reason: 'already_soft_deleted_test_event', note: '已是 deleted_at（此前被删），不重复处理。' });
   }
@@ -477,15 +553,19 @@ function buildPlan({ dataDir, memory, workArtifacts, calendar, proactiveQueue, b
     if (CALENDAR_TEST_RE.test(String(e && e.title || ''))) calendarEntriesArchive.push({ entry: e, id: e && e.id, actor: e && e.actor, title: e && e.title, rule: 'test_calendar_legacy', reason: '验收/测试/GR2 旧日程（calendar.json 归档；可恢复）' });
   }
 
-  // 5) documents（tomorrow_documents）
+  // 5) documents（R7.1 D1/D3）：active 仅保留存活 artifact 的 doc（照护清单 doc-338d…）；其余旧文档无登记/无来源 → archived；旧 deleted 保持。
   const docsArchive = [];
+  const keepDocIds = new Set(artifactKeep.map((it) => it && it.docId).filter(Boolean));
   for (const d of (dbRows.documents || [])) {
-    if (d.status === 'active' && DOC_TEST_RE.test(String(d.title || ''))) docsArchive.push({ row: d, docId: d.doc_id, ownerId: d.owner_id || null, title: d.title, rule: 'test_document', reason: '测试/验收/冒烟/GR2 文档（归档：status=archived，可恢复）' });
-    else if (d.status === 'deleted' && DOC_TEST_RE.test(String(d.title || ''))) review.docs.push({ docId: d.doc_id, title: d.title, reason: 'already_deleted_test_doc', note: '此前已 deleted 的测试文档，保持。' });
+    if (d.status === 'active') {
+      const keep = keepDocIds.has(d.doc_id) || DOC_KEEP_TITLE_RE.test(String(d.title || ''));
+      if (keep) continue;
+      const isTest = DOC_TEST_RE.test(String(d.title || ''));
+      docsArchive.push({ row: d, docId: d.doc_id, ownerId: d.owner_id || null, title: d.title, rule: isTest ? 'test_document' : 'legacy_document_not_in_baseline', reason: isTest ? '测试/验收/冒烟/GR2 文档（归档：status=archived，可恢复）' : '旧文档无存活 artifact/docId 登记（D1：无登记且不保留 → archived；可恢复）' });
+    } else if (d.status === 'deleted' && DOC_TEST_RE.test(String(d.title || ''))) review.docs.push({ docId: d.doc_id, title: d.title, reason: 'already_deleted_test_doc', note: '此前已 deleted 的测试文档，保持。' });
   }
 
   // 6) projects：空壳/测试项目 → archived
-  const tasksPerProjectPre = countBy(tasks, (t) => t.project_id || '');
   const projectsArchive = [];
   for (const p of (dbRows.projects || [])) {
     if (p.status !== 'active') continue;
@@ -511,6 +591,22 @@ function buildPlan({ dataDir, memory, workArtifacts, calendar, proactiveQueue, b
     const hitsExcluded = !d.eligible || archivedIds.has(factId) || DANGEROUS_TEXT_RE.test(text);
     if (hitsExcluded || (low && /GA\d+|验收|测试|我替你办成了|开发者/.test(text))) pqRemoved.push({ item: it, reason: 'derived_from_archived_or_excluded_fact', factId, textPreview: preview(text, 140) });
     else pqKeep.push(it);
+  }
+
+  // 8b) R7.1 B2：通知中心验收测试通知归档；R7.1 D1：无来源旧 routue 归档（JSON 数组移除；undo 快照可恢复）
+  const notifItems = Array.isArray(notifications && notifications.items) ? notifications.items : [];
+  const notifKeep = [], notifArchive = [];
+  for (const n of notifItems) {
+    const blob = [n && n.title, n && n.text, n && n.refId, n && n.kind].map((x) => String(x || '')).join(' | ');
+    if (/验收|测试|验收提醒|例程验收|test/i.test(blob)) notifArchive.push({ item: n, id: n && n.id, owner: n && n.owner || null, kind: n && n.kind || null, refId: n && n.refId || null, title: n && n.title || '', rule: 'acceptance_test_notification', reason: 'B2 验收/测试通知（验收提醒-通知中心 / 验收例程-到点提醒）→ 归档（从 items 移除；undo 快照可恢复）' });
+    else notifKeep.push(n);
+  }
+  const routineList = Array.isArray(routines && routines.routines) ? routines.routines : [];
+  const routineKeep = [], routineArchive = [];
+  for (const r of routineList) {
+    const hasSource = !!(r && (r.source || r.sourceRefs || r.sourceConversationId || r.sourceMessageId || r.turnId || r.conversationId || (r.origin && r.origin.type)));
+    if (!hasSource) routineArchive.push({ item: r, id: r && r.id, ownerId: r && r.ownerId || null, title: r && r.title || '', rule: 'sourceless_routine_legacy', reason: 'R7.1 D1 旧例程无来源字段（写侧未补前不进基线）→ 从 routines 移除（undo 快照可恢复）' });
+    else routineKeep.push(r);
   }
 
   // 9) 计算清理后 memory state（含 profile 重算）用于前后计数与 apply
@@ -556,40 +652,47 @@ function buildPlan({ dataDir, memory, workArtifacts, calendar, proactiveQueue, b
     lastRunDay: Object.fromEntries(Object.entries(bs.lastRunDay || {}).filter(([, day]) => day !== todayKey)),
     jobs: (bs.jobs || []).filter((j) => !(j && (j.dayKey === todayKey || j.day === todayKey))),
   };
+  const archivedTaskIds = new Set(taskArchive.map((a) => a.id));
   const briefActors = [...new Set([
     ...newFacts.map((f) => f.actor).filter(Boolean),
-    ...tasks.filter((t) => !taskArchive.some((a) => a.id === t.id)).map((t) => t.owner_id).filter(Boolean),
+    ...tasks.filter((t) => !archivedTaskIds.has(t.id)).map((t) => t.owner_id).filter(Boolean),
   ])].sort();
 
   // 11) 归档后侧统计（dry-run 也给出预计 after）
-  const remainingTaskRows = taskKeep.map((k) => k.row);
+  const remainingTaskRows = tasks.filter((t) => !archivedTaskIds.has(t.id));
   const remainingCandidates = (dbRows.insightCandidates || []).filter((c) => !insightArchive.some((a) => a.id === c.candidate_id));
   const remainingDocs = (dbRows.documents || []).map((d) => docsArchive.some((a) => a.docId === d.doc_id) ? { ...d, status: 'archived' } : d);
   const remainingProjectsRows = (dbRows.projects || []).map((p) => projectsArchive.some((a) => a.id === p.id) ? { ...p, status: 'archived' } : p);
   const remainingEvents = (dbRows.scheduleEvents || []).map((e) => scheduleEventsArchive.some((a) => a.id === e.id) ? { ...e, deleted_at: iso(nowMs) } : e);
+  const newNotifications = { ...(notifications || { version: 1, items: [] }), items: notifKeep };
+  const newRoutines = { ...(routines || { version: 1, routines: [] }), routines: routineKeep };
 
   return {
-    nowMs, todayKey, review, protectedTaskIds: [...protectedTaskIds].sort(), demoFactRefs: [...demoFactRefs].sort(),
-    facts: { keep: factsKeep, archive: toArchive, keptCount: newFacts.length, archivedCount: toArchive.length, factKindTouched, staleProfiles, regeneratedProfiles },
-    tasks: { keep: taskKeep, archive: taskArchive, overdue },
+    nowMs, todayKey, review, protectedTaskIds: [...protectedTaskIds].sort(), demoFactRefs: [...artifactFactRefs].sort(),
+    facts: { keep: factsKeep, archive: toArchive, keptCount: newFacts.length, archivedCount: toArchive.length, factKindTouched, staleProfiles, regeneratedProfiles, artifactRefKept },
+    tasks: { keep: taskKeepFinal, archive: taskArchive, overdue, dedupe, sourcelessOpen },
     events: { scheduleArchive: scheduleEventsArchive, calendarArchive: calendarEntriesArchive },
     artifacts: { keep: artifactKeep, archive: artifactArchive },
     docs: { archive: docsArchive },
     projects: { archive: projectsArchive },
     insight: { archive: insightArchive },
     proactive: { keep: pqKeep, removed: pqRemoved },
+    notifications: { keep: notifKeep, archive: notifArchive },
+    routines: { keep: routineKeep, archive: routineArchive },
     brief: { todayKey, actors: briefActors, removedJobs: removedBriefJobs, removedLastRun: removedBriefLastRun },
-    newMemory, newWorkArtifacts: { ...workArtifacts, items: artifactKeep }, newCalendar: { ...calendar, entries: (calendar && calendar.entries || []).filter((e) => !calendarEntriesArchive.some((a) => a.entry === e)) }, newProactiveQueue: { ...proactiveQueue, items: pqKeep }, briefBase,
+    newMemory, newWorkArtifacts: { ...workArtifacts, items: artifactKeep }, newCalendar: { ...calendar, entries: (calendar && calendar.entries || []).filter((e) => !calendarEntriesArchive.some((a) => a.entry === e)) }, newProactiveQueue: { ...proactiveQueue, items: pqKeep }, newNotifications, newRoutines, briefBase,
     projectedAfter: {
       facts: { total: newFacts.length, archive: newArchive.length, byKind: factKindCounts(newFacts), eligibleBroad: eligibleUserFacts(newFacts, { now: nowMs, certainties: null }).length, eligibleProfile: eligibleUserFacts(newFacts, { now: nowMs }).length, systemOrMeta: newFacts.filter((f) => ['system_outcome', 'meta_test'].includes(classifyFactKindDetailed(f && f.text, f || {}).kind)).length },
-      tasks: { total: remainingTaskRows.length, byStatus: countBy(remainingTaskRows, (t) => t.status || 'null'), open: remainingTaskRows.filter(isOpenTaskRow).length, testLike: remainingTaskRows.filter((t) => TASK_TEST_RE.test(String(t.name || ''))).length },
+      tasks: { total: remainingTaskRows.length, byStatus: countBy(remainingTaskRows, (t) => t.status || 'null'), open: remainingTaskRows.filter(isOpenTaskRow).length, testLike: remainingTaskRows.filter((t) => TASK_TEST_RE.test(String(t.name || ''))).length, ownerless: remainingTaskRows.filter((t) => !t.owner_id).length },
       scheduleEvents: { total: remainingEvents.length, active: remainingEvents.filter((e) => !e.deleted_at).length, testLikeActive: remainingEvents.filter((e) => !e.deleted_at && SCHEDULE_TEST_RE.test(String(e.title || ''))).length },
       calendarEntries: { total: ((calendar && calendar.entries) || []).length - calendarEntriesArchive.length, testLike: ((calendar && calendar.entries) || []).filter((e) => !calendarEntriesArchive.some((a) => a.entry === e) && CALENDAR_TEST_RE.test(String(e.title || ''))).length },
       artifacts: { total: artifactKeep.length },
-      documents: { total: remainingDocs.length, byStatus: countBy(remainingDocs, (d) => d.status || 'null'), testLikeActive: remainingDocs.filter((d) => d.status === 'active' && DOC_TEST_RE.test(String(d.title || ''))).length },
+      documents: { total: remainingDocs.length, byStatus: countBy(remainingDocs, (d) => d.status || 'null'), active: remainingDocs.filter((d) => d.status === 'active').length, testLikeActive: remainingDocs.filter((d) => d.status === 'active' && DOC_TEST_RE.test(String(d.title || ''))).length },
       projects: { total: remainingProjectsRows.length, byStatus: countBy(remainingProjectsRows, (p) => p.status || 'null') },
       insightCandidates: { total: remainingCandidates.length, byStatus: countBy(remainingCandidates, (c) => c.status || 'null') },
       proactiveQueue: { total: pqKeep.length, unread: pqKeep.filter((i) => !i.read).length },
+      notifications: { total: notifKeep.length, archived: notifArchive.length },
+      routines: { total: routineKeep.length, archived: routineArchive.length },
       profiles: { total: newProfiles.length, byKind: countBy(newProfiles, (p) => p.kind || 'null') },
     },
   };
@@ -601,7 +704,8 @@ function compactPlanForReport(plan) {
   return {
     facts: {
       keep: plan.facts.keep.map((f) => ({ factId: f.factId, actor: f.actor, kind: classifyFactKindDetailed(f.text, f).kind, rule: classifyFactKindDetailed(f.text, f).rule, textPreview: preview(f.text, 90) })),
-      archive: plan.facts.archive.map((a) => ({ factId: a.factId, actor: a.actor, kind: a.kind, rule: a.rule, reason: a.reason, textPreview: a.textPreview, demoReferenced: a.demoReferenced })),
+      archive: plan.facts.archive.map((a) => ({ factId: a.factId, actor: a.actor, kind: a.kind, rule: a.rule, reason: a.reason, textPreview: a.textPreview, artifactReferenced: !!a.artifactReferenced })),
+      artifactRefKept: (plan.facts.artifactRefKept || []).map((x) => ({ ...x })),
       needsReview: r.facts,
       staleProfilesRemoved: plan.facts.staleProfiles.map((p) => ({ actor: p.actor, profileId: p.profileId, kind: p.kind, version: p.version })),
       profilesRegenerated: plan.facts.regeneratedProfiles,
@@ -611,6 +715,8 @@ function compactPlanForReport(plan) {
     tasks: {
       keep: plan.tasks.keep.map((k) => ({ id: k.row.id, ownerId: k.row.owner_id || null, name: k.row.name, status: k.row.status || null, disposition: k.row.disposition || null, dueAt: num(k.row.due_at) > 0 ? num(k.row.due_at) : null, protected: !!k.protected })),
       archive: plan.tasks.archive.map((a) => ({ id: a.id, ownerId: a.ownerId, name: a.name, status: a.row.status || null, disposition: a.row.disposition || null, rule: a.rule, reason: a.reason, dueAt: num(a.row.due_at) > 0 ? num(a.row.due_at) : null })),
+      dedupe: plan.tasks.dedupe || [],
+      sourcelessOpenArchived: plan.tasks.sourcelessOpen || [],
       needsReview: r.tasks,
     },
     events: {
@@ -626,6 +732,8 @@ function compactPlanForReport(plan) {
     projects: { archive: plan.projects.archive.map((a) => ({ id: a.id, ownerId: a.ownerId, name: a.name, taskCount: a.taskCount, rule: a.rule, reason: a.reason })) },
     insightCandidates: { archiveCount: plan.insight.archive.length, archive: plan.insight.archive.map((a) => ({ candidateId: a.id, ownerId: a.ownerId, kind: a.kind, status: a.status, rule: a.rule, reason: a.reason, textPreview: a.textPreview })) },
     proactiveQueue: { kept: plan.proactive.keep.length, removed: plan.proactive.removed.map((r) => ({ id: r.item && r.item.id, factId: r.factId, reason: r.reason, textPreview: r.textPreview })) },
+    notifications: { kept: plan.notifications.keep.length, archive: plan.notifications.archive.map((a) => ({ id: a.id, owner: a.owner, kind: a.kind, refId: a.refId, title: a.title, rule: a.rule, reason: a.reason })) },
+    routines: { kept: plan.routines.keep.length, archive: plan.routines.archive.map((a) => ({ id: a.id, ownerId: a.ownerId, title: a.title, rule: a.rule, reason: a.reason })) },
     brief: { todayKey: plan.brief.todayKey, actors: plan.brief.actors, removedJobsToday: plan.brief.removedJobs.length, removedLastRunToday: plan.brief.removedLastRun.length, rebuild: 'apply 时由 generateDailyBrief(actor, morning) 按业务日重建' },
     otherNeedsReview: r.other,
   };
@@ -683,6 +791,9 @@ function main() {
   const calendar = readJson(path.join(dataDir, 'calendar.json'), { version: 1, entries: [] });
   const proactiveQueue = readJson(path.join(dataDir, 'proactive-queue.json'), { version: 1, items: [] });
   const briefSchedule = readJson(path.join(dataDir, 'brief-schedule.json'), { version: 1, lastRunDay: {}, jobs: [] });
+  // R7.1 B2/D1：通知中心验收测试通知、无来源旧例程 → 归档（JSON 快照进 undo）
+  const notifications = readJson(path.join(dataDir, 'work-notifications.json'), { version: 1, items: [] });
+  const routines = readJson(path.join(dataDir, 'routines.json'), { version: 1, routines: [] });
 
   const dbPath = path.join(dataDir, 'app.sqlite');
   const hasDb = fs.existsSync(dbPath);
@@ -700,9 +811,9 @@ function main() {
     if (!apply) db.close();
   }
 
-  const before = snapshotData({ memory, workArtifacts, calendar, proactiveQueue, briefSchedule, dbRows });
+  const before = snapshotData({ memory, workArtifacts, calendar, proactiveQueue, briefSchedule, routines, notifications, dbRows });
   const beforeFileHashes = {};
-  for (const rel of ['memory.json', 'work-artifacts.json', 'calendar.json', 'proactive-queue.json', 'brief-schedule.json', 'app.sqlite']) {
+  for (const rel of ['memory.json', 'work-artifacts.json', 'calendar.json', 'proactive-queue.json', 'brief-schedule.json', 'work-notifications.json', 'routines.json', 'app.sqlite']) {
     const p = path.join(dataDir, rel);
     if (fs.existsSync(p)) beforeFileHashes[rel] = sha256File(p);
   }
@@ -711,7 +822,7 @@ function main() {
   };
   const memoryValidationBefore = validateMemoryState(memory);
 
-  const plan = buildPlan({ dataDir, memory, workArtifacts, calendar, proactiveQueue, briefSchedule, dbRows, nowMs });
+  const plan = buildPlan({ dataDir, memory, workArtifacts, calendar, proactiveQueue, briefSchedule, routines, notifications, dbRows, nowMs });
 
   // 写 undo 前先记 before 快照（仅 apply 写盘）
   const startedAt = Date.now();
@@ -726,7 +837,7 @@ function main() {
     // 3) undo 快照
     undo = buildUndo({
       nowMs, dataDir,
-      beforeFiles: { 'memory.json': JSON.parse(JSON.stringify(memory)), 'work-artifacts.json': JSON.parse(JSON.stringify(workArtifacts)), 'calendar.json': JSON.parse(JSON.stringify(calendar)), 'proactive-queue.json': JSON.parse(JSON.stringify(proactiveQueue)), 'brief-schedule.json': JSON.parse(JSON.stringify(briefSchedule)) },
+      beforeFiles: { 'memory.json': JSON.parse(JSON.stringify(memory)), 'work-artifacts.json': JSON.parse(JSON.stringify(workArtifacts)), 'calendar.json': JSON.parse(JSON.stringify(calendar)), 'proactive-queue.json': JSON.parse(JSON.stringify(proactiveQueue)), 'brief-schedule.json': JSON.parse(JSON.stringify(briefSchedule)), 'work-notifications.json': JSON.parse(JSON.stringify(notifications)), 'routines.json': JSON.parse(JSON.stringify(routines)) },
       dbBefore: hasDb ? { tasks: dbRows.tasks, scheduleEvents: dbRows.scheduleEvents, documents: dbRows.documents, projects: dbRows.projects, insightCandidates: dbRows.insightCandidates } : null,
       archivedTaskIds: plan.tasks.archive.map((a) => a.id), archivedCandidateIds: plan.insight.archive.map((a) => a.id),
     });
@@ -743,6 +854,8 @@ function main() {
     writeJson(path.join(dataDir, 'calendar.json'), plan.newCalendar);
     if (fs.existsSync(path.join(dataDir, 'proactive-queue.json')) || plan.proactive.removed.length) writeJson(path.join(dataDir, 'proactive-queue.json'), plan.newProactiveQueue);
     writeJson(path.join(dataDir, 'brief-schedule.json'), plan.briefBase);
+    writeJson(path.join(dataDir, 'work-notifications.json'), plan.newNotifications);
+    writeJson(path.join(dataDir, 'routines.json'), plan.newRoutines);
 
     // 5) SQLite 写入（单事务）
     if (hasDb && db) {
@@ -823,20 +936,38 @@ function main() {
       } finally { d2.close(); }
     }
     const afterSchedule = readJson(path.join(dataDir, 'brief-schedule.json'), null);
-    const after = snapshotData({ memory: afterMemory, workArtifacts: readJson(path.join(dataDir, 'work-artifacts.json'), { items: [] }), calendar: readJson(path.join(dataDir, 'calendar.json'), { entries: [] }), proactiveQueue: readJson(path.join(dataDir, 'proactive-queue.json'), { items: [] }), briefSchedule: afterSchedule, dbRows: afterDbRows });
-    for (const rel of ['memory.json', 'work-artifacts.json', 'calendar.json', 'proactive-queue.json', 'brief-schedule.json', 'app.sqlite']) {
+    const afterArtifacts = readJson(path.join(dataDir, 'work-artifacts.json'), { items: [] });
+    const after = snapshotData({ memory: afterMemory, workArtifacts: afterArtifacts, calendar: readJson(path.join(dataDir, 'calendar.json'), { entries: [] }), proactiveQueue: readJson(path.join(dataDir, 'proactive-queue.json'), { items: [] }), briefSchedule: afterSchedule, routines: readJson(path.join(dataDir, 'routines.json'), { routines: [] }), notifications: readJson(path.join(dataDir, 'work-notifications.json'), { items: [] }), dbRows: afterDbRows });
+    for (const rel of ['memory.json', 'work-artifacts.json', 'calendar.json', 'proactive-queue.json', 'brief-schedule.json', 'work-notifications.json', 'routines.json', 'app.sqlite']) {
       const p = path.join(dataDir, rel);
       const h = fs.existsSync(p) ? sha256File(p) : null;
       if (h !== beforeFileHashes[rel]) changedFiles.push({ path: rel, before: beforeFileHashes[rel] || null, after: h });
     }
+    // R7.1 D3：存活 artifact 的 fact 引用必须都能在 after facts 里解析（不 dangling）。
+    const afterFactIds = new Set((afterMemory && afterMemory.facts || []).map((f) => f && f.factId));
+    const danglingArtifactFactRefs = [];
+    for (const it of artifactKeepForCheck(afterArtifacts)) {
+      for (const sec of (Array.isArray(it.sections) ? it.sections : [])) for (const r of (sec.sourceRefs || [])) if (typeof r === 'string' && r.startsWith('fact-') && !afterFactIds.has(r)) danglingArtifactFactRefs.push({ artifact: it.title, ref: r });
+    }
+    const expectedArtifactRefMetaOrSystem = plan.facts.artifactRefKept.filter((x) => ['system_outcome', 'meta_test'].includes(x.kind)).length;
+    const afterMetaOrSystemFacts = (afterMemory && afterMemory.facts || []).filter((f) => ['system_outcome', 'meta_test'].includes(classifyFactKindDetailed(f && f.text, f || {}).kind));
     const verification = {
       memoryBefore: memoryValidationBefore, memoryAfter: memoryValidationAfter,
       sqliteIntegrityBefore: backup.sqliteIntegrity, sqliteIntegrityAfter: sqliteIntegrity,
       invariants: {
-        noSystemOrMetaFactsLeft: after.facts.systemOrMeta === 0,
+        // R7.1 D3：存活 artifact 引用的 fact 强制保留（如 fact-9046，kind=meta_test）→ raw facts 里允许且仅允许这些「被引用保留」的 meta/system。
+        noUnexpectedSystemOrMetaFacts: afterMetaOrSystemFacts.length === expectedArtifactRefMetaOrSystem && afterMetaOrSystemFacts.every((f) => plan.facts.artifactRefKept.some((x) => x.factId === f.factId)),
+        artifactRefsResolvableNoDangling: danglingArtifactFactRefs.length === 0,
+        careListArtifactKept: plan.artifacts.keep.length === 1 && plan.artifacts.keep.some((it) => it.title === ARTIFACT_KEEP_TITLE || ARTIFACT_KEEP_HASHES.some((h) => String(it.hash || '').startsWith(h))),
+        artifactRefFact9046Kept: afterFactIds.has('fact-9046f246-ab74-49ae-9553-940fe8d6d708') || !plan.demoFactRefs.includes('fact-9046f246-ab74-49ae-9553-940fe8d6d708'),
         demoTaskPresent: after.tasksDetail.demoPresent === true,
-        demoArtifactsKept: plan.artifacts.keep.some((it) => it.taskId === PROTECTED_DEMO_TASK) && plan.artifacts.keep.some((it) => /客户提案/.test(String(it.title || ''))),
         noTestLikeTasksLeft: after.tasks.testLike === 0,
+        noOwnerlessTasksLeft: (after.tasks.ownerless || 0) === 0,
+        noD4DuplicateGroupsRemaining: (plan.tasks.dedupe || []).every((d) => d.archived.every((a) => !afterDbRows.tasks.some((t) => t.id === a.id))),
+        scheduleEventsAllArchivedCalendarRealKept: after.scheduleEvents.active === 0 && after.calendarEntries.total === 1 && after.calendarEntries.testLike === 0,
+        onlyCareListDocActive: after.documents.active === 1,
+        acceptanceNotificationsArchived: after.notifications.total === 0 && after.notifications.acceptanceTest === 0,
+        sourcelessRoutinesArchived: after.routines.total === 0,
         noActiveTestScheduleLeft: after.scheduleEvents.testLikeActive === 0 && after.calendarEntries.testLike === 0,
         noActiveTestDocsLeft: after.documents.testLikeActive === 0,
         noActiveEmptyTestProject: after.projects.byStatus.active === 0 || plan.projects.archive.every((a) => afterDbRows.projects.find((p) => p.id === a.id)?.status === 'archived'),
@@ -867,6 +998,8 @@ function main() {
         projects: { total: before.projects.total, archive: plan.projects.archive.length },
         insightCandidates: { total: before.insightCandidates.total, archive: plan.insight.archive.length, after: after.insightCandidates.total },
         proactiveQueue: { total: before.proactiveQueue.total, removed: plan.proactive.removed.length, after: after.proactiveQueue.total },
+        notifications: { total: before.notifications.total, archive: plan.notifications.archive.length, after: after.notifications.total },
+        routines: { total: before.routines.total, archive: plan.routines.archive.length, after: after.routines.total },
         profiles: { before: before.profiles.total, staleRemoved: plan.facts.staleProfiles.length, regenerated: plan.facts.regeneratedProfiles.length, after: after.profiles.total },
         briefJobs: { before: before.briefJobs.total, removedToday: plan.brief.removedJobs.length, rebuilt: (briefRebuild && briefRebuild.results ? briefRebuild.results.length : 0), after: after.briefJobs.total },
       },
@@ -875,10 +1008,12 @@ function main() {
       risks: buildRisks(plan, before, after),
       notDone: [
         '未改生产（本脚本只处理 --data 副本；生产 apply 由 lead 备份后执行，且需 --allow-production）。',
-        'tasks 同题重复/冲突只报告 needs-review、不自动合并；长期逾期只报告；未删除 task_events/task_attempts 行（历史尝试/事件保留，可能仍含测试任务标题）。',
+        'R7.1 D4 已按 owner 处理已知同题组（睡觉/开会/取快递/交季度报告/交话费）：保留主任务、其余重复归档并记录 basis；未覆盖的其它同题组只报告；未删除 task_events/task_attempts 行（历史尝试/事件保留，可能仍含测试任务标题）。',
         'tomorrow_events（事件记忆流）/x9.json 活动 /relations.json /proactive-shadow.json /extract-pending.json 未在本脚本清理（事件流污染与照见重建归 A5/P0 范围；照见候选已清缓存）。',
         'memorySummary（模型画像）无法离线重算：仅移除来源含被归档 fact 的 stale 项；userFacts 规则画像已按清理后 facts 重算。其余 memorySummary 待模型任务重写。',
-        '音频/文档字节（tomorrow_document_versions 等）未动；仅把测试文档状态置 archived（可恢复）。',
+        '文档字节（tomorrow_document_versions 等）未动；仅把旧/测试文档状态置 archived（可恢复）；照护清单 doc-338d048f… 存活。',
+        'tomorrow_review_reports（复盘报告快照 stats_json/md）未重算；A5 读口按实时 facts 计算/失效旧快照（U2 记忆新增=实际）。',
+        'work-followups.json 保留（交方案 followup 真实；P0 可用于 scheduleEvent 来源回填）。',
         'brief 仅重建 morning job（今日业务日）；旧日 job 作为历史保留；Today 简报读口由任务实时派生（清任务后自然同源）。',
       ],
       undoHint: '回滚：node scripts/today-align/curate-baseline.mjs --data <copyDir> --out <dir> --undo <curate-undo.json> --apply；或 --restore-backup <备份目录> --data <copyDir> --apply。',
@@ -910,6 +1045,8 @@ function main() {
       projects: { total: before.projects.total, archive: plan.projects.archive.length },
       insightCandidates: { total: before.insightCandidates.total, archive: plan.insight.archive.length, projectedAfter: projected.insightCandidates.total },
       proactiveQueue: { total: before.proactiveQueue.total, removed: plan.proactive.removed.length, projectedAfter: projected.proactiveQueue.total },
+      notifications: { total: before.notifications.total, archive: plan.notifications.archive.length, projectedAfter: projected.notifications.total },
+      routines: { total: before.routines.total, archive: plan.routines.archive.length, projectedAfter: projected.routines.total },
       profiles: { before: before.profiles.total, staleRemoved: plan.facts.staleProfiles.length, regenerated: plan.facts.regeneratedProfiles.length, projectedAfter: projected.profiles.total },
       briefJobs: { before: before.briefJobs.total, removedToday: plan.brief.removedJobs.length, projectedActors: plan.brief.actors.length },
     },
@@ -922,7 +1059,7 @@ function main() {
   writeJson(path.join(outDir, 'curate-report.json'), report, { pretty: true });
   writeJson(path.join(outDir, 'curate-summary.json'), { mode: 'dry-run', now: report.now, businessDay: report.todayKey, counts: report.counts, before: report.before, projectedAfter: projected, memoryValidationBefore, needsReviewCounts: { facts: plan.review.facts.length, tasks: plan.review.tasks.length, events: plan.review.events.length, docs: plan.review.docs.length }, risks: report.risks, dataUnchanged: true }, { pretty: true });
   // 确认没改 data
-  const dataUnchanged = ['memory.json', 'work-artifacts.json', 'calendar.json', 'proactive-queue.json', 'brief-schedule.json', 'app.sqlite'].every((rel) => { const p = path.join(dataDir, rel); return !fs.existsSync(p) || sha256File(p) === beforeFileHashes[rel]; });
+  const dataUnchanged = ['memory.json', 'work-artifacts.json', 'calendar.json', 'proactive-queue.json', 'brief-schedule.json', 'work-notifications.json', 'routines.json', 'app.sqlite'].every((rel) => { const p = path.join(dataDir, rel); return !fs.existsSync(p) || sha256File(p) === beforeFileHashes[rel]; });
   report.dataUnchanged = dataUnchanged;
   writeJson(path.join(outDir, 'curate-report.json'), report, { pretty: true });
   const summary = { mode: 'dry-run', businessDay: report.todayKey, dataUnchanged, counts: report.counts, needsReview: { facts: plan.review.facts.length, tasks: plan.review.tasks.length, events: plan.review.events.length, docs: plan.review.docs.length }, risks: report.risks, report: path.join(outDir, 'curate-report.json') };
@@ -932,17 +1069,23 @@ function main() {
 
 function buildRisks(plan, before, after) {
   const risks = [];
-  const archivedDemoFacts = plan.review.facts.filter((r) => r.reason === 'demo_referenced_but_m1_archived');
-  if (archivedDemoFacts.length) risks.push({ level: 'review', code: 'demo_artifact_refs_archived_fact', message: '演示链/客户提案的 sources/sectionRefs 引用了被归档的 fact；产物与任务强制保留、fact 原文在 archive（可核实），读口已过滤。请 lead 确认是否接受或恢复该 fact。', facts: archivedDemoFacts });
+  const keptRefFacts = (plan.facts.artifactRefKept || []);
+  if (keptRefFacts.length) risks.push({ level: 'review', code: 'artifact_referenced_fact_force_kept', message: 'R7.1 D3：存活 artifact（照护清单）的 sources/sectionRefs 引用的 fact 强制保留、不从 facts 归档（避免 dangling）；其中 meta_test 仍如实标注，eligibleUserFacts 读口过滤不进懂你层。**A1 facts 检查需豁免这些被存活 artifact 引用的 meta 事实**（不放进 profile/insight/proactive/ideas 输入即可）。', facts: keptRefFacts });
   const manual = plan.review.facts.filter((r) => r.reason === 'manual_exempt_candidate');
   if (manual.length) risks.push({ level: 'review', code: 'manual_exempt_candidate', message: '「演示文稿…11页」按 audit 黑名单/QA 探针归 meta_test 归档，语义上可能是真实输出偏好；可人工豁免恢复。', facts: manual });
   const merged = plan.review.facts.filter((r) => r.reason === 'merged_multi_fact');
   if (merged.length) risks.push({ level: 'info', code: 'merged_multi_fact_kept', message: '1 条多主题合并候选保留为 user_fact 并标 needs-review；建议人工拆分后重存（不自动拆/删）。', facts: merged.map((m) => ({ factId: m.factId, actor: m.actor })) });
-  if (plan.tasks.archive.length && ['system_outcome', 'meta_test'].includes('x')) {/* noop */}
-  const dupConf = plan.review.tasks.filter((t) => t.type === 'duplicate_group' && t.conflict);
-  if (dupConf.length) risks.push({ level: 'review', code: 'task_conflicts_need_decision', message: '同题不同截止的冲突任务组未自动合并；Today/重要发现仍可能同时看到这些任务，需 lead/用户决策（合并/归档/ignored）。', groups: dupConf.map((g) => ({ name: g.name, taskIds: g.taskIds })) });
-  const dup = plan.review.tasks.filter((t) => t.type === 'duplicate_group' && !t.conflict);
-  if (dup.length) risks.push({ level: 'info', code: 'task_duplicates_need_decision', message: '同题同截止重复任务组未自动合并，只报告。', groups: dup.map((g) => ({ name: g.name, taskIds: g.taskIds })) });
+  const dedupe = plan.tasks.dedupe || [];
+  const conflicts = dedupe.filter((d) => d.conflict);
+  if (dedupe.length) risks.push({ level: 'info', code: 'task_duplicates_resolved_d4', message: 'R7.1 D4：同题重复/冲突已按 owner 处理（保留主任务，其余重复归档，不删；basis=仍待办→有明确截止→最新 createdAt），保留/归档清单见 plan.tasks.dedupe。交季度报告以最新原话（task-mxk957ci-w5p8，duePrecision=day）为准，重复 task-mxinpq7v-bqf2 归档；开会保留 plan-190fecb…，睡觉保留 task-mxkbsr15-ntqa，取快递保留 plan-d4483f…，交话费保留 task-mxdhcpms…；另 84806b5a 开会×2 同样保留 plan-c88ed…。', groups: dedupe.map((d) => ({ group: d.group, ownerId: d.ownerId, keptTaskId: d.kept.id, archived: d.archived.map((a) => a.id), conflict: d.conflict })) });
+  if (conflicts.length) risks.push({ level: 'info', code: 'task_conflict_basis_recorded', message: '冲突组按 D4 保留最新明确原话的一条并把其余重复归档；basis 已记录（不静默猜）。Today/任务页冲突提示/计数一致由 A5/UI 读口接。', groups: conflicts.map((d) => ({ group: d.group, keptTaskId: d.kept.id, keptDueAt: d.kept.dueAt, keptDuePrecision: d.kept.duePrecision, archived: d.archived.map((a) => a.id) })) });
+  const remainingDup = plan.review.tasks.filter((t) => t.type === 'duplicate_group_remaining');
+  if (remainingDup.length) risks.push({ level: 'review', code: 'task_duplicates_remaining', message: 'D4 规则未覆盖的剩余同题组只报告，未自动合并；需 lead/用户决策。', groups: remainingDup.map((g) => ({ name: g.name, taskIds: g.taskIds })) });
+  if ((plan.tasks.sourcelessOpen || []).length) risks.push({ level: 'info', code: 'sourceless_open_tasks_archived', message: 'R7.1 D1：仍 open 但无 result 来源/无 conversation/project 的旧任务归档（含 P0 列出的 8 条 queued）；如需保留请补真实来源后恢复。', count: plan.tasks.sourcelessOpen.length, ids: plan.tasks.sourcelessOpen.map((t) => t.id) });
+  if (plan.tasks.archive.some((a) => a.rule === 'ownerless_legacy_task')) risks.push({ level: 'info', code: 'ownerless_tasks_archived', message: 'R7.1 D1：owner=NULL 旧后台任务 8 条归档（不进内测基线，不伪造归属）；原行在 curate_archive 可恢复。' });
+  if (plan.routines.archive.length) risks.push({ level: 'info', code: 'sourceless_routines_archived', message: 'R7.1 D1：无来源字段旧例程归档（routines 空）；写侧补来源后新建。', ids: plan.routines.archive.map((r) => r.id) });
+  if (plan.notifications.archive.length) risks.push({ level: 'info', code: 'acceptance_notifications_archived', message: 'R7.1 B2：验收通知（验收提醒-通知中心 / 验收例程-到点提醒）归档；通知中心空态由 A5/UI 显示；真实到点提醒保留。', ids: plan.notifications.archive.map((n) => n.id) });
+  if (plan.artifacts.archive.some((a) => a.rule === 'old_client_proposal_d3' || a.rule === 'old_weekly_d3')) risks.push({ level: 'info', code: 'old_materials_archived_d3', message: 'R7.1 D3：旧客户提案 HIroE9… 与旧周报 k3j2… 归档（默认材料列表不展示；undo/备份可恢复）；仅照护清单存活。新周报/提案如需演示请由新管线重新生成（新 hash/版本）。', archived: plan.artifacts.archive.filter((a) => /_d3$/.test(a.rule)).map((a) => ({ title: a.item && a.item.title, hash: a.item && a.item.hash })) });
   const overdue = plan.review.tasks.filter((t) => t.taskId);
   if (overdue.length) risks.push({ level: 'info', code: 'long_overdue_kept', message: '长期逾期/挂起任务未自动归档（只报告），需 lead/用户决定。', count: overdue.length, taskIds: overdue.map((t) => t.taskId) });
   if (plan.brief.actors.length && !plan.brief.actors.length) risks.push({ level: 'info', code: 'no_brief_actors', message: '无 actor 可重建 brief。' });

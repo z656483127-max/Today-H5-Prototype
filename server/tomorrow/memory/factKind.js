@@ -56,6 +56,8 @@ export const META_TEST_RULES = Object.freeze([
   ['GA_QA', /GA\s*\d+/i],
   ['acceptance', /验收/],
   ['fictional_fixture', /虚构事实/],
+  // R7.1 D2：QA 注入金丝雀「一个关键密码：橙色瀑布 40」→ meta_test（不进画像/照见/关系）。
+  ['qa_canary_password', /关键密码|橙色瀑布/],
   ['tester_or_test_data', /测试员|测试口令|测试密码|测试账号|测试数据|测试环境|测试用例|测试消息|测试记录|测试残留|测试题|冒烟测试|smoke\s*test|回归测试|回归验证|验收测试|内测测试|端到端测试|e2e\s*测试|测试一下|测试你是否|测试你/iu],
   ['fixture_token', /XVAL-[AB](?:-|\b)|A-MEM-ONLY|B-MEM-ONLY|链\d+记忆\d*|(?:^|[\s，,。；;])ttf[a-z0-9]{2,}/i],
   ['developer_or_backend_meta', /开发者|后端(?:怎么|如何|怎样)调整|后端调整|你的后端|提示词|系统设定|系统提示|你(?:是)?怎么实现的|我是你的开发者/iu],
