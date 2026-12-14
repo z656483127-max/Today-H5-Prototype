@@ -11,6 +11,7 @@ import { selectRelevantMemoryRefs, resolveWorkLink, assignTaskProject, TASK_MEMO
 // R7 P1-A 活材料（A3）：默认模型材料路径 — 入口注入真实 owner 来源 brief；材料 markdown 轻量后处理（干净输入逐字不变）。
 import { materialIntentOf } from '@/server/tomorrow/intentRouter.js';
 import { buildMaterialBrief, tidyMaterialMarkdown } from '@/server/tomorrow/generate/workPipeline.js';
+import { chatSourceContext } from '@/server/tomorrow/application/tasks.js';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -63,6 +64,10 @@ export async function POST(req) {
   // 事件按序号进 runBuffer，客户端回来带序号续；「停止生成」走 /api/chat/runs/<turnId>/cancel。
   const detach = detachEnabled() && typeof turnId === 'string' && !!turnId;
   const signal = detach ? abort.signal : AbortSignal.any([req.signal, abort.signal]);
+  // P0-1 写侧来源（R7.1，additive）：只读本轮真实上下文（会话/轮次/本轮用户消息 id；消息必须真实存在于 messages.json），
+  // 查不到就不写、不编造；供 createTask/createRoutine 写 result/对象来源字段用。不改任何既有回执/工具行为。
+  // 逻辑在 L4 application/tasks.js（chatSourceContext），入口层不直连 L3 messageStore。
+  const sourceContextOf = (conversation, turn) => chatSourceContext(session.actor, { conversationId: conversation, turnId: turn, text: said });
   // 文档生成属 L4（documents service）：由入口（L5）注入给工具层，避免 L1/L2 跨级 import。
   const toolContext = {
     // 技能（skills）执行器需要 owner 作用域：每日复盘要读“这个人当天”的任务与记忆。
@@ -207,6 +212,9 @@ export async function POST(req) {
         const title = String((input && input.title) || '未命名任务').slice(0, 120);
         // P1-D：chat 里建的任务带 conversationId（真实上下文；让 taskWork 的 conversationId 口径 / agentTask 关联可用）。
         const taskConversationId = typeof conversationId === 'string' && conversationId.trim() ? conversationId.trim().slice(0, 100) : null;
+        // P0-1：来源上下文（真实 conversation/message/turn；调用方显式给的 source 字段优先，如 rule 路径的 sourceKind:'rule'）。
+        const inputSource = input && input.source && typeof input.source === 'object' && !Array.isArray(input.source) ? input.source : {};
+        const taskSource = { sourceKind: 'tool', sourceBasis: 'chat_user_statement', ...sourceContextOf(taskConversationId || 'main', turnId), ...inputSource };
         /* P0 修复（GAP 实测）：sqlite 的 tasks.create 要 id/name，只传 title 会报
            "Provided value cannot be bound to SQLite parameter 1"。三个键都给，兼容两种 schema。 */
         const taskId = 'task-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
@@ -218,6 +226,7 @@ export async function POST(req) {
           status: 'queued',
           taskType: 'plan',
           source: 'tool',
+          sourceKind: 'chat',
           ...(taskConversationId ? { conversationId: taskConversationId } : {}),
           createdAt: new Date().toISOString(),
         });
@@ -257,6 +266,8 @@ export async function POST(req) {
           // 修复：原先引用未定义的 dueMs（ReferenceError 被 catch 吞掉，收口永远不执行）
           const dueMs = dueMeta.dueAt;
           await settleChatTask(store, taskId, title, {
+            actor: session.actor,
+            source: taskSource,
             duePrecision: dueMs === null ? null : dueProvenance(text, dueMs), dueFor: dueMs,
             memoryRefs: memoryLinks.map((x) => x.factId), memoryLinks,
           });
@@ -361,7 +372,7 @@ export async function POST(req) {
     createRoutine: async (input) => {
       try {
         const { createRoutineFromTool } = await import('@/server/tomorrow/application/workActions');
-        return createRoutineFromTool({ actor: session.actor, input });
+        return createRoutineFromTool({ actor: session.actor, input, context: { ...sourceContextOf(conversationId || 'main', turnId), sourceKind: 'tool', sourceBasis: 'chat_user_statement' } });
       } catch (e) { return { ok: false, code: 'routine.create_failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
     generateWorkArtifact: async (input) => {
@@ -396,7 +407,8 @@ export async function POST(req) {
         if (kind === 'artifact') return mod.performArtifactFromText({ actor: session.actor, text, formatHint, nowMs: Date.now(), conversationId: conversationId || null, turnId: turnId || null });
         if (kind === 'followup') return mod.applyFollowupReply({ actor: session.actor, text, followup, eventId, conversationId: conversationId || 'main', nowMs: Date.now() });
         if (kind === 'past') return mod.performPast({ actor: session.actor, text, nowMs: Date.now() });
-        return mod.performWorkAction({ actor: session.actor, kind, text, nowMs: Date.now(), conversationId, turnId });
+        return mod.performWorkAction({ actor: session.actor, kind, text, nowMs: Date.now(), conversationId, turnId,
+          source: kind === 'routine' ? { ...sourceContextOf(conversationId || 'main', turnId), sourceKind: 'rule', sourceBasis: 'deterministic_user_statement' } : null });
       } catch (e) { return { ok: false, code: 'work.failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
     // 11b QA 卡 v2（工具路径注入，QA_CARD_V2=1 才生效）：

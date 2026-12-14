@@ -48,6 +48,13 @@ export function recordNotifications(entries = [], { nowMs = Date.now(), env = pr
           owner: String(e.owner),
           kind: e.kind,
           refId: String(e.refId),
+          // P0-1 写侧来源（R7.1，additive）：只增来源字段（不参与去重键/keyOf，不改既有字段语义）；
+          // 无来源上下文时不写 source/sourceObject，读口仍按 refId+meta 解析。来源对象由真实投递调用方给出。
+          ...(typeof e.sourceKind === 'string' && e.sourceKind.trim() ? { sourceKind: e.sourceKind.trim().slice(0, 40) } : {}),
+          ...(typeof e.sourceBasis === 'string' && e.sourceBasis.trim() ? { sourceBasis: e.sourceBasis.trim().slice(0, 60) } : {}),
+          ...(e.sourceObject && typeof e.sourceObject === 'object' && e.sourceObject.id ? { sourceObject: { type: String(e.sourceObject.type || '').slice(0, 40), id: String(e.sourceObject.id).slice(0, 160) } } : {}),
+          ...(typeof e.source === 'string' && e.source.trim() ? { source: e.source.trim().slice(0, 120) } : {}),
+          ...(typeof e.origin === 'string' && e.origin.trim() ? { origin: e.origin.trim().slice(0, 60) } : {}),
           title: String(e.title || '').slice(0, 120),
           text: String(e.text || '').slice(0, 300),
           fireAt: e.fireAt,

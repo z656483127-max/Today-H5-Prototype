@@ -87,7 +87,7 @@ export function listAllPending(actor) {
 
 export function addPending(actor, facts, options = {}) {
   if (!actor || !Array.isArray(facts) || !facts.length) return { ok: true, added: 0 };
-  const {originText = ''} = options;
+  const {originText = '', conversationId = null, messageId = null, turnId = null} = options;
   // W3 记忆质量第二轮（2026-12-14）：真实抽取入队（带 originText）前过保守垃圾过滤——碎片/纯时间/纯称呼/测试残留
   // 不进待确认也不进记忆。只挡明显垃圾，拿不准放行；规则与直写 splitForCommit 同一份（memory/autoCommit.js isJunkFact）。
   // 不带 originText 的调用（内部迁移/测试夹具/显式补录）不筛，避免改动非抽取入口的既有语义。
@@ -100,9 +100,15 @@ export function addPending(actor, facts, options = {}) {
   const kept = filter ? facts.filter((f) => !junkCheckable(f) || !isJunkFact(f && f.text)) : facts;
   const dropped = facts.length - kept.length;
   if (!kept.length) return { ok: true, added: 0, dropped };
+  // P0-1 写侧来源（R7.1，additive）：候选带真实会话/消息/轮次上下文（仅非空才写），供确认/自动入库时落到 fact 来源字段。
+  const sourceMeta = {
+    ...(typeof conversationId === 'string' && conversationId.trim() ? { conversationId: conversationId.trim().slice(0, 100) } : {}),
+    ...(typeof messageId === 'string' && messageId.trim() ? { messageId: messageId.trim().slice(0, 120) } : {}),
+    ...(typeof turnId === 'string' && turnId.trim() ? { turnId: turnId.trim().slice(0, 100) } : {}),
+  };
   const result = mutate(state => candidatePipelineEnabled()
-    ? appendAdmittedCandidates(state, actor, kept, options)
-    : appendCandidates(state, actor, kept, originText));
+    ? appendAdmittedCandidates(state, actor, kept, { ...options, ...sourceMeta })
+    : appendCandidates(state, actor, kept, originText, sourceMeta));
   // 只为兼容旧调用断言：没有筛掉任何候选时返回形状与原实现逐字一致；有筛掉时加性带 dropped。
   return result && typeof result === 'object' && result.ok && dropped > 0 ? { ...result, dropped } : result;
 }
@@ -117,7 +123,7 @@ function publicationFresh(publication) {
 
 // Enabled path: retain the original evidence and first observation time, including retries
 // after a JSON write failure. This is a pending-confirmation domain, never a confirmed fact.
-function appendAdmittedCandidates(state, actor, facts, {originText = '', originId = null, observedAt} = {}) {
+function appendAdmittedCandidates(state, actor, facts, {originText = '', originId = null, observedAt, conversationId = null, messageId = null, turnId = null} = {}) {
   const admissions = [];
   let added = 0;
   const observed = observedAt ?? new Date().toISOString();
@@ -145,6 +151,7 @@ function appendAdmittedCandidates(state, actor, facts, {originText = '', originI
       ...(f.timeContext ? { timeContext: f.timeContext } : {}), ...(f.timeUnconfirmed ? { timeUnconfirmed: true } : {}),
       certainty:['stated','confirmed','inferred'].includes(f.certainty) ? f.certainty : 'inferred',
       source:f.source || '对话抽取（待确认）',originText:String(originText || ''),at:observed,
+      ...(conversationId ? { conversationId } : {}), ...(messageId ? { messageId } : {}), ...(turnId ? { turnId } : {}),
     };
     // The same pending id may be upgraded from ordinary memory to a taboo instruction.
     // That is a new intent/version, while an ordinary replay must not erase the taboo.
@@ -184,7 +191,7 @@ function appendAdmittedCandidates(state, actor, facts, {originText = '', originI
   return {ok:true,added,candidateAdmissions:admissions};
 }
 
-function appendCandidates(state, actor, facts, originText) {
+function appendCandidates(state, actor, facts, originText, source = {}) {
   const nowIso = new Date().toISOString();
   let added = 0;
   for (const f of facts) {
@@ -219,6 +226,9 @@ function appendCandidates(state, actor, facts, originText) {
       source: f.source || '对话抽取（待确认）',
       originText: String(originText || '').slice(0, 500),
       at: nowIso,
+      ...(source.conversationId ? { conversationId: source.conversationId } : {}),
+      ...(source.messageId ? { messageId: source.messageId } : {}),
+      ...(source.turnId ? { turnId: source.turnId } : {}),
     };
     if (existing) state.pending.splice(state.pending.indexOf(existing), 1);
     else added++;

@@ -491,6 +491,7 @@
     "server/tomorrow/p1-health-initializing.test.mjs",
     "server/tomorrow/p1-json-object.test.mjs",
     "server/tomorrow/p1-write-path.test.mjs",
+    "server/tomorrow/p0-write-source.test.mjs",
     "server/tomorrow/patternL2.test.mjs",
     "server/tomorrow/personAtlas.test.mjs",
     "server/tomorrow/personProfile.test.mjs",

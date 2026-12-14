@@ -156,7 +156,7 @@ export function performEvent({ actor, text, nowMs = Date.now(), conversationId =
 }
 
 // ② Routine：parse → 幂等查重 → createRoutine（action=message 提醒）→ 回执 + SSE 事件
-export function performRoutine({ actor, text, nowMs = Date.now() } = {}) {
+export function performRoutine({ actor, text, nowMs = Date.now(), source = null } = {}) {
   const parsed = parseWorkTime(text, { nowMs });
   if (parsed && !parsed.ok && parsed.reason === 'unsupported_recurrence') {
     return {
@@ -178,7 +178,8 @@ export function performRoutine({ actor, text, nowMs = Date.now() } = {}) {
       return { ok: true, duplicate: true, routine: existing, events: [], receiptText: '已建定时任务：' + scheduleText(existing.schedule) + ' ' + existing.title + '提醒（重复设置不会多建一条）。' };
     }
   } catch { /* 查重失败继续尝试创建 */ }
-  const created = createRoutine(actor, { title, schedule, action: { type: 'message', text: title + '提醒' }, enabled: true });
+  const routineSource = source && typeof source === 'object' && !Array.isArray(source) ? source : null;
+  const created = createRoutine(actor, { title, schedule, action: { type: 'message', text: title + '提醒' }, enabled: true }, routineSource ? { source: routineSource } : {});
   if (!created || created.status >= 400) {
     const body = (created && created.body) || {};
     return { ok: false, code: body.code || 'routine.create_failed', message: body.message || '定时任务没建成，稍后再试', status: created && created.status };
@@ -191,8 +192,8 @@ export function performRoutine({ actor, text, nowMs = Date.now() } = {}) {
   };
 }
 
-export function performWorkAction({ actor, kind, text, nowMs = Date.now(), conversationId = null, turnId = null } = {}) {
-  if (kind === 'routine') return performRoutine({ actor, text, nowMs });
+export function performWorkAction({ actor, kind, text, nowMs = Date.now(), conversationId = null, turnId = null, source = null } = {}) {
+  if (kind === 'routine') return performRoutine({ actor, text, nowMs, ...(source ? { source } : {}) });
   if (kind === 'event') return performEvent({ actor, text, nowMs, conversationId, turnId });
   if (kind === 'past') return performPast({ actor, text, nowMs });
   return { ok: false, code: 'work.unknown_kind', message: '这类事我还不会直接办。' };
@@ -388,7 +389,7 @@ export function createEventFromTool({ actor, input } = {}) {
   };
 }
 
-export function createRoutineFromTool({ actor, input } = {}) {
+export function createRoutineFromTool({ actor, input, context = null } = {}) {
   const i = input && typeof input === 'object' ? input : {};
   const title = String(i.title || '').trim().slice(0, 100);
   if (!title) return { ok: false, code: 'routine.invalid_input', message: '缺少 title' };
@@ -403,7 +404,9 @@ export function createRoutineFromTool({ actor, input } = {}) {
     const existing = items.find((r) => r && r.title === title && JSON.stringify(r.schedule) === JSON.stringify(schedule));
     if (existing) return { ok: true, duplicate: true, routine: existing, text: '已建定时任务：' + scheduleText(existing.schedule) + ' ' + existing.title + '（重复设置不会多建）' };
   } catch { /* 查重失败继续创建 */ }
-  const created = createRoutine(actor, { title, schedule, action, enabled: i.enabled !== false });
+  // P0-1 写侧来源（R7.1，additive）：工具入口注入的真实会话/消息/轮次上下文透传到新例程（无上下文不写、不猜）。
+  const routineSource = context && typeof context === 'object' && !Array.isArray(context) ? context : null;
+  const created = createRoutine(actor, { title, schedule, action, enabled: i.enabled !== false }, routineSource ? { source: routineSource } : {});
   if (!created || created.status >= 400) {
     const body = (created && created.body) || {};
     return { ok: false, code: body.code || 'routine.create_failed', message: body.message || '定时任务没建成' };

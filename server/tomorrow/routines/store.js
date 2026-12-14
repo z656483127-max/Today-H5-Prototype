@@ -155,7 +155,7 @@ export function createRoutineStore({ filePath = routinesFilePath(), now = () => 
       return { ok: true, owners: [...new Set(current.routines.map((row) => row.ownerId))].sort() };
     },
 
-    create({ ownerId, title, action, schedule, enabled = true } = {}) {
+    create({ ownerId, title, action, schedule, enabled = true, source = null } = {}) {
       if (!validActor(ownerId)) return fail('routines.invalid_input', 'owner 不合法');
       if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE) {
         return fail('routines.invalid_input', 'title 必须是 ≤' + MAX_TITLE + ' 字符的非空字符串');
@@ -189,6 +189,17 @@ export function createRoutineStore({ filePath = routinesFilePath(), now = () => 
           createdAt: iso(stamp),
           updatedAt: iso(stamp),
           lastRun: null,
+          // P0-1 写侧来源（R7.1，additive）：只落调用方给出的真实来源上下文字符串；无来源不写字段（不编造）。
+          ...(source && typeof source === 'object' && !Array.isArray(source) ? (() => {
+            const out = {};
+            for (const [key, max] of [['origin', 40], ['source', 100], ['sourceKind', 40], ['sourceBasis', 60],
+              ['sourceConversationId', 100], ['sourceMessageId', 120], ['sourceTurnId', 100],
+              ['conversationId', 100], ['messageId', 120], ['turnId', 100], ['taskId', 160], ['projectId', 160]]) {
+              const v = source[key];
+              if (typeof v === 'string' && v.trim()) out[key] = v.trim().slice(0, max);
+            }
+            return out;
+          })() : {}),
         };
         const written = writeState(pathOf(), [...routines, routine]);
         return written.ok ? { ok: true, routine } : written;
