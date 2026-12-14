@@ -85,7 +85,9 @@ export async function readBriefBatch(actor, stateHeader, { timeZone = 'Asia/Shan
         ...(item.textFallbackReason ? { textFallbackReason: item.textFallbackReason } : {}),
         brief: item.brief,
         internal: { reason: item.reason || '', reasons: item.judgment?.reasons || [] },
-      }));
+      }))
+      // 沿用既有有界 Feed 窗口契约（≤50）：今日成员不得比 feed 可见窗口多出旧任务。
+      .slice(0, 50);
     // Canonical member projection includes content, evidence, form and internal
     // inclusion basis. A new timestamp alone must not create a different batch.
     const digest = createHash('sha256').update(JSON.stringify([1, actor, dayKey, effectiveZone, members])).digest('hex');

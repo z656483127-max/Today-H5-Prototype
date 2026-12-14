@@ -179,7 +179,6 @@ export function hygieneSummary(report) {
   if (!report) return null;
   return {
     version: report.version,
-    asOf: report.asOf,
     timeZone: report.timeZone,
     counts: report.counts,
     groups: report.groups,

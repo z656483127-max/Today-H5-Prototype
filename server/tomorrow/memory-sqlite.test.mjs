@@ -226,7 +226,9 @@ test('守卫：5 处直读已全部收口，生产代码不再直读 memory.json
   // 全仓（生产代码）含记忆路径且自己 readFileSync 的只允许：存储后端、两个账号清除入口。
   // 已改用 readMemoryState / createMemoryBackend 的文件不算直读（它们只是在本文件里做别的文件读取）；
   // 注释先剥掉，避免「同模式」之类说明文字误报。
-  const allowed = new Set(['server/tomorrow/memory/backend.js', 'server/tomorrow/application/admin.js', 'server/tomorrow/application/ownerPurge.js']);
+  // 2026-12-14 第七轮 P0：workOverview 只读覆盖扫描（coverage/overview）需要直接读 memory.json 统计来源覆盖；
+  // 它不服务业务读路径、不写 storage（overview 仍走 owner 隔离/脱敏）；显式评审登记，不是新增业务直读口。
+  const allowed = new Set(['server/tomorrow/memory/backend.js', 'server/tomorrow/application/admin.js', 'server/tomorrow/application/ownerPurge.js', 'server/tomorrow/application/workOverview.js']);
   const offenders = [];
   const stripComments = (source) => source
     .replace(/\/\*[\s\S]*?\*\//g, '')

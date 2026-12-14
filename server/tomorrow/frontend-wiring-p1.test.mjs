@@ -33,7 +33,10 @@ test('③ 日记：能删某一天，展开有那天的几件事', () => {
   assert.ok(v4.includes('v4-d-ev'));
 });
 
-test('④ 手动生成早报：用服务端 /briefs 的早报；连不上才用本机拼并如实说', () => {
-  assert.match(html, /TomorrowAPI\.get\("\/api\/tomorrow\/briefs"\)\.then\(function\(d\)\{ \/\* 12-10 P1/);
-  assert.ok(html.includes('没连上服务器，先按手机上的数据拼了一份'));
+test('④ 手动生成早报：读服务端同源实时快照 /api/tomorrow/brief；读不到如实说可重试', () => {
+  // 第七轮 A5/G1：Today 简报改为每次读 /api/tomorrow/brief（同一 counts/asOf/dataVersion），不再持久化旧 S.brief。
+  const today = fs.readFileSync(new URL('../../public/js/tomorrow-today.js', import.meta.url), 'utf8');
+  assert.match(today, /TomorrowAPI\.get\("\/api\/tomorrow\/brief"\)\.then\(function\(d\)\{/);
+  assert.match(today, /今天的简报暂时没读到，稍后刷新再试/);
+  assert.ok(today.includes('renderTodayBriefLive'), 'renderToday 必须重取实时快照');
 });

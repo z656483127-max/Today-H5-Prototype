@@ -63,11 +63,17 @@ test('失败样本回流：被更正的轮次 / 被点不对的回复进候选�
   assert.match(fb, /body\.rating === 'down' && body\.msgId\) addEvalCandidate\(\{ actor, kind: 'rating_down'/);
 });
 
-test('情境引导：提到文件 → 提示能发附件；提到别记 → 提示「这次聊天不记」；每条只出一次', () => {
+test('情境引导：动态 TIPS 由 suggestions API 下发；提到文件/别记仍触发且每条只出一次', () => {
+  // 第七轮 A4/S6：TIPS 不再硬编码数组；服务端 tips/tipsPolicy 下发，客户端只保留触发词 + 一次性存储。
+  // 旧静态断言按新契约更新（等价强度：attach/nomem 触发 + 一次性 + 无硬编码文案）。
   const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
-  assert.match(v4, /id: 'attach', re: \/pdf\|PDF/); assert.match(v4, /id: 'nomem', re: \/别记/);
-  assert.match(v4, /if \(seen\.indexOf\(t\.id\) >= 0 \|\| !t\.re\.test\(v\)\) continue;/);
+  const insp = fs.readFileSync(new URL('../../public/tomorrow-inspiration.js', import.meta.url), 'utf8');
+  assert.match(insp, /window\.__tmnTipsFetch\s*=\s*tmnTipsFetch/);
+  assert.match(v4, /attach:\s*\/pdf\|PDF/); assert.match(v4, /nomem:\s*\/别记/);
+  assert.match(v4, /window\.__tmnTipsFetch\(\)/);
+  assert.match(v4, /tipsSeen\(\)\.indexOf\(t\.id\) >= 0/);
   assert.match(v4, /localStorage\.setItem\(TIP_KEY/);
+  assert.doesNotMatch(v4, /var TIPS\s*=\s*\[/, '不再保留静态 TIPS 数组');
 });
 
 test('打扰预算在写卡处生效：选出 3 个题，maxCards=2 只写 2 张，常驻主题/到期任务先留', async () => {
