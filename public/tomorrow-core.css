@@ -2310,9 +2310,7 @@ summary{min-height:44px}
 #page-today .brief-card{padding:12px 14px;margin-top:12px}
 #page-today .brief-card h3{margin:4px 0}
 #page-today #briefText{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:4px 0 8px}
-/* lead 真机/Codex P2 修正：选「展开」后不能被 3 行 clamp 截掉全文（class 由 chat.js 按当前档位切换；:has 兜底） */
-#page-today #briefText.brief-full{display:block;-webkit-line-clamp:unset;overflow:visible}
-#page-today #briefCard:has([data-brief-len="l"].on) #briefText{display:block;-webkit-line-clamp:unset;overflow:visible}
+#page-today #briefText.brief-expanded{display:block;-webkit-line-clamp:unset;overflow:visible}
 #page-today .today-sched{padding:12px 14px;margin-top:12px}
 #page-today .today-quick{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;margin-top:12px;padding-bottom:2px;scrollbar-width:none}
 #page-today .today-quick::-webkit-scrollbar{display:none}
@@ -2339,10 +2337,8 @@ summary{min-height:44px}
   #page-mine>.mine-group-title{grid-column:1/-1;margin-top:var(--space-4)}
 }
 /* P1-G 卡片视觉：左侧色条（按 decision 类型色）+ 主/次/⋯层级 + 问问明天 */
-.jcard.feed-card{padding-left:22px}
-/* lead 真机/Codex P2 修正：⋯ 菜单向上弹出会被卡片 overflow:hidden 裁掉（短卡顶项点不到）；展开菜单时允许溢出并抬层级 */
-.jcard.feed-card.fc-menu-open{overflow:visible;z-index:30}
-.jcard.feed-card::before{left:0;right:auto;top:0;bottom:0;width:4px;height:auto;background:linear-gradient(180deg,#0a84ff,#64d2ff)}
+.jcard.feed-card{padding-left:22px;overflow:visible}
+.jcard.feed-card::before{left:0;right:auto;top:0;bottom:0;width:4px;height:auto;border-radius:var(--radius-xl) 0 0 var(--radius-xl);background:linear-gradient(180deg,#0a84ff,#64d2ff)}
 .jcard.feed-card.card--reform::before{background:linear-gradient(180deg,#7C4DFF,#B9A6FF)}
 .jcard.feed-card.card--later::before{background:linear-gradient(180deg,#E9A100,#FFD98A)}
 .jcard.feed-card.card--drop::before{background:linear-gradient(180deg,#98989f,#c9c9cf)}
@@ -2354,7 +2350,7 @@ summary{min-height:44px}
 .fc-more{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:none;border-radius:10px;background:transparent;color:var(--color-ink-3);font-size:20px;font-weight:600;line-height:1;cursor:pointer}
 .fc-more:hover,.fc-more[aria-expanded="true"]{background:var(--color-fill)}
 .fc-more:focus-visible{outline:2px solid var(--color-brand-solid,#0a84ff);outline-offset:2px}
-.fc-more-menu{position:absolute;bottom:calc(100% + 6px);right:0;z-index:40;min-width:160px;max-width:calc(100vw - 32px);padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:12px;box-shadow:var(--shadow-card)}
+.fc-more-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;min-width:160px;max-width:calc(100vw - 32px);padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:12px;box-shadow:var(--shadow-card)}
 .fc-more-menu[hidden]{display:none}
 .fc-more-menu button{appearance:none;border:none;background:transparent;text-align:left;min-height:44px;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--color-ink-1);font-size:var(--text-sm);line-height:1.5}
 .fc-more-menu button:hover,.fc-more-menu button:focus-visible{background:var(--color-fill)}

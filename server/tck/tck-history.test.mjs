@@ -69,11 +69,7 @@ test('页面读 /tck/batches（游标翻「更早的简报」）；标签函数�
   assert.equal(ctx.historyLabel({ dayKey: '2026-12-08', slot: 'morning' }, '2026-12-10'), '前天 · 早间简报');
   assert.equal(ctx.historyLabel({ dayKey: '2026-12-07', slot: 'evening' }, '2026-12-10'), '12 月 7 日 · 周一 · 晚间简报');
   const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
-  /* 2026-12-14 Today 对齐（lead 真机修正）：往期简报 #tckHistory 原留在主滚动流（beta05 实测 584px，把简报/日程往下顶），
-     产品目标是「历史/往期收进折叠」→ tckHistory 不再留在 TODAY_KEEP，异步出现后收进 #todayMore「更多」折叠。
-     旧断言「往期区不被折进更多」按新契约替换（不是削弱：改为同时校验不在白名单 + 进更多折叠）。 */
-  assert.doesNotMatch(v4, /var TODAY_KEEP = \[[^\]]*'tckHistory'\]/, '往期区不再留在首屏白名单（收进「更多」折叠）');
-  assert.match(v4, /hist[^;]*todayMore|tm\.contains\(hist\)/, '往期区异步出现后收进 todayMore「更多」折叠');
+  assert.match(v4, /'tckHistory'\]/, '往期区不被折进「更多」');
 });
 
 test('今天这批最多 3 张（对齐 Today）；更早几期跨月也标日期', () => {
