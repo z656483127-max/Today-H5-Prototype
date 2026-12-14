@@ -409,27 +409,48 @@
       </button>
       <h1 class="page-title">记忆</h1>
     </header>
+    <!-- 记忆页 Today 化（2026-12-14）：画像卡 → 你一直在追的/分类计数 → 记忆卡片网格；
+         最近变了/已过时/不再提/关于我等次级入口由 tomorrow-v4.js 收进页尾「更多」，不占首屏。 -->
+    <section class="card mem-profile" id="memProfileCard" aria-label="我对你的了解">
+      <div id="summaryBox" class="mem-summary" aria-live="polite" aria-busy="true">
+        <p class="mem-profile-h"><span class="mem-profile-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-1.6 10H4.6L3 8Z"/></svg></span>我对你的了解</p>
+        <div class="mem-skel" aria-hidden="true"><span class="sk"></span><span class="sk"></span><span class="sk mem-skel-short"></span></div>
+        <p class="mem-state">正在读我对你的了解…</p>
+      </div>
+    </section>
+    <section class="mem-topics" id="v4MemTopics" aria-label="你一直在追的和按主题看记忆" aria-live="polite" aria-busy="true">
+      <div class="mem-skel" aria-hidden="true"><span class="sk"></span><span class="sk mem-skel-short"></span></div>
+      <p class="mem-state">正在按主题整理你的记忆…</p>
+    </section>
+    <div id="conflictBox"></div>
+    <section class="mem-facts" id="memFactsCard" aria-label="记着的事">
+      <div class="mem-facts-head">
+        <h2>记着的事</h2>
+        <span class="mem-facts-count" id="memGridCount" aria-live="polite"></span>
+      </div>
+      <div id="memSourceTabs" class="av-chips mem-source-tabs" role="group" aria-label="按来源看记忆"></div>
+      <p class="mem-filter-note" id="memFilterNote" hidden></p>
+      <div id="factList" class="mem-grid"></div>
+      <form class="inline-form" id="factForm" aria-label="自己加一条记忆">
+        <input class="mini-input" id="factInput" type="text" placeholder="记一条新事实，一句话就行" aria-label="新事实内容" autocomplete="off">
+        <button class="btn btn-ghost" type="submit">记下来</button>
+      </form>
+    </section>
     <div class="strip" aria-label="记忆摘要">
       <span>事实 <b id="memFactsN">0 条</b></span><span aria-hidden="true">·</span>
       <span>偏好 <b id="memPrefsN">0 条</b></span><span aria-hidden="true">·</span>
       <span>禁忌 <b id="tabooCount">0 条</b></span>
       <button class="go" type="button" data-sub="relations">关系库</button>
     </div>
-    <div id="memSourceTabs" class="av-chips" style="margin:8px 4px" role="group" aria-label="按来源看记忆"></div>
-    <div id="conflictBox"></div>
-    <div class="card">
-      <h3 style="font-size:var(--text-base);margin-bottom:4px">记着的事</h3>
-      <div id="factList"></div>
-      <form class="inline-form" id="factForm">
-        <input class="mini-input" id="factInput" type="text" placeholder="记一条新事实，一句话就行" aria-label="新事实内容" autocomplete="off">
-        <button class="btn btn-ghost" type="submit">记下来</button>
-      </form>
+    <div id="memSecondaryWrap" class="mem-secondary">
+      <h3>换个角度看</h3>
+      <div id="memSecondaryTabs" class="av-chips mem-source-tabs" role="group" aria-label="按状态看记忆"></div>
     </div>
-    <div class="card">
+    <div class="card" id="prefCard">
       <h3 style="font-size:var(--text-base);margin-bottom:4px">偏好</h3>
       <div data-prefs></div>
     </div>
-    <div class="card">
+    <div class="card" id="tabooCard">
       <h3 style="font-size:var(--text-base);margin-bottom:4px">不再提</h3>
       <div id="tabooList"></div>
       <p class="small" id="tabooEmpty" hidden style="margin-top:10px">还没有。在对话里说“这个别再提了”，我就记在这里，以后不再主动说起。</p>

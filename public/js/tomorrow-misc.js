@@ -510,7 +510,11 @@
     MAIN_FALLBACK[pageId] = failed;
     var el = document.getElementById("mainFallback_" + pageId);
     if(failed){
-      if(!el){ el = document.createElement("p"); el.id = "mainFallback_" + pageId; el.className = "small"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); el.style.cssText = "color:#92400e;background:#fffbeb;border:1px solid rgba(146,64,14,.2);border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;align-items:center;gap:8px;justify-content:space-between"; el.innerHTML = '<span class="main-fallback-tx"></span><button type="button" class="main-fallback-retry">重试</button>'; el.querySelector(".main-fallback-retry").addEventListener("click", function(){ this.disabled = true; this.textContent = "正在重试…"; refreshMain([pageId]); var b = this; setTimeout(function(){ if(b){ b.disabled = false; b.textContent = "重试"; } }, 6000); }); var page = document.getElementById(pageId); if(page && page.firstChild){ page.insertBefore(el, page.firstChild); } }
+      if(!el){ el = document.createElement("p"); el.id = "mainFallback_" + pageId; el.className = "small"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); el.style.cssText = "color:#92400e;background:#fffbeb;border:1px solid rgba(146,64,14,.2);border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;align-items:center;gap:8px;justify-content:space-between"; el.innerHTML = '<span class="main-fallback-tx"></span><button type="button" class="main-fallback-retry">重试</button>'; el.querySelector(".main-fallback-retry").addEventListener("click", function(){ this.disabled = true; this.textContent = "正在重试…"; refreshMain([pageId]); var b = this; setTimeout(function(){ if(b){ b.disabled = false; b.textContent = "重试"; } }, 6000); }); var page = document.getElementById(pageId);
+        /* 记忆页 Today 化：失败横幅放在卡片网格上方（画像/分类各有自己的失败态），不顶到页头上面 */
+        var anchor = pageId === "page-memory" ? document.getElementById("memFactsCard") : null;
+        if(anchor && anchor.parentNode){ anchor.parentNode.insertBefore(el, anchor); }
+        else if(page && page.firstChild){ page.insertBefore(el, page.firstChild); } }
       var tx = el.querySelector(".main-fallback-tx"); var text = message || "网络有点不稳，这部分暂时没取到。点重试，或稍后自动重试。"; if(tx){ tx.textContent = text; } else { el.textContent = text; }
     } else if(el){ var hadFocus = el.contains(document.activeElement); el.remove(); if(hadFocus){ var page = document.getElementById(pageId); if(page){ page.setAttribute("tabindex", "-1"); try { page.focus(); } catch(e) {} } } }
   }

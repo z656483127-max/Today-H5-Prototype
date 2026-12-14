@@ -16,7 +16,10 @@
   /* ---------- 事实记忆 ---------- */
   /* 记忆按来源看（原版 C1 的「全部/对话/语音/文档/关于我」语义；关于我在画像页，这里提示过去） */
   var memSourceFilter = "全部";
-  var MEM_SOURCES = ["全部", "对话", "语音", "文档", "关于我", "最近变了", "已过时", "不再提"];
+  /* Today 化（2026-12-14）：常用来源留在卡片网格上方；关于我/最近变了/已过时/不再提是次级筛选，
+     容器在页尾「更多」里（tomorrow-v4.js 搬移），不占首屏，但能力与原来完全一致。 */
+  var MEM_SOURCES = ["全部", "对话", "语音", "文档"];
+  var MEM_SECONDARY = ["关于我", "最近变了", "已过时", "不再提"];
   /* 记忆页【关于我】= 它替你办成的事（GET /api/tomorrow/memory/about-me）＋ 画像入口。
      2026-12-13 交叉验证：这个 Tab 之前只写“去画像页看”，后端 about-me 读口没有前端入口。 */
   var ABOUT_ME_CACHE = null, ABOUT_ME_LOADING = false;
@@ -24,6 +27,7 @@
   function renderAboutMe(){
     var box = document.getElementById("aboutMeList"); if(!box){ return; }
     var paint = function(items){
+      if(memSourceFilter !== "关于我"){ return; }
       if(!items || !items.length){
         box.innerHTML = '<p class="empty-note">还没有我替你办成的事。任务完成、文件生成、提醒送达之后，会记在这里。</p>';
         return;
@@ -31,7 +35,7 @@
       box.innerHTML = items.map(function(it){
         var kind = ABOUT_ME_KIND[it && it.kind] || "";
         var at = it && it.at ? (typeof relLastText === "function" ? relLastText(it.at) : String(it.at).slice(0, 10)) : "";
-        return '<div class="mem-item"><p class="txt">' + esc(it && it.text || "") + '</p>' +
+        return '<div class="mem-item"><p class="txt">' + esc(youText(it && it.text || "")) + '</p>' +
           '<p class="src">' + (kind ? esc(kind) + ' · ' : '') + esc(at) + '</p></div>';
       }).join("");
     };
@@ -58,6 +62,7 @@
   function renderChangeLog(list){
     list.innerHTML = '<p class="empty-note">正在读这次对话记忆的变动…</p>';
     TomorrowAPI.get("/api/tomorrow/memory/changelog?limit=50").then(function(d){
+      if(memSourceFilter !== "最近变了"){ return; }
       var raw = (d && d.items) || [];
       /* 2026-12-14 回归修复：删掉的记忆在变更记录里只剩「（已删除）删除」，一屏全是废行；
          这里只保留"还活着"的变动（新建/更正/取代/合并/归类/任务带走/恢复），删除类不入展示。 */
@@ -75,16 +80,17 @@
         var kind = CHANGELOG_KIND[it.kind] || it.kind || "变动";
         var replaced = it.current && it.text && it.current !== it.text;
         var row = document.createElement("div"); row.className = "mem-item";
-        row.innerHTML = '<p class="txt">' + esc(it.text || "（已删除）") + '<span class="tag">' + esc(kind) + '</span></p>' +
-          '<p class="cap">' + esc(String(it.at || "").slice(0, 16).replace("T", " ")) + (it.why ? ' · ' + esc(it.why) : '') + '</p>' +
-          (replaced ? '<p class="src">现在是：' + esc(it.current) + '</p>' : '');
+        row.innerHTML = '<p class="txt">' + esc(youText(it.text || "（已删除）")) + '<span class="tag">' + esc(kind) + '</span></p>' +
+          '<p class="cap">' + esc(String(it.at || "").slice(0, 16).replace("T", " ")) + (it.why ? ' · ' + esc(youText(it.why)) : '') + '</p>' +
+          (replaced ? '<p class="src">现在是：' + esc(youText(it.current)) + '</p>' : '');
         list.appendChild(row);
       });
-    }).catch(function(){ list.innerHTML = '<p class="empty-note">变更记录暂时读不到，稍后再试。</p>'; });
+    }).catch(function(){ if(memSourceFilter === "最近变了"){ list.innerHTML = '<p class="empty-note">变更记录暂时读不到，稍后再试。</p>'; } });
   }
   function renderStaleList(list){
     list.innerHTML = '<p class="empty-note">正在看有没有说过太久的事…</p>';
     TomorrowAPI.get("/api/tomorrow/memory/stale").then(function(d){
+      if(memSourceFilter !== "已过时"){ return; }
       var items = (d && d.items) || [];
       list.innerHTML = "";
       if(!items.length){
@@ -124,6 +130,7 @@
       TomorrowAPI.get("/api/tomorrow/task-states"),
       TomorrowAPI.get("/api/tomorrow/tasks")
     ]).then(function(res){
+      if(memSourceFilter !== "不再提"){ return; }
       var st = res[0] || {}, tasks = (res[1] && res[1].items) || [];
       var nameOf = {};
       tasks.forEach(function(t){ if(t && t.id){ nameOf[t.id] = t.name; } });
@@ -158,22 +165,48 @@
   }
 
   function renderMemSourceTabs(){
-    var box = $("#memSourceTabs"); if(!box){ return; }
-    if(box.children.length !== MEM_SOURCES.length){
-      box.innerHTML = "";
-      MEM_SOURCES.forEach(function(name){
-        var b = document.createElement("button");
-        b.type = "button"; b.className = "av-chip"; b.textContent = name;
-        b.setAttribute("data-mem-src", name);
-        b.addEventListener("click", function(){ if(name !== "语音"){ voiceNoteCancelRecording(); } memSourceFilter = name; renderFacts(); });
-        box.appendChild(b);
-      });
-    }
-    $$("[data-mem-src]", box).forEach(function(b){
+    var groups = [["#memSourceTabs", MEM_SOURCES], ["#memSecondaryTabs", MEM_SECONDARY]];
+    groups.forEach(function(g){
+      var box = $(g[0]); if(!box){ return; }
+      if(box.children.length !== g[1].length){
+        box.innerHTML = "";
+        g[1].forEach(function(name){
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "av-chip"; b.textContent = name;
+          b.setAttribute("data-mem-src", name);
+          b.addEventListener("click", function(){
+            if(name !== "语音"){ voiceNoteCancelRecording(); }
+            memSourceFilter = name; renderFacts();
+            /* 次级筛选在页尾「更多」里，点完把结果区带回眼前，不用自己往上翻 */
+            if(MEM_SECONDARY.indexOf(name) >= 0){
+              var card = $("#memFactsCard");
+              if(card && card.scrollIntoView){ card.scrollIntoView({ behavior:"smooth", block:"start" }); }
+            }
+          });
+          box.appendChild(b);
+        });
+      }
+    });
+    $$("#page-memory [data-mem-src]").forEach(function(b){
       var on = b.getAttribute("data-mem-src") === memSourceFilter;
       b.classList.toggle("active", on);
+      b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
+    /* 正在看次级筛选时，网格上方留一行说明 + 回到全部的入口（「更多」收起后也不迷路） */
+    var note = $("#memFilterNote");
+    if(note){
+      var secondary = MEM_SECONDARY.indexOf(memSourceFilter) >= 0;
+      note.hidden = !secondary;
+      if(secondary){
+        note.innerHTML = "";
+        note.appendChild(document.createTextNode("正在看「" + memSourceFilter + "」"));
+        var back = document.createElement("button");
+        back.type = "button"; back.className = "mem-filter-back"; back.textContent = "回到全部记忆";
+        back.addEventListener("click", function(){ memSourceFilter = "全部"; renderFacts(); });
+        note.appendChild(back);
+      }
+    }
   }
   /* ---------- B2 语音笔记：录音 → 服务端 ASR → 转写预览 → 确认保存 → 语音 Tab 读回 ----------
      边界（与 Codex 对齐）：笔记独立存储，不进 memory 全局事实/不参与每轮注入；
@@ -182,6 +215,7 @@
   window.addEventListener("pagehide", voiceNoteCancelRecording);
   function renderVoiceNoteSection(container){
     var box = document.createElement("div");
+    box.className = "mem-voice-wrap";
     box.innerHTML = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">'
       + '<button class="btn btn-primary" type="button" id="vnRecBtn">录一条语音笔记</button>'
       + '<span id="vnStatus" style="font-size:12px;color:var(--color-ink-3)"></span></div>'
@@ -316,6 +350,10 @@
   function renderFacts(){
     var list = $("#factList"); if(!list){ return; }
     list.innerHTML = "";
+    /* 卡片网格只用于事实卡；次级视图（关于我/最近变了/已过时/不再提）是整行列表，表单与按钮不被挤窄 */
+    list.classList.toggle("mem-grid", MEM_SECONDARY.indexOf(memSourceFilter) < 0);
+    var countEl = $("#memGridCount");
+    if(countEl){ countEl.textContent = MEM_SECONDARY.indexOf(memSourceFilter) >= 0 ? memSourceFilter : ""; }
     renderMemSourceTabs();
     if(memSourceFilter === "关于我"){
       list.innerHTML = '<div class="card" style="padding:12px;margin-bottom:12px"><p class="small" style="margin:0 0 8px">称呼和画像在「我的画像」里；下面是我替你办成过的事（任务完成 / 文件生成 / 提醒送达）。</p>' +
@@ -335,6 +373,7 @@
       /* B2：语音笔记（服务端显式保存的转写；独立域，不进每轮对话注入） */
       renderVoiceNoteSection(list);
     }
+    if(countEl){ countEl.textContent = shown.length + " 条"; }
     if(!shown.length && memSourceFilter !== "语音"){
       list.innerHTML = '<p class="empty-note">' + (memSourceFilter === "全部" ? '还没有。平时随口说说你的事，或者说“记住：……”，我就记在这里。' : ('还没有从「' + memSourceFilter + '」来源记下的记忆。')) + '</p>';
     }
@@ -344,8 +383,8 @@
       item.innerHTML = '<p class="txt">' + esc(youText(f.text)) +
         (f.pinned ? '<span class="tag tag-brief">置顶</span>' : '') +
         (f.goal ? '<span class="tag tag-ok">目标</span>' : '') +
-        (f.topic ? '<span class="tag">' + esc(f.topic) + '</span>' : '') +
-        (f.declared ? '<span class="decl">用户声明 · 未核实</span>' : '') + '<span class="mem-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></p>' +
+        (f.topic ? '<span class="tag tag-topic">' + esc(f.topic) + '</span>' : '') +
+        (f.declared ? '<span class="decl">你说的 · 未核实</span>' : '') + '<span class="mem-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></p>' +
         '<p class="src">来源：' + esc(f.source) + '</p>' +
         '<p class="cap">版本 v' + f.version + (f.updated ? ' · 上次更正：' + esc(f.updated) : ' · 尚未更正过') + '</p>' +
         '<div class="row"><button class="btn btn-quiet" type="button" data-pin>' + (f.pinned ? '取消置顶' : '置顶') + '</button>' +
@@ -374,8 +413,14 @@
         showToast("已移入禁忌：不再提醒，但没有删除");
       });
       item.setAttribute("role", "button"); item.setAttribute("tabindex", "0");
-      item.addEventListener("click", function(e){ if(e.target.closest("button,form,input")){ return; } item.classList.toggle("open"); });
-      item.addEventListener("keydown", function(e){ if(e.key === "Enter" && e.target === item){ item.classList.toggle("open"); } });
+      item.setAttribute("aria-expanded", "false");
+      item.setAttribute("aria-label", youText(f.text) + "，点开可以更正、置顶或删除");
+      var toggleOpen = function(){
+        var open = item.classList.toggle("open");
+        item.setAttribute("aria-expanded", open ? "true" : "false");
+      };
+      item.addEventListener("click", function(e){ if(e.target.closest("button,form,input,textarea,label")){ return; } toggleOpen(); });
+      item.addEventListener("keydown", function(e){ if((e.key === "Enter" || e.key === " ") && e.target === item){ e.preventDefault(); toggleOpen(); } });
       list.appendChild(item);
     });
   }
@@ -425,7 +470,7 @@
       S.taboos.forEach(function(tb){
         var el = document.createElement("div");
         el.className = "taboo-item";
-        el.innerHTML = '<p style="font-size:var(--text-sm)">' + esc(tb.text) + '</p>' +
+        el.innerHTML = '<p style="font-size:var(--text-sm)">' + esc(youText(tb.text)) + '</p>' +
           '<p style="font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px">来源：' + esc(userFacing(tb.source)) + ' · ' + esc(tb.at) + '</p>' +
           '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" type="button">恢复提醒</button></div>';
         $("button", el).addEventListener("click", function(){ restoreTaboo(tb.id); });
@@ -439,7 +484,7 @@
       S.taboos.forEach(function(tb){
         var el = document.createElement("div");
         el.className = "taboo-item"; el.style.marginTop = "0 0 10px";
-        el.innerHTML = '<p style="font-size:var(--text-sm)">' + esc(tb.text) + '</p>' +
+        el.innerHTML = '<p style="font-size:var(--text-sm)">' + esc(youText(tb.text)) + '</p>' +
           '<p style="font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px">' + esc(userFacing(tb.source)) + ' · ' + esc(tb.at) + '</p>' +
           '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" type="button">恢复提醒</button></div>';
         $("button", el).addEventListener("click", function(){ restoreTaboo(tb.id); });

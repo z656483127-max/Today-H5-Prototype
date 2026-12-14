@@ -65,13 +65,21 @@
     });
     var mem = $('page-memory');
     if (mem && !$('memMore')) {
-      var moving = ['memSourceTabs', 'factForm'].map($).filter(Boolean);
-      var strip = mem.querySelector(':scope > .strip'); if (strip) moving.unshift(strip);
-      var pref = mem.querySelector('.pref-row'); pref = pref && pref.closest('.card'); if (pref) moving.push(pref);
+      /* Today 化：常用来源（memSourceTabs：全部/对话/语音/文档）留在卡片网格上方；
+         次级筛选（关于我/最近变了/已过时/不再提）、自己加一条（factForm）、摘要条、偏好、不再提卡收进「更多」，不占首屏。 */
+      var primary = $('memSourceTabs'), factsCard = $('memFactsCard');
+      if (primary && factsCard && primary.parentNode !== factsCard) {
+        factsCard.insertBefore(primary, $('memFilterNote') || $('factList'));
+      }
+      var moving = ['memSecondaryWrap', 'factForm'].map($).filter(Boolean);
+      var strip = mem.querySelector(':scope > .strip'); if (strip) moving.push(strip);
+      var pref = $('prefCard') || (function () { var r = mem.querySelector('.pref-row'); return r && r.closest('.card'); })();
+      if (pref) moving.push(pref);
+      var taboo = $('tabooCard'); if (taboo) moving.push(taboo);
       if (moving.length) {
         var d = document.createElement('details');
         d.className = 'v4-more'; d.id = 'memMore';
-        d.innerHTML = '<summary>更多：自己加一条、按来源看、记忆偏好</summary><div class="v4-more-body"></div>';
+        d.innerHTML = '<summary>更多：最近变了、已过时、不再提、关于我</summary><div class="v4-more-body"></div>';
         moving.forEach(function (el) { d.lastChild.appendChild(el); });
         mem.appendChild(d);
       }
@@ -763,7 +771,53 @@
      数据来自 GET /api/tomorrow/memory/topics：goals（你一直在追的）+ groups（主题计数）+ byFact（每条的主题/目标）。
      做法：目标行先成一组，其余按主题分组；每组前插一行组标题；点主题只筛这一类（再点回全部）。
      幂等：DOM 已是目标顺序时不再动（MutationObserver 观察同一容器，重复写入会自激）。 */
-  var topicData = null, topicBusy = false, topicFilter = '';
+  var topicData = null, topicBusy = false, topicFilter = '', topicError = false;
+  function you(t) { return String(t == null ? '' : t).replace(/用户的/g, '你的').replace(/用户/g, '你'); }
+  /* 分类图标：内联 SVG（描边、currentColor），不引图标库；未知主题用通用标签图标兜底 */
+  var TOPIC_ICONS = {
+    '家人朋友': '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.7c2.2.2 3.6 1.6 4 4.3"/>',
+    '工作': '<rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M9 7.5V6a3 3 0 0 1 3-3v0a3 3 0 0 1 3 3v1.5M3 13h18"/>',
+    '学习成长': '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.7A1.7 1.7 0 0 0 5 19.7V4.5Z"/><path d="M5 18V4.5M19 18H6.7A1.7 1.7 0 0 0 5 19.7"/>',
+    '健康运动': '<path d="M3 12h4l2.5-6 4 12L16 12h5"/>',
+    '饮食': '<path d="M6 3v7a2 2 0 0 0 2 2v9M6 3v4M10 3v4M8 3v18" transform="translate(-1 0)"/><path d="M17 3c-1.7 1.2-2.5 3.4-2.5 6 0 2 .8 3 2.5 3v9"/>',
+    '出行旅行': '<path d="M10.5 13.5 3 11l1.5-1.5 6 .5L15 4.5a2.1 2.1 0 0 1 3 3L13.5 12l.5 6L12.5 19.5l-2-6Z"/>',
+    '兴趣爱好': '<path d="m12 4 1.8 4.6L18.5 10l-4.7 1.4L12 16l-1.8-4.6L5.5 10l4.7-1.4L12 4Z"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"/>',
+    '居住生活': '<path d="m4 11 8-7 8 7"/><path d="M6.5 9.5V20h11V9.5M10 20v-5h4v5"/>',
+    '钱和消费': '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+    '日程安排': '<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    '其他': '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+    '未归类': '<path d="M4 4h7l9 9-7 7-9-9V4Z"/><circle cx="8.5" cy="8.5" r="1.6"/>'
+  };
+  function topicIcon(topic) {
+    var d = TOPIC_ICONS[topic] || TOPIC_ICONS['未归类'];
+    return '<span class="mem-cat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg></span>';
+  }
+  function topicsBox() {
+    var pg = $('page-memory'); if (!pg) return null;
+    var box = $('v4MemTopics');
+    if (!box) {
+      box = document.createElement('section');
+      box.id = 'v4MemTopics'; box.className = 'mem-topics'; box.setAttribute('aria-label', '你一直在追的和按主题看记忆');
+      var profile = $('memProfileCard');
+      if (profile && profile.parentNode === pg) pg.insertBefore(box, profile.nextSibling);
+      else pg.insertBefore(box, pg.firstChild);
+    }
+    return box;
+  }
+  function topicsState(html) {
+    var box = topicsBox(); if (!box) return;
+    box.setAttribute('aria-busy', 'false');
+    if (box.getAttribute('data-html') !== html) { box.setAttribute('data-html', html); box.innerHTML = html; bindTopicsBox(box); }
+  }
+  function bindTopicsBox(box) {
+    box.onclick = function (e) {
+      if (e.target.closest('[data-topic-retry]')) { memTopics(); return; }
+      var b = e.target.closest('[data-topic]'); if (!b) return;
+      var t = b.getAttribute('data-topic'); topicFilter = topicFilter === t ? '' : t;
+      memTopicsDecorate();
+      var again = box.querySelector('[data-topic="' + t.replace(/"/g, '') + '"]'); if (again) again.focus();
+    };
+  }
   function memTopicsDecorate() {
     var pg = $('page-memory'); var list = $('factList'); if (!pg || !list || !topicData) return;
     var byFact = topicData.byFact || {};
@@ -798,6 +852,17 @@
     } else {
       rows.forEach(function (row) { plan.push({ row: row }); });
     }
+    /* 分类 + 来源叠加后一张卡都没有时，说清楚并给出口，不留一片空白 */
+    var visibleRows = rows.filter(function (row) { return !row.hidden; });
+    var emptyNote = list.querySelector('.v4-mt-empty');
+    if (topicFilter && rows.length && !visibleRows.length) {
+      if (!emptyNote) {
+        emptyNote = document.createElement('p');
+        emptyNote.className = 'empty-note v4-mt-empty';
+        emptyNote.textContent = '这个来源里还没有「' + topicFilter + '」的记忆。换个来源，或者再点一次分类看全部。';
+        list.appendChild(emptyNote);
+      }
+    } else if (emptyNote) emptyNote.remove();
     var current = Array.prototype.slice.call(list.children).filter(function (el) {
       return el.classList && (el.classList.contains('mem-item') || el.classList.contains('v4-mt-group'));
     });
@@ -813,34 +878,41 @@
       });
       list.appendChild(frag);
     }
-    if ((topicData.goals || []).length || (topicData.groups || []).some(function (g) { return g.topic !== '未归类'; })) {
-      var box = $('v4MemTopics');
-      if (!box) { box = document.createElement('section'); box.id = 'v4MemTopics'; box.className = 'v4-memtopics'; box.setAttribute('aria-label', '按主题看记忆'); pg.insertBefore(box, pg.firstChild); }
-      var goals = (topicData.goals || []).slice(0, 5).map(function (g) {
-        var why = g.reason ? '<span class="v4-mt-why">（' + esc(String(g.reason)) + '）</span>' : '';
-        return '<li>' + esc(String(g.text || '').replace(/^用户(的)?/, '你').slice(0, 40)) + why + '</li>';
-      }).join('');
-      var chips = (topicData.groups || []).map(function (g) {
-        return '<button type="button" data-topic="' + esc(g.topic) + '" aria-pressed="' + (topicFilter === g.topic ? 'true' : 'false') + '">' + esc(g.topic) + ' ' + g.count + '</button>';
-      }).join('');
-      var html = (goals ? '<p class="v4-mt-h">你一直在追的</p><ul class="v4-mt-goals">' + goals + '</ul>' : '') +
-        '<p class="v4-mt-h">按主题看' + (topicFilter ? '（正在看：' + esc(topicFilter) + '，再点一次看全部）' : '') + '</p><div class="v4-mt-chips">' + chips + '</div>';
-      if (box.getAttribute('data-html') !== html) {
-        box.setAttribute('data-html', html); box.innerHTML = html;
-        box.onclick = function (e) {
-          var b = e.target.closest('[data-topic]'); if (!b) return;
-          var t = b.getAttribute('data-topic'); topicFilter = topicFilter === t ? '' : t;
-          memTopicsDecorate();
-          var again = box.querySelector('[data-topic="' + t.replace(/"/g, '') + '"]'); if (again) again.focus();
-        };
-      }
+    var goalsList = topicData.goals || [], groupsList = topicData.groups || [];
+    if (!goalsList.length && !groupsList.length) {
+      topicsState('<p class="mem-state">还没有可分类的记忆。你随口说说，我会按主题帮你记好。</p>');
+      return;
     }
+    var goals = goalsList.slice(0, 5).map(function (g) {
+      var why = g.reason ? '<span class="v4-mt-why">' + esc(you(g.reason)) + '</span>' : '';
+      return '<li><span class="mem-goal-tx">' + esc(you(g.text).slice(0, 60)) + '</span>' + why + '</li>';
+    }).join('');
+    var cats = groupsList.map(function (g) {
+      var on = topicFilter === g.topic;
+      return '<button type="button" class="mem-cat' + (on ? ' on' : '') + '" data-topic="' + esc(g.topic) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(g.topic) + '，' + g.count + ' 条' + (on ? '，正在看，再点一次看全部' : '') + '">' +
+        topicIcon(g.topic) + '<span class="mem-cat-name">' + esc(g.topic) + '</span><span class="mem-cat-n">' + g.count + '</span></button>';
+    }).join('');
+    var html = (goals ? '<div class="mem-goals"><p class="mem-sec-h">你一直在追的</p><ul class="v4-mt-goals">' + goals + '</ul></div>' : '') +
+      '<p class="mem-sec-h">按主题看' + (topicFilter ? '<span class="mem-sec-note">正在看「' + esc(topicFilter) + '」，再点一次看全部</span>' : '') + '</p>' +
+      '<div class="mem-cats">' + cats + '</div>' +
+      (topicError ? '<p class="mem-state mem-state-err">分类刚刚没刷新成功，先看上次的。<button type="button" class="mem-retry" data-topic-retry>再试一次</button></p>' : '');
+    topicsState(html);
   }
   function memTopics() {
     if (topicBusy) return; topicBusy = true;
+    if (!topicData) {
+      var box = topicsBox();
+      if (box) box.setAttribute('aria-busy', 'true');
+    }
     api('GET', 'memory/topics').then(function (r) {
       topicBusy = false;
-      if (r.ok && r.data) { topicData = r.data; memTopicsDecorate(); }
+      if (r.ok && r.data && (Array.isArray(r.data.groups) || Array.isArray(r.data.goals))) {
+        topicError = false; topicData = r.data; memTopicsDecorate();
+      } else {
+        topicError = true;
+        if (topicData) memTopicsDecorate();
+        else topicsState('<p class="mem-state">分类暂时没取到，你的记忆都还在下面。</p><button type="button" class="mem-retry" data-topic-retry>再试一次</button>');
+      }
     });
   }
   /* ---------- 记忆完整变更记录（12-11，对齐 Today「完整变更记录」）：记忆页底部可展开，打开时才拉 ---------- */
@@ -1265,6 +1337,7 @@
     var pm = $('page-memory'); if (pm) new MutationObserver(function () { memStaleDecorate(); memTopicsDecorate(); }).observe(pm, { childList: true, subtree: true });
     document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="memory"],[data-nav="memory"],[data-dnav="memory"]')) { setTimeout(memStale, 80); setTimeout(memTopics, 80); } });
     document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="mine"]')) setTimeout(interruptRow, 50); });
+    document.addEventListener('tomorrow:data-changed', function () { setTimeout(memTopics, 80); });
     memFiles();
     timingEntry();
     var cb = $('chatBody'); if (cb) new MutationObserver(function () { fileCards(); attHistory(); memUndo(); }).observe(cb, { childList: true, subtree: true, characterData: true });

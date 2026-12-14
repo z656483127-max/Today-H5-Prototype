@@ -84,8 +84,7 @@ html.lite #page-today #heroLede{display:none !important}
 .v4-muted{color:var(--color-ink-2);font-size:13px;text-align:center;margin:12px 0 4px}
 /* ① 噪音：今天页批次「更新于 … · 共 N 张卡片」读数 */
 html.lite #todayBatches .tb-meta{display:none !important}
-/* ① 噪音：记忆页「我对你的了解」下的系统小字（「哪里不对？」保留） */
-html.lite #summaryBox .src{display:none !important}
+/* 记忆页 Today 化（2026-12-14）：画像卡「更新于 X 前」要可见，不再隐藏 #summaryBox 小字（「哪里不对？」保留） */
 /* P0-1 今天页批次折叠（点「还有 N 件事」展开） */
 html.lite #todayBatches.v4-fold:not(.v4-open) #todayBatchesList,
 html.lite #todayBatches.v4-fold:not(.v4-open) > :not(#todayBatchesList):not(.tb-skel-wrap){display:none}
