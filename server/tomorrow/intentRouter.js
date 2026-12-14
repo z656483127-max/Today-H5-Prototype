@@ -270,7 +270,8 @@ export function workArtifactSpec(text, formatHint = null, options = null) {
 // 活材料意图（默认模型路径判定，纯函数、零 IO）：文档路由（routeIntent）或「产出动词 + 材料名词」。
 // 命中只用于 reply.js 注入「活材料」规则 + 真实来源块 + 必须调 generate_document/generate_visual_page 的提醒，
 // **不**决定固定模板（模板只由 workArtifactSpec 显式命中）；也不改变 routeIntent/composerRoute 既有判定。
-const MATERIAL_VERB_RE = /(?:生成|做|写|出|整|弄|准备|来|导|转成|做成|整理成|写成|拟|起草|改一版|更新|压缩|扩写|换成|换一版|列|列出|梳理|汇总|拆成)/u;
+// R7.1：补「改成/改为/转成/精简/润色/改写/整理/做成」等改写说法（V1 探针「把客户提案改成给客户看的版本」→ 默认材料更新路径）。
+const MATERIAL_VERB_RE = /(?:生成|做|写|出|整|弄|准备|来|导|转成|做成|整理成|写成|拟|起草|改一版|更新|压缩|扩写|换成|换一版|列|列出|梳理|汇总|拆成|改成|改为|变成|精简|润色|改写|整理|补充|加上|加一页)/u;
 const MATERIAL_NOUN_RE = /(?:提案|周报|月报|周总结|本周总结|方案|计划|规划|评审|复盘|总结|汇报|报告|照护|清单|安排|时间线|可视化|页面|看板|仪表盘|一页|PPT|ppt|幻灯片|演示|表格|Excel|excel|文档|材料|纪要|行程|卡片|攻略|简报|白皮书|企划|待办计划|待办清单|任务清单)/u;
 export function materialIntentOf(text, intent = null) {
   const s = SAFE(text);
@@ -288,7 +289,7 @@ export function materialIntentOf(text, intent = null) {
   const format = routed && routed.formatHint && routed.formatHint !== 'docx'
     ? routed.formatHint : (wantsPage ? 'page' : 'docx');
   const explicit = workArtifactSpec(s, format);
-  const update = /(?:更新|换一版|换种形态|换一个形态|改成|换成|压缩|扩写|补充|加上|加一页|最新进展|再生成|重新生成|版本)/.test(s);
+  const update = /(?:更新|换一版|换种形态|换一个形态|改成|改为|换成|转成|变成|压缩|扩写|精简|润色|改写|补充|加上|加一页|补一页|最新进展|再生成|重新生成|版本|给客户看|客户版|给老板看|正式版|一页版)/.test(s);
   return {
     material: true,
     format,

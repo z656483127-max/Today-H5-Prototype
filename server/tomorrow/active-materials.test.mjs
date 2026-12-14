@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import module from 'node:module';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -472,8 +473,9 @@ test('⑥ 默认模型材料链路（真实 /api/chat）：不再 rule 模板；
   assert.ok(state.docId, '有文档实体 docId');
 });
 
-test('⑦ 更新版本：同主题第二轮带 docId 出新版本（实体版本前进，新 hash 可下载；R3 同 docId 不双写仍保持）', async () => {
+test('⑦ 更新版本：同主题第二轮带 docId 出新版本（实体版本前进，新 hash 可下载；R7.1 D6 新版本进列表/任务材料，旧 hash 仍可下载）', async () => {
   const beforeCount = allEntries().length;
+  await new Promise((r) => setTimeout(r, 20)); // 时间戳前进：列表按 createdAt 倒序 → 最新在前
   let chatSteps = 0;
   const r = await chat('把带豆包去洗澡的周报更新一下，加上最新进展', {
     conversationId: 'conv-r7-a', turnId: 'r7-turn-dog-2',
@@ -505,8 +507,21 @@ test('⑦ 更新版本：同主题第二轮带 docId 出新版本（实体版本
   assert.ok(doc, '文档实体存在');
   const docVersion = Number(doc.currentVersion || doc.version || doc.latestVersion || (Array.isArray(doc.versions) ? doc.versions.length : 0));
   assert.ok(docVersion >= 2, '实体版本前进: ' + JSON.stringify({ keys: Object.keys(doc), v: docVersion }));
-  assert.equal(allEntries().length, beforeCount, 'R3 契约：同 docId 聊天新版本不新增登记行（材料列表不双写）');
-  assert.equal(entryOf(state.hash).hash, state.hash, '原登记条目 hash 不被覆盖');
+  // R7.1 D6：新版本必须进登记表/列表/任务材料（不再“下载得到但不在列表”）；旧版本行保留、旧 hash 仍可下载。
+  assert.equal(allEntries().length, beforeCount + 1, 'D6：同 docId 聊天新版本新增 1 行登记');
+  const newEntry = entryOf(newHash);
+  assert.ok(newEntry, '新版本 hash 已登记');
+  assert.equal(newEntry.docId, state.docId, '新版本同 docId');
+  assert.ok(Number(newEntry.docVersion) >= 2, '新版本 docVersion 前进');
+  assert.equal(newEntry.taskId, TASK_ID, '新版本仍关联任务');
+  assert.equal(entryOf(state.hash).hash, state.hash, '原登记条目 hash 不被覆盖（旧版本保留）');
+  assert.equal((await download(state.hash)).status, 200, '旧 hash 仍可下载（版本历史可回溯）');
+  const listed = pipeline.listOwnerArtifacts(ownerA, { taskId: TASK_ID, limit: 50 }).items;
+  assert.ok(listed.some((x) => x.hash === newHash), '新版本进入任务材料列表');
+  assert.equal(listed[0].hash, newHash, '任务材料最新一项=新版本');
+  assert.ok(listed.some((x) => x.hash === state.hash), '旧版本仍在任务材料列表（历史可查）');
+  const listedAll = pipeline.listOwnerArtifacts(ownerA, { limit: 100 }).items;
+  assert.ok(listedAll.some((x) => x.hash === newHash), '新版本进入 /api/tomorrow/artifacts 列表');
 });
 
 test('⑧ 任务面板 POST /api/tomorrow/artifacts（模板脚手架）：默认 auto key——来源没变 duplicate；任务有新进展/新记忆后同标题出新版本（同天可多份）', async () => {
@@ -534,7 +549,8 @@ test('⑧ 任务面板 POST /api/tomorrow/artifacts（模板脚手架）：默�
   assert.equal(same.status, 200, '重复请求 200 duplicate');
   assert.equal(same.json.duplicate, true);
   assert.equal(same.json.hash, firstHash);
-  assert.equal(allEntries().length, state.beforeEntries + 2, '无新增（模型产物 1 + 模板首次 1）');
+  // beforeEntries +1（⑥模型首版）+1（⑦同 docId 新版本登记，D6）+1（⑧模板首次）；duplicate 不再新增
+  assert.equal(allEntries().length, state.beforeEntries + 3, '无新增（模型首版 + 模型新版本 + 模板首次）');
 
   // 任务有了新进展（标完成）+ 新记忆 → 同标题再次生成 → 新版本（同 docId，版本前进；不再当天卡死）
   storeA.tasks.update(TASK_ID, { disposition: 'done' });
@@ -594,6 +610,148 @@ test('⑨ 显式模板链路（rule artifact）仍可用且人话失败文案；
   assert.equal(emptyRes.code, 'artifact.no_source');
   assert.doesNotMatch(emptyRes.message, /projectId|taskId|sources/);
   assert.match(emptyRes.message, /先记几条|短版/);
+});
+
+// ============================================================================
+// ③ R7.1 B3：D5 客户版提案（gaps 一致 / 待补≤3 / 无空表 / 无数据短稿）+ 星期时区 + D6 新版本登记
+// ============================================================================
+const CLIENT_MD_HEAD = [
+  '# 客户提案（客户版）· 12月15日（周一）', '',
+  '## 一、问题', '此段待补', '',
+  '## 二、方案与结果', '- 方案要点：待补', '- 预期结果：**待补**', '- 风险：待补', '',
+  '## 三、报价表', '| 版本 | 报价 | 周期 |', '| --- | --- | --- |', '| 基础版 | 待补 | 待补 |', '| 标准版 | 待补 | 待补 |', '| 尊享版 | 待补 | 待补 |', '| 备注 | 待补 | 待补 |', '',
+  '## 四、案例', '- 案例一：待补', '- 案例二：待补', '- 案例三：待补', '- 案例四：待补', '- 案例五：待补', '- 案例六：待补', '',
+  '## 五、交付周期表', '| 阶段 | 时间 | 负责人 |', '| --- | --- | --- |', '| 启动 | 待补 | 待补 |', '| 设计 | 待补 | 待补 |', '| 开发 | 待补 | 待补 |', '| 验收 | 待补 | 待补 |', '| 上线 | 待补 | 待补 |', '| 维护 | 待补 | 待补 |', '',
+  '## 六、下一步', '- 确认报价与案例', '',
+].join('\n');
+
+test('⑩ R7.1 D5：客户版提案 23 处「待补」→ 缺口 ≤3 集中「需要你确认」、无空表/逐格待补、gaps 与正文一致；全无数据→短稿', () => {
+  const raw = CLIENT_MD_HEAD;
+  const beforeMarkers = (raw.match(/待补/g) || []).length;
+  assert.ok(beforeMarkers >= 20, 'fixture 至少 20+ 处待补: ' + beforeMarkers);
+  const { markdown: tidy, gaps, gapCount } = pipeline.tidyMaterialMarkdownWithGaps(raw, { title: '客户提案（客户版）' });
+  assert.equal((tidy.match(/待补/g) || []).length, 0, '处理后不再出现「待补」占位');
+  const mainPart = tidy.split('## 需要你确认')[0];
+  assert.ok(!/^\s*\|.*\|\s*$/m.test(mainPart), '无残留空表格/逐格待补表');
+  assert.equal((tidy.match(/## 需要你确认/g) || []).length, 1, '唯一「需要你确认」节');
+  const confirmBody = tidy.split('## 需要你确认')[1] || '';
+  const bullets = confirmBody.split('\n').filter((l) => l.trim().startsWith('-'));
+  assert.ok(bullets.length >= 1 && bullets.length <= 3, '需要确认 ≤3 条: ' + bullets.length);
+  assert.equal(gapCount, bullets.length, 'gaps 与正文条数一致');
+  assert.equal(gaps.length, bullets.length);
+  assert.ok(gaps.every((g) => g.sectionId === 'needs-confirm' && /需你确认/.test(g.need)));
+  const rep = pipeline.materialQualityReport(tidy, { title: '客户提案（客户版）' });
+  assert.equal(rep.emptySections, 0, '无空节');
+  assert.equal(rep.duplicateLines, 0, '无复读');
+  assert.equal(rep.gapLines, bullets.length, '质量报表缺口数=实际缺口');
+  assert.ok(tidy.includes('确认报价与案例'), '真实内容保留');
+  // 干净输入逐字不变（D5 不破坏 R3 hash 恒等）
+  const clean = '# 客户周报\n\n## 本周进展\n- 完成方案评审\n- 交付客户确认';
+  assert.equal(pipeline.tidyMaterialMarkdown(clean), clean);
+  // 全占位文档 → 精简诚实稿（不是空壳/空表/大片待补）
+  const allGap = '# 客户提案（客户版）\n\n## 报价\n此段待补\n\n## 案例\n- 待补\n\n## 交付周期\n| 阶段 | 时间 |\n| --- | --- |\n| 启动 | 待补 |';
+  const r2 = pipeline.tidyMaterialMarkdownWithGaps(allGap, { title: '客户提案（客户版）' });
+  assert.ok(r2.gapCount >= 1 && r2.gapCount <= 3);
+  assert.ok(r2.markdown.includes('需要你确认'));
+  assert.ok(!/待补/.test(r2.markdown));
+  assert.ok(!/^\s*\|/m.test(r2.markdown), '无表格残留');
+  assert.ok(r2.markdown.includes('当前来源里还没有可直接引用的具体内容'), '全无数据→精简诚实稿');
+  assert.equal(r2.gaps.length, r2.gapCount);
+});
+
+test('⑪ R7.1 星期时区：2026-12-15=周二；PST 环境下标题/正文/生成时间仍按 Asia/Shanghai', async () => {
+  const t = Date.parse('2026-12-15T00:30:00+08:00');
+  const cases = [
+    ['今日安排 · 12月15日（周一）', '今日安排 · 12月15日（周二）'],
+    ['今天的安排 · 12月15日 周一', '今天的安排 · 12月15日 周二'],
+    ['周报 2026年12月15日（星期一）', '周报 2026年12月15日（星期二）'],
+    ['排期 2026-12-15 周一', '排期 2026-12-15 周二'],
+    ['12-15 周一', '12-15 周二'],
+    ['12月16日（周三）', '12月16日（周三）'],
+    ['12月19日（周六）', '12月19日（周六）'],
+    ['2027年1月1日（周四）', '2027年1月1日（周五）'], // 跨年取最近年：2027-01-01 周五
+  ];
+  for (const [input, want] of cases) assert.equal(pipeline.correctShanghaiWeekdays(input, t), want, input);
+  // 子进程强制 PST（本机测试环境）：机器本地日是 12-14，但生成端一律 Asia/Shanghai（12-15=周二）
+  const script = [
+    "const t=Date.parse('2026-12-15T00:30:00+08:00');",
+    "const wp=await import('./server/tomorrow/generate/workPipeline.js');",
+    "const wt=await import('./server/tomorrow/workTime.js');",
+    "const bd=await import('./server/tomorrow/businessDay.js');",
+    "console.log('__R__'+JSON.stringify({tz:Intl.DateTimeFormat().resolvedOptions().timeZone,localDay:new Date(t).getDate(),fixed:wp.correctShanghaiWeekdays('12月15日（周一）',t),when:wt.humanWhen('2026-12-15T09:00:00+08:00'),now:bd.modelNowText(t)}));",
+  ].join('');
+  const outRaw = execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: ROOT, env: { ...process.env, TZ: 'America/Los_Angeles' }, encoding: 'utf8' });
+  const line = outRaw.split('\n').find((l) => l.startsWith('__R__'));
+  assert.ok(line, 'child output: ' + outRaw.slice(0, 300));
+  const out = JSON.parse(line.slice(5));
+  assert.equal(out.tz, 'America/Los_Angeles');
+  assert.equal(out.localDay, 14, 'PST 本地仍是 12-14（证明环境确实是 PST）');
+  assert.equal(out.fixed, '12月15日（周二）', 'PST 下 12月15日 仍是周二');
+  assert.match(out.when, /12月15日（周二）/);
+  assert.match(out.now, /2026-12-15 00:30 周二/);
+  // 模板产物：标题/正文/filename/生成时间按上海时区（当前测试进程即 PST 环境）
+  const ev = await (await imp('server/tomorrow/calendar/eventStore.js')).insertScheduleEvent(ownerA, { title: '带豆包去洗澡', start: '2026-12-15T09:00:00+08:00', allDay: false, reminders: [] });
+  assert.ok(ev && ev.id, 'seed event 12-15 09:00');
+  const vis = await pipeline.generateWorkArtifact({ actor: ownerA, nowMs: t, request: { kind: 'visual', template: 'timeline', title: '今天的安排 · 12月15日 周一', projectId: projA.id, requestKey: 'r71-weekday-visual' } });
+  assert.equal(vis.ok, true, 'timeline 生成: ' + JSON.stringify({ code: vis.code, message: vis.message }));
+  assert.equal(vis.title, '今天的安排 · 12月15日 周二', '标题星期校正');
+  const visHtml = (await download(vis.hash)).buf.toString('utf8');
+  assert.ok(visHtml.includes('12月15日（周二）'), '正文日程按上海时区周二: ' + (visHtml.match(/12月15日[^<，。]{0,10}/) || [''])[0]);
+  assert.ok(!/12月15日[^<]{0,8}(?:周一|星期一)/.test(visHtml), '页面无 12月15日 周一');
+  assert.ok(visHtml.includes('2026-12-15 00:30（Asia/Shanghai）'), '生成时间按上海时区显示（非 UTC 12-14）');
+  assert.ok(!visHtml.includes('2026-12-14T16:30'), '不显示 UTC 日期');
+  const doc = await pipeline.generateWorkArtifact({ actor: ownerA, nowMs: t, request: { kind: 'document', template: 'weekly', title: '周报 · 12月15日（周一）', taskId: TASK_ID, projectId: projA.id, requestKey: 'r71-weekday-doc' } });
+  assert.equal(doc.ok, true, 'weekly 生成: ' + JSON.stringify({ code: doc.code, message: doc.message }));
+  assert.equal(doc.title, '周报 · 12月15日（周二）', 'docx 标题星期校正');
+  assert.ok(String(doc.filename).includes('12月15日（周二）') && !String(doc.filename).includes('周一'), 'docx filename 按上海星期: ' + doc.filename);
+  const docXml = docxXml((await download(doc.hash)).buf);
+  assert.ok(!/12月15日[^<]{0,8}(?:周一|星期一)/.test(docXml), 'docx 正文无错误星期');
+  assert.ok(docXml.includes('2026-12-15 00:30（Asia/Shanghai）'), 'docx 生成时间按上海时区显示');
+});
+
+test('⑫ R7.1 D5+D6 端到端（真实 /api/chat）：把客户提案改成给客户看的版本 → 缺口≤3/无待补/无空表；回复数字对账；星期二；新版本入列表', async () => {
+  const beforeCount = allEntries().length;
+  let steps = 0;
+  const r = await chat('把客户提案改成给客户看的版本', {
+    conversationId: 'conv-r7-a', turnId: 'r7-turn-client-ver',
+    handler: () => {
+      steps += 1;
+      return steps === 1
+        ? toolCall('doc-client-1', 'generate_document', { format: 'docx', title: '客户提案（客户版）· 12月15日（周一）', markdown: CLIENT_MD_HEAD })
+        : finalText('客户版做好了：《客户提案（客户版）· 12月15日（周一）.docx》。还空着五处待补。');
+    },
+  });
+  assert.equal(r.status, 200, r.raw.slice(0, 240));
+  assert.ok(r.modelCalls >= 1, '改写说法走默认模型材料路径');
+  const prompt = chatPromptOf(r.bodies, '把客户提案改成给客户看的版本');
+  assert.match(prompt, /活材料/, '「改成/给客户看」也注入活材料规则（materialIntentOf 补动词）');
+  const tr = r.events.find((e) => e.event === 'tool.result');
+  assert.equal(tr && tr.data && tr.data.tool, 'generate_document');
+  assert.equal(tr.data.ok, true);
+  const hash = hashFromText(r.text);
+  assert.ok(hash && /^[A-Za-z0-9_-]{64}$/.test(hash), '回执含真实 hash');
+  // 回复数字对账：模型说「五处」，实际缺口 3 → 追加确定性更正
+  assert.match(r.text, /更正：缺的信息共 3 处/, '回复数字与正文对账: ' + r.text.slice(-180));
+  assert.match(r.text, /更正：12月15日是周二/, '回复里错误星期也被更正');
+  const dl = await download(hash);
+  assert.equal(dl.status, 200);
+  const xml = docxXml(dl.buf);
+  assert.equal((xml.match(/待补/g) || []).length, 0, '正文不再有「待补」');
+  assert.equal((xml.match(/需要你确认/g) || []).length, 1, '唯一「需要你确认」节');
+  assert.equal((xml.match(/需你确认（来源里没有可核对的内容）/g) || []).length, 3, '正文 3 条需你确认');
+  assert.ok(!/12月15日[^<]{0,8}(?:周一|星期一)/.test(xml), '正文/标题无周一');
+  assert.ok(xml.includes('12月15日（周二）'), '标题/正文星期二');
+  const entry = entryOf(hash);
+  assert.ok(entry, '客户版已登记');
+  assert.equal(entry.title, '客户提案（客户版）· 12月15日（周二）', '登记标题星期已校正');
+  assert.ok(String(entry.filename).includes('周二') && !String(entry.filename).includes('周一'), 'docx 文件名按上海星期: ' + entry.filename);
+  assert.equal(entry.gaps.length, 3, 'entry.gaps = 实际缺口');
+  assert.ok(entry.gaps.every((g) => g.sectionId === 'body' && /需你确认/.test(g.need)), 'gaps 集中在正文缺口（sectionId=body，与登记节一致）');
+  assert.equal((xml.match(/需你确认（来源里没有可核对的内容）/g) || []).length, entry.gaps.length, 'gaps 条数=正文条数');
+  assert.deepEqual(auditMaterialsEntry(entry, { taskTitle: '' }), [], '客户版满足 audit 口径（gaps≤3/无空节/无无关源）');
+  assert.equal(allEntries().length, beforeCount + 1, '新客户版登记 1 条（D6 可追溯）');
+  const listed = pipeline.listOwnerArtifacts(ownerA, { limit: 100 }).items;
+  assert.ok(listed.some((x) => x.hash === hash), '客户版进 /api/tomorrow/artifacts 列表');
 });
 
 function coreTextOf(prompt) {

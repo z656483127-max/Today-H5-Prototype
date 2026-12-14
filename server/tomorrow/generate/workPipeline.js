@@ -418,7 +418,7 @@ export function validateWorkModel(model) {
 function modelMarkdown(model) {
   const out = ['# ' + model.title];
   if (model.subtitle) out.push('', '> ' + model.subtitle);
-  out.push('', '生成时间：' + model.generatedAt + '（Asia/Shanghai）');
+  out.push('', '生成时间：' + shanghaiStamp(model.generatedAt));
   for (const sec of model.sections) {
     out.push('', '## ' + sec.title);
     for (const it of sec.items) {
@@ -484,7 +484,7 @@ function renderTemplateHtml(model) {
     + '.nm{flex:1}.sources .list{font-size:12px;color:var(--sub)}.gaps h2{color:var(--warn)}footer{color:var(--sub);font-size:12px;text-align:center;margin-top:14px}'
     + '</style></head><body><div class="wrap"><header><h1>' + escHtml(model.title) + '</h1>'
     + (model.subtitle ? '<p class="sub">' + escHtml(model.subtitle) + '</p>' : '')
-    + '<p class="sub">生成时间：' + escHtml(model.generatedAt) + ' · Asia/Shanghai</p></header>'
+    + '<p class="sub">生成时间：' + escHtml(shanghaiStamp(model.generatedAt)) + '</p></header>'
     + sections + gaps + srcs
     + '<footer>由 Tomorrow 依据你的真实数据生成；缺口已标出，未编造内容。</footer></div></body></html>';
 }
@@ -533,11 +533,14 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
   if (typeof actor !== 'string' || !actor) return fail(400, 'artifact.invalid', '缺少账号');
   const norm = normalizeRequest(request);
   if (!norm.ok) return fail(norm.status, norm.code, norm.message);
-  const { kind, template, title, conversationId, userNotes, userText, sources } = norm;
+  const { kind, template, conversationId, userNotes, userText, sources } = norm;
   let taskId = norm.taskId;
   let projectId = norm.projectId;
   const linkBasis = {};
-  const nowIso = new Date(Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()).toISOString();
+  const nowMsSafe = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const nowIso = new Date(nowMsSafe).toISOString();
+  // R7.1 星期时区：标题/正文/日期一律按 Asia/Shanghai（2026-12-15=周二）；调用方/模型写错的星期在生成前校正。
+  const title = correctShanghaiWeekdays(norm.title, nowMsSafe);
 
   /* P1-D：chat/规则产物带 taskId/projectId 关联——只认确定性上下文：
      显式传入的 taskId/projectId（仍走下面归属校验）→ 文本（本轮原文/标题/备注）里完整出现且唯一的任务标题（≥3 字）
@@ -590,8 +593,9 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     const askText = [userText, title, userNotes].filter(Boolean).join(' ');
     if (/(?:今天|今日|这周|本周|这星期|本星期|安排|日程)/.test(askText) && !resolved.events.length) {
       const ms = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
-      const d = new Date(ms);
-      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      // R7.1：时间窗按 Asia/Shanghai 的今天/本周（不再用机器本地时区——PST 下 00:00 会算成昨天）。
+      const sh = shanghaiParts(ms);
+      const dayStart = Date.UTC(sh.y, sh.m - 1, sh.d) - 8 * 3600e3;
       const weekAsk = /(?:这周|本周|这星期|本星期)/.test(askText);
       const endMs = dayStart + (weekAsk ? 7 : 1) * 86400000;
       const inWindow = (t) => Number.isFinite(t) && t >= dayStart && t < endMs;
@@ -684,12 +688,12 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
   // ④ Render
   let bytes; let mime; let filename;
   if (kind === 'document') {
-    const markdown = modelMarkdown(model);
+    const markdown = correctShanghaiWeekdays(modelMarkdown(model), nowMsSafe);
     const rendered = await renderDocument({ format: 'docx', title, markdown });
     if (!rendered.ok) return fail(rendered.status || 500, rendered.code || 'documents.render_failed', rendered.message || '文档生成失败');
     bytes = rendered.buffer; mime = rendered.mime || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'; filename = rendered.filename;
   } else {
-    const html = renderTemplateHtml(model);
+    const html = correctShanghaiWeekdays(renderTemplateHtml(model), nowMsSafe);
     bytes = Buffer.from(html, 'utf8'); mime = 'text/html'; filename = 'work-' + template + '.html';
   }
   // ⑤ Persist
@@ -812,8 +816,9 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
     const eventsOut = [];
     const winAsk = /(?:今天|今日|这周|本周|这星期|本星期|安排|日程)/.test(raw);
     if (winAsk) {
-      const d = new Date(now);
-      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      // R7.1：今天/这周的时间窗按 Asia/Shanghai 业务日（PST 环境同样正确）。
+      const sh = shanghaiParts(now);
+      const dayStart = Date.UTC(sh.y, sh.m - 1, sh.d) - 8 * 3600e3;
       const weekAsk = /(?:这周|本周|这星期|本星期)/.test(raw);
       const endMs = dayStart + (weekAsk ? 7 : 1) * 86400000;
       for (const e of all.events) {
@@ -925,65 +930,234 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
 const MATERIAL_HEADING_RE = /^\s{0,3}(#{1,6})\s+/;
 const MATERIAL_BULLET_RE = /^\s*(?:[-*+]\s+|\d+[.、)]\s+)/;
 const MATERIAL_GAP_LINE_RE = /^\s*(?:[-*+]\s+)?(?:待补充|待确认|需要你确认|需你确认|待你确认)\s*[：:]/;
+// R7.1 D5：缺口/占位/需确认的识别面（含 V1 客户版提案里大量出现的短写法「待补」「此段待补」「**待补**」与表格单元格「待补」）。
+const MATERIAL_GAP_TOKEN_RE = /(?:待补(?:充)?|待确认|待你确认|需你确认|需要你确认|待定待补|TBD|N\/A)/i;
+const MATERIAL_GAP_SECTION_RE = /^(?:[一二三四五六七八九十0-9]+[、.．)）]\s*)?(?:待补充?|待确认|需要你确认|需你确认|待你确认|还需你确认|要你确认)/;
+const MATERIAL_NEEDS_TITLE = '需要你确认';
+const CN_NUM_RE = /^([一二两三四五六七八九十])(?:处|项|条|个)?$/;
+
+function shanghaiParts(ms) {
+  const at = new Date((Number.isFinite(Number(ms)) ? Number(ms) : Date.now()) + 8 * 3600e3);
+  return { y: at.getUTCFullYear(), m: at.getUTCMonth() + 1, d: at.getUTCDate(), wd: at.getUTCDay() };
+}
+const CN_WD = ['日', '一', '二', '三', '四', '五', '六'];
 
 /**
- * 默认模型材料 markdown 的轻量后处理（只在「重复行 / 空节 / 缺口超限 / 多余空白」时改；干净输入逐字返回原串）：
- *  · 连续 3+ 空行压到 2 行；行尾空白去掉；
- *  · 完全重复的列表/正文行只留第一次（同一事实只写一次）；
- *  · 「待补充/需要你确认」占位行最多 3 条；
- *  · 只有标题没有任何正文的空节（H2–H6）删除。
- * 不删改正常内容、不编造、不换格式；返回字符串与输入同样式（docx/HTML 都由既有渲染器处理）。
+ * R7.1 D5/星期时区：把材料标题/正文里「日期 + 星期」的错误星期按 **Asia/Shanghai** 校正
+ * （2026-12-15 = 周二；V1 证：模型把 12月15日 写成「周一」，其余日期对）。纯函数、零 IO；
+ * 支持 `2026-12-15（周一）` / `2026年12月15日 周一` / `12月15日（周一）` / `12-15 周一` 四种写法；
+ * 年份缺省时取「离 now 最近」的那一年（跨年 12/31↔1/1 不误判）；只改星期，不改日期本身；无法判定的不动。
  */
-export function tidyMaterialMarkdown(markdown) {
+export function correctShanghaiWeekdays(text, nowMs = Date.now()) {
+  const src = typeof text === 'string' ? text : String(text == null ? '' : text);
+  if (!src || !/(?:周|星期|礼拜)[一二三四五六日天]/.test(src)) return src;
+  const now = shanghaiParts(nowMs);
+  const dayNo = (y, m, d) => Date.UTC(y, m - 1, d) / 86400e3;
+  const pickYear = (m, d) => {
+    let y = now.y;
+    // 同一年内检查该日期离 now 是否超过 ±180 天；是则取相邻年份里更近的（处理 now=1月/12月 跨年）
+    const cands = [y - 1, y, y + 1].map((yy) => ({ yy, dist: Math.abs(dayNo(yy, m, d) - dayNo(now.y, now.m, now.d)) }));
+    cands.sort((a, b) => a.dist - b.dist);
+    return cands[0].yy;
+  };
+  const fix = (whole, yRaw, mRaw, dRaw, style) => {
+    const m = Number(mRaw); const d = Number(dRaw);
+    if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return whole;
+    const y = yRaw ? Number(yRaw) : pickYear(m, d);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return whole; // 非法日期不动
+    const wd = CN_WD[dt.getUTCDay()];
+    if (style === 'year') return whole.replace(/([（(]?(?:周|星期|礼拜))[一二三四五六日天]([)）]?)$/u, '$1' + wd + '$2');
+    return whole.replace(/([（(]?(?:周|星期|礼拜))[一二三四五六日天]([)）]?)$/u, '$1' + wd + '$2');
+  };
+  return src
+    .replace(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fix(w, y, m, d, 'year'))
+    .replace(/(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fix(w, null, m, d, 'md'))
+    .replace(/(\d{4})-(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fix(w, y, m, d, 'iso'))
+    .replace(/(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fix(w, null, m, d, 'md'));
+}
+
+function gapTopicOf(raw) {
+  let t = String(raw || '')
+    .replace(MATERIAL_HEADING_RE, '')
+    .replace(/^\s*(?:[-*+]\s+|\d+[.、)）]\s*)/, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^(?:[一二三四五六七八九十0-9]+[、.．)）]\s*)/, '')
+    .replace(MATERIAL_GAP_TOKEN_RE, '')
+    .replace(/(?:此段|此处|这里|内容|暂无|暂缺|还没定|未定|待定|空着|均|全部|几乎每格|每格|的|：|:|，|,|（|）|\(|\)|「|」|\s)+/g, '')
+    .trim();
+  if (!t) return '';
+  if (t.length > 24) t = t.slice(0, 24);
+  return t;
+}
+
+/**
+ * R7.1 D5 增强版材料 markdown 后处理（默认模型材料）：
+ *  ① 连续空行 ≤2、行尾空白；重复正文/列表行只留一次（同一事实只写一次）；
+ *  ② 缺口/占位（待补 / 待补充 / 待确认 / 需你确认 / 此段待补 / **待补** / 表格逐格待补）集中：
+ *     - 纯占位小节（标题即「待补充/待确认/…」或标题含待补）整节移出；
+ *     - 纯占位段落/列表项删除；含真实内容但夹带「（待补）」的去掉占位词保留正文；
+ *     - 表格：含占位单元格的行整行删除；只剩表头/分隔线的空表整表删除；
+ *     - 全部占位信息汇总成**唯一**一个文末 `## 需要你确认`，最多 3 条（主题来自被删小节/表行，去重）；
+ *  ③ 若清完占位后正文已无实际内容：输出精简诚实稿（当前来源没有可引用内容 + ≤3 条需要你确认），不留空表/空节；
+ *  ④ 干净输入逐字返回原串（R3 hash/回执/下载不回归）。
+ * 返回 { markdown, gaps, gapCount }：gaps = [{sectionId:'needs-confirm', need}]（≤3），与正文「需要你确认」条数一一对应。
+ */
+export function tidyMaterialMarkdownWithGaps(markdown, { title = '' } = {}) {
   const src = String(markdown == null ? '' : markdown).replace(/\r\n/g, '\n');
-  if (!src.trim()) return src;
-  const rawLines = src.split('\n');
-  const pass1 = [];
-  const seen = new Set();
-  let blankRun = 0;
-  let gapKept = 0;
-  for (const raw of rawLines) {
-    const line = raw.replace(/[ \t]+$/g, '');
-    if (!line.trim()) {
-      blankRun += 1;
-      if (blankRun <= 2) pass1.push(line);
+  if (!src.trim()) return { markdown: src, gaps: [], gapCount: 0 };
+  // 先按 H1–H6 切块，识别“整节都是占位”的节（标题含缺口词，或正文全是占位/空）
+  const lines = src.split('\n');
+  const topics = [];
+  const addTopic = (raw) => {
+    const t = gapTopicOf(raw);
+    if (t && !topics.includes(t)) topics.push(t);
+  };
+  // 找节边界（仅 H2+ 作为小节；H1 视为标题，不参与整节删除判断，但如果 H1 含缺口词也只收集主题）
+  const isH = (l) => { const m = MATERIAL_HEADING_RE.exec(l); return m ? m[1].length : 0; };
+  const blocks = [];
+  let cur = { heading: null, lines: [] };
+  for (const l of lines) {
+    if (isH(l) > 0) {
+      if (cur.heading !== null || cur.lines.some((x) => x.trim())) blocks.push(cur);
+      cur = { heading: l, lines: [] };
+    } else cur.lines.push(l);
+  }
+  if (cur.heading !== null || cur.lines.some((x) => x.trim())) blocks.push(cur);
+  const kept = [];
+  for (const b of blocks) {
+    const hText = b.heading === null ? '' : String(b.heading).replace(MATERIAL_HEADING_RE, '').replace(/\*\*|__|`/g, '').trim();
+    const hGap = !!hText && (MATERIAL_GAP_SECTION_RE.test(hText) || MATERIAL_GAP_TOKEN_RE.test(hText));
+    if (hGap) {
+      // 整节占位移出：标题主题 + 节内残留的真实文本（若有）一并收集成需要确认主题
+      addTopic(hText);
+      // 该节里若有明确内容行（非纯占位）也保留其正文？为短材料简洁与缺口一致，整节按占位处理；纯内容行主题并入。
+      for (const l of b.lines) {
+        if (l.trim() && !MATERIAL_GAP_TOKEN_RE.test(l) && gapTopicOf(l)) addTopic(l);
+        else if (l.trim()) addTopic(hText);
+      }
       continue;
     }
-    blankRun = 0;
-    const isHeading = MATERIAL_HEADING_RE.test(line);
-    if (!isHeading) {
-      const key = line.trim().replace(/\s+/g, ' ');
-      if (seen.has(key)) continue; // 重复行：同一句话不再说第二遍
+    const bodyOut = [];
+    for (const rawLine of b.lines) {
+      const line = rawLine.replace(/[ \t]+$/g, '');
+      if (!line.trim()) { bodyOut.push(line); continue; }
+      const isTableRow = /^\s*\|.*\|\s*$/.test(line);
+      const isTableSep = isTableRow && /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line);
+      if (isTableRow && !isTableSep) {
+        const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.replace(/\*\*|__|`/g, '').trim());
+        const gapCells = cells.filter((c) => !c || MATERIAL_GAP_TOKEN_RE.test(c) || /^(?:—|-|–|无|暂无|\?|？)$/.test(c));
+        if (gapCells.length >= 1) {
+          // 含占位/空格的行整行移除；主题取表头行或本节标题（稍后处理：这里先用小节标题）
+          if (hText) addTopic(hText);
+          for (const c of cells) if (c && MATERIAL_GAP_TOKEN_RE.test(c)) addTopic(c);
+          continue;
+        }
+        bodyOut.push(line);
+        continue;
+      }
+      if (MATERIAL_GAP_TOKEN_RE.test(line)) {
+        // 纯占位段落/列表项 → 删除并收主题；含真实内容 → 去掉占位词句保留正文
+        const substantive = line
+          .replace(/^\s*(?:[-*+]\s+|\d+[.、)）]\s*)/, '')
+          .replace(/\*\*|__|`/g, '')
+          .replace(new RegExp('[（(]?[^（）()，。；;\\n]{0,10}' + MATERIAL_GAP_TOKEN_RE.source + '[^（）()，。；;\\n]{0,10}[)）]?', 'gi'), '')
+          .replace(/[\s，,。；;：:、—\-|·]/g, '');
+        if (substantive.length <= 6) { if (hText) addTopic(hText); addTopic(line); continue; }
+        // 保留正文、抹掉占位短语（如「（待补）」）
+        const cleaned = line.replace(new RegExp('[（(]?\\s*' + MATERIAL_GAP_TOKEN_RE.source + '\\s*[)）]?', 'gi'), '').replace(/[（(]\s*[)）]/g, '').replace(/[ \t]{2,}/g, ' ').replace(/\s+([，。；;])/g, '$1').trim();
+        bodyOut.push(cleaned || line);
+        continue;
+      }
+      bodyOut.push(line);
+    }
+    kept.push({ heading: b.heading, lines: bodyOut });
+  }
+  // 表格整表为空（没有任何数据行）→ 去掉表头+分隔线块
+  const outBlocks = [];
+  for (const b of kept) {
+    const ls = b.lines;
+    const res = [];
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i];
+      const isRow = /^\s*\|.*\|\s*$/.test(l);
+      if (isRow) {
+        // 向后看连续表格行：至少有一个非分隔行的数据行才保留整块
+        let j = i; let hasData = false;
+        while (j < ls.length && /^\s*\|.*\|\s*$/.test(ls[j])) {
+          if (!/^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(ls[j])) hasData = true;
+          j += 1;
+        }
+        const hasSeparator = ls.slice(i, j).some((x) => /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(x));
+        const dataRows = ls.slice(i, j).filter((x) => !/^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(x)).length;
+        // 只有表头（1 行）+分隔线的空表 → 整块去掉
+        if (hasSeparator && dataRows <= 1) { i = j - 1; continue; }
+        res.push(l); i += 1; continue;
+      }
+      res.push(l);
+    }
+    outBlocks.push({ heading: b.heading, lines: res });
+  }
+  // 重建行、去重、空节删除、连续空行≤2
+  const pass = [];
+  const seen = new Set();
+  for (const b of outBlocks) {
+    if (b.heading !== null) {
+      const hText = String(b.heading).replace(MATERIAL_HEADING_RE, '').replace(/\*\*|__|`/g, '').trim();
+      const bodyText = b.lines.map((x) => x.trim()).filter(Boolean).join(' ');
+      if (isH(b.heading) >= 2 && !bodyText) continue; // 无正文空节删除
+      if (!bodyText && !hText) continue;
+      pass.push(b.heading);
+    }
+    for (const l of b.lines) {
+      if (!l.trim()) { pass.push(''); continue; }
+      const key = l.trim().replace(/\s+/g, ' ');
+      if (MATERIAL_HEADING_RE.test(l)) { pass.push(l); continue; }
+      if (seen.has(key)) continue;
       seen.add(key);
-      if (MATERIAL_GAP_LINE_RE.test(line)) {
-        gapKept += 1;
-        if (gapKept > 3) continue; // 缺口/待补充占位行集中 ≤3 条
-      }
+      pass.push(l);
     }
-    pass1.push(line);
   }
-  const pass2 = [];
-  for (let i = 0; i < pass1.length; i++) {
-    const m = MATERIAL_HEADING_RE.exec(pass1[i]);
-    if (m) {
-      const level = m[1].length;
-      let j = i + 1;
-      let hasBody = false;
-      while (j < pass1.length && !MATERIAL_HEADING_RE.test(pass1[j])) {
-        if (pass1[j].trim()) { hasBody = true; break; }
-        j += 1;
-      }
-      if (!hasBody && level >= 2) { i = j - 1; continue; } // 只有标题的空节：整节去掉
-    }
-    pass2.push(pass1[i]);
+  // 压缩空行（≤2 连续空行 = 最多 2 个空白行）
+  const compact = [];
+  let blankRun = 0;
+  for (const l of pass) {
+    if (!l.trim()) { blankRun += 1; if (blankRun <= 2) compact.push(''); continue; }
+    blankRun = 0; compact.push(l);
   }
-  const joined = pass2.join('\n');
-  return joined === src ? src : joined;
+  // 修掉块级首尾多余空白与重复空行
+  let body = compact.join('\n').replace(/^\n+/, '').replace(/\n+$/, '');
+  const h1Match = /^\s*#\s+(.+)$/m.exec(body);
+  const docTitle = (h1Match && h1Match[1].trim()) || String(title || '').trim() || '材料';
+  // 正文实质内容（去掉标题行后）是否为空 → 精简诚实稿
+  const substantiveLines = body.split('\n').filter((l) => l.trim() && !MATERIAL_HEADING_RE.test(l));
+  const uniqueTopics = topics.slice(0, 3);
+  if (!substantiveLines.length) {
+    const t = uniqueTopics.length ? uniqueTopics : ['现有信息'];
+    const gapLines = t.map((x) => '- ' + x + '：需你确认（来源里没有可核对的内容）');
+    body = '# ' + docTitle + '\n\n当前来源里还没有可直接引用的具体内容（' + t.join('、') + ' 等未核实到），先给一版精简说明：只基于已知事实，不编造。\n\n## ' + MATERIAL_NEEDS_TITLE + '\n' + gapLines.join('\n');
+    const gaps = t.map((x) => ({ sectionId: 'needs-confirm', need: x + '：需你确认（来源里没有可核对的内容）' }));
+    return { markdown: body, gaps, gapCount: gaps.length };
+  }
+  // 汇总需要确认（≤3）：主题去重；已有真实正文时也不重复编号/标题词
+  if (uniqueTopics.length) {
+    const secLines = uniqueTopics.map((x) => '- ' + x + '：需你确认（来源里没有可核对的内容）');
+    body = body.replace(/\n+$/, '') + '\n\n## ' + MATERIAL_NEEDS_TITLE + '\n' + secLines.join('\n');
+    const gaps = uniqueTopics.map((x) => ({ sectionId: 'needs-confirm', need: x + '：需你确认（来源里没有可核对的内容）' }));
+    return { markdown: body, gaps, gapCount: gaps.length };
+  }
+  // 无缺口：干净材料；若原始就是干净输入（未改动）→ 逐字返回原串
+  const joined = body === src ? src : (body === src.replace(/\r\n/g, '\n') ? body : body);
+  return { markdown: body === src ? src : body, gaps: [], gapCount: 0 };
+}
+
+export function tidyMaterialMarkdown(markdown, opts = null) {
+  return tidyMaterialMarkdownWithGaps(markdown, opts || {}).markdown;
 }
 
 /**
  * 材料质量指标（纯函数，供测试/证据/audit 对照）：不阻断生成，只如实统计。
- * 返回 { sections, emptySections, duplicateLines, gapLines, chars, numbers, unverifiedNumbers }。
+ * 返回 { sections, emptySections, duplicateLines, gapLines, gaps, chars, numbers, unverifiedNumbers }。
  */
 export function materialQualityReport(markdown, { sources = [], userText = '', title = '' } = {}) {
   const src = String(markdown == null ? '' : markdown).replace(/\r\n/g, '\n');
@@ -1007,11 +1181,19 @@ export function materialQualityReport(markdown, { sources = [], userText = '', t
   const seen = new Set();
   let duplicateLines = 0;
   let gapLines = 0;
-  for (const l of lines) {
-    if (!l.trim() || MATERIAL_HEADING_RE.test(l)) continue;
-    const key = l.trim().replace(/\s+/g, ' ');
-    if (seen.has(key)) duplicateLines += 1; else seen.add(key);
-    if (MATERIAL_GAP_LINE_RE.test(l) || /待补充/.test(l)) gapLines += 1;
+  let gapBullets = 0;
+  for (const sec of sections) {
+    const isGapSec = MATERIAL_GAP_SECTION_RE.test(sec.title);
+    for (const l of sec.body.split('\n')) {
+      if (!l.trim() || MATERIAL_HEADING_RE.test(l)) continue;
+      const key = l.trim().replace(/\s+/g, ' ');
+      if (seen.has(key)) duplicateLines += 1; else seen.add(key);
+      if (isGapSec) { gapLines += 1; gapBullets += 1; }
+      else if (MATERIAL_GAP_TOKEN_RE.test(l)) gapLines += 1;
+    }
+  }
+  if (!heads.length) {
+    for (const l of lines) if (l.trim() && MATERIAL_GAP_TOKEN_RE.test(l)) gapLines += 1;
   }
   const pool = [
     ...sources.map((s) => [s.label || '', s.excerpt || '', s.source || ''].join(' ')),
@@ -1019,10 +1201,18 @@ export function materialQualityReport(markdown, { sources = [], userText = '', t
   ].join('\n');
   const nums = [...new Set((src.match(/\d+(?:\.\d+)?/g) || []))];
   const unverifiedNumbers = nums.filter((n) => !pool.includes(n));
-  return { sections: sections.length, emptySections, duplicateLines, gapLines, chars: src.length, numbers: nums.length, unverifiedNumbers };
+  return { sections: sections.length, emptySections, duplicateLines, gapLines, gaps: gapBullets, chars: src.length, numbers: nums.length, unverifiedNumbers };
+}
+
+function shanghaiStamp(iso) {
+  const ms = Date.parse(String(iso || ''));
+  if (!Number.isFinite(ms)) return String(iso || '');
+  const p = shanghaiParts(ms);
+  const d = new Date(ms + 8 * 3600e3);
+  return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}（Asia/Shanghai）`;
 }
 
 export default {
   generateWorkArtifact, listOwnerArtifacts, validateWorkModel, buildWorkModel, WORK_TEMPLATES,
-  buildMaterialBrief, tidyMaterialMarkdown, materialQualityReport,
+  buildMaterialBrief, tidyMaterialMarkdown, tidyMaterialMarkdownWithGaps, materialQualityReport, correctShanghaiWeekdays,
 };
