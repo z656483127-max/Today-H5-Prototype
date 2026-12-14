@@ -1,0 +1,86 @@
+{
+ "object": "brief-batch",
+ "schemaVersion": 1,
+ "mode": "rule",
+ "readOnly": true,
+ "scope": "current_feed",
+ "timeZone": "Asia/Shanghai",
+ "dayKey": "2026-12-15",
+ "generatedAt": "2026-12-14T23:40:29.794Z",
+ "batch": {
+  "id": "brief-batch-dbb538fc3358fec1f80b52910f78115ca0f9e56e559027de7f52ab2cffb7abd8",
+  "count": 1,
+  "memberTaskIds": [
+   "task-mxni1e6k-bjt1"
+  ],
+  "summary": "本次可查看 1 项：带豆包去洗澡。",
+  "summaryTruncated": false,
+  "members": [
+   {
+    "taskId": "task-mxni1e6k-bjt1",
+    "title": "带豆包去洗澡",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "带豆包去洗澡",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "带豆包去洗澡",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxni1e6k-bjt1",
+      "runId": null,
+      "type": "user_input",
+      "text": "带豆包去洗澡",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hygiene": {
+  "version": 1,
+  "timeZone": "Asia/Shanghai",
+  "counts": {
+   "totalPlan": 19,
+   "open": 16,
+   "pending": 15,
+   "duplicateGroups": 0,
+   "conflictGroups": 0,
+   "groups": 0,
+   "testTasks": 0,
+   "testOpen": 0,
+   "longOverdue": 1
+  },
+  "groups": [],
+  "archiveCandidates": [],
+  "longOverdue": [
+   {
+    "taskId": "plan-43d325a76bc3532f",
+    "title": "跟王总开会",
+    "dueAt": 1796367600000,
+    "dueAtIso": "2026-12-04T07:00:00.000Z",
+    "overdueDays": 10,
+    "suggestion": "review"
+   }
+  ],
+  "note": "只报告与建议（merge/archive/review）；不自动合并、不删除、不改任务。合并/归档需用户或 lead 决策后走既有写口。"
+ }
+}

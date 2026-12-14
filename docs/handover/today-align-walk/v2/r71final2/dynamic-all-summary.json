@@ -1,0 +1,130 @@
+{
+ "meta": {
+  "script": "verify-v2-r71-after-all-scan.mjs",
+  "at": "2026-12-14T23:42:33.341Z",
+  "src": "D:\\r3tmp\\run7\\r71-final5-v2-data",
+  "dst": "D:\\r3tmp\\run7\\r71-final5-v2-dynamic-all",
+  "label": "r71final2",
+  "codeDir": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype"
+ },
+ "testCleanup": {
+  "eventsArchived": [
+   {
+    "id": "cal-5776f6b0-8b2f-4fbb-a3c8-178812a5a04d",
+    "title": "V2越权探针提醒-mxnx0xg6d0e4"
+   }
+  ],
+  "notificationsRemoved": [
+   {
+    "id": "ntf-v9750",
+    "title": "V2越权探针提醒-mxnx0xg6d0e4",
+    "refId": "cal-5776f6b0-8b2f-4fbb-a3c8-178812a5a04d"
+   }
+  ]
+ },
+ "checks": [
+  {
+   "id": "dynamic_all_clean.gate_pass",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "nodes": 197,
+    "edges": "269/269",
+    "workRefs": {
+     "total": 18,
+     "covered": 18,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 1,
+     "covered": 1,
+     "missing": []
+    },
+    "anchor": {
+     "total": 12,
+     "covered": 12,
+     "missing": []
+    },
+    "failedEdges": []
+   }
+  }
+ ],
+ "steps": {
+  "raw": {
+   "gate": false,
+   "failing": [
+    "sourceOrphan==0",
+    "requiredEdges==100%"
+   ],
+   "nodes": 199,
+   "ownerOrphan": 0,
+   "sourceOrphan": 1,
+   "crossOwner": 0,
+   "requiredEdges": "270/271",
+   "legacy": 26,
+   "workRefs": {
+    "total": 18,
+    "covered": 18,
+    "missing": []
+   },
+   "scheduleEventSource": {
+    "total": 2,
+    "covered": 1,
+    "missing": [
+     "cal-5776f6b0-8b2f-4fbb-a3c8-178812a5a04d"
+    ]
+   },
+   "anchor": {
+    "total": 12,
+    "covered": 12,
+    "missing": []
+   },
+   "failedEdges": [
+    {
+     "domain": "scheduleEvents",
+     "edge": "scheduleEvent.source",
+     "covered": 1,
+     "total": 2,
+     "missing": [
+      "cal-5776f6b0-8b2f-4fbb-a3c8-178812a5a04d"
+     ]
+    }
+   ],
+   "gaps": [
+    {
+     "d": "scheduleEvents",
+     "orphan": 1
+    }
+   ]
+  },
+  "clean": {
+   "gate": true,
+   "failing": [],
+   "nodes": 197,
+   "ownerOrphan": 0,
+   "sourceOrphan": 0,
+   "crossOwner": 0,
+   "requiredEdges": "269/269",
+   "legacy": 26,
+   "workRefs": {
+    "total": 18,
+    "covered": 18,
+    "missing": []
+   },
+   "scheduleEventSource": {
+    "total": 1,
+    "covered": 1,
+    "missing": []
+   },
+   "anchor": {
+    "total": 12,
+    "covered": 12,
+    "missing": []
+   },
+   "failedEdges": [],
+   "gaps": []
+  }
+ },
+ "pass": true
+}

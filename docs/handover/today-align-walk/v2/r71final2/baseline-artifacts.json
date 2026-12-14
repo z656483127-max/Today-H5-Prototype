@@ -1,0 +1,89 @@
+[
+ {
+  "hash": "rnX-c-HAAuCSePqV3NJmnQTFyxwSr1S9mxpC5YEB9zuH2fQ3DdaxAchg5zt0oqp_",
+  "kind": "document",
+  "template": "weekly",
+  "title": "V2 最终动态复核周报",
+  "filename": "V2 最终动态复核周报.docx",
+  "taskId": "task-mxni1e6k-bjt1",
+  "conversationId": null,
+  "sourcesCount": 6,
+  "gaps": [],
+  "downloadUrl": "/api/generate/v1/artifacts/rnX-c-HAAuCSePqV3NJmnQTFyxwSr1S9mxpC5YEB9zuH2fQ3DdaxAchg5zt0oqp_?dl=1",
+  "previewUrl": null,
+  "createdAt": "2026-12-14T23:40:14.266Z",
+  "sources": [
+   {
+    "type": "task",
+    "id": "task-mxni1e6k-bjt1",
+    "text": ""
+   },
+   {
+    "type": "metric",
+    "id": "metric:work",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-57526625-be29-49c3-9c30-def03cd059f1",
+    "text": ""
+   }
+  ]
+ },
+ {
+  "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+  "kind": "document",
+  "template": null,
+  "title": "带豆包去洗澡 · 照护清单",
+  "filename": "带豆包去洗澡 · 照护清单.docx",
+  "taskId": "task-mxni1e6k-bjt1",
+  "conversationId": "r6-lead-prod-1797275341",
+  "sourcesCount": 5,
+  "gaps": [],
+  "downloadUrl": "/api/generate/v1/artifacts/XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr?dl=1",
+  "previewUrl": null,
+  "createdAt": "2026-12-14T19:09:05.714Z",
+  "sources": [
+   {
+    "type": "task",
+    "id": "task-mxni1e6k-bjt1",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-3490539c-f794-4598-8123-4e736dd9c8fb",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+    "text": ""
+   },
+   {
+    "type": "memory",
+    "id": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+    "text": ""
+   }
+  ]
+ }
+]

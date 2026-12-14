@@ -1,0 +1,149 @@
+{
+ "object": "suggestions",
+ "ownerScoped": true,
+ "surface": "inspiration",
+ "businessDate": "2026-12-15",
+ "timezone": "Asia/Shanghai",
+ "asOf": "2026-12-14T23:40:41.629Z",
+ "version": "1ef7872ebaac58131a68fc4e",
+ "count": 3,
+ "items": [
+  {
+   "id": "sg-4a268980e165128b",
+   "text": "帮我整理今天的 1 件事",
+   "kind": "today",
+   "action": "organize",
+   "reason": "今天到期 1 件事 · 今天 0 个日程",
+   "sourceRefs": [
+    {
+     "type": "task",
+     "id": "task-mxnx1dov-7pbc",
+     "label": "任务·把V2走查清单发给王总"
+    }
+   ],
+   "grounded": true,
+   "starter": false,
+   "appropriate": true,
+   "personalized": true,
+   "route": {
+    "composer": "chat",
+    "composerReasonCode": "composer-organize",
+    "intent": "chat",
+    "target": "chat.plain",
+    "formatHint": null
+   }
+  },
+  {
+   "id": "sg-0c8bb50ee609e122",
+   "text": "把今天的 1 项安排做成可视化页",
+   "kind": "today",
+   "action": "visual",
+   "reason": "来自今天的 1 件到期任务和 0 个日程",
+   "sourceRefs": [
+    {
+     "type": "task",
+     "id": "task-mxnx1dov-7pbc",
+     "label": "任务·把V2走查清单发给王总"
+    }
+   ],
+   "grounded": true,
+   "starter": false,
+   "appropriate": true,
+   "personalized": true,
+   "route": {
+    "composer": "chat",
+    "composerReasonCode": "composer-visual",
+    "intent": "document",
+    "target": "documents.generate",
+    "formatHint": "page"
+   }
+  },
+  {
+   "id": "sg-b2ea19f0f8962d84",
+   "text": "围绕「产品评审」，帮我列个下一步清单",
+   "kind": "memory",
+   "action": "document",
+   "reason": "来自你记下的「产品评审」",
+   "sourceRefs": [
+    {
+     "type": "memory",
+     "id": "fact-c439fe25-fbb4-47c1-a4a7-5304407f32b0",
+     "label": "记忆·产品评审"
+    }
+   ],
+   "grounded": true,
+   "starter": false,
+   "appropriate": true,
+   "personalized": true,
+   "route": {
+    "composer": "chat",
+    "composerReasonCode": "composer-document",
+    "intent": "document",
+    "target": "documents.generate",
+    "formatHint": "docx"
+   }
+  }
+ ],
+ "mode": "live",
+ "personalized": true,
+ "appropriate": true,
+ "starter": false,
+ "batch": {
+  "requested": 3,
+  "returned": 3,
+  "totalCandidates": 9,
+  "liveCandidates": 5,
+  "availableFresh": 9,
+  "cooledCount": 0,
+  "excludedCount": 0,
+  "rotatedBy": 0,
+  "refreshed": false,
+  "seedUsed": false,
+  "hasMore": true,
+  "nextExclude": [
+   "sg-4a268980e165128b",
+   "sg-0c8bb50ee609e122",
+   "sg-b2ea19f0f8962d84"
+  ]
+ },
+ "cooldown": {
+  "mode": "exclude",
+  "ttlHours": 24,
+  "scope": "business-date",
+  "excluded": 0,
+  "note": "已展示/点击过的 id 由客户端以 exclude 回传即降温；候选不足时按顺序回卷补齐，跨业务日 id 自然失效"
+ },
+ "signals": {
+  "tasks": 1,
+  "dueToday": 1,
+  "todayEvents": 0,
+  "upcomingEvents": 0,
+  "eligibleFacts": 3,
+  "pending": 0,
+  "artifacts": 0,
+  "projects": 0,
+  "conversations": 1
+ },
+ "dropped": {
+  "byRoute": 0,
+  "byFilter": 0,
+  "droppedTemplates": []
+ },
+ "tips": [
+  {
+   "id": "attach",
+   "trigger": "attach",
+   "kind": "help",
+   "text": "可以直接把 PDF、Word 或图片发给我：点左边「＋」→ 附件。"
+  },
+  {
+   "id": "nomem",
+   "trigger": "nomem",
+   "kind": "help",
+   "text": "想说点不想被记住的：点「＋」→「这次聊天不记」，这段不进记忆和日记。"
+  }
+ ],
+ "tipsPolicy": "state tips only from owner signals (pending/artifact gaps); help tips (attach/nomem) are contextual and shown by composer keyword; no hardcoded TIPS in public",
+ "routePolicy": "all suggestions: composerRoute=chat (never plan); organize/chat→intent chat, document→intent document, visual→intent document+formatHint page; legacy static prompts kept only for regression allowlist",
+ "readErrors": []
+}

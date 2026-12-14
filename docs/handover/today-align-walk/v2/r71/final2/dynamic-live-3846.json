@@ -1,0 +1,320 @@
+{
+ "meta": {
+  "script": "verify-v2-r71-dynamic-live.mjs",
+  "at": "2026-12-14T23:40:13.267Z",
+  "base": "http://127.0.0.1:3846",
+  "data": "D:\\r3tmp\\run7\\r71-final5-v2-data",
+  "copy": "D:\\r3tmp\\run7\\r71-final5-v2-dyn-live-copy",
+  "run": "mmxnx0sb7"
+ },
+ "checks": [
+  {
+   "id": "clean.final3_gate_pass",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "nodes": 152,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdges": "199/199",
+    "workRefs": {
+     "total": 7,
+     "covered": 7,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 0,
+     "covered": 0
+    },
+    "anchor": {
+     "total": 1,
+     "covered": 1
+    },
+    "gaps": []
+   }
+  },
+  {
+   "id": "memory.create_fact",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "factId": "fact-57526625-be29-49c3-9c30-def03cd059f1",
+    "text": "我下周五要带豆包去宠物医院复查",
+    "version": 1,
+    "factKind": "event"
+   }
+  },
+  {
+   "id": "artifact.create_referencing_fact",
+   "ok": true,
+   "detail": {
+    "status": 201,
+    "ok": true,
+    "hash": "rnX-c-HAAuCSePqV3NJmnQTFyxwSr1S9mxpC5YEB9zuH2fQ3DdaxAchg5zt0oqp_",
+    "title": "V2 最终动态复核周报",
+    "docId": "doc-3a580c28-1ac4-4f45-b230-ee61766b4bfa",
+    "docVersion": 1
+   }
+  },
+  {
+   "id": "anchors.workrefs_projected",
+   "ok": true,
+   "detail": {
+    "workRefs": [
+     {
+      "kind": "artifact",
+      "id": "rnX-c-HAAuCSePqV3NJmnQTFyxwSr1S9mxpC5YEB9zuH2fQ3DdaxAchg5zt0oqp_",
+      "title": "V2 最终动态复核周报",
+      "at": "2026-12-14T23:40:14.266Z",
+      "via": "artifact.sourceRefs"
+     }
+    ]
+   }
+  },
+  {
+   "id": "correction.ok_and_workrefs_retained",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "workRefs": [
+     {
+      "kind": "artifact",
+      "id": "rnX-c-HAAuCSePqV3NJmnQTFyxwSr1S9mxpC5YEB9zuH2fQ3DdaxAchg5zt0oqp_",
+      "title": "V2 最终动态复核周报",
+      "at": "2026-12-14T23:40:14.266Z",
+      "via": "artifact.sourceRefs"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chat.reminder_event_source_fields",
+   "ok": true,
+   "detail": {
+    "id": "cal-a9aca034-6089-4fb6-ae58-94f41d035c6c",
+    "title": "交方案",
+    "source_kind": "chat",
+    "source_basis": "chat_event",
+    "source_conversation_id": "v2-live-mmxnx0sb7",
+    "source_turn_id": "v2-live-turn-mmxnx0sb7",
+    "created_at": "2026-12-14T23:40:15.556Z"
+   }
+  },
+  {
+   "id": "dynamic.coverage_gate_pass",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "nodes": 156,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdges": "205/205",
+    "workRefs": {
+     "total": 8,
+     "covered": 8,
+     "missing": []
+    },
+    "scheduleEventSource": {
+     "total": 1,
+     "covered": 1
+    },
+    "anchor": {
+     "total": 2,
+     "covered": 2
+    },
+    "gaps": []
+   }
+  },
+  {
+   "id": "dynamic.workrefs_required_covered",
+   "ok": true,
+   "detail": {
+    "total": 8,
+    "covered": 8,
+    "missing": []
+   }
+  },
+  {
+   "id": "dynamic.schedule_source_covered",
+   "ok": true,
+   "detail": {
+    "total": 1,
+    "covered": 1
+   }
+  }
+ ],
+ "steps": {
+  "clean": {
+   "gate": true,
+   "failing": [],
+   "nodes": 152,
+   "ownerOrphan": 0,
+   "sourceOrphan": 0,
+   "crossOwner": 0,
+   "requiredEdges": "199/199",
+   "workRefs": {
+    "total": 7,
+    "covered": 7,
+    "missing": []
+   },
+   "scheduleEventSource": {
+    "total": 0,
+    "covered": 0
+   },
+   "anchor": {
+    "total": 1,
+    "covered": 1
+   },
+   "gaps": []
+  },
+  "memoryBefore": {
+   "status": 200,
+   "count": 45
+  },
+  "newFact": {
+   "status": 200,
+   "factId": "fact-57526625-be29-49c3-9c30-def03cd059f1",
+   "text": "我下周五要带豆包去宠物医院复查",
+   "version": 1,
+   "factKind": "event"
+  },
+  "artifact": {
+   "status": 201,
+   "ok": true,
+   "hash": "rnX-c-HAAuCSePqV3NJmnQTFyxwSr1S9mxpC5YEB9zuH2fQ3DdaxAchg5zt0oqp_",
+   "title": "V2 最终动态复核周报",
+   "docId": "doc-3a580c28-1ac4-4f45-b230-ee61766b4bfa",
+   "docVersion": 1
+  },
+  "anchorsAfterArtifact": {
+   "status": 200,
+   "keys": [
+    "object",
+    "fact",
+    "anchors",
+    "coverage"
+   ],
+   "workRefs": [
+    {
+     "kind": "artifact",
+     "id": "rnX-c-HAAuCSePqV3NJmnQTFyxwSr1S9mxpC5YEB9zuH2fQ3DdaxAchg5zt0oqp_",
+     "title": "V2 最终动态复核周报",
+     "at": "2026-12-14T23:40:14.266Z",
+     "via": "artifact.sourceRefs"
+    }
+   ]
+  },
+  "correction": {
+   "status": 200,
+   "ok": true,
+   "versionBefore": 1,
+   "versionAfter": 2,
+   "workRefsAfter": [
+    {
+     "kind": "artifact",
+     "id": "rnX-c-HAAuCSePqV3NJmnQTFyxwSr1S9mxpC5YEB9zuH2fQ3DdaxAchg5zt0oqp_",
+     "title": "V2 最终动态复核周报",
+     "at": "2026-12-14T23:40:14.266Z",
+     "via": "artifact.sourceRefs"
+    }
+   ]
+  },
+  "chatReminder": {
+   "status": 200,
+   "ms": 0,
+   "reply": null,
+   "code": null,
+   "keys": [],
+   "eventsStatus": 200,
+   "eventsCount": 1
+  },
+  "dynamic": {
+   "gate": true,
+   "failing": [],
+   "nodes": 156,
+   "ownerOrphan": 0,
+   "sourceOrphan": 0,
+   "crossOwner": 0,
+   "requiredEdges": "205/205",
+   "workRefs": {
+    "total": 8,
+    "covered": 8,
+    "missing": []
+   },
+   "scheduleEventSource": {
+    "total": 1,
+    "covered": 1
+   },
+   "anchor": {
+    "total": 2,
+    "covered": 2
+   },
+   "gaps": []
+  },
+  "recentScheduleEvents": [
+   {
+    "id": "cal-a9aca034-6089-4fb6-ae58-94f41d035c6c",
+    "title": "交方案",
+    "source_kind": "chat",
+    "source_basis": "chat_event",
+    "source_conversation_id": "v2-live-mmxnx0sb7",
+    "source_turn_id": "v2-live-turn-mmxnx0sb7",
+    "created_at": "2026-12-14T23:40:15.556Z"
+   },
+   {
+    "id": "cal-11cff8a6-6cb1-49ec-8117-74b4e973baaa",
+    "title": "交方案",
+    "source_kind": null,
+    "source_basis": null,
+    "source_conversation_id": null,
+    "source_turn_id": null,
+    "created_at": "2026-12-14T20:46:37.998Z"
+   },
+   {
+    "id": "cal-2f20b4a4-49f7-4a79-b37c-8ce7936a4e3b",
+    "title": "开项目周会",
+    "source_kind": null,
+    "source_basis": null,
+    "source_conversation_id": null,
+    "source_turn_id": null,
+    "created_at": "2026-12-14T16:04:12.118Z"
+   }
+  ],
+  "artifactsTail": [
+   {
+    "hash": "XG-ws77qrHpj",
+    "title": "带豆包去洗澡 · 照护清单",
+    "taskId": "task-mxni1e6k-bjt1",
+    "conv": "r6-lead-prod-1797275341",
+    "anchor": true,
+    "sources": [
+     "task:task-mxni1e6k-",
+     "memory:fact-3490539c-",
+     "memory:fact-db731290-",
+     "memory:fact-6416c2c3-",
+     "memory:fact-9046f246-"
+    ]
+   },
+   {
+    "hash": "rnX-c-HAAuCS",
+    "title": "V2 最终动态复核周报",
+    "taskId": "task-mxni1e6k-bjt1",
+    "conv": null,
+    "anchor": true,
+    "sources": [
+     "task:task-mxni1e6k-",
+     "metric:metric:work",
+     "memory:fact-3490539c-",
+     "memory:fact-3c4cde0e-",
+     "memory:fact-db731290-",
+     "memory:fact-57526625-"
+    ]
+   }
+  ]
+ },
+ "pass": true
+}
