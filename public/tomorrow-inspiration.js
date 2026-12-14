@@ -556,6 +556,14 @@
       });
   }
   try { window.__tmnQuickFetch = tmnQuickFetch; window.__tmnFallbackStarters = FALLBACK_STARTERS.slice(); window.__tmnCoolAdd = coolAdd; window.__tmnComposerPlaceholder = composerPlaceholderText; } catch (e) {}
+  /* S6：TIPS 由 suggestions API 下发（状态型 pending/材料缺口 + 情境帮助型 attach/nomem）；失败返回空数组（不显示假提示）。 */
+  function tmnTipsFetch() {
+    return fetch(ENDPOINT + '?surface=chat&limit=3', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+      .then(function (res) { if (!res || !res.ok) { throw new Error('http'); } return res.json(); })
+      .then(function (body) { return Array.isArray(body && body.tips) ? body.tips : []; })
+      .catch(function () { return []; });
+  }
+  try { window.__tmnTipsFetch = tmnTipsFetch; } catch (e) {}
 
   function init() {
     if (build()) {

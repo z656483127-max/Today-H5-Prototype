@@ -502,6 +502,42 @@ test('S7 输入框 placeholder 动态化：主输入框不再写死「发消息�
   assert.ok(!insp.includes('明天下午提醒我交方案') && !insp.includes('补上时间，比如'));
 });
 
+test('S6 情境 TIPS 动态化：public 不再硬编码 TIPS 数组（staticScan 口径 0）；tips 由 suggestions API 按 owner 状态下发（pending 优先/材料缺口），attach/nomem 情境提示仍保留', () => {
+  const v4 = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-v4.js'), 'utf8');
+  const insp = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-inspiration.js'), 'utf8');
+  // 1) 静态面：A1 staticScan 的 TIPS 规则（var/let/const TIPS = [ ... text: '...' ]）不再命中任何静态句
+  const tipsRe = /(?:var|let|const)\s+TIPS\s*=\s*\[([\s\S]*?)\]\s*;/g;
+  assert.equal([...v4.matchAll(tipsRe)].length, 0, '不得再保留硬编码 TIPS 数组');
+  assert.ok(!v4.includes('可以直接把 PDF、Word 或图片发给我'), '旧 attach TIPS 文案不得留在 public');
+  assert.ok(!v4.includes('想说点不想被记住的'), '旧 nomem TIPS 文案不得留在 public');
+  for (const m of v4.matchAll(/text\s*:\s*'((?:[^'\\]|\\.)*)'/g)) assert.ok(!/PDF|图片发给我|不想被记住|这次聊天不记/.test(m[1]), 'public 不应有静态 TIPS 文案: ' + m[1]);
+  // 2) 动态接线：API tips → __tmnTipsFetch → tipItems → 状态型/情境型触发 → tipShow（一次性/可关闭）
+  assert.ok(insp.includes('window.__tmnTipsFetch = tmnTipsFetch'), 'inspiration 暴露 tips 取数 helper');
+  const helper = insp.slice(insp.indexOf('function tmnTipsFetch('));
+  assert.ok(helper.includes('body && body.tips'), 'tips 来自 suggestions API 响应');
+  assert.ok(v4.includes('__tmnTipsFetch'), 'v4 从 API 取 tips');
+  assert.ok(v4.includes('TIP_TRIGGERS') && v4.includes('showStateTip') && v4.includes('showTipFor(t)') && v4.includes('tipShow(t)'), '动态 TIPS 触发链仍在');
+  assert.ok(v4.includes("t.trigger !== 'state'") && v4.includes("t.trigger === 'attach'") && v4.includes("t.trigger === 'nomem'"), '状态型与附件/不记两条情境型都保留');
+  assert.ok(v4.includes('window.__v4TipsSeen = tipsSeen'), '一次性 seen 记忆保留');
+  assert.ok(v4.includes("addEventListener('focus'") && v4.includes('showStateTip();'), '状态型提示在聚焦时可见、不依赖关键词');
+  // 3) API tips 内容：有 pending → 状态型 pending 提示；attach/nomem 两条情境帮助提示（文案由服务端下发）
+  const r = S.suggestionsFromSignals(richSignals(), { now: NOW, limit: 4 });
+  assert.ok(Array.isArray(r.tips));
+  const pendingTip = r.tips.find((t) => t.id === 'pending');
+  assert.ok(pendingTip && pendingTip.trigger === 'state' && pendingTip.text === '有 1 条待确认的记忆，要不要现在过一下？');
+  assert.ok(r.tips.some((t) => t.id === 'attach' && t.trigger === 'attach' && t.text.includes('PDF')));
+  assert.ok(r.tips.some((t) => t.id === 'nomem' && t.trigger === 'nomem' && t.text.includes('这次聊天不记')));
+  assert.ok(!JSON.stringify(r.tips).includes('周末想带豆包去公园'), 'tips 不泄露 pending 原文');
+  // 4) 空账号：没有状态型假提示，只下发两条情境帮助（不假装个性化）；无 pending 但材料有缺口 → artifact-gaps 状态提示
+  const empty = S.suggestionsFromSignals({ owner: 'empty-owner', now: NOW, businessDate: '2026-12-15' }, { now: NOW, limit: 4 });
+  assert.equal(empty.tips.filter((t) => t.trigger === 'state').length, 0, '空账号不出状态型提示');
+  assert.deepEqual(empty.tips.map((t) => t.id), ['attach', 'nomem']);
+  const noPending = richSignals();
+  noPending.pendingExtract = [];
+  const gapTip = S.suggestionsFromSignals(noPending, { now: NOW, limit: 4 }).tips.find((t) => t.id === 'artifact-gaps');
+  assert.ok(gapTip && gapTip.trigger === 'state' && /《客户提案》还有 1 处缺口/.test(gapTip.text));
+});
+
 // ———————————————————————— 6) in-process 真路由集成（demo 会话 + 临时 SQLite/JSON 存储） ————————————————————————
 const bounds = S.businessDayBounds(Date.now(), 'Asia/Shanghai');
 const DAY = 24 * 3600000;

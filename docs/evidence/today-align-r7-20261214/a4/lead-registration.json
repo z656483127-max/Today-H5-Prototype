@@ -30,9 +30,9 @@
   "fiveLayersPlacement": "插入到 server/tomorrow/archtest/fiveLayers.mjs 中 `for(const registry of [additions,completeMap])...` 这一行之前（可带一行注释）。",
   "p5": {
     "packageJsonP5TestFilesAdd": "server/tomorrow/suggestions-live.test.mjs",
-    "newTestCases": 16,
+    "newTestCases": 17,
     "p5Manifest": "加完 p5TestFiles 后运行 node scripts/update-p5-manifest.cjs 刷新 scripts/p5-manifest.json（lead 负责；本分支未改 package.json / scripts/p5-manifest.json）。",
-    "note": "p5 现有用例总数 +16。相关既有回归：intent-unified 6/6、lite-ui 4/4、qa-ask-intent、frontend-wiring-p0/p1 合计 25/25 通过（docs/evidence/today-align-r7-20261214/a4/regression-targeted.txt）。"
+    "note": "p5 现有用例总数 +17。相关既有回归：intent-unified 6/6、lite-ui 4/4、qa-ask-intent、frontend-wiring-p0/p1 合计 25/25 通过（docs/evidence/today-align-r7-20261214/a4/regression-targeted.txt）。S6 TIPS 动态化后 A1 staticScan 实测 violations 0（static-scan-after.json）。"
   },
   "middleware": {
     "file": "middleware.js",
@@ -46,11 +46,11 @@
     "public/tomorrow-inspiration.js（S1/S2/S3/S5 helper/S7 主输入框 placeholder；核心新增）",
     "public/tomorrow.html（仅 #todayQuick / 主聊 .chips / #composerInput placeholder 三片段）",
     "public/js/tomorrow-chat.js（仅 sideStarterHtml 旁聊 starter + 3 处语音后 placeholder 重置）",
-    "public/tomorrow-v4.js（仅 v4Quick 空态三件套动态化）"
+    "public/tomorrow-v4.js（v4Quick 空态三件套动态化 + S6 静态 TIPS 数组移除、改由 suggestions API tips 驱动）"
   ],
   "notDone": [
     "S4 技能弹层排序/置顶/starter 动态（需 skillsCatalog + v4 skills 片段）",
-    "S6 情境 TIPS 状态感知扩充（保留附件/不记两条未改；仍静态，A1 static 可能报 2 条）",
+    "（S6 已补：静态 TIPS 数组移除；tips 由 suggestions API 下发，pending/材料缺口状态型 + attach/nomem 情境型；A1 staticScan 0 违规）",
     "S7 onboarding 试说示例 placeholder / 计划卡补时间示例（主输入框 placeholder 已动态化）",
     "S2 按会话主题排序（当前 surface=chat|side 共用同一候选池并回显 surface）"
   ],
@@ -58,6 +58,8 @@
     "docs/evidence/today-align-r7-20261214/a4/api-proof.json",
     "docs/evidence/today-align-r7-20261214/a4/summary.md",
     "docs/evidence/today-align-r7-20261214/a4/test-suggestions-live.txt",
+    "docs/evidence/today-align-r7-20261214/a4/static-scan-after.json",
+    "docs/evidence/today-align-r7-20261214/a4/regression-targeted.txt",
     "docs/evidence/today-align-r7-20261214/a4/lead-registration.json",
     "docs/plan/动态灵感与活内容-设计说明.md"
   ]
