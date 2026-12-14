@@ -339,7 +339,7 @@
     "file": "server/tomorrow/agentTasks/tools.js",
     "layer": 2,
     "responsibility": "任务执行者工具箱：联网搜索/读网页/只读记忆/交卷的声明与默认实现，无写工具",
-    "evidenceLine": 12,
+    "evidenceLine": 13,
     "evidence": "export const EXECUTOR_TOOLS = Object.freeze(["
   },
   {
@@ -1066,7 +1066,7 @@
     "file": "server/tomorrow/chat/reply.js",
     "layer": 2,
     "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
-    "evidenceLine": 136,
+    "evidenceLine": 137,
     "evidence": "export function guardChatText(text) {"
   },
   {
@@ -1752,7 +1752,7 @@
     "file": "server/tomorrow/memory/searchTool.js",
     "layer": 3,
     "responsibility": "B3 记忆查询工具执行器：只读只查本人，事实（全局FTS+主题）与别的对话原话（检索档），尊重删除指纹",
-    "evidenceLine": 17,
+    "evidenceLine": 23,
     "evidence": "const MAX_FACTS = 8;"
   },
   {
@@ -2630,5 +2630,40 @@
     "responsibility": "W2 工作记忆聚合读口（2026-12-14，L4 只读）：任务 work / 项目 work / 审核追溯 trace 聚合（tasks/work-artifacts/memory/agentTasks/runLedger/verifier-log/project/documents/calendar）；owner 隔离，取不到如实 limitations，不写存储不调模型。",
     "evidenceLine": 611,
     "evidence": "export function getTaskWork(actor, taskId, { limit, env = process.env } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/memory/conceptLexicon.js",
+    "layer": "shared-contract",
+    "responsibility": "T1 语义检索补偿（2026-12-14）：概念/同义词典（13 概念组/子簇/过敏问句限定/query boost）、expandQuery/rankConceptFacts/conceptHitsFor（text∪key∪tags∪topic 词长加权）、deriveFactStructure（写入侧 key/tags/importance 规则）、isPollutionFact（系统完成记录只过滤不删）。纯函数零 IO 零模型 → shared-contract。",
+    "evidenceLine": 97,
+    "evidence": "export function expandQuery(query) {"
+  },
+  {
+    "file": "server/tomorrow/memory/topicCatalog.js",
+    "layer": "shared-contract",
+    "responsibility": "T1.2 主题目录（2026-12-14）：active 事实按 topic 计数、buildTopicCatalog ≤600B 紧凑目录、listTopicsForTool；纯函数，只被 context/searchTool/topicBrowse 消费。",
+    "evidenceLine": 18,
+    "evidence": "export function topicCounts(facts, { now = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/memory/topicBrowse.js",
+    "layer": 3,
+    "responsibility": "T1.2 按主题浏览（2026-12-14，L3 只读记忆服务）：listMemoryTopics（主题+计数）、readMemoryTopic（本人 active 事实 ≤10 条/≤4000B、单轮 8000B 由 context 闭包累计）；owner 隔离/排除 taboo·过期·污染。",
+    "evidenceLine": 36,
+    "evidence": "export function listMemoryTopics(actor, { store = null, now = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/memory/conflictReconcile.js",
+    "layer": "shared-contract",
+    "responsibility": "P0-B 冲突对账（2026-12-14）：居住地/咖啡口味自述解析、detectStatementConflicts（写前对账）、detectFactEpisodeConflicts（读路径按时间线对账）、conflictNoteText（冲突提示）。纯函数零 IO 零模型 → shared-contract。",
+    "evidenceLine": 150,
+    "evidence": "export function detectFactEpisodeConflicts(facts, episodes, { now = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/chat/loopMetrics.js",
+    "layer": "shared-contract",
+    "responsibility": "P0-A 工具循环观测（2026-12-14）：loop.warn / loop.hard_stop 计数（进程内、只增、无用户原文），供 health?detail=1 的 loop 字段；纯内存 → shared-contract。",
+    "evidenceLine": 19,
+    "evidence": "export function recordLoopWarn(reason) {"
   }
 ]

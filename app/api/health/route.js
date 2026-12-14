@@ -8,6 +8,7 @@ import loopSchedulerState from '../../../server/tomorrow/loopSchedulerState.cjs'
 import { parityStats } from '../../../server/tomorrow/storage/parity.js';
 import { readMemoryState } from '../../../server/tomorrow/memory/backend.js';
 import { workHealthSnapshot } from '../../../server/tomorrow/application/workHealth.js';
+import { loopMetricsSnapshot } from '../../../server/tomorrow/chat/loopMetrics.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,8 @@ export async function GET(request) {
       storeParity: parityStats(),
       // P0-6 内测运维（12-14，additive）：工作域只读观测（全 owner 聚合；缺失/读失败回 0，不影响 200）
       work: workHealthSnapshot(),
+      // P0-A 工具循环观测（12-14，additive）：loop.warn / loop.hard_stop 进程内计数（含降级 fallback 分布）；只读、无用户原文
+      loop: loopMetricsSnapshot(),
     }, { headers });
   }
 

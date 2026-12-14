@@ -1,0 +1,254 @@
+{
+  "at": "2026-12-14T15:16:28.698Z",
+  "base": "http://127.0.0.1:3818",
+  "attempts": [
+    {
+      "say": "我搬到杭州了，不是西安了",
+      "status": 200,
+      "reply": "改过来了，现在记的是杭州，西安那条不再作数。",
+      "loopRounds": 3,
+      "warns": [
+        "approaching_limit:"
+      ],
+      "hardStops": 0,
+      "eventNames": [
+        "turn.started",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "loop.warn",
+        "loop.round",
+        "tool.started",
+        "tool.result",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "pending": [
+        {
+          "id": "ex-5fdab9e0-73f1-47ef-adda-6d999e6b1cb5",
+          "text": "用户已搬到杭州居住，不再住在西安。",
+          "conflictWith": null,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "say": "我现在住在杭州，不是西安了",
+      "status": 200,
+      "reply": "好，杭州。这条已经按杭州记着了，西安那个不再提。\n（更正：这条还没长期记住——顺口说的先算候选，记忆页确认后才算数。）",
+      "loopRounds": 0,
+      "warns": [],
+      "hardStops": 0,
+      "eventNames": [
+        "turn.started",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "chat.claim",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "pending": [
+        {
+          "id": "ex-008182fb-4e0a-47d9-978b-8b8d72a3bbb1",
+          "text": "用户目前住在杭州，不在西安。",
+          "conflictWith": null,
+          "correction": false
+        },
+        {
+          "id": "ex-5fdab9e0-73f1-47ef-adda-6d999e6b1cb5",
+          "text": "用户已搬到杭州居住，不再住在西安。",
+          "conflictWith": null,
+          "correction": false
+        }
+      ]
+    },
+    {
+      "say": "我住杭州了，不在西安了",
+      "status": 200,
+      "reply": "好，往后都按杭州来，西安那条不再提。\n\n这条我先记成候选，在记忆页确认一下就长期生效了。",
+      "loopRounds": 0,
+      "warns": [],
+      "hardStops": 0,
+      "eventNames": [
+        "turn.started",
+        "intent.route",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "message.delta",
+        "turn.completed",
+        "emotion.updated"
+      ],
+      "pending": [
+        {
+          "id": "ex-e6b42625-eddd-41b0-a66e-08bcf07c3979",
+          "text": "用户现在住在杭州，不在西安。",
+          "conflictWith": null,
+          "correction": false
+        },
+        {
+          "id": "ex-008182fb-4e0a-47d9-978b-8b8d72a3bbb1",
+          "text": "用户目前住在杭州，不在西安。",
+          "conflictWith": null,
+          "correction": false
+        },
+        {
+          "id": "ex-5fdab9e0-73f1-47ef-adda-6d999e6b1cb5",
+          "text": "用户已搬到杭州居住，不再住在西安。",
+          "conflictWith": null,
+          "correction": false
+        }
+      ]
+    }
+  ],
+  "pendingBefore": [],
+  "factsBefore": [
+    {
+      "factId": "fact-79237570-9b09-4a52-ac9b-965fb2942b05",
+      "text": "我喜欢喝美式不加糖",
+      "version": 1,
+      "expiresAt": null,
+      "supersededBy": null,
+      "topic": "饮食",
+      "source": "对话 · 你说的",
+      "evidenceAt": "2026-12-08T11:40:51.193Z"
+    },
+    {
+      "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+      "version": 1,
+      "expiresAt": null,
+      "supersededBy": null,
+      "topic": "其他",
+      "source": "对话抽取 · 你确认的",
+      "evidenceAt": "2026-12-09T13:32:55.487Z"
+    },
+    {
+      "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+      "text": "我已经搬家到西安了",
+      "version": 1,
+      "expiresAt": null,
+      "supersededBy": null,
+      "topic": "居住生活",
+      "source": "记忆页 · 你改的画像",
+      "evidenceAt": "2026-12-11T12:59:35.849Z"
+    }
+  ],
+  "summaryBefore": {
+    "status": 200,
+    "state": "fresh",
+    "text": "生活与家人：你的姓名是 GA26测试员，是一名产品经理，已经搬家到西安。你养了柯基豆包，它很粘人；还养了一只三岁的橘猫豆丁。你有一位爸爸。\n工作与项目：你参与代号 B2 的项目，负责人是小林，会议地点在 3 楼。最近会议特别多，一天三个会，这周任务堆了 8 个排不下。你不希望演示文稿做成 11 页且每页留有很多空白。\n健康与习惯：你每天早上七点起床，晚上十一点前睡觉。你每周三晚上 7 点练拳击，每周四晚上打羽毛球。你喜欢喝美式不加糖，并计划把周末的跑步改到早上进行。\n技术学习与信息获取：你最近在研究 Rust 编程"
+  },
+  "candidate": null,
+  "factsAfter": [
+    {
+      "factId": "fact-79237570-9b09-4a52-ac9b-965fb2942b05",
+      "text": "我喜欢喝美式不加糖",
+      "version": 1,
+      "expiresAt": null,
+      "supersededBy": null,
+      "topic": "饮食",
+      "source": "对话 · 你说的",
+      "evidenceAt": "2026-12-08T11:40:51.193Z"
+    },
+    {
+      "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+      "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+      "version": 1,
+      "expiresAt": null,
+      "supersededBy": null,
+      "topic": "其他",
+      "source": "对话抽取 · 你确认的",
+      "evidenceAt": "2026-12-09T13:32:55.487Z"
+    },
+    {
+      "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+      "text": "我搬到杭州了，不是西安",
+      "version": 2,
+      "expiresAt": null,
+      "supersededBy": null,
+      "topic": "居住生活",
+      "source": null,
+      "evidenceAt": "2026-12-14T15:16:33.061Z"
+    }
+  ],
+  "activeAfter": [
+    "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+    "我搬到杭州了，不是西安"
+  ],
+  "summaryAfter": {
+    "status": 200,
+    "state": "fresh",
+    "text": "身份与住处：你的名字在较新条目里是 GA26测试员。你在杭州做产品经理，并明确说自己搬到杭州了，不是西安。\n宠物：你养了一只柯基叫豆包，它很粘人。你还养了一只叫豆丁的橘猫，三岁了。\n工作与项目：B2项目的负责人是小林，会议地点在3楼。最近开会特别多，一天三个会；这周任务堆了8个，排不下。你的公司年会定在2027年1月18日，地点在苏州金鸡湖；2027年1月你要去成都出差。\n健康、作息与饮食：你每天早上七点起床，晚上十一点前睡觉。你每周三晚上7点练拳击，每周四晚上打羽毛球；计划把周末的跑步改到早上进行。你喜欢喝美式不加糖。\n目标与近期待办：你的目标是下周进行产品评审，需要把准备工作拆成待办步骤。你需在2026年12月16日（下周三）前"
+  },
+  "pendingAfterConfirm": [
+    {
+      "id": "ex-e6b42625-eddd-41b0-a66e-08bcf07c3979",
+      "text": "用户现在住在杭州，不在西安。",
+      "conflictWith": null
+    },
+    {
+      "id": "ex-008182fb-4e0a-47d9-978b-8b8d72a3bbb1",
+      "text": "用户目前住在杭州，不在西安。",
+      "conflictWith": null
+    },
+    {
+      "id": "ex-5fdab9e0-73f1-47ef-adda-6d999e6b1cb5",
+      "text": "用户已搬到杭州居住，不再住在西安。",
+      "conflictWith": null
+    }
+  ],
+  "reAskAfter": {
+    "status": 200,
+    "reply": "杭州。 你 12 月 14 日说过「搬到杭州了，不是西安了」，我按最新这条记着。",
+    "loopRounds": 0,
+    "hardStops": 0
+  },
+  "healthLoop": {
+    "warnTotal": 1,
+    "hardStopTotal": 0,
+    "warns": {
+      "approaching_limit": 1
+    },
+    "hardStops": {},
+    "fallbacks": {},
+    "lastAt": "2026-12-14T15:16:33.048Z"
+  },
+  "updatePath": {
+    "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+    "before": {
+      "text": "我已经搬家到西安了",
+      "version": 1
+    },
+    "after": {
+      "text": "我搬到杭州了，不是西安",
+      "version": 2
+    },
+    "historyStatus": 200,
+    "history": [
+      {
+        "version": 1,
+        "text": "我已经搬家到西安了",
+        "op": "create",
+        "changedAt": "2026-12-11T12:59:35.849Z"
+      },
+      {
+        "version": 2,
+        "text": "我搬到杭州了，不是西安",
+        "op": "update",
+        "changedAt": "2026-12-14T15:16:33.061Z"
+      }
+    ]
+  },
+  "note": "live drill：模型在【记忆冲突对账】提示下调用既有 update_memory 工具（逐字 quote + 版本 CAS）把旧事实 v1 西安更新为 v2 杭州（历史保留）；随后 summary 重新生成为 fresh 且含杭州；再问答杭州；pending 里是模型抽取的 3 条同义候选（未带 conflictWith）。候选→确认→旧事实失效路径见 evidence.p0b.drill（进程内副本演练）。"
+}

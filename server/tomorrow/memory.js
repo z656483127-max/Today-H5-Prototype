@@ -4,6 +4,8 @@
 // P0 检索升级：新增 search()（FTS5 全文检索 + IDF 排序，见下方 P0 注释段）；list/get 等既有读路径与返回形状不变。
 import { reconcileSlots } from './memory/slots.js';
 import { validRetentionFields, retentionFieldsOnSave } from '../store/factRetention.js';
+// 2026-12-14 语义检索补偿 T1.3：写入侧结构化（key/tags/importance，规则推导，只增字段、不改正文/版本/时间）。
+import { deriveFactStructure, normalizeFactStructureFields } from './memory/conceptLexicon.js';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
 import {withAsyncFileLock} from './fileLock.js';
@@ -631,7 +633,7 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
       return {ok:true,fact};
     }, input.actor);
   }
-  function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','goal','taboo'].includes(b.type))return false;if(b.topic!==undefined&&b.topic!==null&&b.topic!==''&&!isMemoryTheme(normalizeMemoryTheme(b.topic)))return false;if(b.goal!==undefined&&typeof b.goal!=='boolean')return false;if(b.goalReason!==undefined&&b.goalReason!==null&&typeof b.goalReason!=='string')return false;if(b.pinned!==undefined&&typeof b.pinned!=='boolean')return false;if(!validRetentionFields(b))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
+  function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','goal','taboo'].includes(b.type))return false;if(b.topic!==undefined&&b.topic!==null&&b.topic!==''&&!isMemoryTheme(normalizeMemoryTheme(b.topic)))return false;if(b.goal!==undefined&&typeof b.goal!=='boolean')return false;if(b.goalReason!==undefined&&b.goalReason!==null&&typeof b.goalReason!=='string')return false;if(b.pinned!==undefined&&typeof b.pinned!=='boolean')return false;if(b.key!==undefined&&b.key!==null&&(typeof b.key!=='string'||b.key.length>120))return false;if(b.tags!==undefined&&(!Array.isArray(b.tags)||b.tags.length>8||b.tags.some(t=>typeof t!=='string'||!t.trim()||t.length>24)))return false;if(b.importance!==undefined&&!(Number.isInteger(b.importance)&&b.importance>=1&&b.importance<=5))return false;if(!validRetentionFields(b))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
   return {
     profileSnapshot(actor) {
       if (!validActor(actor)) return fail('invalid_input','actor required');
@@ -832,6 +834,24 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
         // 18 置信度：确认事件 = 显式 certainty:'confirmed' 的写入；搜索增量复用热度计数（不重复记账）。
         const basis = old?.confidenceBasis && typeof old.confidenceBasis === 'object' ? { ...old.confidenceBasis } : {};
         if (b.certainty === 'confirmed') basis.confirmations = (Number(basis.confirmations) || 0) + 1;
+        // 2026-12-14 T1.3：写入侧结构化（key/tags/importance，规则推导，只增字段、不改正文/版本/时间）。
+        //   · 显式传入优先（key/tags/importance）；· 更新且正文没变 → 沿用旧结构化字段（不覆写手工/模型标注）；
+        //   · 正文变了 → 重新规则推导；· TOMORROW_MEMORY_STRUCTURE=0 关闭（默认开）。
+        const structureGate = process.env.TOMORROW_MEMORY_STRUCTURE !== '0';
+        const explicitStruct = normalizeFactStructureFields({ key: b.key, tags: b.tags, importance: b.importance });
+        let structure = {};
+        if (structureGate) {
+          const derived = deriveFactStructure(text, { topic, type });
+          const sameText = !!(old && old.text === text);
+          const oldKey = old && old.key !== undefined ? old.key : undefined;
+          const oldTags = old && Array.isArray(old.tags) ? old.tags : undefined;
+          const oldImp = old && Number.isInteger(old.importance) ? old.importance : undefined;
+          structure = {
+            ...(explicitStruct.key !== undefined ? { key: explicitStruct.key } : (sameText && oldKey !== undefined ? { key: oldKey } : (derived.key != null ? { key: derived.key } : {}))),
+            ...(explicitStruct.tags !== undefined ? { tags: explicitStruct.tags } : (sameText && oldTags !== undefined ? { tags: oldTags } : { tags: derived.tags })),
+            ...(explicitStruct.importance !== undefined ? { importance: explicitStruct.importance } : (sameText && oldImp !== undefined ? { importance: oldImp } : { importance: derived.importance })),
+          };
+        }
         // 更新路径不再用固定白名单重建事实：labelSensitivity/steward/合并/任务联动直写的扩展字段
         // （敏感标签、部分过时槽、复核/恢复注记、失效凭据等）原样带过，避免任何一次 save 静默丢字段。
         const carry = (keys) => { const out = {}; for (const k of keys) { if (old && old[k] !== undefined) out[k] = old[k]; } return out; };
@@ -840,6 +860,7 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
           source: b.source || null, provenance, subject, certainty, type,
           pinned: b.pinned !== undefined ? !!b.pinned : !!(old?.pinned),
+          ...structure,
           ...(topic ? { topic } : {}), ...(goal ? { goal: true, ...(goalReason ? { goalReason } : {}) } : {}),
           ...(old?.topicText !== undefined && old?.text === text ? { topicText: old.topicText } : {}),
           ...carry(['sensitivity', 'sensitivityBy', 'sensitivityText', 'sensitivityAt', 'topicAt', 'confirmedStillAt',

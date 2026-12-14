@@ -13,6 +13,12 @@ import { normalizeTimeContext } from './timeContext.js';
 import { businessDayKey } from '../businessDay.js';
 import { rrfFuse, HYBRID_RECALL_WEIGHTS } from './fusion.js';
 import { semanticRecall } from './semanticIndex.js';
+import { conceptHitsFor, expandQuery, isPollutionFact } from './conceptLexicon.js';
+import { readMemoryTopic, TOPIC_READ_MAX_BYTES } from './topicBrowse.js';
+import { detectFactEpisodeConflicts, conflictNoteText } from './conflictReconcile.js';
+
+// 概念分路 RRF 权重（只消费名次）：词面 1、向量 1、概念 0.85（概念只补位，原路优先）。
+import { CONCEPT_RECALL_WEIGHTS } from './fusion.js';
 
 const MAX_FACTS = 8;
 const MAX_EPISODES = 10;
@@ -21,9 +27,16 @@ const one = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 // 同步执行器（FTS + 词面 + 情景；可选 semanticHits：已由 hybrid 取好的语义 topK，按名次与词面 facts 做 RRF 并集）。
 // 不传 semanticHits 时输出与旧版逐字一致（既有调用/测试/回退路径）。
-export function searchOwnerMemory(actor, { query } = {}, { store = createMemoryStore(), messages = createMessageStore(), now = Date.now(), excludeConversationId = null, semanticHits = null } = {}) {
+export function searchOwnerMemory(actor, { query, topic, limit, maxBytes } = {}, { store = createMemoryStore(), messages = createMessageStore(), now = Date.now(), excludeConversationId = null, semanticHits = null } = {}) {
+  // 2026-12-14 T1.2：按主题读（memory_search 的 topic 参数）——模型看目录后按主题翻，不依赖词面重合。
+  const topicArg = one(topic, 40);
+  if (topicArg) {
+    const r = readMemoryTopic(actor, { topic: topicArg, limit, maxBytes: Number.isFinite(Number(maxBytes)) ? Number(maxBytes) : TOPIC_READ_MAX_BYTES, store, now });
+    if (!r.ok) return { ok: false, code: r.code || 'invalid_input', message: r.message };
+    return { ok: true, count: r.count, text: r.text, mode: 'topic', topic: r.topic, total: r.total, truncated: r.truncated, bytes: r.bytes, factIds: r.factIds };
+  }
   const q = one(query, 200);
-  if (!q) return { ok: false, code: 'invalid_input' };
+  if (!q) return { ok: false, code: 'invalid_input', message: '要给 query（关键词）或 topic（主题名，可先 list_memory_topics）' };
   const terms = new Set(tokenizeCjkBigrams(q).filter((w) => w.length >= 2));
   // P1-2 日期检索（「昨天聊了什么 / 12月3号说过啥」）：问题里带确定日期 → 按业务日补回当天的事实与原话，
   // 不再只靠词面重合（问「昨天聊了什么」几乎没有检索词，靠日期定位）。
@@ -53,7 +66,7 @@ export function searchOwnerMemory(actor, { query } = {}, { store = createMemoryS
       }
       {
         for (const f of currentAffirmedFacts(dayFacts)) {
-          if (seen.has(f.factId) || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now)) continue;
+          if (seen.has(f.factId) || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now) || isPollutionFact(f)) continue;
           const at = Date.parse(f.createdAt || '');
           if (!Number.isFinite(at) || businessDayKey(at) !== dayKey) continue;
           seen.add(f.factId);
@@ -66,7 +79,7 @@ export function searchOwnerMemory(actor, { query } = {}, { store = createMemoryS
   // 词面分路：原口径（真有词面重合才收；顺序即旧版顺序）。
   const lexical = [];
   for (const f of currentAffirmedFacts(facts)) {
-    if (seen.has(f.factId) || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now)) continue;
+    if (seen.has(f.factId) || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now) || isPollutionFact(f)) continue;
     if (!tokenizeCjkBigrams(f.text).some((w) => terms.has(w))) continue;
     lexical.push(f);
     if (lexical.length >= MAX_FACTS) break;
@@ -75,27 +88,76 @@ export function searchOwnerMemory(actor, { query } = {}, { store = createMemoryS
   let semanticFacts = [];
   if (Array.isArray(semanticHits) && semanticHits.length) {
     for (const f of currentAffirmedFacts(semanticHits)) {
-      if (!f || seen.has(f.factId) || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now)) continue;
+      if (!f || seen.has(f.factId) || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now) || isPollutionFact(f)) continue;
       if (semanticFacts.some((x) => x.factId === f.factId)) continue;
       semanticFacts.push(f);
       if (semanticFacts.length >= MAX_FACTS) break;
     }
   }
+  // 概念/同义分路（2026-12-14 T1.1，零模型零 key）：问句触发概念词表 → 在 text ∪ key ∪ tags ∪ topic 上按命中词长度加权；
+  // 与词面/语义分路做 RRF（只消费名次；原路优先、概念补位）。噪音问句不触发 → 结果与旧版一致。
+  let conceptFacts = [];
+  let conceptMeta = null;
+  if (process.env.TOMORROW_MEMORY_CONCEPT !== '0') {
+    const exp = expandQuery(q);
+    if (exp.triggered) {
+      const pool = [];
+      try {
+        const snap = store.profileSnapshot(actor);
+        if (snap && snap.ok === true && snap.state && Array.isArray(snap.state.facts)) {
+          for (const f of currentAffirmedFacts(snap.state.facts)) {
+            if (!f || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now) || isPollutionFact(f)) continue;
+            pool.push(f);
+          }
+        }
+      } catch (_) { /* 概念候选读失败 → 只走原路 */ }
+      if (!pool.length) pool.push(...currentAffirmedFacts(facts).filter((f) => f && f.type !== 'taboo' && !isPollutionFact(f)));
+      const seenP = new Set();
+      const cand = pool.filter((f) => f && f.factId && !seenP.has(f.factId) && seenP.add(f.factId));
+      const hits = conceptHitsFor(cand, q, { topK: MAX_FACTS });
+      conceptFacts = hits.items.map((f) => f).filter((f) => f && f.factId);
+      conceptMeta = { triggered: true, groups: hits.groups, labels: hits.labels, count: conceptFacts.length };
+    } else {
+      conceptMeta = { triggered: false, groups: [], labels: [], count: 0 };
+    }
+  }
   // 融合：只传名次（数组顺序），RRF 权重 HYBRID_RECALL_WEIGHTS = { text:1, vector:1 }；
   // 没有语义命中时等价于词面原顺序（单分路 RRF 保持原排名）。
-  const ordered = semanticFacts.length
-    ? rrfFuse([{ id: 'text', items: lexical }, { id: 'vector', items: semanticFacts }], { weights: HYBRID_RECALL_WEIGHTS })
+  const branches = [{ id: 'text', items: lexical }];
+  if (semanticFacts.length) branches.push({ id: 'vector', items: semanticFacts });
+  if (conceptFacts.length) branches.push({ id: 'concept', items: conceptFacts });
+  const ordered = branches.length > 1
+    ? rrfFuse(branches, { weights: CONCEPT_RECALL_WEIGHTS })
     : lexical;
+  /* 2026-12-14 P0-B：原话 vs 事实按时间线对账（只读）：过时的原话/事实标注「已被更新的 X 更正」，并附冲突提示；
+     避免模型把 12-10 的旧原话（杭州/拿铁）当现状、与较新的记忆/原话互相打架。 */
+  let conflictInfo = null;
+  let allEpisodes = [];
+  if (process.env.TOMORROW_MEMORY_CONFLICT !== '0') {
+    try {
+      allEpisodes = messages.userEpisodes({ actor, ...(excludeConversationId ? { excludeConversationId } : {}) });
+      const snapC = store.profileSnapshot(actor);
+      const allFacts = snapC && snapC.ok && snapC.state && Array.isArray(snapC.state.facts)
+        ? snapC.state.facts.filter((f) => f && (f.subject || 'self') === 'self') : [];
+      conflictInfo = detectFactEpisodeConflicts(allFacts, allEpisodes, { now });
+    } catch (_) { conflictInfo = null; }
+  }
+  const staleEp = new Map(); const staleFact = new Map();
+  for (const c of (conflictInfo && conflictInfo.conflicts) || []) {
+    for (const e of c.staleEpisodes || []) staleEp.set(String(e.ts || '') + '|' + String(e.text || '').slice(0, 80), c.currentValue);
+    for (const f of c.staleFacts || []) staleFact.set(f.factId, c.currentValue);
+  }
   for (const f of ordered) {
-    if (seen.has(f.factId) || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now)) continue;
+    if (seen.has(f.factId) || f.type === 'taboo' || (f.expiresAt != null && f.expiresAt <= now) || isPollutionFact(f)) continue;
     seen.add(f.factId);
-    lines.push('- [记忆' + (f.theme ? '·' + one(f.theme, 12) : '') + '] ' + one(f.text, 200));
+    lines.push('- [记忆' + (f.theme ? '·' + one(f.theme, 12) : '') + '] ' + one(f.text, 200)
+      + (staleFact.has(f.factId) ? '（较旧，已被更新的「' + staleFact.get(f.factId) + '」更正；以新的为准）' : ''));
     if (seen.size >= MAX_FACTS) break;
   }
   // ② 原话：强制走检索档（allCap 0），按时间先后
   let eps = [];
   try {
-    const all = messages.userEpisodes({ actor, ...(excludeConversationId ? { excludeConversationId } : {}) }); // 本对话已在上下文里，不重复
+    const all = allEpisodes.length ? allEpisodes : messages.userEpisodes({ actor, ...(excludeConversationId ? { excludeConversationId } : {}) }); // 本对话已在上下文里，不重复
     const erasures = store.erasures(actor);
     eps = selectEpisodes({ episodes: all, query: q, now, erasures, allCap: 0, limit: MAX_EPISODES });
     if (dayKey && !eps.length) {
@@ -105,12 +167,23 @@ export function searchOwnerMemory(actor, { query } = {}, { store = createMemoryS
       eps = [];
     }
   } catch (_) { eps = []; }
-  for (const e of eps.slice(-MAX_EPISODES)) lines.push('- [' + episodeStamp(e.at) + ' 他说] ' + one(e.text, 200));
+  for (const e of eps.slice(-MAX_EPISODES)) {
+    const staleTo = staleEp.get(String(e.ts || e.at || '') + '|' + String(e.text || '').slice(0, 80));
+    lines.push('- [' + episodeStamp(e.at) + ' 他说] ' + one(e.text, 200) + (staleTo ? '（较早说法，已被更新的「' + staleTo + '」更正；以新的为准）' : ''));
+  }
   let text = '';
   for (const l of lines) { if (text.length + l.length + 1 > MAX_CHARS) break; text += (text ? '\n' : '') + l; }
-  const result = { ok: true, count: lines.length, text: text ? '查到这些（带日期的是他的原话，同一件事以较新的为准）：\n' + text : '' };
+  // P0-A：结果里明确告诉模型「能答就直接答、同一参数不必再查」——减少拿到答案后还反复 memory_search 的空转。
+  // 冲突提示（≤~760 字）附在末尾；仅当存在事实/原话冲突时出现（无冲突时与之前输出一致）。
+  const conflictText = conflictInfo ? conflictNoteText(conflictInfo) : '';
+  const tail = '\n（以上是已有记忆/原话；能回答就直接据此作答，同一句/同一参数不必再查。）';
+  const result = { ok: true, count: lines.length, text: text ? '查到这些（带日期的是他的原话，同一件事以较新的为准）：\n' + text + (conflictText ? '\n' + conflictText : '') + tail : (conflictText ? conflictText + tail : '') };
+  if (conflictText) {
+    result.conflict = { used: true, count: conflictInfo.conflicts.length, domains: conflictInfo.conflicts.map((c) => c.domain) };
+  }
   // 只增字段（带 semanticHits 调用时才有）：给模型/日志看「语义分路用没用、并入几条」，不含任何分数。
   if (Array.isArray(semanticHits)) result.semantic = { used: semanticFacts.length > 0, count: semanticFacts.length };
+  if (conceptMeta) result.concept = { used: conceptFacts.length > 0, count: conceptFacts.length, triggered: conceptMeta.triggered, groups: conceptMeta.groups };
   return result;
 }
 

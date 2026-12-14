@@ -148,6 +148,13 @@ additions.set('server/tomorrow/memory/summary.js', 'shared-contract'); // M3 画
 additions.set('server/tomorrow/memory/summaryService.js', 3); // M3 画像服务：经 modelAccess 调模型（cc 2026-12-08）
 additions.set('server/tomorrow/memory/diaryService.js', 3); // 日记服务：经 roleModel 调模型、profiles kind=diary 落盘（cc 2026-12-09）
 additions.set('server/tomorrow/memory/searchTool.js', 3); // B3 记忆查询工具执行器（cc 2026-12-08）
+// 2026-12-14 T1 语义检索补偿（无 key）：概念/同义词典+写入侧结构化规则（shared-contract 纯函数）、主题目录（shared-contract）、按主题读（L3，与 searchTool 同层）。
+additions.set('server/tomorrow/memory/conceptLexicon.js', 'shared-contract');
+additions.set('server/tomorrow/memory/topicCatalog.js', 'shared-contract');
+additions.set('server/tomorrow/memory/topicBrowse.js', 3);
+// 2026-12-14 第三轮：P0-B 冲突对账（纯函数：居住地/咖啡口味按时间线对账）→ shared-contract；P0-A 工具循环观测计数（进程内只增）→ shared-contract。
+additions.set('server/tomorrow/memory/conflictReconcile.js', 'shared-contract');
+additions.set('server/tomorrow/chat/loopMetrics.js', 'shared-contract');
 additions.set('server/tomorrow/memory/embeddingClient.js', 2); // W1 语义检索（2026-12-14）：embedding 客户端（复用 L1 capabilities/embed；超时/校验/可注入 fake）→ L2：只依赖 L1，不新增跨级边
 additions.set('server/tomorrow/memory/semanticIndex.js', 3); // W1 语义检索（2026-12-14）：embedding 索引+语义召回+预取缓存（派生文件，owner 隔离/文件锁/裁剪）→ L3：与 memory.js/searchTool 同层，被 L3 召回与 L4 chat 消费均不新增跨级边
 additions.set('server/tomorrow/judge/roleModel.js', 2); // P0 角色登记表：经 modelAccess 调模型（cc 2026-12-08）

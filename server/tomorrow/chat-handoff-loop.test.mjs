@@ -117,7 +117,9 @@ test('循环保护不变：hop 超上限 / 未知目标显式拒绝；handoff �
   const seen3 = [];
   scripted([resp({ content: '', tool_calls: [ho('documents.generate')] }), resp({ content: '', tool_calls: [{ id: 'g', type: 'function', function: { name: 'generate_document', arguments: '{}' } }] })], seen3);
   const capped = await run();
-  assert.equal(seen3.length, 2);
+  // P0-A：硬停后新增 1 次无工具收尾（第 3 次模型请求），仍不执行 pending 的 generate_document、不绕过 max_turns。
+  assert.equal(seen3.length, 3);
+  assert.equal(seen3[2].tools, undefined, '收尾不再携带工具');
   assert.equal(ev(capped.events, 'loop.hard_stop').length, 1);
 });
 

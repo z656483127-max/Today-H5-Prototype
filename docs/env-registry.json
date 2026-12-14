@@ -1539,6 +1539,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_CATALOG",
+      "description": "T1.2 语义补偿（2026-12-14）：记忆放不下（indexOmitted>0）时注入 ≤480B 主题目录，并挂 list_memory_topics / memory_search(topic) 按主题读工具（单次 ≤10 条/≤4000B，单轮 ≤8000B）；=0 关",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-14",
+      "reviewBy": "2027-03-14",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_CHANGES",
       "category": "feature-flag",
       "default": "0",
@@ -1547,6 +1558,28 @@
       "since": "2026-12-10",
       "reviewBy": "2027-03-10",
       "description": "=1 把最近 14 天因用户新说法而过时的记忆（最多 3 条）作为【最近变了】给模型：旧的不当现状、相关时接上新情况（基座补全 #3）。回放对比过关前默认关",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_CONCEPT",
+      "description": "T1.1 语义补偿（2026-12-14）：概念/同义扩展 + 与基线词面 RRF（权重 text 1 / vector 1 / concept 0.85；R7-概念相关只补位、不进 reasons 文案）；=0 关（回到纯基线，对照用）",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-14",
+      "reviewBy": "2027-03-14",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_CONFLICT",
+      "description": "P0-B 冲突对账（2026-12-14）：事实 vs 原话按时间线对账，注入【记忆冲突对账】提示并标注过时原话/事实；旧事实被原话更新时暂停画像内联并按新说法走候选/更新；=0 关",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-14",
+      "reviewBy": "2027-03-14",
       "documented": true
     },
     {
@@ -1670,6 +1703,17 @@
       "since": "2026-12-10",
       "reviewBy": "2027-01-09",
       "description": "P1 记忆管家：每轮后台维护调用里一并给未标的记忆条目标敏感类别（模型标签优先、规则兜底）、复核规则槽位判的失效（判错的恢复）；设 0 关闭（cc 2026-12-08）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_STRUCTURE",
+      "description": "T1.3 写入侧结构化（2026-12-14）：新写 facts 自动补 key / tags(≤8) / importance(1–5)（规则推导，只增字段、不改正文/版本/时间）；=0 关",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-14",
+      "reviewBy": "2027-03-14",
       "documented": true
     },
     {

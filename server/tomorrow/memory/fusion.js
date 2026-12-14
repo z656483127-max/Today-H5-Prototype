@@ -7,6 +7,8 @@ export const RRF_WEIGHTS = Object.freeze({ text: 1, relation: 1, vector: 0 });
 // 语义混合召回（2026-12-14 W1）：memory_search 的「词面/FTS 分路 + 向量分路」融合权重。
 // 只增不改：既有 RRF_WEIGHTS 保持 vector:0 不动（历史契约测试锁死）；这里只给新的混合分路用，仍然只消费名次。
 export const HYBRID_RECALL_WEIGHTS = Object.freeze({ text: 1, vector: 1 });
+// 2026-12-14 语义补偿：词面 + 向量 + 概念（同义/上位）三路 RRF；概念权重略低 → 原路优先、概念补位（仍只消费名次）。
+export const CONCEPT_RECALL_WEIGHTS = Object.freeze({ text: 1, vector: 1, concept: 0.85 });
 
 export const RELATION_DEPTH_WEIGHTS = Object.freeze({ core: 1, peripheral: 0.5, stranger: 0.25 });
 

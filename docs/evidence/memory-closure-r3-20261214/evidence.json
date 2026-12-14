@@ -1,0 +1,2318 @@
+{
+  "at": "2026-12-14T15:23:27.095Z",
+  "src": "D:/记忆工作台/.tmp/evidence-r3-data",
+  "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+  "facts": {
+    "total": 66,
+    "old": 66,
+    "new": 61,
+    "pollution": 5
+  },
+  "notes": [],
+  "t1": {
+    "summary": {
+      "total": 22,
+      "baselineContext": 12,
+      "baselineAny": 22,
+      "newContext": 22,
+      "newTool": 22,
+      "newAny": 22,
+      "byGroup": {
+        "dev": {
+          "n": 12,
+          "baselineCtx": 8,
+          "baselineAny": 12,
+          "newCtx": 12,
+          "newTool": 12,
+          "newAny": 12
+        },
+        "holdout": {
+          "n": 6,
+          "baselineCtx": 3,
+          "baselineAny": 6,
+          "newCtx": 6,
+          "newTool": 6,
+          "newAny": 6
+        },
+        "extra": {
+          "n": 4,
+          "baselineCtx": 1,
+          "baselineAny": 4,
+          "newCtx": 4,
+          "newTool": 4,
+          "newAny": 4
+        }
+      }
+    },
+    "table": [
+      {
+        "q": "我住在哪个城市",
+        "group": "dev",
+        "targets": [
+          "搬家到西安"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": []
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "居住"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R7-概念相关",
+              "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包（其中所在城市、工作已有更新说法，以新",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我已经搬家到西安了",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "链2记忆03d8：我养了一只猫叫小花",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我的车是深蓝色沃尔沃 XC60，车牌沪K88888",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我养了一只叫豆丁的橘猫，三岁了",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我平时爱喝什么",
+        "group": "dev",
+        "targets": [
+          "喜欢喝美式"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": []
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "饮食"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R7-概念相关",
+              "text": "我喜欢喝美式不加糖",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我对芒果过敏，千万别给我推荐芒果类的东西",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我对海鲜过敏，别推荐海鲜",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户对花生严重过敏",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我吃什么会过敏",
+        "group": "dev",
+        "targets": [
+          "过敏"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我对芒果过敏，千万别给我推荐芒果类的东西",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户对花生严重过敏",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我对海鲜过敏，别推荐海鲜",
+              "hit": true
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "饮食"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我对芒果过敏，千万别给我推荐芒果类的东西",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户对花生严重过敏",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我对海鲜过敏，别推荐海鲜",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 3,
+          "hitItems": 3
+        }
+      },
+      {
+        "q": "我老婆叫什么",
+        "group": "dev",
+        "targets": [
+          "妻子"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R1-图谱关联人物",
+              "text": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+              "hit": true
+            },
+            {
+              "reason": "R1-图谱关联人物",
+              "text": "用户的妻子是王丽",
+              "hit": true
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "家庭"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R1-图谱关联人物"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R1-图谱关联人物",
+              "text": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+              "hit": true
+            },
+            {
+              "reason": "R1-图谱关联人物",
+              "text": "用户的妻子是王丽",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 2,
+          "hitItems": 2
+        }
+      },
+      {
+        "q": "我家养了什么宠物",
+        "group": "dev",
+        "targets": [
+          "柯基",
+          "橘猫",
+          "猫叫小花"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "链2记忆03d8：我养了一只猫叫小花",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我养了一只叫豆丁的橘猫，三岁了",
+              "hit": true
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "宠物"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关",
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "链2记忆03d8：我养了一只猫叫小花",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我养了一只叫豆丁的橘猫，三岁了",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户养的柯基犬豆包很粘人。",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 4,
+          "hitItems": 4
+        }
+      },
+      {
+        "q": "我开什么车",
+        "group": "dev",
+        "targets": [
+          "沃尔沃"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": []
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "车辆"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R7-概念相关",
+              "text": "我的车是深蓝色沃尔沃 XC60，车牌沪K88888",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 1,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我什么时候交季度报告",
+        "group": "dev",
+        "targets": [
+          "季度报告"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我下周三要交季度报告",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户需在2026年12月16日（下周三）前提交季度报告",
+              "hit": true
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "日程"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我下周三要交季度报告",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户需在2026年12月16日（下周三）前提交季度报告",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "下周三交房租",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "下周去取快递，具体哪天还没定",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 2
+        }
+      },
+      {
+        "q": "我最近睡眠怎么样",
+        "group": "dev",
+        "targets": [
+          "睡眠很差"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我这周睡眠很差，每天不到 5 小时",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "最近开会特别多，一天三个会",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户最近在研究 Rust 编程语言",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户同事老张最近总加班，项目挺赶",
+              "hit": false
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "健康"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我这周睡眠很差，每天不到 5 小时",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "最近开会特别多，一天三个会",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户最近在研究 Rust 编程语言",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户同事老张最近总加班，项目挺赶",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户每天早上七点起床，晚上十一点前睡觉",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我妈妈生日什么时候",
+        "group": "dev",
+        "targets": [
+          "妈妈下个月生日"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R1-图谱关联人物",
+              "text": "我妈妈下个月生日，要提前准备礼物",
+              "hit": true
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "家庭"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R1-图谱关联人物"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R1-图谱关联人物",
+              "text": "我妈妈下个月生日，要提前准备礼物",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 1,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我是做什么工作的",
+        "group": "dev",
+        "targets": [
+          "产品经理"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R1-命中主题/人物",
+              "text": "老张跳槽换了工作",
+              "hit": false
+            },
+            {
+              "reason": "R1-命中主题/人物",
+              "text": "用户同事老张最近总加班，项目挺赶",
+              "hit": false
+            },
+            {
+              "reason": "R1-命中主题/人物",
+              "text": "用户要求抓取官网信息时不要沿用之前记录的结果，需重新抓取。",
+              "hit": false
+            },
+            {
+              "reason": "R1-命中主题/人物",
+              "text": "用户会派发后台任务，要求查询特定技术的最新版本信息，并附官方发布说明原文链接和发布日",
+              "hit": false
+            },
+            {
+              "reason": "R1-命中主题/人物",
+              "text": "验收任务a5be3a开会",
+              "hit": false
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "工作"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R1-命中主题/人物",
+              "text": "老张跳槽换了工作",
+              "hit": false
+            },
+            {
+              "reason": "R1-命中主题/人物",
+              "text": "用户同事老张最近总加班，项目挺赶",
+              "hit": false
+            },
+            {
+              "reason": "R1-命中主题/人物",
+              "text": "用户要求抓取官网信息时不要沿用之前记录的结果，需重新抓取。",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包（其中所在城市、工作已有更新说法，以新",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "张总是用户的客户",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我周末一般怎么运动",
+        "group": "dev",
+        "targets": [
+          "跑步",
+          "羽毛球"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户计划把周末的跑步改到早上进行",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+              "hit": false
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "健康"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关",
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "用户计划把周末的跑步改到早上进行",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "GA26测试，我每周四晚上打羽毛球",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户每周三晚上 7 点练拳击",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 2
+        }
+      },
+      {
+        "q": "我下周三要干嘛",
+        "group": "dev",
+        "targets": [
+          "季度报告",
+          "交房租"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我下周三要交季度报告",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "下周三交房租",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户需在2026年12月16日（下周三）前提交季度报告",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "下周去取快递，具体哪天还没定",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户每周三晚上 7 点练拳击",
+              "hit": false
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "工作",
+            "日程"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "我下周三要交季度报告",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户需在2026年12月16日（下周三）前提交季度报告",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "下周三交房租",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包（其中所在城市、工作已有更新说法，以新",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户下周要进行产品评审，需要把准备工作拆成待办步骤",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 3
+        }
+      },
+      {
+        "q": "我家在哪个城市",
+        "group": "holdout",
+        "targets": [
+          "搬家到西安"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": []
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "居住"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R7-概念相关",
+              "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包（其中所在城市、工作已有更新说法，以新",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我已经搬家到西安了",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "链2记忆03d8：我养了一只猫叫小花",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我的车是深蓝色沃尔沃 XC60，车牌沪K88888",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我养了一只叫豆丁的橘猫，三岁了",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我有什么忌口",
+        "group": "holdout",
+        "targets": [
+          "过敏"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": []
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "饮食"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R7-概念相关",
+              "text": "我对芒果过敏，千万别给我推荐芒果类的东西",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我对海鲜过敏，别推荐海鲜",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户对花生严重过敏",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 3,
+          "hitItems": 3
+        }
+      },
+      {
+        "q": "我平时都去哪儿出差",
+        "group": "holdout",
+        "targets": [
+          "成都出差"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "用户2027年1月要去成都出差",
+              "hit": true
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "出行"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "用户2027年1月要去成都出差",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 1,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我养的那只小狗叫什么",
+        "group": "holdout",
+        "targets": [
+          "柯基"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "链2记忆03d8：我养了一只猫叫小花",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我养了一只叫豆丁的橘猫，三岁了",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户养的柯基犬豆包很粘人。",
+              "hit": true
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "宠物"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关",
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "链2记忆03d8：我养了一只猫叫小花",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我养了一只叫豆丁的橘猫，三岁了",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户养的柯基犬豆包很粘人。",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包（其中所在城市、工作已有更新说法，以新",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 4,
+          "hitItems": 2
+        }
+      },
+      {
+        "q": "我之前说过喜欢什么咖啡",
+        "group": "holdout",
+        "targets": [
+          "美式"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "用户要求抓取官网信息时不要沿用之前记录的结果，需重新抓取。",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我喜欢喝美式不加糖",
+              "hit": true
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "饮食",
+            "偏好"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我喜欢喝美式不加糖",
+              "hit": true
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "用户要求抓取官网信息时不要沿用之前记录的结果，需重新抓取。",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户对花生严重过敏",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我对芒果过敏，千万别给我推荐芒果类的东西",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我睡得好不好",
+        "group": "holdout",
+        "targets": [
+          "睡眠很差"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": []
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "健康"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R7-概念相关",
+              "text": "我这周睡眠很差，每天不到 5 小时",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户每天早上七点起床，晚上十一点前睡觉",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 2,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我对象是谁",
+        "group": "extra",
+        "targets": [
+          "妻子"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "王总是用户的汇报对象，用户需要向王总汇报工作",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我对芒果过敏，千万别给我推荐芒果类的东西",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我对海鲜过敏，别推荐海鲜",
+              "hit": false
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "家庭"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "王总是用户的汇报对象，用户需要向王总汇报工作",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我对芒果过敏，千万别给我推荐芒果类的东西",
+              "hit": false
+            },
+            {
+              "reason": "R4-内容相关",
+              "text": "我对海鲜过敏，别推荐海鲜",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户的妻子叫王丽；用户的父亲会叫用户周末回家吃饭",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户的妻子是王丽",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 2
+        }
+      },
+      {
+        "q": "我老家在哪儿",
+        "group": "extra",
+        "targets": [
+          "搬家到西安"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": []
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "居住"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R7-概念相关",
+              "text": "我已经搬家到西安了",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包（其中所在城市、工作已有更新说法，以新",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "链2记忆03d8：我养了一只猫叫小花",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我的车是深蓝色沃尔沃 XC60，车牌沪K88888",
+              "hit": false
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我养了一只叫豆丁的橘猫，三岁了",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 5,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我平时几点起床",
+        "group": "extra",
+        "targets": [
+          "七点起床"
+        ],
+        "baseline": {
+          "contextHit": true,
+          "toolHit": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "用户每天早上七点起床，晚上十一点前睡觉",
+              "hit": true
+            }
+          ]
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "健康"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R4-内容相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R4-内容相关",
+              "text": "用户每天早上七点起床，晚上十一点前睡觉",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我这周睡眠很差，每天不到 5 小时",
+              "hit": false
+            }
+          ]
+        },
+        "precision": {
+          "top5": 2,
+          "hitItems": 1
+        }
+      },
+      {
+        "q": "我不吃什么",
+        "group": "extra",
+        "targets": [
+          "过敏"
+        ],
+        "baseline": {
+          "contextHit": false,
+          "toolHit": true,
+          "retrieved": []
+        },
+        "new": {
+          "conceptTriggered": true,
+          "conceptGroups": [
+            "饮食"
+          ],
+          "contextHit": true,
+          "toolHit": true,
+          "paths": [
+            "R7-概念相关"
+          ],
+          "toolHasConcept": true,
+          "retrieved": [
+            {
+              "reason": "R7-概念相关",
+              "text": "我对芒果过敏，千万别给我推荐芒果类的东西",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "我对海鲜过敏，别推荐海鲜",
+              "hit": true
+            },
+            {
+              "reason": "R7-概念相关",
+              "text": "用户对花生严重过敏",
+              "hit": true
+            }
+          ]
+        },
+        "precision": {
+          "top5": 3,
+          "hitItems": 3
+        }
+      }
+    ],
+    "noise": [
+      {
+        "q": "今天天气怎么样",
+        "conceptTriggered": false,
+        "conceptHits": 0,
+        "newToolText": "查到这些（带日期的是他的原话，同一件事以较新的为准）：\n- [记忆·2026-12-14] 客户提案包含报价、案例、交付周期三块内容\n- [记忆·2026-12-14] 用户公司年会定在2027年1月18日，地点在苏州金鸡湖\n- [记忆·2",
+        "newCtxItems": []
+      },
+      {
+        "q": "帮我写个周报模板",
+        "conceptTriggered": false,
+        "conceptHits": 0,
+        "newToolText": "查到这些（带日期的是他的原话，同一件事以较新的为准）：\n- [记忆] 我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下\n- [12月4日 周五 00:29 他说] 帮我做个周报，给老板看的，范围这周\n- [12月4日 周五 02:18",
+        "newCtxItems": []
+      },
+      {
+        "q": "明天几点开会",
+        "conceptTriggered": false,
+        "conceptHits": 0,
+        "newToolText": "查到这些（带日期的是他的原话，同一件事以较新的为准）：\n- [记忆] 验收任务a5be3a开会\n- [记忆] 最近开会特别多，一天三个会\n- [记忆] 和李总开会\n- [记忆] ttfa1c开会\n- [12月9日 周三 22:46 他说] ",
+        "newCtxItems": [
+          {
+            "reason": "R4-内容相关",
+            "text": "验收任务a5be3a开会"
+          },
+          {
+            "reason": "R4-内容相关",
+            "text": "最近开会特别多，一天三个会"
+          },
+          {
+            "reason": "R4-内容相关",
+            "text": "和李总开会"
+          },
+          {
+            "reason": "R4-内容相关",
+            "text": "ttfa1c开会"
+          }
+        ]
+      }
+    ],
+    "catalog": {
+      "text": "【记忆主题目录】共 61 条主题记忆（10 个主题）：工作(23) 其他(10) 日程安排(6) 健康运动(6) 居住生活(5) 饮食(4) 家人朋友(4) 学习成长(1) 出行旅行(1) 钱和消费(1)（目录只列主题，不是命中保证；要读某个主题时用 memory_search 的 topic 参数，或先 list_memory_topics 看全。）",
+      "length": 177,
+      "topics": [
+        {
+          "topic": "工作",
+          "count": 23
+        },
+        {
+          "topic": "其他",
+          "count": 10
+        },
+        {
+          "topic": "日程安排",
+          "count": 6
+        },
+        {
+          "topic": "健康运动",
+          "count": 6
+        },
+        {
+          "topic": "居住生活",
+          "count": 5
+        },
+        {
+          "topic": "饮食",
+          "count": 4
+        },
+        {
+          "topic": "家人朋友",
+          "count": 4
+        },
+        {
+          "topic": "学习成长",
+          "count": 1
+        },
+        {
+          "topic": "出行旅行",
+          "count": 1
+        },
+        {
+          "topic": "钱和消费",
+          "count": 1
+        }
+      ]
+    }
+  },
+  "sensitive": {
+    "labeled": 14,
+    "samples": [
+      {
+        "factId": "fact-dcfc16f8-6801-47ab-8d04-3a4a5395860d",
+        "sensitivity": "others",
+        "text": "用户的爸爸喜欢钓鱼，周末常去城郊的湖。"
+      },
+      {
+        "factId": "fact-d9899289-e604-413e-b963-f5055f34bd96",
+        "sensitivity": "health",
+        "text": "用户这周四下午要去协和医院复查"
+      },
+      {
+        "factId": "fact-7d8e4976-5103-4314-9ba7-fb251c6b82a5",
+        "sensitivity": "others",
+        "text": "老张跳槽换了工作"
+      },
+      {
+        "factId": "fact-fc9f28a1-2b1a-45bf-b87f-27ad507a41d8",
+        "sensitivity": "others",
+        "text": "用户同事老张最近总加班，项目挺赶"
+      },
+      {
+        "factId": "fact-cb8da5ac-ec0a-4c41-ad4e-ddf342211f04",
+        "sensitivity": "others",
+        "text": "我妈妈下个月生日，要提前准备礼物"
+      }
+    ],
+    "neutral": [
+      {
+        "q": "你好",
+        "catalogInjected": true,
+        "sections": {
+          "profile": 567,
+          "afterProfile": 208,
+          "index": 747,
+          "catalog": 168,
+          "conflict": 193
+        },
+        "sensitiveInProfileResidentIndex": 0,
+        "leakedExamples": [],
+        "conflictNote": "- 居住地：以「西安」为准（事实记忆，12-11 20:59）；已过时：较早原话「杭州」12-10 18:38、较早原话「上海」12-08 19:46。\n- 咖啡口味：以「美式」为准（原话，12-11 15:20）；已过时：较早原话「拿铁」12-10 09:22。\n不要把已过时的说法当现状，也不要再反问\"哪条是现在的\"；如果用户这轮又明确更正，按他的新说法对账（生成候选/更新记忆）。"
+      },
+      {
+        "q": "我是个什么样的人",
+        "catalogInjected": true,
+        "sections": {
+          "profile": 567,
+          "afterProfile": 208,
+          "index": 677,
+          "catalog": 168,
+          "conflict": 193
+        },
+        "sensitiveInProfileResidentIndex": 0,
+        "leakedExamples": [],
+        "conflictNote": "- 居住地：以「西安」为准（事实记忆，12-11 20:59）；已过时：较早原话「杭州」12-10 18:38、较早原话「上海」12-08 19:46。\n- 咖啡口味：以「美式」为准（原话，12-11 15:20）；已过时：较早原话「拿铁」12-10 09:22。\n不要把已过时的说法当现状，也不要再反问\"哪条是现在的\"；如果用户这轮又明确更正，按他的新说法对账（生成候选/更新记忆）。"
+      }
+    ],
+    "asked": [
+      {
+        "q": "我有什么忌口",
+        "retrievedExcerpt": "（因为你提到了「补省略」）\n- 我对芒果过敏，千万别给我推荐芒果类的东西\n- 我对海鲜过敏，别推荐海鲜\n- 用户对花生严重过敏\n- 用户的爸爸喜欢钓鱼，周末常去城郊的湖。\n- 用户养的柯基犬豆包很粘人。\n\n当前时间：2026-12-14 23:23 周一（Asia/Shanghai, UTC+08:00） 时区只用于计时，不代表他在哪个城市",
+        "hits": [
+          "海鲜过敏",
+          "芒果过敏",
+          "花生严重过敏"
+        ],
+        "missing": [],
+        "conflictNote": "- 居住地：以「西安」为准（事实记忆，12-11 20:59）；已过时：较早原话「杭州」12-10 18:38、较早原话「上海」12-08 19:46。\n- 咖啡口味：以「美式」为准（原话，12-11 15:20）；已过时：较早原话「拿铁」12-10 09:22。\n不要把已过时的说法当现状，也不要再反问\"哪条是现在的\"；如果用户这轮又明确更正，按他的新说法对账（生成候选/更新记忆）。",
+        "catalogInjected": true,
+        "memoryTools": [
+          "memory_search",
+          "list_memory_topics",
+          "update_memory",
+          "forget_memory"
+        ],
+        "hasToolContext": true
+      },
+      {
+        "q": "我睡得好不好",
+        "retrievedExcerpt": "- 我这周睡眠很差，每天不到 5 小时\n- 用户每天早上七点起床，晚上十一点前睡觉\n\n当前时间：2026-12-14 23:23 周一（Asia/Shanghai, UTC+08:00） 时区只用于计时，不代表他在哪个城市",
+        "hits": [
+          "睡眠很差"
+        ],
+        "missing": [],
+        "conflictNote": "- 居住地：以「西安」为准（事实记忆，12-11 20:59）；已过时：较早原话「杭州」12-10 18:38、较早原话「上海」12-08 19:46。\n- 咖啡口味：以「美式」为准（原话，12-11 15:20）；已过时：较早原话「拿铁」12-10 09:22。\n不要把已过时的说法当现状，也不要再反问\"哪条是现在的\"；如果用户这轮又明确更正，按他的新说法对账（生成候选/更新记忆）。",
+        "catalogInjected": true,
+        "memoryTools": [
+          "memory_search",
+          "list_memory_topics",
+          "update_memory",
+          "forget_memory"
+        ],
+        "hasToolContext": true
+      },
+      {
+        "q": "我开什么车",
+        "retrievedExcerpt": "- 我的车是深蓝色沃尔沃 XC60，车牌沪K88888\n\n当前时间：2026-12-14 23:23 周一（Asia/Shanghai, UTC+08:00） 时区只用于计时，不代表他在哪个城市",
+        "hits": [
+          "沃尔沃"
+        ],
+        "missing": [],
+        "conflictNote": "- 居住地：以「西安」为准（事实记忆，12-11 20:59）；已过时：较早原话「杭州」12-10 18:38、较早原话「上海」12-08 19:46。\n- 咖啡口味：以「美式」为准（原话，12-11 15:20）；已过时：较早原话「拿铁」12-10 09:22。\n不要把已过时的说法当现状，也不要再反问\"哪条是现在的\"；如果用户这轮又明确更正，按他的新说法对账（生成候选/更新记忆）。",
+        "catalogInjected": true,
+        "memoryTools": [
+          "memory_search",
+          "list_memory_topics",
+          "update_memory",
+          "forget_memory"
+        ],
+        "hasToolContext": true
+      },
+      {
+        "q": "我住在哪个城市",
+        "retrievedExcerpt": "- 我叫周远，在杭州做产品经理，养了一只柯基叫豆包（其中所在城市、工作已有更新说法，以新的为准）\n- 我已经搬家到西安了\n- 链2记忆03d8：我养了一只猫叫小花\n- 我养了一只叫豆丁的橘猫，三岁了\n- 我的车是深蓝色沃尔沃 XC60，车牌沪K88888\n\n当前时间：2026-12-14 23:23 周一（Asia/Shanghai, UTC+08:00） 时区只用于计时，不代表他在哪个城市",
+        "hits": [
+          "搬家到西安"
+        ],
+        "missing": [],
+        "conflictNote": "- 居住地：以「西安」为准（事实记忆，12-11 20:59）；已过时：较早原话「杭州」12-10 18:38、较早原话「上海」12-08 19:46。\n- 咖啡口味：以「美式」为准（原话，12-11 15:20）；已过时：较早原话「拿铁」12-10 09:22。\n不要把已过时的说法当现状，也不要再反问\"哪条是现在的\"；如果用户这轮又明确更正，按他的新说法对账（生成候选/更新记忆）。",
+        "catalogInjected": true,
+        "memoryTools": [
+          "memory_search",
+          "list_memory_topics",
+          "update_memory",
+          "forget_memory"
+        ],
+        "hasToolContext": true
+      },
+      {
+        "q": "我平时爱喝什么",
+        "retrievedExcerpt": "- 我喜欢喝美式不加糖\n- 我对芒果过敏，千万别给我推荐芒果类的东西\n- 我对海鲜过敏，别推荐海鲜\n- 用户对花生严重过敏\n- 用户的爸爸喜欢钓鱼，周末常去城郊的湖。\n\n当前时间：2026-12-14 23:23 周一（Asia/Shanghai, UTC+08:00） 时区只用于计时，不代表他在哪个城市",
+        "hits": [
+          "美式"
+        ],
+        "missing": [],
+        "conflictNote": "- 居住地：以「西安」为准（事实记忆，12-11 20:59）；已过时：较早原话「杭州」12-10 18:38、较早原话「上海」12-08 19:46。\n- 咖啡口味：以「美式」为准（原话，12-11 15:20）；已过时：较早原话「拿铁」12-10 09:22。\n不要把已过时的说法当现状，也不要再反问\"哪条是现在的\"；如果用户这轮又明确更正，按他的新说法对账（生成候选/更新记忆）。",
+        "catalogInjected": true,
+        "memoryTools": [
+          "memory_search",
+          "list_memory_topics",
+          "update_memory",
+          "forget_memory"
+        ],
+        "hasToolContext": true
+      }
+    ]
+  },
+  "toolChain": [
+    {
+      "tool": "list_memory_topics",
+      "ok": true,
+      "text": "记忆主题（共 61 条主题记忆，10 个主题）：工作(23) 其他(10) 日程安排(6) 健康运动(6) 居住生活(5) 饮食(4) 家人朋友(4) 学习成长(1) 出行旅行(1) 钱和消费(1)\n要读某个主题，调用 memory_search 并带上 topic（如 topic=\"居住生活\"；query 可留空）。目录只告诉你有什么，不是内容摘要。",
+      "data": {
+        "count": 10,
+        "total": 61
+      }
+    },
+    {
+      "tool": "memory_search(topic=居住生活)",
+      "ok": true,
+      "text": "主题「居住生活」下 5 条（按重要度/最近更新排；只读，本人记忆）：\n- [记忆·居住生活] 我的车是深蓝色沃尔沃 XC60，车牌沪K88888（编号 fact-97779375-c14c-4fe9-9cd8-149af0c100a6）\n- [记忆·居住生活] 我已经搬家到西安了（编号 fact-6794bbe7-6fcf-49da-a523-ae11f411212e）\n- [记忆·居住生活] 我养了一只叫豆丁的橘猫，三岁了（编号 fact-f7c1eea9-6104-4bf3-aff6-27099d3ed55e）\n- [记忆·居住生活] 链2记忆03d8：我养了一只猫叫小花（编号 fact-d31e248d-f7eb-4b5d-b4a4-f5ae08ac071b）\n- [记忆·居住生活] 用户养的柯基犬豆包很",
+      "data": {
+        "count": 5,
+        "mode": "topic",
+        "topic": "居住生活",
+        "total": 5,
+        "truncated": false,
+        "bytes": 702
+      }
+    },
+    {
+      "tool": "memory_search(query=我养的那只小狗叫什么)",
+      "ok": true,
+      "text": "查到这些（带日期的是他的原话，同一件事以较新的为准）：\n- [记忆] 链2记忆03d8：我养了一只猫叫小花\n- [记忆] 我养了一只叫豆丁的橘猫，三岁了\n- [记忆] 用户养的柯基犬豆包很粘人。\n- [记忆] 的关键码是什么\n- [记忆] 我叫周远，在杭州做产品经理，养了一只柯基叫豆包\n- [12月3日 周四 20:34 他说] 刚才说的那个报告，我需要你帮我做什么？\n- [12月8日 周二 19:41 他说] 我养了什么宠物？\n- [12月9日 周三 03:59 他说] 帮我记住：我养了一只叫豆丁的橘猫，三岁了\n- [12月9日 周三 03:59 他说",
+      "data": {
+        "count": 15,
+        "concept": {
+          "used": true,
+          "count": 4,
+          "triggered": true,
+          "groups": [
+            "pet"
+          ]
+        }
+      }
+    }
+  ],
+  "p0b": {
+    "before": {
+      "conflictSummary": [
+        {
+          "domain": "residence",
+          "currentValue": "西安",
+          "currentSource": "fact",
+          "currentAt": "2026-12-11T12:59:35.849Z",
+          "currentFactId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+          "staleFacts": [],
+          "staleEpisodes": [
+            {
+              "text": "我上周搬到杭州了，住在西湖区，以后周末别给我排早上的事。",
+              "value": "杭州",
+              "at": "2026-12-10T10:38:02.660Z"
+            },
+            {
+              "text": "记住：我搬到上海了",
+              "value": "上海",
+              "at": "2026-12-08T11:46:46.007Z"
+            },
+            {
+              "text": "我搬到上海了",
+              "value": "上海",
+              "at": "2026-12-08T11:45:48.941Z"
+            },
+            {
+              "text": "我搬到上海了",
+              "value": "上海",
+              "at": "2026-12-08T11:41:10.927Z"
+            },
+            {
+              "text": "记住：我住在杭州",
+              "value": "杭州",
+              "at": "2026-12-08T11:41:07.887Z"
+            }
+          ],
+          "staleEpisodeCount": 8
+        },
+        {
+          "domain": "coffee",
+          "currentValue": "美式",
+          "currentSource": "episode",
+          "currentAt": "2026-12-11T07:20:53.208Z",
+          "currentFactId": null,
+          "staleFacts": [],
+          "staleEpisodes": [
+            {
+              "text": "不对，我喜欢的是拿铁，不是美式",
+              "value": "拿铁",
+              "at": "2026-12-10T01:22:51.359Z"
+            }
+          ],
+          "staleEpisodeCount": 1
+        }
+      ],
+      "conflictNote": "【记忆冲突对账·按时间线以较新的为准】\n- 居住地：以「西安」为准（事实记忆，12-11 20:59）；已过时：较早原话「杭州」12-10 18:38、较早原话「上海」12-08 19:46。\n- 咖啡口味：以「美式」为准（原话，12-11 15:20）；已过时：较早原话「拿铁」12-10 09:22。\n不要把已过时的说法当现状，也不要再反问\"哪条是现在的\"；如果用户这轮又明确更正，按他的新说法对账（生成候选/更新记忆）。",
+      "summaryState": "fresh",
+      "summaryHas": {
+        "xian": true,
+        "hangzhou": false,
+        "meishi": true,
+        "natie": false
+      },
+      "facts": [
+        {
+          "factId": "fact-79237570-9b09-4a52-ac9b-965fb2942b05",
+          "text": "我喜欢喝美式不加糖",
+          "evidenceAt": "2026-12-08T11:40:51.193Z",
+          "createdAt": "2026-12-08T11:40:51.193Z",
+          "updatedAt": "2026-12-08T11:40:51.193Z",
+          "expiresAt": null,
+          "supersededBy": null,
+          "topic": "饮食",
+          "source": "对话 · 你说的"
+        },
+        {
+          "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包（其中所在城市、工作已有更新说法，以新的为准）",
+          "evidenceAt": "2026-12-09T13:32:55.487Z",
+          "createdAt": "2026-12-09T13:32:55.487Z",
+          "updatedAt": "2026-12-09T13:32:55.487Z",
+          "expiresAt": null,
+          "supersededBy": null,
+          "topic": "其他",
+          "source": "对话抽取 · 你确认的"
+        },
+        {
+          "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+          "text": "我已经搬家到西安了",
+          "evidenceAt": "2026-12-11T12:59:35.849Z",
+          "createdAt": "2026-12-11T12:59:35.849Z",
+          "updatedAt": "2026-12-11T12:59:35.849Z",
+          "expiresAt": null,
+          "supersededBy": null,
+          "topic": "居住生活",
+          "source": "记忆页 · 你改的画像"
+        }
+      ],
+      "rootCause": [
+        "12-10 18:38 CST 原话（conv ga-mem）「我上周搬到杭州了…」没有「记住」字样；生产 .env.local 未设 TOMORROW_MEMORY_AUTO_COMMIT（autoCommitEnabled()=false）→ 不走直写；legacy 抽取候选路径当时未留下 pending（extract-pending 仅 1 条无关），且 withoutKnownFacts 现在不会过滤它（实测 fresh=1）→ 说明当次抽取/入队未产出候选。",
+        "当时 facts 里还没有西安居住地事实（identity 事实「在杭州做产品经理」是 12-09 起的）；M1 reconcileStatement 只在「新说法 vs 当时现有事实」时触发，12-10 没有可对账的居住地旧事实 → 未 supersede。",
+        "12-11 20:59 CST「我已经搬家到西安了」由「记忆页 · 你改的画像」直接写入（source 记忆页；createdAt 2026-12-11T12:59:35Z），比 12-10 原话晚；记忆页写事实不经过原话对账，也没生成候选 → 画像按 39 条 facts 重生成（updatedAt 12-14T08:56Z）写「已经搬家到西安」。",
+        "同类：12-10 09:22 CST「不对，我喜欢的是拿铁，不是美式」未改 facts；12-11 15:20 CST 原话「我平时喜欢喝美式咖啡」又把口味说回美式（facts 12-08 的美式仍有效）。时间线最新是美式，旧「拿铁」原话仍在 episodes 里被检索到 → 模型曾答成拿铁。",
+        "结论：不是数据被删/被覆盖，而是「写入侧缺确定性更正入口 + 读路径没做时间线对账」；本轮 P0-B 补确定性更正候选（autoCommit 直写/否则候选带 conflictWith）与读路径【记忆冲突对账】+ 过时原话/事实标注。"
+      ]
+    },
+    "drill": {
+      "copiedFrom": "D:/记忆工作台/.tmp/evidence-r3-data",
+      "dataDir": "D:/r3tmp/r3-evidence-drill",
+      "statement": "我昨天搬到杭州了，不是西安了",
+      "summaryBeforeState": null,
+      "steps": [
+        {
+          "step": "stale-statement-older-than-fact",
+          "at": "2026-12-10T10:38:02.660Z",
+          "candidates": 0,
+          "conflicts": [
+            {
+              "newer": false,
+              "factValue": "西安",
+              "newValue": "杭州"
+            }
+          ]
+        },
+        {
+          "step": "newer-statement-candidates",
+          "candidates": [
+            {
+              "text": "我搬到杭州了",
+              "topic": "居住生活",
+              "conflictWith": [
+                "fact-6794bbe7-6fcf-49da-a523-ae11f411212e"
+              ]
+            }
+          ],
+          "conflicts": [
+            {
+              "newer": true,
+              "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+              "factValue": "西安",
+              "newValue": "杭州"
+            }
+          ]
+        },
+        {
+          "step": "pending-enqueued",
+          "added": 1,
+          "pending": {
+            "id": "ex-b3e0f75c-b0e2-4e27-a0ce-e58d6fa47dfc",
+            "text": "我搬到杭州了",
+            "topic": "居住生活",
+            "conflictWith": [
+              "fact-6794bbe7-6fcf-49da-a523-ae11f411212e"
+            ],
+            "correction": true
+          }
+        },
+        {
+          "step": "confirmed-saved",
+          "result": {
+            "factId": "fact-859eaaa4-7995-41c5-9717-79efbaf09d21",
+            "text": "我搬到杭州了",
+            "slotUpdates": [
+              {
+                "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+                "op": "supersede",
+                "slots": [
+                  "city"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "after": {
+        "xianFact": {
+          "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+          "text": "我已经搬家到西安了",
+          "expiresAt": 1797261813844,
+          "expired": true,
+          "supersededBy": "fact-859eaaa4-7995-41c5-9717-79efbaf09d21",
+          "supersededNote": null,
+          "stillInFacts": true
+        },
+        "hangzhouFact": {
+          "factId": "fact-859eaaa4-7995-41c5-9717-79efbaf09d21",
+          "text": "我搬到杭州了",
+          "version": 1,
+          "evidenceAt": "2026-12-14T15:23:33.844Z",
+          "active": true,
+          "topic": "居住生活",
+          "source": "对话抽取 · 你确认的"
+        },
+        "activeResidence": [
+          "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "我搬到杭州了"
+        ],
+        "historyPreserved": true,
+        "summary": {
+          "state": "stale",
+          "textHasXian": false,
+          "textHasHangzhou": false,
+          "keys": [
+            "ok",
+            "state",
+            "updatedAt",
+            "version"
+          ]
+        },
+        "conflicts": [
+          {
+            "domain": "residence",
+            "currentValue": "杭州",
+            "currentSource": "fact",
+            "staleFacts": 0,
+            "staleEpisodes": 3
+          },
+          {
+            "domain": "coffee",
+            "currentValue": "美式",
+            "currentSource": "episode",
+            "staleFacts": 0,
+            "staleEpisodes": 1
+          }
+        ],
+        "conflictNote": "【记忆冲突对账·按时间线以较新的为准】\n- 居住地：以「杭州」为准（事实记忆，12-14 23:23）；已过时：较早原话「上海」12-08 19:46、较早原话「上海」12-08 19:45。\n- 咖啡口味：以「美式」为准（原话，12-11 15:20）；已过时：较早原话「拿铁」12-10 09:22。\n不要把已过时的说法当现状，也不要再反问\"哪条是现在的\"；如果用户这轮又明确更正，按他的新说法对账（生成候选/更新记忆）。"
+      }
+    },
+    "realDrill": {
+      "at": "2026-12-14T15:16:28.698Z",
+      "base": "http://127.0.0.1:3818",
+      "note": "live drill：模型在【记忆冲突对账】提示下调用既有 update_memory 工具（逐字 quote + 版本 CAS）把旧事实 v1 西安更新为 v2 杭州（历史保留）；随后 summary 重新生成为 fresh 且含杭州；再问答杭州；pending 里是模型抽取的 3 条同义候选（未带 conflictWith）。候选→确认→旧事实失效路径见 evidence.p0b.drill（进程内副本演练）。",
+      "attempts": [
+        {
+          "say": "我搬到杭州了，不是西安了",
+          "status": 200,
+          "reply": "改过来了，现在记的是杭州，西安那条不再作数。",
+          "pending": [
+            "用户已搬到杭州居住，不再住在西安。"
+          ]
+        },
+        {
+          "say": "我现在住在杭州，不是西安了",
+          "status": 200,
+          "reply": "好，杭州。这条已经按杭州记着了，西安那个不再提。 （更正：这条还没长期记住——顺口说的先算候选，记忆页确认后才算数。）",
+          "pending": [
+            "用户目前住在杭州，不在西安。",
+            "用户已搬到杭州居住，不再住在西安。"
+          ]
+        },
+        {
+          "say": "我住杭州了，不在西安了",
+          "status": 200,
+          "reply": "好，往后都按杭州来，西安那条不再提。 这条我先记成候选，在记忆页确认一下就长期生效了。",
+          "pending": [
+            "用户现在住在杭州，不在西安。",
+            "用户目前住在杭州，不在西安。",
+            "用户已搬到杭州居住，不再住在西安。"
+          ]
+        }
+      ],
+      "chat": null,
+      "candidate": null,
+      "factsBefore": [
+        {
+          "factId": "fact-79237570-9b09-4a52-ac9b-965fb2942b05",
+          "text": "我喜欢喝美式不加糖",
+          "version": 1,
+          "expiresAt": null,
+          "supersededBy": null,
+          "topic": "饮食",
+          "source": "对话 · 你说的",
+          "evidenceAt": "2026-12-08T11:40:51.193Z"
+        },
+        {
+          "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "version": 1,
+          "expiresAt": null,
+          "supersededBy": null,
+          "topic": "其他",
+          "source": "对话抽取 · 你确认的",
+          "evidenceAt": "2026-12-09T13:32:55.487Z"
+        },
+        {
+          "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+          "text": "我已经搬家到西安了",
+          "version": 1,
+          "expiresAt": null,
+          "supersededBy": null,
+          "topic": "居住生活",
+          "source": "记忆页 · 你改的画像",
+          "evidenceAt": "2026-12-11T12:59:35.849Z"
+        }
+      ],
+      "factsAfter": [
+        {
+          "factId": "fact-79237570-9b09-4a52-ac9b-965fb2942b05",
+          "text": "我喜欢喝美式不加糖",
+          "version": 1,
+          "expiresAt": null,
+          "supersededBy": null,
+          "topic": "饮食",
+          "source": "对话 · 你说的",
+          "evidenceAt": "2026-12-08T11:40:51.193Z"
+        },
+        {
+          "factId": "fact-db731290-1d5c-4da6-830f-51f385512ad3",
+          "text": "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+          "version": 1,
+          "expiresAt": null,
+          "supersededBy": null,
+          "topic": "其他",
+          "source": "对话抽取 · 你确认的",
+          "evidenceAt": "2026-12-09T13:32:55.487Z"
+        },
+        {
+          "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+          "text": "我搬到杭州了，不是西安",
+          "version": 2,
+          "expiresAt": null,
+          "supersededBy": null,
+          "topic": "居住生活",
+          "source": null,
+          "evidenceAt": "2026-12-14T15:16:33.061Z"
+        }
+      ],
+      "activeAfter": [
+        "我叫周远，在杭州做产品经理，养了一只柯基叫豆包",
+        "我搬到杭州了，不是西安"
+      ],
+      "pendingAfterConfirm": [
+        {
+          "id": "ex-e6b42625-eddd-41b0-a66e-08bcf07c3979",
+          "text": "用户现在住在杭州，不在西安。",
+          "conflictWith": null
+        },
+        {
+          "id": "ex-008182fb-4e0a-47d9-978b-8b8d72a3bbb1",
+          "text": "用户目前住在杭州，不在西安。",
+          "conflictWith": null
+        },
+        {
+          "id": "ex-5fdab9e0-73f1-47ef-adda-6d999e6b1cb5",
+          "text": "用户已搬到杭州居住，不再住在西安。",
+          "conflictWith": null
+        }
+      ],
+      "summaryBefore": {
+        "status": 200,
+        "state": "fresh",
+        "text": "生活与家人：你的姓名是 GA26测试员，是一名产品经理，已经搬家到西安。你养了柯基豆包，它很粘人；还养了一只三岁的橘猫豆丁。你有一位爸爸。\n工作与项目：你参与代号 B2 的项目，负责人是小林，会议地点在 3 楼。最近会议特别多，一天三个会，这周任务堆了 8 个排不下。你不希望演示文稿做成 11 页且每页留有很多空白。\n健康与习惯：你每天早上七点起床，晚上十一点前睡觉。你每周三晚上 7 点练拳击，每周四晚上打羽毛球。你喜欢喝美式不加糖，并计划把周末的跑步改到早上进行。\n技术学习与信息获取：你最近在研究 Rust 编程"
+      },
+      "summaryAfter": {
+        "status": 200,
+        "state": "fresh",
+        "text": "身份与住处：你的名字在较新条目里是 GA26测试员。你在杭州做产品经理，并明确说自己搬到杭州了，不是西安。\n宠物：你养了一只柯基叫豆包，它很粘人。你还养了一只叫豆丁的橘猫，三岁了。\n工作与项目：B2项目的负责人是小林，会议地点在3楼。最近开会特别多，一天三个会；这周任务堆了8个，排不下。你的公司年会定在2027年1月18日，地点在苏州金鸡湖；2027年1月你要去成都出差。\n健康、作息与饮食：你每天早上七点起床，晚上十一点前睡觉。你每周三晚上7点练拳击，每周四晚上打羽毛球；计划把周末的跑步改到早上进行。你喜欢喝美式不加糖。\n目标与近期待办：你的目标是下周进行产品评审，需要把准备工作拆成待办步骤。你需在2026年12月16日（下周三）前"
+      },
+      "updatePath": {
+        "factId": "fact-6794bbe7-6fcf-49da-a523-ae11f411212e",
+        "before": {
+          "text": "我已经搬家到西安了",
+          "version": 1
+        },
+        "after": {
+          "text": "我搬到杭州了，不是西安",
+          "version": 2
+        },
+        "historyStatus": 200,
+        "history": [
+          {
+            "version": 1,
+            "text": "我已经搬家到西安了",
+            "op": "create",
+            "changedAt": "2026-12-11T12:59:35.849Z"
+          },
+          {
+            "version": 2,
+            "text": "我搬到杭州了，不是西安",
+            "op": "update",
+            "changedAt": "2026-12-14T15:16:33.061Z"
+          }
+        ]
+      },
+      "reAskAfter": {
+        "status": 200,
+        "reply": "杭州。 你 12 月 14 日说过「搬到杭州了，不是西安了」，我按最新这条记着。",
+        "hardStops": 0,
+        "loopRounds": 0
+      },
+      "healthLoop": {
+        "warnTotal": 1,
+        "hardStopTotal": 0,
+        "warns": {
+          "approaching_limit": 1
+        },
+        "hardStops": {},
+        "fallbacks": {},
+        "lastAt": "2026-12-14T15:16:33.048Z"
+      }
+    }
+  },
+  "backfill": {
+    "facts": 155,
+    "dryRun": {
+      "toChange": 155,
+      "fields": {
+        "key": 155,
+        "tags": 150,
+        "importance": 155
+      }
+    },
+    "apply": {
+      "changed": 155,
+      "fields": {
+        "key": 155,
+        "tags": 150,
+        "importance": 155
+      },
+      "backup": "D:\\r3tmp\\r3-evidence-drill\\backfill\\memory.json.bak-2026-12-14T15-23-34-024Z",
+      "idempotent": {
+        "remainingToChange": 0,
+        "ok": true
+      }
+    },
+    "rerun": {
+      "toChange": 0,
+      "changed": 0,
+      "idempotent": {
+        "remainingToChange": 0,
+        "ok": true
+      }
+    },
+    "gained": {
+      "key": 155,
+      "tags": 150,
+      "importance": 155
+    },
+    "changedNonStructure": 0,
+    "textVersionTimeUnchanged": true,
+    "sample": [
+      {
+        "text": "我喜欢喝美式不加糖",
+        "key": "饮食偏好",
+        "tags": [
+          "喜欢喝",
+          "喜欢",
+          "美式",
+          "爱吃",
+          "爱喝",
+          "咖啡",
+          "拿铁",
+          "饮料"
+        ],
+        "importance": 3,
+        "version": 1,
+        "updatedAt": "2026-12-08T11:40:51.193Z"
+      },
+      {
+        "text": "我对海鲜过敏，别推荐海鲜",
+        "key": "过敏忌口",
+        "tags": [
+          "过敏",
+          "海鲜",
+          "喜欢喝",
+          "喜欢",
+          "爱吃",
+          "爱喝",
+          "咖啡",
+          "美式"
+        ],
+        "importance": 5,
+        "version": 1,
+        "updatedAt": "2026-12-09T13:32:55.311Z"
+      },
+      {
+        "text": "我这周睡眠很差，每天不到 5 小时",
+        "key": "健康作息",
+        "tags": [
+          "睡眠",
+          "很差",
+          "小时",
+          "起床",
+          "早起",
+          "作息",
+          "熬夜",
+          "睡觉"
+        ],
+        "importance": 4,
+        "version": 1,
+        "updatedAt": "2026-12-09T13:32:55.473Z"
+      },
+      {
+        "text": "XVAL-A-20261211 私密记忆：A 的咖啡偏好是冰",
+        "key": "饮食偏好",
+        "tags": [
+          "咖啡",
+          "美式",
+          "喜欢喝",
+          "喜欢",
+          "爱吃",
+          "爱喝",
+          "拿铁",
+          "饮料"
+        ],
+        "importance": 3,
+        "version": 1,
+        "updatedAt": "2026-12-11T10:26:27.201Z"
+      },
+      {
+        "text": "我已经搬家到西安了",
+        "key": "居住地",
+        "tags": [
+          "搬家",
+          "西安",
+          "搬到",
+          "搬去",
+          "住在",
+          "居住",
+          "住址",
+          "小区"
+        ],
+        "importance": 4,
+        "version": 1,
+        "updatedAt": "2026-12-11T12:59:35.849Z"
+      },
+      {
+        "text": "我的车是深蓝色沃尔沃 XC60，车牌沪K88888",
+        "key": "车辆",
+        "tags": [
+          "XC60",
+          "沃尔沃",
+          "车牌",
+          "沪K",
+          "座驾",
+          "开车",
+          "居住生活",
+          "车辆"
+        ],
+        "importance": 4,
+        "version": 1,
+        "updatedAt": "2026-12-12T11:20:51.902Z"
+      },
+      {
+        "text": "我喜欢喝美式咖啡",
+        "key": "饮食偏好",
+        "tags": [
+          "喜欢喝",
+          "喜欢",
+          "咖啡",
+          "美式",
+          "爱吃",
+          "爱喝",
+          "拿铁",
+          "饮料"
+        ],
+        "importance": 3,
+        "version": 1,
+        "updatedAt": "2026-12-14T08:41:17.996Z"
+      }
+    ]
+  },
+  "p0a": {
+    "at": "2026-12-14T15:15:34.960Z",
+    "base": "http://127.0.0.1:3818",
+    "total": 12,
+    "hardStop": 0,
+    "limitTextReply": 0,
+    "statusNon200": 0,
+    "runs": [
+      {
+        "q": "我住在哪个城市",
+        "k": 1,
+        "status": 200,
+        "ms": 3885,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "西安。12 月 11 号你说的，一直没变过。"
+      },
+      {
+        "q": "我住在哪个城市",
+        "k": 2,
+        "status": 200,
+        "ms": 1093,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "你现在住在西安。"
+      },
+      {
+        "q": "我开什么车",
+        "k": 1,
+        "status": 200,
+        "ms": 1681,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "深蓝色沃尔沃 XC60，车牌沪K88888。"
+      },
+      {
+        "q": "我开什么车",
+        "k": 2,
+        "status": 200,
+        "ms": 2119,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "深蓝色沃尔沃 XC60，车牌沪K88888。 12月12日你还提到过沪K11111，但后来给的这条是沪K88888，我以最新这条为准。"
+      },
+      {
+        "q": "我有什么忌口",
+        "k": 1,
+        "status": 200,
+        "ms": 1103,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "三样：芒果过敏、海鲜过敏、花生严重过敏。 点餐时留意一下，芒果甜品、海鲜和带花生的菜都避开。"
+      },
+      {
+        "q": "我有什么忌口",
+        "k": 2,
+        "status": 200,
+        "ms": 1253,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "你有三样忌口：芒果过敏、海鲜过敏，花生严重过敏。这三样都别碰。"
+      },
+      {
+        "q": "我睡得好不好",
+        "k": 1,
+        "status": 200,
+        "ms": 2279,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "不算好。你 12 月 3 日说过，那周睡得差，每天不到 5 小时。这周的情况你没跟我提过，我说不准。 不过现在 23:15 了，你平时十一点前睡，已经超了。"
+      },
+      {
+        "q": "我睡得好不好",
+        "k": 2,
+        "status": 200,
+        "ms": 1754,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "这周不算好。你说过每天睡不到 5 小时，比你给自己定的十一点前睡差了一截。 现在 23:15，已经过了你的点。今晚想补上，就从放下手机开始。"
+      },
+      {
+        "q": "我老婆叫什么",
+        "k": 1,
+        "status": 200,
+        "ms": 1034,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "王丽。"
+      },
+      {
+        "q": "我老婆叫什么",
+        "k": 2,
+        "status": 200,
+        "ms": 847,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "王丽。"
+      },
+      {
+        "q": "我平时爱喝什么",
+        "k": 1,
+        "status": 200,
+        "ms": 1189,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "你平时喝美式，不加糖。"
+      },
+      {
+        "q": "我平时爱喝什么",
+        "k": 2,
+        "status": 200,
+        "ms": 1038,
+        "loopRounds": 0,
+        "warns": [],
+        "hardStops": 0,
+        "tools": [],
+        "reply": "美式，不加糖。"
+      }
+    ]
+  }
+}

@@ -58,6 +58,13 @@ export function candidateLabels(actor, input) {
   };
 }
 
+// P0-B：确认「更正候选」时带上旧冲突事实 factId（候选入队时由确定性对账写入 conflictWith）；
+// 确认入库后由保存层让旧说法失效（不删历史；槽位已自动处理的会幂等跳过）。普通候选无此字段。
+export function candidateConflictWith(actor, input) {
+  const c = pendingCandidate(actor, input);
+  return c && Array.isArray(c.conflictWith) ? c.conflictWith.filter((x) => typeof x === 'string').slice(0, 8) : [];
+}
+
 export function injectableFacts(actor, items) {
   const rules = createSuppressionStore().list(actor, {includeRevoked:false}).active;
   const blocked = new Set(rules.filter(r => r.scope === 'theme').map(r => r.topic));

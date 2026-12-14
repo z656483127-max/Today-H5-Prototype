@@ -227,36 +227,57 @@ test('T1 多步工具链：查天气 → 建提醒 两轮工具调用成功，SS
 });
 
 // ==================================================================================
-// T2 max_turns 上限：超限硬停（默认 hard on），不执行第 4 轮、不无限循环
+// T2 max_turns 上限 + P0-A 降级：超限不执行第 4 轮；不再只回"步数上限"，而是无工具收尾给出正常答复（loop.hard_stop 保留）
 // ==================================================================================
-test('T2 max_turns 上限：超限硬停（默认开），不执行第 4 轮、不无限循环', async (t) => {
-  const calls = captureFetch(t, (i) => toolCall('c' + i, 'weather_get', '{}'));
+test('T2 max_turns 上限：超限硬停（默认开），不执行第 4 轮、不无限循环；降级为无工具收尾的正常答复', async (t) => {
+  // 每轮参数不同（不同城市）→ 不是重复调用，不会提前收敛；正确触发 max_turns 封顶。
+  const calls = captureFetch(t, (i) => (i <= 4
+    ? toolCall('c' + i, 'weather_get', { city: 'c' + i })
+    : finalText('按已经查到的天气：明天有雨，记得带伞。')));
   const { events } = await chat('帮我查天气');
-  // 首次决策 + 3 轮再决策 = 4 次模型请求；第 4 次返回工具但被硬停拒绝执行（不再有第 5 次）。
-  assert.equal(calls.length, 4, '应恰好 4 次模型请求（1 首次 + 3 轮再决策），实际=' + calls.length);
+  // 首次决策(1) + 3 轮再决策(2..4) + 1 次无工具收尾(5)：第 4 次决策返回的工具被硬停拒绝执行。
+  assert.equal(calls.length, 5, '应恰好 5 次模型请求（1 首次 + 3 轮再决策 + 1 次无工具收尾），实际=' + calls.length);
+  assert.equal(calls[4].tools, undefined, '收尾请求不再携带工具定义（模型只能基于已有上下文作答）');
   assert.equal(events.filter((e) => e.event === 'tool.result').length, 3, '只执行 3 轮工具');
   assert.deepEqual(events.filter((e) => e.event === 'loop.round').map((e) => e.data.round), [1, 2, 3]);
 
   const hard = events.find((e) => e.event === 'loop.hard_stop');
   assert.ok(hard, '❌ 缺少 loop.hard_stop；序列=' + preview(events.map((e) => e.event)));
-  assert.deepEqual(hard.data, { round: 3, maxTurns: 3, reason: 'max_turns_exceeded', pendingTools: ['weather_get'] });
+  assert.deepEqual(hard.data, { round: 3, maxTurns: 3, reason: 'max_turns_exceeded', pendingTools: ['weather_get'], fallback: 'model_final' });
 
   const warns = events.filter((e) => e.event === 'loop.warn');
-  assert.ok(warns.some((w) => w.data.reason === 'same_tool_repeat'), '同工具重复应记 loop.warn(same_tool_repeat)');
+  assert.equal(warns.some((w) => w.data.reason === 'same_tool_repeat'), false, '参数不同的同工具调用不算重复（不再按工具名集合误报）');
   assert.ok(warns.some((w) => w.data.reason === 'approaching_limit'), '逼近上限应记 loop.warn(approaching_limit)');
 
   const completed = events.find((e) => e.event === 'turn.completed');
   assert.ok(completed, '硬停仍是受控出口，turn.completed 应存在');
   assert.equal(completed.data.tools.length, 3);
   const text = deltasOf(events);
-  assert.match(text, /工具步数已达上限/, '硬停兜底文案应说出口');
-  assert.match(text, /继续/, '硬停兜底应给用户明确的继续路径');
+  assert.match(text, /明天有雨/, 'P0-A：硬停后应交付正常答复（无工具收尾），不是只回步数上限');
+  assert.doesNotMatch(text, /工具步数已达上限|步数上限/, '不得只回"步数上限"');
+});
+
+// T2b 硬停降级兜底：无工具收尾的模型调用失败/空正文 → 用已拿到的工具结果确定性收成正常答复
+test('T2b 硬停降级兜底：收尾模型空正文 → 已拿到的工具结果直接收成答复（fallback=tool_results）', async (t) => {
+  const calls = captureFetch(t, (i) => (i <= 4
+    ? toolCall('c' + i, 'weather_get', { city: 'c' + i })
+    : { choices: [{ message: { content: '' } }] }));
+  const { events } = await chat('帮我查天气');
+  assert.equal(calls.length, 5);
+  const hard = events.find((e) => e.event === 'loop.hard_stop');
+  assert.ok(hard, 'loop.hard_stop 仍可观测');
+  assert.equal(hard.data.fallback, 'tool_results');
+  const text = deltasOf(events);
+  assert.match(text, /我先按已经拿到的结果说/, '确定性降级应带上已拿到的工具结果');
+  assert.match(text, /天气|气温|温度|降水|current|precipitation|21\.4|61/i, '应包含工具结果里的内容');
+  assert.doesNotMatch(text, /工具步数已达上限/, '不得只回步数上限');
+  assert.ok(events.find((e) => e.event === 'turn.completed'));
 });
 
 // ==================================================================================
 // T3 护栏 warn：同工具重复轮记录 loop.warn 且循环继续到最终答复
 // ==================================================================================
-test('T3 护栏 warn：同工具重复轮记录 loop.warn，循环继续到最终答复', async (t) => {
+test('T3 P0-A 重复收敛：同工具同参数重复不再执行/不再空转 → loop.warn(action:reused) + 基于已有结果正常答复', async (t) => {
   const calls = captureFetch(t, (i) => (i <= 2 ? toolCall('c' + i, 'weather_get', '{}') : finalText('天气查好了。')));
   const { events } = await chat('帮我查天气');
   assert.equal(calls.length, 3);
@@ -264,29 +285,34 @@ test('T3 护栏 warn：同工具重复轮记录 loop.warn，循环继续到最�
   assert.equal(warns.length, 1, '只有同工具重复一个 warn，实际=' + preview(warns.map((w) => w.data)));
   assert.equal(warns[0].data.reason, 'same_tool_repeat');
   assert.equal(warns[0].data.round, 2);
+  assert.equal(warns[0].data.action, 'reused', '重复调用应复用上次结果、不再执行');
   assert.equal(events.some((e) => e.event === 'loop.hard_stop'), false, '未超上限不得硬停');
   const completed = events.find((e) => e.event === 'turn.completed');
   assert.ok(completed);
-  assert.deepEqual(completed.data.tools, ['weather_get', 'weather_get']);
+  assert.deepEqual(completed.data.tools, ['weather_get'], '同参重复调用只执行一次');
   assert.equal(deltasOf(events), '天气查好了。');
 });
 
 // ==================================================================================
 // T4 hard 关闭只降级记录：超限仍被 max_turns 机械封顶（fail-closed，无 fail-open 配置）
 // ==================================================================================
-test('T4 hard 关闭只降级记录：超限仍被 max_turns 机械封顶（fail-closed）', async (t) => {
+test('T4 hard 关闭只降级记录：超限仍被 max_turns 机械封顶（fail-closed），并同样走正常答复降级', async (t) => {
   const prev = process.env.TOMORROW_CHAT_LOOP_HARD_STOP;
   process.env.TOMORROW_CHAT_LOOP_HARD_STOP = '0';
   try {
-    const calls = captureFetch(t, (i) => toolCall('c' + i, 'weather_get', '{}'));
+    const calls = captureFetch(t, (i) => (i <= 4
+      ? toolCall('c' + i, 'weather_get', { city: 'c' + i })
+      : finalText('按已查到的天气：明天有雨，记得带伞。')));
     const { events } = await chat('帮我查天气');
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 5, '3 轮工具 + 1 次无工具收尾');
     assert.equal(events.filter((e) => e.event === 'tool.result').length, 3, '降级记录不改机械封顶：仍只执行 3 轮');
     assert.equal(events.some((e) => e.event === 'loop.hard_stop'), false);
     const downgraded = events.filter((e) => e.event === 'loop.warn' && e.data.reason === 'max_turns_exceeded');
     assert.equal(downgraded.length, 1);
     assert.equal(downgraded[0].data.downgraded, true);
+    assert.equal(downgraded[0].data.fallback, 'model_final');
     assert.ok(events.find((e) => e.event === 'turn.completed'), '降级后仍受控出口');
+    assert.match(deltasOf(events), /明天有雨/, '同样交付正常答复');
   } finally {
     if (prev === undefined) delete process.env.TOMORROW_CHAT_LOOP_HARD_STOP;
     else process.env.TOMORROW_CHAT_LOOP_HARD_STOP = prev;

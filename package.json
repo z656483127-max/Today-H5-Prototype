@@ -456,6 +456,7 @@
     "server/tomorrow/memory/tuning-batchB.test.mjs",
     "server/tomorrow/memory/tuning-switches.test.mjs",
     "server/tomorrow/memory/write-permission.test.mjs",
+    "server/tomorrow/memory-recall-r3.test.mjs",
     "server/tomorrow/memoryContext.test.mjs",
     "server/tomorrow/memoryDecay.test.mjs",
     "server/tomorrow/memoryExtract.test.mjs",

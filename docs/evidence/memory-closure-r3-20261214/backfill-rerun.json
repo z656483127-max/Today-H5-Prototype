@@ -1,0 +1,33 @@
+{
+  "at": "2026-12-14T15:10:54.923Z",
+  "tool": "backfill-memory-structure-20261214",
+  "mode": "json",
+  "file": "D:\\r3tmp\\backfill\\memory.json",
+  "dbFile": "D:\\r3tmp\\backfill\\tomorrow.sqlite",
+  "dryRun": false,
+  "facts": 155,
+  "toChange": 0,
+  "changed": 0,
+  "fields": {
+    "key": 0,
+    "tags": 0,
+    "importance": 0
+  },
+  "pollution": {
+    "count": 25,
+    "skippedAsFact": false
+  },
+  "samples": [],
+  "backup": null,
+  "warnings": [],
+  "idempotent": {
+    "remainingToChange": 0,
+    "ok": true
+  },
+  "sqlite": {
+    "rows": 0,
+    "toChange": 0,
+    "changed": 0
+  },
+  "ok": true
+}

@@ -21,6 +21,7 @@ import { getPendingFollowup, clearPendingFollowup } from '../workFollowupStore.j
 import { autoLookupPlan } from './lookupDispatch.js';
 import { suiteIntentFor, suiteGuidanceText, isStrongWebQuery } from './suiteIntent.js';
 import { documentPart } from '../memory/dsFiles.js';
+import { recordLoopWarn, recordLoopHardStop } from './loopMetrics.js';
 
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
@@ -382,7 +383,7 @@ function legacyClarifyAsks(data) {
   }
 }
 
-async function runTools(calls, emit, toolContext = null, handoff = null) {
+async function runTools(calls, emit, toolContext = null, handoff = null, memo = null) {
   const notes = [];
   for (const call of calls) {
     const name = call.function?.name;
@@ -391,6 +392,14 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
     const callId = typeof call.id === 'string' && call.id ? call.id : 'tool-' + notes.length;
     let args = {};
     try { args = JSON.parse(call.function?.arguments || '{}'); } catch {}
+    // P0-A：同工具+同参数已执行过 → 不重复执行（副作用工具也不会被重放），直接复用上次结果并明确告诉模型据结果回答。
+    const sig = toolCallSignature(call);
+    if (memo && memo.has(sig)) {
+      const prev = memo.get(sig);
+      const reuseHint = '（同工具同参数刚才已查过，结果就在同工具的上一条结果里；不要再用相同参数重复调用，直接依据已有结果/画像回答。）';
+      notes.push({ name, callId, ok: prev.ok, reused: true, text: prev.text, backfill: truncateToolText(reuseHint + '\n' + (prev.backfill || prev.text)) });
+      continue;
+    }
     if (isSideEffectTool(name)) {
       emit('tool.refused', { tool: name, args, reason: 'legacy path disabled: 需经统一 Proposal/Approval/Executor（TM3）', demo: true });
       const refused = '（该动作未执行：legacy 路径已封闭，等待统一审批接入）';
@@ -447,7 +456,9 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
     const artifact = result.ok ? artifactOf(name, result.data) : null; // 生成的文件/页面：收尾时由服务端补一行下载卡标记（不靠模型转述链接）
     // task_create 的实体（标题/状态）留给收尾对账：模型说「草案/点确认」时按真实结果更正回执。
     const task = name === 'task_create' && result.ok && result.data ? result.data : null;
-    notes.push({ name, text: result.text, callId, ok: result.ok === true, ...(artifact ? { artifact } : {}), ...(task ? { task } : {}), backfill: truncateToolText(result.text + (typeof result.hint === 'string' && result.hint ? '\n（只给你看的提示：' + result.hint + '）' : '')) });
+    const note = { name, text: result.text, callId, ok: result.ok === true, ...(artifact ? { artifact } : {}), ...(task ? { task } : {}), backfill: truncateToolText(result.text + (typeof result.hint === 'string' && result.hint ? '\n（只给你看的提示：' + result.hint + '）' : '')) };
+    notes.push(note);
+    if (memo) memo.set(sig, note);
   }
   return notes;
 }
@@ -546,6 +557,28 @@ function toolCallKeys(calls) {
     .map((c) => String((c && c.function && c.function.name) || '')).filter(Boolean).sort().join(',');
 }
 
+// 2026-12-14 第三轮 P0-A：同工具+同参数签名（去重/复用/不重复执行）；旧的 toolCallKeys（按名集合）仍用于 loop.warn 观测。
+function stableArgsKey(raw) {
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw || {});
+    const sort = (v) => {
+      if (Array.isArray(v)) return v.map(sort);
+      if (v && typeof v === 'object') {
+        const out = {};
+        for (const k of Object.keys(v).sort()) out[k] = sort(v[k]);
+        return out;
+      }
+      return v;
+    };
+    return JSON.stringify(sort(parsed));
+  } catch { return String(raw == null ? '' : raw); }
+}
+
+export function toolCallSignature(call) {
+  const name = String((call && call.function && call.function.name) || '');
+  return name + '\u0000' + stableArgsKey(call && call.function && call.function.arguments);
+}
+
 // ① 回填重跑：把一轮决策的工具调用与结果回填成 OpenAI 工具消息对——
 //   assistant{content, tool_calls} + 每 call 一条 tool{tool_call_id, content}，供模型下一轮再决策。
 export function buildToolBackfill(decision, notes) {
@@ -587,6 +620,36 @@ function loopHardStopText(notes) {
     ? '我已经做完这轮能做的：' + done.join('、') + '。'
     : '这轮的工具我还没做完。';
   return doneText + '还有几步没走完（本轮工具步数已达上限，我先停在这里）。你回我一句「继续」，我就接着往下做。';
+}
+
+// P0-A 硬停/超时降级确定性文案：不再只说"步数上限"，优先把已拿到的工具结果或系统里已注入的画像/记忆收成正常答复。
+function loopDegradeText(notes, messages) {
+  const clean = (s) => String(s == null ? '' : s).replace(/\r/g, '').trim();
+  // ① 记忆类工具结果（memory_search / list_memory_topics）：工具 text 本身已是给人看的条目（日期原文/主题目录）。
+  const mem = (Array.isArray(notes) ? notes : []).filter((n) => n && n.ok && (n.name === 'memory_search' || n.name === 'list_memory_topics') && clean(n.text));
+  if (mem.length) {
+    const body = clean(mem[mem.length - 1].text).slice(0, 900);
+    return '我先按已经查到的记忆答：\n' + body + '\n（这轮工具步数到上限了，先答到这里；需要更细的可以回我「继续」。）';
+  }
+  // ② 其它工具结果（如天气/任务）：取最近两条成功结果。
+  const others = (Array.isArray(notes) ? notes : []).filter((n) => n && n.ok && clean(n.text));
+  if (others.length) {
+    return '我先按已经拿到的结果说：\n' + others.slice(-2).map((n) => '- ' + clean(n.text).replace(/\s+/g, ' ').slice(0, 180)).join('\n')
+      + '\n（这轮工具步数到上限了，先答到这里；需要更细的可以回我「继续」。）';
+  }
+  // ③ 工具结果为空（超时/失败）：从系统提示里抽已注入的「本轮查到的记忆 / 画像」直接回答。
+  const sys = clean(messages && messages[0] && messages[0].content);
+  if (sys) {
+    for (const heading of ['【本轮查到的记忆】', '【我对你的了解】', '【关于你·画像之后新记的】']) {
+      const i = sys.indexOf(heading);
+      if (i < 0) continue;
+      const rest = sys.slice(i + heading.length);
+      const end = rest.search(/\n【/);
+      const body = clean(end >= 0 ? rest.slice(0, end) : rest);
+      if (body) return '我先按已经知道的答：\n' + body.slice(0, 700) + '\n（这轮工具步数到上限了，先答到这里；需要更细的可以回我「继续」。）';
+    }
+  }
+  return '';
 }
 
 function judgmentGuidance(history, taskTurns, memory, intent = null) {
@@ -868,7 +931,9 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   if (calcGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + calcGuide : calcGuide;
   // B3 交叉验证（mem-multi-020）：只给工具不给话，模型宁可说「你没说过」也不查 → 明确先查再下结论
   const searchGuide = memoryToolset && memoryToolset !== baseToolset ? '【查记忆】上面列的他以前说过的话只是摘选，不是全部——没列出来不等于他没说过。' +
-    '回答要用到他以前说过的信息、而上面缺了一环时（几点、哪天、在哪、多少、谁），不要反问他、也不要说「你没说过 / 算不出来」，先调用 memory_search 查缺的那一环（换几种说法，如「上班 几点 开会」）；查过还没有，再照实说、再问他。' : '';
+    '回答要用到他以前说过的信息、而上面缺了一环时（几点、哪天、在哪、多少、谁），不要反问他、也不要说「你没说过 / 算不出来」，先调用 memory_search 查缺的那一环（换几种说法，如「上班 几点 开会」）；查过还没有，再照实说、再问他。' +
+    '但先看上面的画像、记忆索引和本轮已给的记忆：如果已经有答案（住哪、爱喝什么、家里人的名字、有什么忌口等），直接用已有信息回答，不要再去查。' +
+    '同一工具+同一参数不要重复调用——重复调用只会复用上次结果、不会得到新东西；拿到结果后能答就直接答，别反复查。' : '';
   if (searchGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + searchGuide : searchGuide;
   // 后台任务：在跑/最近的任务状态（本轮事实）+ 什么时候派 + 实时信息不得编造能力边界
   const agentText = !suite && normalTools && normalTools !== memoryToolset ? [typeof agentTaskContext === 'string' ? agentTaskContext.trim() : '',
@@ -1425,20 +1490,37 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   let latest = decision;
   let working = messages;
   let hardStop = null;
+  let wrapUp = null;
+  const callMemo = new Map();
   const loopStartedAt = Date.now();
   const overTime = () => loop.enabled && Number.isFinite(loop.maxMs) && Date.now() - loopStartedAt >= loop.maxMs;
   while (Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0 && rounds < (loop.enabled ? loop.maxTurns : 1) && !(rounds > 0 && overTime())) {
     const keys = toolCallKeys(latest.toolCalls);
     if (loop.enabled) {
-      /* 护栏 warn（记录，继续）：①同集工具重复 = 疑似原地打转；②本轮已是允许的最后一轮 = 逼近上限。 */
-      if (rounds > 0 && keys && keys === lastKeys) {
-        const warn = { round: rounds + 1, maxTurns: loop.maxTurns, reason: 'same_tool_repeat', tools: keys.split(',') };
+      /* P0-A 重复收敛：按「工具名+规范化参数」判重（不再按工具名集合误报）。
+         整轮都是已查过的同参数调用 → 不再执行、不再空转模型：loop.warn(action:reused) 后直接走收尾（不 hard_stop）。 */
+      const pendingSigs = latest.toolCalls.map((c) => toolCallSignature(c));
+      const allReused = rounds > 0 && pendingSigs.length > 0 && pendingSigs.every((sig) => callMemo.has(sig));
+      if (allReused) {
+        const warn = { round: rounds + 1, maxTurns: loop.maxTurns, reason: 'same_tool_repeat', tools: keys.split(','), action: 'reused' };
         try { emit('loop.warn', warn); } catch { /* 观察事件失败不阻断生成 */ }
-        console.warn('[chat] tool loop warn:', warn.reason, 'round', warn.round, 'tools', warn.tools.join(','));
+        try { recordLoopWarn('same_tool_repeat'); } catch { /* 观察失败不阻断 */ }
+        console.warn('[chat] tool loop warn:', warn.reason, 'round', warn.round, 'action reused', 'tools', warn.tools.join(','));
+        wrapUp = 'same_tool_repeat';
+        break;
+      }
+      const reusedHits = pendingSigs.filter((sig) => callMemo.has(sig)).length;
+      if (rounds > 0 && reusedHits > 0) {
+        /* 部分重复（有些调用是新参数）：重复项复用、新项照常执行；仍记 warn 供观测，但不再据此硬停。 */
+        const warn = { round: rounds + 1, maxTurns: loop.maxTurns, reason: 'same_tool_repeat', tools: keys.split(','), action: 'reused', reused: reusedHits };
+        try { emit('loop.warn', warn); } catch { /* 观察事件失败不阻断生成 */ }
+        try { recordLoopWarn('same_tool_repeat'); } catch { /* 观察失败不阻断 */ }
+        console.warn('[chat] tool loop warn:', warn.reason, 'round', warn.round, 'reused', reusedHits);
       }
       if (rounds + 1 >= loop.maxTurns) {
         const warn = { round: rounds + 1, maxTurns: loop.maxTurns, reason: 'approaching_limit', tools: keys.split(',') };
         try { emit('loop.warn', warn); } catch { /* 观察事件失败不阻断生成 */ }
+        try { recordLoopWarn('approaching_limit'); } catch { /* 观察失败不阻断 */ }
         console.warn('[chat] tool loop warn:', warn.reason, 'round', warn.round, 'maxTurns', warn.maxTurns);
       }
       /* ⑤ SSE 每轮事件序列：loop.round 标记每轮工具执行边界（新事件只增不改，既有序列不动）。 */
@@ -1468,11 +1550,19 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
         try { emit('handoff', { from: curTarget, to: verdict.target, routeId: verdict.routeId, ...verdict.handoff, round: rounds + 1 }); } catch { /* 观察事件失败不阻断生成 */ }
       }
     } else {
-      notes = await runTools(latest.toolCalls, emit, toolContext, routeHandoff);
-      toolNotes.push(...notes);
-      if (notes.some((n) => n && n.name === 'agent_task_create' && n.ok)) dispatchOk = true;
-      for (const n of notes) if (n && n.artifact) artifactsMade.push(n.artifact);
-      for (const n of notes) if (n && n.name === 'task_create' && n.ok) tasksMade.push(n);
+      notes = await runTools(latest.toolCalls, emit, toolContext, routeHandoff, loop.enabled ? callMemo : null);
+      const freshNotes = notes.filter((n) => n && !n.reused);
+      const reusedNow = notes.filter((n) => n && n.reused);
+      toolNotes.push(...freshNotes);
+      if (reusedNow.length && !(loop.enabled && rounds > 0)) {
+        // 同轮内重复（首轮内相同调用）→ 只复用结果不重复执行；补一条 warn 供观测。
+        try { emit('loop.warn', { round: rounds + 1, maxTurns: loop.maxTurns, reason: 'same_tool_repeat', tools: keys.split(','), action: 'reused', reused: reusedNow.length }); } catch { /* 观察失败不阻断 */ }
+        try { recordLoopWarn('same_tool_repeat'); } catch { /* 观察失败不阻断 */ }
+        console.warn('[chat] tool loop warn: same_tool_repeat same-round reused', reusedNow.length);
+      }
+      if (freshNotes.some((n) => n && n.name === 'agent_task_create' && n.ok)) dispatchOk = true;
+      for (const n of freshNotes) if (n && n.artifact) artifactsMade.push(n.artifact);
+      for (const n of freshNotes) if (n && n.name === 'task_create' && n.ok) tasksMade.push(n);
     }
     /* ① 回填重跑：本轮 assistant.tool_calls + 每条 tool 结果成对追加进消息窗。 */
     working = [...working, ...buildToolBackfill(latest, notes)];
@@ -1514,30 +1604,54 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     deliver(handoffRefusal.message);
     return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, routeReceipt: handoffRefusal, handoffChain });
   }
-  if (loop.enabled && Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0) {
-    /* ② max_turns 上限 + ③ 护栏 hard（默认开，fail-closed）：达到轮数上限且模型仍要工具 →
-       拒绝执行、拒绝再调模型，loop.hard_stop 事件透出 + 规则降级文案说出口。
-       TOMORROW_CHAT_LOOP_HARD_STOP='0' 只把事件降级为 loop.warn（downgraded:true）——
-       机械封顶仍然生效，不存在 fail-open 配置。 */
-    hardStop = {
-      round: rounds, maxTurns: loop.maxTurns, reason: rounds < loop.maxTurns && overTime() ? 'max_time_exceeded' : 'max_turns_exceeded',
-      pendingTools: latest.toolCalls.map((call) => call && call.function && call.function.name).filter(Boolean),
-    };
-    if (loop.hardStop) {
-      try { emit('loop.hard_stop', hardStop); } catch { /* 观察事件失败不阻断生成 */ }
-    } else {
-      try { emit('loop.warn', { ...hardStop, downgraded: true }); } catch { /* 观察事件失败不阻断生成 */ }
-    }
-    console.warn('[chat] tool loop hard stop:', hardStop.reason, 'round', hardStop.round, 'pending', hardStop.pendingTools.join(','));
-  }
   const finalContent = () => [...visibleChunks({ pending: '', close: null }, latest.content || '', true)].join('');
-  if (hardStop) {
-    /* 硬停出口：最后一次决策有可见正文 → 正文说出口；空正文 → 规则降级路径文案（不再调模型）。 */
-    const clean = finalContent();
-    if (clean.trim()) {
-      if (!(await deliverTextChunks(clean))) return { cancelled: true };
+  if (wrapUp || (loop.enabled && Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0)) {
+    if (!wrapUp) {
+      /* ② max_turns 上限 + ③ 护栏 hard（默认开，fail-closed）：达到轮数上限/超时且模型仍要工具 → 拒绝再执行工具。
+         P0-A：loop.hard_stop 事件保留可观测（加 fallback），但不再只回"步数上限"——先尽力给正常答复。
+         TOMORROW_CHAT_LOOP_HARD_STOP='0' 只把事件降级为 loop.warn（downgraded:true）；机械封顶仍生效。 */
+      hardStop = {
+        round: rounds, maxTurns: loop.maxTurns, reason: rounds < loop.maxTurns && overTime() ? 'max_time_exceeded' : 'max_turns_exceeded',
+        pendingTools: latest.toolCalls.map((call) => call && call.function && call.function.name).filter(Boolean),
+      };
+    }
+    /* P0-A 降级出口：最后决策正文 → 一次无工具模型收尾（只依据已有画像/记忆/工具结果）→ 已有工具结果/画像确定性文案 → 旧兜底文案。 */
+    let fallback = 'none';
+    let answer = '';
+    const priorText = [...visibleChunks({ pending: '', close: null }, latest.content || '', true)].join('');
+    if (priorText.trim()) { answer = priorText.trim(); fallback = 'decision_text'; }
+    if (!answer && loop.enabled) {
+      const hint = '【系统提示·工具步数到上限】不要再调用任何工具。请只依据上面的画像、记忆索引和已经拿到的工具结果，用自然的话回答用户刚才的问题；已知什么就答什么，信息仍不足就如实说还缺什么。不要把"工具步数上限"当成答案，也不要说"我先停在这里"。';
+      try {
+        const fitted = fitLoopDecision([...working, { role: 'user', content: hint }]);
+        if (fitted.ok) {
+          const fin = await complete({ messages: fitted.messages, maxTokens, signal, dispatch: loopRoundDispatch(dispatch, rounds + 2), temperature: 0.2, thinking });
+          if (fin && fin.ok !== false && typeof fin.content === 'string' && fin.content.trim()) {
+            answer = fin.content.trim(); fallback = 'model_final';
+            if (!fin.mocked) { try { onUsage(fin.usage || {}); } catch { /* 用量记账失败不阻断答复 */ } }
+          }
+        }
+      } catch (e) { console.warn('[chat] loop degrade model failed:', e && e.message); }
+    }
+    if (!answer) {
+      const d = loopDegradeText(toolNotes, messages);
+      if (d) { answer = d; fallback = 'tool_results'; }
+    }
+    if (!answer) { answer = loopHardStopText(toolNotes); fallback = 'limit_text'; }
+    if (signal.aborted) return { cancelled: true };
+    if (wrapUp) {
+      /* 重复调用收敛（P0-A）：只记 loop.warn(action:reused)，不记 loop.hard_stop；交付正常答复。 */
+      if (!(await deliverTextChunks(answer))) return { cancelled: true };
     } else {
-      deliver(loopHardStopText(toolNotes));
+      hardStop = { ...hardStop, fallback };
+      if (loop.hardStop) {
+        try { emit('loop.hard_stop', hardStop); } catch { /* 观察事件失败不阻断生成 */ }
+      } else {
+        try { emit('loop.warn', { ...hardStop, downgraded: true }); } catch { /* 观察事件失败不阻断生成 */ }
+      }
+      try { recordLoopHardStop(hardStop.reason, fallback); } catch { /* 观察失败不阻断 */ }
+      console.warn('[chat] tool loop hard stop:', hardStop.reason, 'round', hardStop.round, 'pending', hardStop.pendingTools.join(','), 'fallback', fallback);
+      if (!(await deliverTextChunks(answer))) return { cancelled: true };
     }
   } else if (toolNotes.length) {
     if (!loop.enabled) {
