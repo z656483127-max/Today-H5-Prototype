@@ -443,7 +443,7 @@
     using_browser:"收到 🌐"
   };
   var reactionRevision = 0;
-  var sendingReactions = new Set();
+  var sendingReactions = new Set(); /* 在途上报的反馈 id（reaction 与 rating 都记）：撤回 DELETE 必须等 POST 落定，否则 DELETE 先到回 404、旧评价随后落库成孤儿 */
   /* 脑的 avatar.reaction → Tomorrow 给用户消息点的表情（确认 / 鼓励 / 回应语气） */
   var AI_RX_EMOJI = { greet:"wave", thanks:"heart", praise:"celebrate", happy:"heart", question:"looking_into_it", tired:"heart", soft:"heart", help:"got_it", do:"got_it" };
   var msgSeq = 0, fbSeq = 0;
@@ -618,12 +618,12 @@
           var waiting = S.msgFeedback.some(function(other){ return other.pendingDelete && other.kind === "reaction"
             && other.msgId === rec.msgId && other.by === rec.by && (other.conversationId || "main") === (rec.conversationId || "main"); });
           if(waiting){ return; }
-          sendingReactions.add(rec.id);
         } else {
           /* 改评的新记录等旧记录撤回落定再上报，避免服务端同时留两条；撤回成功后 flushFeedbackDeletes 会再触发上报 */
           var waitingRating = S.msgFeedback.some(function(other){ return other !== rec && other.pendingDelete && other.kind !== "reaction" && other.msgId === rec.msgId; });
           if(waitingRating){ return; }
         }
+        sendingReactions.add(rec.id);
         rec.sendAttempted = true; save();
         var body = { id:rec.id, kind:rec.kind || "rating", msgId:rec.msgId, target:rec.target, by:rec.by || "user",
           snapshot:rec.snapshot, createdAt:rec.createdAt };
@@ -634,7 +634,8 @@
           Object.keys(rec.axes).forEach(function(axis){ if(rec.axes[axis]){ body[axis] = rec.axes[axis]; } });
         }
         return TomorrowAPI.post(TomorrowAPI.endpoints.feedback, body).then(function(res){
-          if(rec.kind === "reaction"){ sendingReactions.delete(rec.id); reactionRevision++; }
+          sendingReactions.delete(rec.id);
+          if(rec.kind === "reaction"){ reactionRevision++; }
           if(res && res.ok !== false){ rec.synced = true; delete rec.lastSyncFailed; sent++; }
           else if(rec.kind === "reaction"){ rec.lastSyncFailed = true; }
           if(rec.pendingDelete){ flushFeedbackDeletes(); }

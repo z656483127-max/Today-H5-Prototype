@@ -145,6 +145,8 @@
     try {
       const url = new URL(value, location.origin);
       if (url.origin !== location.origin) return null;
+      /* 规范化后再验一次：/a/..//example.org 的 pathname 会变成 //example.org */
+      if (url.pathname.startsWith('//') || url.pathname.startsWith('/\\')) return null;
       return url.pathname + url.search + url.hash;
     } catch {
       return null;
