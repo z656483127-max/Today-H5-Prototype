@@ -1,0 +1,223 @@
+{
+  "note": "全部为 GET 只读调用；beta04 会话仅用于验证跨 owner 不泄漏；404/401 响应体不含对象 ID 或标题。",
+  "accounts": {
+    "beta05": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+    "beta04": "own-87132b33-e445-47d8-83a0-74f9f88f7680",
+    "otherTaskId": "task-mxf4mgc0-8zlb",
+    "project": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+    "task": "plan-c53f50353790f8ac",
+    "emptyTask": "task-mxkh0l06-1yyj",
+    "agentTask": "at-e2129930062b"
+  },
+  "cases": [
+    {
+      "case": "no-cookie task work",
+      "status": 401,
+      "expected": 401,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "authn.unauthorized",
+        "message": "未登录或会话已过期"
+      }
+    },
+    {
+      "case": "no-cookie project work",
+      "status": 401,
+      "expected": 401,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "authn.unauthorized",
+        "message": "未登录或会话已过期"
+      }
+    },
+    {
+      "case": "no-cookie trace",
+      "status": 401,
+      "expected": 401,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "authn.unauthorized",
+        "message": "未登录或会话已过期"
+      }
+    },
+    {
+      "case": "forged cookie task work",
+      "status": 401,
+      "expected": 401,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "authn.unauthorized",
+        "message": "未登录或会话已过期"
+      }
+    },
+    {
+      "case": "beta04 -> beta05 task work",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "beta04 -> beta05 project work",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "beta04 -> beta05 trace task",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "beta04 -> beta05 trace project",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "beta04 -> beta05 trace agent",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "beta05 -> beta04 task work",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "beta05 -> beta04 trace task",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "unknown task work",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "unknown project work",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "unknown trace task",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "unknown trace project",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "unknown trace artifact",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    },
+    {
+      "case": "trace missing anchor",
+      "status": 400,
+      "expected": 400,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.invalid_request",
+        "message": "taskId、projectId、artifactId 至少提供一个"
+      }
+    },
+    {
+      "case": "trace bad limit",
+      "status": 400,
+      "expected": 400,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.invalid_request",
+        "message": "limit 须为 1–100 的整数"
+      }
+    },
+    {
+      "case": "trace conflict task+project (task has no project)",
+      "status": 404,
+      "expected": 404,
+      "pass": true,
+      "body": {
+        "object": "error",
+        "code": "work.not_found",
+        "message": "没有找到对应的任务、项目或产物"
+      }
+    }
+  ]
+}

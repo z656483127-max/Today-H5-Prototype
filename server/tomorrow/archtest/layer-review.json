@@ -2628,7 +2628,7 @@
     "file": "server/tomorrow/application/workMemory.js",
     "layer": 4,
     "responsibility": "W2 工作记忆聚合读口（2026-12-14，L4 只读）：任务 work / 项目 work / 审核追溯 trace 聚合（tasks/work-artifacts/memory/agentTasks/runLedger/verifier-log/project/documents/calendar）；owner 隔离，取不到如实 limitations，不写存储不调模型。",
-    "evidenceLine": 610,
+    "evidenceLine": 611,
     "evidence": "export function getTaskWork(actor, taskId, { limit, env = process.env } = {}) {"
   }
 ]

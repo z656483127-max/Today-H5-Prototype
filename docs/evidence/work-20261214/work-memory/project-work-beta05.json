@@ -1,0 +1,43 @@
+{
+  "object": "projectWork",
+  "project": {
+    "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+    "name": "验收项目1797108966",
+    "color": "#5B8DEF",
+    "status": "active",
+    "createdAt": "2026-12-12T20:56:06.170Z",
+    "updatedAt": "2026-12-12T20:56:06.170Z"
+  },
+  "tasks": [],
+  "artifacts": [],
+  "memoryRefs": [],
+  "timeline": [],
+  "stats": {
+    "tasks": 0,
+    "total": 0,
+    "done": 0,
+    "todo": 0,
+    "cancelled": 0,
+    "inProgress": 0,
+    "artifacts": 0,
+    "memoryRefs": 0,
+    "agentTasks": 0
+  },
+  "trace": {
+    "endpoint": "/api/tomorrow/work/trace",
+    "query": {
+      "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24"
+    },
+    "href": "/api/tomorrow/work/trace?projectId=prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24"
+  },
+  "updatedAt": "2026-12-12T20:56:06.170Z",
+  "limitations": [
+    "任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。",
+    "memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、计划运行 runs.memoryRefs、以及产物 sections[].sourceRefs 中的 fact-* 引用；不按关键词猜配。",
+    "agentTasks 与用户任务/项目没有外键：仅按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上预留的显式 userTaskId/linkedTaskId 字段（当前存储未写入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。",
+    "该项目下暂无任务（tasks.projectId 无匹配；项目任务不按名称推断）。",
+    "该项目暂无产物登记（products 无 projectId 指向该项目，也无 projectId 为空但 taskId 属于项目任务的条目）。",
+    "未命中任何关联记忆（项目任务的 fact.taskId / supersededNote.taskId / runs.memoryRefs 与产物 sourceRefs 均未给出 factId）。",
+    "项目未关联到后台任务（项目任务/产物 conversationId 均为空，或没有同 conversationId 的 agentTask）。"
+  ]
+}

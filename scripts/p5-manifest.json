@@ -1154,7 +1154,7 @@
     "server/tomorrow/wire-audit.test.mjs": "116f25225e7e039e6abe97f443e3016c7079fa9e82cb2a8d1286841e20b153be",
     "server/tomorrow/work-generation.test.mjs": "c11fec9cb89988cd98d8574e35b270030b17e50093707e83265b77fe6e2edad0",
     "server/tomorrow/work-health.test.mjs": "ccc770ec5549dec95140a2100313ef8652e115c067dd3aa8d35e756aeb49ff1c",
-    "server/tomorrow/work-memory.test.mjs": "0ee7b481a886e3375d8be9295fef1dc969a802488f409584c15f87deac1ff5fb",
+    "server/tomorrow/work-memory.test.mjs": "d9c7278de4a4d353f048a94cbafc1c371226b81b990673ba39b53214dfb21ead",
     "server/tomorrow/work-receipts.test.mjs": "b8c659e3560750415887eb666701b4a6735f967ec1a4bbb967ebc87e17e9f831",
     "server/tomorrow/work-round2.test.mjs": "c6ad3829b178916af7e67ac3f2727103316ac1e35eb20d0176412a794a0e97bd",
     "server/tomorrow/work-routing.test.mjs": "d02a1cf9b1f3530702ed2dab1da837ba4a4623b494590bf32268be4740057b6e",
