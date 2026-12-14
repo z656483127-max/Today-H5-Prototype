@@ -2277,3 +2277,30 @@ summary{min-height:44px}
 .anc-q-cell{background:var(--color-fill);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:2px}
 .anc-q-n{font-size:20px;line-height:1.2}
 .anc-q-l{font-size:13px;color:var(--color-ink-2)}
+
+/* 补位批B:追溯数据说明折叠(44px 热区) */
+.tw-trace-limits{margin-top:10px}
+.tw-trace-limits summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:var(--text-sm);color:var(--color-ink-3)}
+/* 到点提醒/通知中心（补位批 P0-A） */
+.ntf-entry{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:900;width:44px;height:44px;border-radius:50%;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-ink);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 12px rgba(0,0,0,.08);cursor:pointer}
+.ntf-entry svg{width:22px;height:22px}
+.ntf-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#d92d20;color:#fff;font-size:11px;line-height:20px;text-align:center;font-weight:600}
+.ntf-badge[hidden]{display:none}
+.ntf-banner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);left:12px;right:12px;z-index:950;background:var(--color-surface);color:var(--color-ink);border:1px solid var(--color-border);border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.14);padding:10px 12px;display:flex;align-items:center;gap:8px}
+.ntf-banner[hidden]{display:none}
+.ntf-banner-text{flex:1;font-size:15px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ntf-banner-btn{min-height:44px;padding:0 10px;border:0;background:none;color:var(--color-brand,#0071e3);font-size:15px;cursor:pointer}
+.ntf-scrim{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:1200;display:flex;align-items:flex-end;justify-content:center}
+.ntf-scrim[hidden]{display:none}
+.ntf-sheet{background:var(--color-surface);color:var(--color-ink);width:100%;max-width:560px;max-height:82vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px 28px;box-shadow:0 2px 12px rgba(0,0,0,.18);box-sizing:border-box}
+.ntf-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ntf-h{font-size:17px;margin:0;flex:1}
+.ntf-all,.ntf-close,.ntf-retry{min-height:44px;min-width:44px}
+.ntf-note{font-size:15px;color:var(--color-ink-2);margin:12px 0}
+.ntf-item{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;text-align:left;border:0;border-bottom:1px solid var(--color-border);background:none;color:var(--color-ink);padding:10px 4px;cursor:pointer;box-sizing:border-box}
+.ntf-item.ntf-unread{background:var(--color-fill)}
+.ntf-main{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ntf-title{font-size:15px;font-weight:600;line-height:1.4}
+.ntf-text{font-size:13px;color:var(--color-ink-2);line-height:1.45}
+.ntf-time{font-size:13px;color:var(--color-ink-2)}
+.ntf-dot{width:10px;height:10px;border-radius:50%;background:#d92d20;flex:none}

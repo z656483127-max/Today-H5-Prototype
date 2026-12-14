@@ -145,8 +145,17 @@
           var b = el('button', 'anc-ref', label + ' ›'); b.type = 'button';
           b.addEventListener('click', function () {
             closeDrawer();
-            var tab = document.querySelector('.tab[data-tab="tasks"]');
-            if (tab) tab.click();
+            // R4:用 ref.id 定位到具体任务/项目(tasks 侧暴露的打开函数);没有就退回切 tab
+            var opened = false;
+            try {
+              if (r.kind === 'task' && r.id && typeof window.__tmOpenTask === 'function') opened = window.__tmOpenTask(r.id);
+              else if (r.kind === 'project' && r.id && typeof window.__tmOpenProject === 'function') opened = window.__tmOpenProject(r.id);
+            } catch (e) { opened = false; }
+            if (!opened) {
+              var tab = document.querySelector('.tab[data-tab="tasks"]');
+              if (tab) tab.click();
+              if (typeof window.showToast === 'function') window.showToast('没找到对应的' + (r.kind === 'project' ? '项目' : '任务') + '，先给你看任务列表');
+            }
           });
           s4.appendChild(b);
         } else {
