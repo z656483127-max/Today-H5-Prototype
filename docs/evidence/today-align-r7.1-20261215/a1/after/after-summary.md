@@ -1,9 +1,9 @@
 # Today-Align audit · beta05
 
-- generatedAt: 2026-12-14T21:34:01.782Z · businessDate: 2026-12-15 · version: v1-8c836afde0bdb5cdea71f82b788b4ecc
-- mode: hybrid data+base · dataDir: D:\r3tmp\run7\r71-final2-data · base: http://127.0.0.1:3837
+- generatedAt: 2026-12-14T21:41:34.081Z · businessDate: 2026-12-15 · version: v1-17a99d4be060550387daef327ba237da
+- mode: hybrid data+base · dataDir: D:\r3tmp\run7\r71-final3-data · base: http://127.0.0.1:3842
 - **gate=pass · score=100 · violations=0 (p0=0, p1=0) · domains failed=0/10**
-- E1 envGate: **pass** · snapshot: 79 keys @ D:/r3tmp/start-r71-final.ps1 · live: live_health_flags:ok, live_feed_batches:ok
+- E1 envGate: **pass** · snapshot: 79 keys @ D:/r3tmp/start-r71-final-audit.ps1 · live: live_health_flags:ok, live_feed_batches:ok
 - D1 fact.workRefs conditional: required=5 covered=5 informational=41 total=46 verified=true
 
 | domain | score | violations | p0 | p1 | coverage |

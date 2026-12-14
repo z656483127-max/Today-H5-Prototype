@@ -1,16 +1,16 @@
 {
   "schemaVersion": "today-align-audit-v1",
-  "generatedAt": "2026-12-14T21:34:01.782Z",
-  "now": "2026-12-14T21:34:00.880Z",
+  "generatedAt": "2026-12-14T21:41:34.081Z",
+  "now": "2026-12-14T21:41:33.273Z",
   "businessDate": "2026-12-15",
-  "base": "http://127.0.0.1:3837",
-  "dataDir": "D:\\r3tmp\\run7\\r71-final2-data",
+  "base": "http://127.0.0.1:3842",
+  "dataDir": "D:\\r3tmp\\run7\\r71-final3-data",
   "root": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype",
   "owner": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
   "ownerAlias": "beta05",
   "ownerSource": "alias",
-  "version": "v1-8c836afde0bdb5cdea71f82b788b4ecc",
-  "versionFull": "5404deaed7c566d1bc7df5199537596f3caf3fcfff364a6d238cdd0d0dbb885b",
+  "version": "v1-17a99d4be060550387daef327ba237da",
+  "versionFull": "835cbdb7fbbec050df6f1c78ef821233a805ffdd906710cf51820390bb22de1e",
   "fixture": false,
   "strict": false,
   "domains": {
@@ -536,22 +536,22 @@
         "batchMemberIds": 1,
         "firstTitle": "带豆包去洗澡",
         "firstId": "task-mxni1e6k-bjt1",
-        "pendingTasks": 17,
+        "pendingTasks": 15,
         "declaredCounts": {
           "cards": 1,
           "firstCard": {
             "id": "task-mxni1e6k-bjt1",
             "title": "带豆包去洗澡"
           },
-          "pendingTasks": 17
+          "pendingTasks": 15
         },
-        "morning": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 17 件待处置，点开任务能看结果和过程。（更新于 05:34）",
-        "evening": "今天完成 0 件，还有 17 件未处理。",
-        "asOf": "2026-12-14T21:34:01.460Z",
-        "dataVersion": "sha256:7f09eb287ba15ce72ae2a0b4ff673fa196b0e4e3c37987300952403cfbcc7600",
+        "morning": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 15 件待处置，点开任务能看结果和过程。（更新于 05:41）",
+        "evening": "今天完成 0 件，还有 15 件未处理。",
+        "asOf": "2026-12-14T21:41:33.807Z",
+        "dataVersion": "sha256:13d6c30837d0f8277378186f616efa79b68f33331c48c210b2a82accf265466c",
         "recheck": {
           "method": "source fingerprint (version) changes when tasks/facts/artifacts/briefs change; see audit.test.mjs 源变重读用例",
-          "version": "v1-8c836afde0bdb5cdea71f82b788b4ecc"
+          "version": "v1-17a99d4be060550387daef327ba237da"
         }
       }
     },
@@ -636,9 +636,11 @@
         "missing": []
       },
       "stats": {
-        "total": 21,
-        "open": 18,
+        "total": 19,
+        "open": 16,
         "testOrSeed": 0,
+        "testDetection": "product:server/tomorrow/taskQuality.isTestTask (title+name+description+result.sourceText+result.title)",
+        "testTaskDetails": [],
         "duplicateGroups": 0,
         "conflictGroups": 0,
         "overdue": 1,
@@ -1030,9 +1032,9 @@
   "topViolations": [],
   "envGate": {
     "status": "pass",
-    "source": "ps1:D:/r3tmp/start-r71-final.ps1",
+    "source": "ps1:D:/r3tmp/start-r71-final-audit.ps1",
     "snapshot": {
-      "path": "D:/r3tmp/start-r71-final.ps1",
+      "path": "D:/r3tmp/start-r71-final-audit.ps1",
       "keyCount": 79
     },
     "expected": {
@@ -1727,7 +1729,7 @@
       }
     ],
     "liveProbe": {
-      "base": "http://127.0.0.1:3837",
+      "base": "http://127.0.0.1:3842",
       "ok": true,
       "checks": [
         {
@@ -1744,7 +1746,7 @@
       "failures": [],
       "health": {
         "status": 200,
-        "version": "10d7c05",
+        "version": "3b9acc4",
         "flags": {
           "TOMORROW_CHAT_RULE_CLARIFICATIONS": false,
           "TOMORROW_CHAT_LONG_TASK_CONTEXT": false,
@@ -1926,8 +1928,8 @@
     }
   },
   "dataMode": {
-    "dataDir": "D:\\r3tmp\\run7\\r71-final2-data",
-    "base": "http://127.0.0.1:3837",
+    "dataDir": "D:\\r3tmp\\run7\\r71-final3-data",
+    "base": "http://127.0.0.1:3842",
     "fixture": false,
     "authnPath": null,
     "baseLogin": {
@@ -1943,6 +1945,10 @@
       "count": 3
     },
     "routerError": null,
+    "taskQualityProbe": {
+      "productIsTestTaskReused": true,
+      "error": null
+    },
     "trace": {
       "mode": "api",
       "complete": true,

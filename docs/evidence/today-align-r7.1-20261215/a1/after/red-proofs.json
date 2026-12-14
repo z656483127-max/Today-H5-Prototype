@@ -1,6 +1,6 @@
 {
   "schemaVersion": "today-align-red-proofs-v1",
-  "generatedAt": "2026-12-14T21:33:52.442Z",
+  "generatedAt": "2026-12-14T21:41:28.614Z",
   "suite": "today-align-red-proofs-v1",
   "fixedNow": "2026-12-15T04:00:00.000Z",
   "businessDate": "2026-12-15",
@@ -1144,7 +1144,7 @@
     },
     "realBaseline": {
       "available": true,
-      "dataDir": "D:\\r3tmp\\run7\\r71-final2-data",
+      "dataDir": "D:\\r3tmp\\run7\\r71-final3-data",
       "gate": "fail",
       "score": 100,
       "domainsWithViolations": {},

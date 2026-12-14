@@ -1,6 +1,6 @@
 {
   "schemaVersion": "today-align-envgate-v1",
-  "checkedAt": "2026-12-14T21:34:00.100Z",
+  "checkedAt": "2026-12-14T21:41:32.837Z",
   "status": "pass",
   "source": "json:C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\env-snapshot.json",
   "snapshot": {
@@ -699,7 +699,7 @@
   "failures": [],
   "allowedOverrides": [],
   "liveProbe": {
-    "base": "http://127.0.0.1:3837",
+    "base": "http://127.0.0.1:3842",
     "ok": true,
     "checks": [
       {
@@ -716,7 +716,7 @@
     "failures": [],
     "health": {
       "status": 200,
-      "version": "10d7c05",
+      "version": "3b9acc4",
       "flags": {
         "TOMORROW_CHAT_RULE_CLARIFICATIONS": false,
         "TOMORROW_CHAT_LONG_TASK_CONTEXT": false,
