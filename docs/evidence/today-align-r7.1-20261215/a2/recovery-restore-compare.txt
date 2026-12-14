@@ -1,0 +1,13 @@
+﻿SAME memory.json
+SAME work-artifacts.json
+SAME calendar.json
+SAME proactive-queue.json
+SAME brief-schedule.json
+SAME work-notifications.json
+SAME routines.json
+SAME tasks
+SAME schedule
+SAME docs
+SAME projects
+SAME candidates
+ALL_SAME true

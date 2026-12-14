@@ -1,6 +1,14 @@
 // U9 它替你办成的事（2026-12-11）：任务完成 / 文件生成 / 提醒送达 → 记一条 subject='agent' 的事实，
 // 让记忆页【关于我自己】里能看到"它替你办成过什么"（对话注入的【关于我自己】段与记忆页读同一批事实）。
 //
+// R7.1 B2（2026-12-15）口径修订：**不再把 system_outcome / 「我替你办成了…」写进 raw facts**。
+// 旧实现把「它办成的事」以 subject='agent' 的事实塞进记忆库，V1/V2 在记忆页【记着的事】/画像/照见里
+// 反复看到「我替你办成了：生成文件」（B2 阻断）。现约定：
+//   · recordAccomplishment：保留纯文案/去重键 helper 与 best-effort 返回形状，但**不落 raw facts**；
+//     返回 { ok:true, skipped:'raw_facts_disabled', activity:{actor,kind,title,text} }（活动/产物/任务层已有记录）。
+//   · listAccomplishments：只读 raw facts 的旧实现不再展示 system_outcome（旧 raw 成就由 curate 归档）；
+//     读口保留（/api/tomorrow/memory/about-me 返回 items:[]），不硬造「懂你」条目。
+//
 // Today 依据：记忆是双向的——【关于我自己】不只放"它答应的"（agentCommitments.js），也要放"它办成的"。
 // 原来这一节只有承诺句，办成的事散在任务/推送/产物各处，记忆页看不见。
 //
@@ -81,8 +89,10 @@ export function listAccomplishments(actor, { store = null, limit = 20 } = {}) {
     const mem = store || createMemoryStore();
     const listed = mem.list({ actor, scope: 'global' });
     if (!listed || !listed.ok) return [];
+    // R7.1 B2：raw facts 里的「我替你办成了」一律不进读口（旧数据由 curate 归档；即使残留也隐藏）。
     return (listed.items || [])
       .filter(isAccomplishmentFact)
+      .filter((f) => !/^我替你办成了/.test(String(f.text || '')))
       .sort((a, b) => atOf(b) - atOf(a))
       .slice(0, Math.max(1, limit))
       .map((f) => ({
@@ -101,23 +111,7 @@ export function recordAccomplishment(actor, kind, detail = {}, { store = null, n
   const title = cleanAccomplishmentTitle(detail && (detail.title || detail.name || detail.text));
   if (!title) return { ok: false, code: 'invalid_input' };
   const text = accomplishmentText(kind, title);
-  const source = accomplishmentSource(kind, title);
-  try {
-    const mem = store || createMemoryStore();
-    const listed = mem.list({ actor, scope: 'global' });
-    if (!listed || !listed.ok) return { ok: false, code: 'storage_error' };
-    const mine = (listed.items || []).filter(isAccomplishmentFact);
-    const key = kind + SOURCE_SEP + title;
-    const dup = mine.find((f) => (factKindOf(f) + SOURCE_SEP + factTitleOf(f)) === key);
-    if (dup) return { ok: true, duplicate: true, factId: dup.factId, text: dup.text };
-    if (mine.length >= MAX_KEPT) return { ok: true, skipped: 'cap' };
-    const saved = mem.saveAs(ACCOMPLISHMENT_WRITER, actor, {
-      text, scope: 'global', subject: 'agent', certainty: 'confirmed', type: 'fact',
-      domain: ACCOMPLISHMENT_DOMAIN, source, provenance: ACCOMPLISHMENT_PROVENANCE,
-    });
-    if (!saved || !saved.ok) return { ok: false, code: (saved && saved.code) || 'storage_error' };
-    return { ok: true, duplicate: !!saved.duplicate, factId: saved.fact.factId, text: saved.fact.text };
-  } catch (error) {
-    return { ok: false, code: 'storage_error' };
-  }
+  // R7.1 B2：不写 raw facts（也不读 store：避免任何副作用）；活动/产物/任务本身已是可核实记录。
+  // 返回值保持 best-effort/幂等调用方可安全 `try { recordAccomplishment(...) } catch {}` 且不误判失败。
+  return { ok: true, duplicate: false, skipped: 'raw_facts_disabled', activity: { actor, kind, title, text, at: typeof now === 'function' ? now() : Date.now() } };
 }
