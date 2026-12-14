@@ -1,4 +1,4 @@
-﻿# 第四轮 · 记忆收口（P0-quality 问句/寒暄/请求过滤 + P1-D/E/F）· 证据
+# 第四轮 · 记忆收口（P0-quality 问句/寒暄/请求过滤 + P1-D/E/F）· 证据
 
 > 分支：`dsh/memory-recall-compensation`，基于 `origin/master c354f8d7`（含第三轮 a81aa30a / 6c6ebc8b 已验收部署）；本轮改动见分支 HEAD 提交。
 > 边界：只改 `server/**`、`app/api/**`、`scripts/**`、`docs/**`；**不改 `public/**`**、**不写生产 `C:\todaycap`**、不部署 3803、不 push master。
@@ -25,6 +25,7 @@
 - 主对话 3 轮：`我睡得好不好`、`你好`、`我是做什么工作的`；侧聊 2 轮：`我睡得好不好`、`你好`（conversationId `lead-r3-verify-quality-*`，`TOMORROW_SIDE_MEMORY=1`）→ **新增 facts = 0**（`questionPhase.newFactCount=0`）；仅新增 pending 1 条 `我是做什么工作的`（规则候选，待确认）。
 - 对照：主对话 `我最喜欢的颜色是墨绿色` → `memory.updated` + 新 fact `用户最喜欢的颜色是墨绿色。`（source `对话 · 你说的`）；`记住：我喜欢喝乌龙茶` → `我喜欢喝乌龙茶`（autoCommit 剥离版）+ 侧聊原文（side 既有行为）；`我养了一只叫团子的柴犬` / `我家的门牌号是松林路 18 号` → side 原文（对照用了非 main conv，故侧聊也写原文；非问句）。
 - 副本 quality：`total` 65→74（含对照/测试事实；无问句/寒暄）；API 200。
+- **后续生产集成热修（lead `ea08687f`，master `fbd6cd9e`）**：3803 开着 `TOMORROW_EXTRACT_AUTO_APPLY=1`，pending 自动清扫（~24–30s）把问句「我是做什么工作的」落成 fact（`source 待确认 · 自动记忆`），P0-quality 在生产复发；3819 副本未开 auto-apply 未暴露。热修在 `application/extractAutoApply.js` 加 `autoApplyHoldReason`：**pending 自动清扫同样过非陈述守卫（keptNonStatement）**——候选/原话问句·寒暄·纯请求且未明说「记住」→ 不自动落 facts、保留 pending；陈述/记住照常；+`extract-autoapply-quality.test.mjs`（3 例）、p5 4672。lead 3803 复验：4 问等 70s **+0 facts**、pending 保留；正向 +1；清理后 facts 69 / pending 1。**以后真机验证三开关齐开：AUTO_COMMIT=1 + SIDE_MEMORY=1 + EXTRACT_AUTO_APPLY=1**。
 
 ## 2. P1-D · 记忆↔工作 写入侧链接
 **3819 真机真实模型**（`real-d-chain.json`、`real-d-artifact.json`）：
@@ -55,7 +56,7 @@
 ## 5. 门禁
 | 门禁 | 结果 |
 |---|---|
-| `node scripts/run-p5.cjs` | 见 `p5-tail.txt`（**4669 tests / pass 4668 / fail 0 / skipped 1**，exit 0；基线 4641 → +28：quality 4、relation-profile 7、work-memory-links 8、judgment-capture 9） |
+| `node scripts/run-p5.cjs` | 本分支验收时（`p5-tail.txt`）：**4669 tests / pass 4668 / fail 0 / skipped 1**，exit 0（基线 4641 +28：quality 4、relation-profile 7、work-memory-links 8、judgment-capture 9）；合入 master 后 lead 加 auto-apply 热修 3 例 → **p5 最终 4672 / 4671 pass / 0 fail / 1 skip** |
 | `npx tsc --noEmit` | 0 错误 |
 | `npm run build` | 成功（→ 用于 3819 真机；Next 生产构建） |
 | `node scripts/db-check.mjs` | PASS（batches 95 / widgets 545 / …） |
@@ -65,7 +66,7 @@
 
 ## 6. 风险/部署注意
 - 生产部署后需重启 3803 才生效（本轮**未部署**，等 lead 验收/合并）；无新 env 必须项（沿用既有 TOMORROW_MEMORY_* / AUTO_COMMIT / SIDE_MEMORY）。
-- P0-quality：问句/请求候选仍可能进 `extract-pending`（待确认）；若 lead 要求「pending 也不进」需再收紧 `isJunkFact`（会改现有「问句进待确认」契约，本轮按卡「或至少进 pending」保留）。
+- P0-quality：问句/请求候选仍可能进 `extract-pending`（待确认）；若 lead 要求「pending 也不进」需再收紧 `isJunkFact`（会改现有「问句进待确认」契约，本轮按卡「或至少进 pending」保留）。**pending 自动清扫已由 `ea08687f` 加上非陈述守卫（`keptNonStatement`）**，不再自动落 facts；pending 本身不会自动消失，需用户确认/拒绝或 lead 清理（长期堆积属产品选择）。
 - P1-D：聊天文档（generate_document/visual）不入 work-artifacts（旧设计）；日程/例程未接链接；旧产物不回填；agentTask 显式关联只从 chat route 解析（其他创建入口未传则仍仅 conversation 关联）。
 - P1-E：route/claim/artifact 留痕为 additive；如要严格「最终 SSE 口径」需把 claim/guard 捕获移到 final emit（本轮在 reply.js）；动态码归一后回执码非原短语；500 条全 kind 共享。
 - P1-F：只读 API 可返回 other 事实正文（仅 owner session；未外发模型）；敏感兜底排除未标注 other；图谱覆盖低（beta05 2 人）；同名子串聚合可能多归。
@@ -76,4 +77,3 @@
 - D 真机：`node D:\r3tmp\real-chain-d.mjs`、`node D:\r3tmp\real-artifact-d.mjs`。
 - E 脚本：`node scripts/evidence-judgment-capture-20261214.mjs`（临时目录，fake fetch，不联网、不动仓库 data）。
 - 测试：新测试见 §1–4；全量 `node scripts/run-p5.cjs`。
-
