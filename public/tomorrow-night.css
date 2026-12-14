@@ -72,6 +72,11 @@ html[data-effective="dark"] #factList .mem-item .tmn-mem-share{color:var(--color
 .v4-file .tmn-file-share:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}
 .v4-file.gone .tmn-file-share{display:none !important}
 html[data-effective="dark"] .v4-file .tmn-file-share{background:#2C2C2E;color:var(--color-ink-1)}
+/* Muse W5 回执卡：实时产物回执 .rc-card.rc-artifact 的「分享」（与「下载/打开」同排，沿用 .btn/.rc-btn 尺寸） */
+.rc-card .tmn-rc-share{display:inline-flex;align-items:center;gap:6px}
+.rc-card .tmn-rc-share svg{width:16px;height:16px;flex:none}
+.rc-card .tmn-rc-share:active{transform:scale(.98)}
+.rc-card .tmn-rc-share:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}
 
 /* ============ 5) 记忆自测 · 底部浮层（原生 button，键盘可达；不依赖外部库） ============ */
 html.tmn-modal-open,html.tmn-modal-open body{overflow:hidden !important}

@@ -401,7 +401,11 @@
     var rect = row.getBoundingClientRect();
     var vh = window.innerHeight || document.documentElement.clientHeight || 0;
     var inView = rect.top >= 56 && rect.bottom <= vh - 82;
-    if (!recheck || !wasOpen || !inView) {
+    /* 同一张卡正在平滑滚动中（重查在 480ms/1400ms 回来）不要重复触发 scrollIntoView，
+       否则每次重查都重启滚动动画，长列表里会迟迟滚不到；只有首次、重渲染后或确实不在视口且不在滚动中才滚。 */
+    var justScrolled = !!row._tmnScrolledAt && (Date.now() - row._tmnScrolledAt < 1800);
+    if (!recheck || !wasOpen || (!inView && !justScrolled)) {
+      row._tmnScrolledAt = Date.now();
       try { row.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); } catch (e) { try { row.scrollIntoView(); } catch (e2) {} }
     }
     var ae = document.activeElement;
