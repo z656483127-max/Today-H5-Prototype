@@ -8,5 +8,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export function GET(request) {
-  return NextResponse.redirect(new URL('/tomorrow.html', request.url), 302);
+  // 用相对 Location：请求经内网/反代进来时 request.url 可能是 0.0.0.0:3803，不能写进浏览器跳转地址。
+  return new NextResponse(null, {
+    status: 302,
+    headers: {
+      Location: '/tomorrow.html',
+      'Cache-Control': 'private, no-store',
+    },
+  });
 }

@@ -59,6 +59,8 @@ const SCOPED_APIS = new Set([
   'judgments', // 2026-12-14 W3 判断留痕读口 /api/tomorrow/judgments（owner 作用域，账号模式放行）
   'suggestions', // 2026-12-14 P1-B A4：动态灵感 /api/tomorrow/suggestions（只读 owner 作用域；账号模式放行，否则 404 authn.route_unavailable）
   'weather', // 2026-12-15 首屏授权：本地天气 /api/tomorrow/weather（只读 owner 会话；不写库，不保存坐标）
+  'ui-manifest', // 2026-12-15 B1：经典版能力清单 /api/tomorrow/ui-manifest（只读 owner 会话；账号模式放行）
+  'views', // 2026-12-15 B1：只读视图 /api/tomorrow/views/{today,tasks,memory,inbox}（owner 作用域；账号模式放行）
 ]);
 
 // H10 安全加固：密钥比较必须近似恒定时间，避免字符串短路比较按前缀提前返回而泄漏前缀。

@@ -806,3 +806,23 @@ test('authn 双 owner：5 个读口各自只看到本人数据；manifest authn=
     delete process.env.TOMORROW_AUTHN_ENABLED;
   }
 });
+
+test('B1 路由可用性门禁：middleware SCOPED_APIS 登记 ui-manifest/views（否则账号模式 404 route_unavailable）', () => {
+  const middlewareSrc = fs.readFileSync(path.join(ROOT, 'middleware.js'), 'utf8');
+  const scoped = /const SCOPED_APIS = new Set\(\[([\s\S]*?)\]\);/.exec(middlewareSrc);
+  assert.ok(scoped, 'SCOPED_APIS 声明存在');
+  assert.match(scoped[1], /'ui-manifest'/, "SCOPED_APIS 必须含 'ui-manifest'");
+  assert.match(scoped[1], /'views'/, "SCOPED_APIS 必须含 'views'（覆盖 /api/tomorrow/views/*）");
+  for (const rel of ['ui-manifest/route.js', 'views/today/route.js', 'views/tasks/route.js', 'views/memory/route.js', 'views/inbox/route.js']) {
+    const src = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tomorrow', rel), 'utf8');
+    assert.match(src, /readForOwner\(/, rel + ' 必须经 readForOwner 做 owner 鉴权与 private,no-store');
+  }
+});
+
+test('B0 工作台旧书签：/tomorrow/workspace 302 到相对路径 /tomorrow.html（不把 0.0.0.0:3803 写进 Location）', async () => {
+  const mod = await import(pathToFileURL(path.join(ROOT, 'app', 'tomorrow', 'workspace', 'route.js')).href);
+  const res = await mod.GET(new Request('http://0.0.0.0:3803/tomorrow/workspace'));
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), '/tomorrow.html');
+  assert.equal(res.headers.get('cache-control'), 'private, no-store');
+});
