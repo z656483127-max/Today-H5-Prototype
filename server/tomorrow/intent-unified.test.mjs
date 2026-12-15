@@ -55,14 +55,15 @@ test('P0-4 审计复现句：帮我记一件事不再反向建任务；「记一
   assert.equal(r2.target, 'memory.append');
 });
 
-test('P0-4 前端降级：composerRouteOf 不再用本地词表猜，超时/失败 showToast 明确提示并按 chat 处理', () => {
+test('P0-4 前端降级：composerRouteOf 不再用本地词表猜，超时/失败静默按 chat 处理（不催用户重发）', () => {
   const source = html();
   const start = source.indexOf('function composerRouteOf(t){');
   const end = source.indexOf('function wantsPlan(t){', start);
   assert.ok(start > 0 && end > start, 'tomorrow.html 的 composerRouteOf/wantsPlan 锚点存在');
   const seg = source.slice(start, end);
   assert.match(seg, /\/api\/tomorrow\/intent/, '输入框分流仍只问服务端 composerRoute');
-  assert.match(seg, /showToast\(/, '超时/失败必须明确提示用户（不再静默降级）');
+  assert.doesNotMatch(seg, /showToast\(/, '2026-12-15 用户口径：降级不再弹“意图判断超时/请重发”误导 toast');
+  assert.match(seg, /console\.warn\(/, '降级留 console.warn 便于排查，不打扰用户');
   assert.match(seg, /2500/, '保留 2.5s 超时口径');
   assert.doesNotMatch(seg, /wantsPlan\(/, '降级不得再用本地 wantsPlan 词表另判一次（口径分叉根因）');
   assert.match(seg, /route === "plan" \? "plan" : "chat"/, '服务端 route 校验后 plan/chat 二值输出');
