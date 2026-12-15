@@ -4,6 +4,12 @@
    依赖 core（S/save/$/$$/showToast/TomorrowAPI）。
    ============================================================================ */
 "use strict";
+  /* 本文件为独立脚本：任务项目筛选等渲染需要本地 HTML 转义（原先依赖未定义的全局 esc，导致 /api/tomorrow/projects 返回后 renderTaskProjectFilter 抛 ReferenceError）。 */
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
   /* ---------- 任务数据与列表 ---------- */
   var TASKS = S.tasks;
   var taskList = $("#taskList");
