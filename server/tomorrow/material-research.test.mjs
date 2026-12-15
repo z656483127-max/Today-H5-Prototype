@@ -246,6 +246,7 @@ test('① materialResearchPlanFor：时效/研究型材料才触发；普通周�
   assert.ok(sourcesMod.materialResearchPlanFor('帮我写一份2026年AI行业调研报告', { nowMs: NOW }), '调研报告触发');
   assert.ok(sourcesMod.materialResearchPlanFor('帮我查一下今天的AI新闻，整理成一份材料', { nowMs: NOW }), '带查/搜的材料触发');
   assert.ok(sourcesMod.materialResearchPlanFor('整理一份关于新能源汽车市场的调研报告', { nowMs: NOW }), '非 AI 调研触发（主题随句）');
+  assert.ok(sourcesMod.materialResearchPlanFor('做一个可视化ai材料', { nowMs: NOW, formatHint: 'page' }), 'R8.11：可视化+AI材料（无今日/动态词）也触发研究');
   const nope = [
     '给带豆包去洗澡写份周报',
     '把带豆包去洗澡的周报更新一下，加上最新进展',
@@ -254,6 +255,7 @@ test('① materialResearchPlanFor：时效/研究型材料才触发；普通周�
     '帮我做一个AI学习计划',
     '帮我做一个产品发布会的材料',
     '帮我写一份本周工作汇报',
+    '帮我把AI项目周报整理成材料',
   ];
   for (const t of nope) assert.equal(sourcesMod.materialResearchPlanFor(t, { nowMs: NOW }), null, '不应触发研究：' + t);
   assert.equal(sourcesMod.materialResearchEnabled({}), true, '默认开');

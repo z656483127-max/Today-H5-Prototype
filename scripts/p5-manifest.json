@@ -993,7 +993,7 @@
     "server/tomorrow/manage-closeout.test.mjs": "9b872756550d5fa55ec2d6ebbf0b17af743dcbe97d41e186f2a082d9c3be1fc2",
     "server/tomorrow/manage-impl.test.mjs": "c6bdf47e753a2d4feb07e07a641a42ff01f89734df8d50c9cbd3e7b3fce92214",
     "server/tomorrow/manage-profile.test.mjs": "b4a0baae7280cad8c76d2467429dc74cd64e8ef7a2d3d32c0cedc6e5b686bb93",
-    "server/tomorrow/material-research.test.mjs": "f6d4e307ca092f5af788be4d69aaeeb4063b5fad9133a37138f1c118aab7f780",
+    "server/tomorrow/material-research.test.mjs": "e43341dba16b603d25c9e6018c0652c96ef66aee445f10cb9b9ce496ffca7d77",
     "server/tomorrow/mem-badge-viz-unified.test.mjs": "922b55881702f18c6369cecc345ad9a14bcef405e5feaaa61075d652deeece19",
     "server/tomorrow/mem-candidate-content.test.mjs": "c02dd4d8fb3ff5e7be48fc9475305b1a3e32cfb2a8769f4abe5b6510871579c5",
     "server/tomorrow/memory-anchors.test.mjs": "dad78295724a1b66add2b139023ce039eeb967cbbfc48983a76a78784b4d4348",
