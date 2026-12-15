@@ -351,6 +351,24 @@ foreach ($f in @('middleware.js', 'instrumentation.js', 'package.json', 'server-
 }
 Say ('已同步 ' + $copied + ' 个文件')
 
+# B0（2026-12-15）：工作台已归档到 archive/workspace-20261215；同步只复制不删除，
+# 若 DST 还留着旧 app/tomorrow/workspace/page.jsx 等文件，会和新的 redirect route.js 争同一路由导致 next build 失败。
+# 这里按仓库现存文件精准清理 DST 旧工作台文件（只保留仓库仍有文件，如 route.js），并清掉旧 .next/types 残留。
+$wsSrc = Join-Path $SRC 'app\tomorrow\workspace'
+$wsDst = Join-Path $DST 'app\tomorrow\workspace'
+if ((Test-Path -LiteralPath $wsDst) -and (Test-Path -LiteralPath $wsSrc)) {
+  $keepWs = @{}
+  Get-ChildItem -LiteralPath $wsSrc -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $keepWs[$_.FullName.Substring($wsSrc.Length).TrimStart('\')] = $true }
+  $removedWs = 0
+  Get-ChildItem -LiteralPath $wsDst -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+    $relWs = $_.FullName.Substring($wsDst.Length).TrimStart('\')
+    if (-not $keepWs.ContainsKey($relWs)) { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue; $removedWs++ }
+  }
+  if ($removedWs -gt 0) { Say ('[B0] 清理 DST 旧工作台文件 ' + $removedWs + ' 个（仅保留仓库现存文件，如 redirect route.js）') }
+}
+$staleWorkspaceTypes = Join-Path $DST '.next\types\app\tomorrow\workspace'
+if (Test-Path -LiteralPath $staleWorkspaceTypes) { Remove-Item -LiteralPath $staleWorkspaceTypes -Recurse -Force -ErrorAction SilentlyContinue }
+
 # ---------- docs/evals 同步（tracked 清单；中文/带圈号文件名安全）----------
 # 只同步 git 跟踪的文件（不复制未跟踪垃圾）；路径解析走 demo-sync.cjs：
 #   git -c core.quotepath=false ls-files -z → NUL 切分 → 原始 UTF-8 路径。
