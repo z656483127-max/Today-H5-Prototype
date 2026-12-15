@@ -9,6 +9,7 @@ import path from 'node:path';
 import { tidyMaterialMarkdownWithGaps } from './generate/workPipeline.js';
 import { screenGaps, trackTaskGaps } from './application/gapDetect.js';
 import { purposeForFile } from './memory/dsFiles.js';
+import { isDirectReminderRequest } from './intentRouter.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -62,4 +63,20 @@ test('普通聊天不乱问六缺件：简单写作/求建议直接答；真正�
   for (const t of ['把客厅装一下吧', '帮我整理客厅装修方案', '这个项目推进一下']) {
     assert.equal(screenGaps({ text: t }).triggered, true, '真正的项目派活仍要澄清: ' + t);
   }
+});
+
+test('R8.8 提醒直建：显式提醒+明确时间（一分钟后/1分钟后/明天下午三点）直走聊天执行，不再出草案卡；无时间仍不冒充', () => {
+  for (const t of ['一分钟后提醒我睡觉', '1分钟后提醒我睡觉', '一分钟以后提醒我睡觉', '过一分钟提醒我睡觉', '明天下午三点提醒我开会', '提醒我明天下午三点开会', '14:30提醒我交报告']) {
+    assert.equal(isDirectReminderRequest(t), true, '应直建: ' + t);
+  }
+  for (const t of ['提醒我睡觉', '明天下午三点开会', '帮我写一句请假的话，明天下午有事', '今天有什么安排？']) {
+    assert.equal(isDirectReminderRequest(t), false, '不该直建: ' + t);
+  }
+  const chat = fs.readFileSync('public/js/tomorrow-chat.js', 'utf8');
+  assert.match(chat, /r\.data\.direct === true/, '前端收到 direct 时走 chat 执行，不出计划草案');
+  const wd = fs.readFileSync('server/tomorrow/application/workDelivery.js', 'utf8');
+  assert.match(wd, /export async function pushDueReminders/);
+  assert.match(wd, /event-reminder\|/);
+  const ls = fs.readFileSync('server/tomorrow/loopScheduler.cjs', 'utf8');
+  assert.match(ls, /mod\.pushDueReminders/);
 });

@@ -737,7 +737,7 @@
     "server/tomorrow/archtest/layerReview.test.mjs": "12360dbbaa38afc1641efdf5dd46fe117becb7ab3bf3930b9eb09cd829c77993",
     "server/tomorrow/archtest/p0.test.mjs": "51bd4b6dfba086d74fe3956c1b58fd3aa49377801f1367c77bcc03dc03761a58",
     "server/tomorrow/artifact-gate-unified.test.mjs": "9564f86167c4719015aee39dd7b1f3b59329a55838d43ccf4fcd4f7829b9c587",
-    "server/tomorrow/ask-policy.test.mjs": "90ecad9bd15f1266b438c4cbcca030cfb3b0b5dad2d6804b6fef775731c059ab",
+    "server/tomorrow/ask-policy.test.mjs": "1db7b020e4764af6f6db0fb100501c251d982de6f2f7e3090bff56156c5cbf8c",
     "server/tomorrow/ask-routes.test.mjs": "391a0c43ae044cc6b7120788b554225485487cbaae3b2121c565253e7cf0d3db",
     "server/tomorrow/askStore.test.mjs": "a9342b95b69fbc699a919b1d981e51d371cbb0eb0059619fd5ff70309a854926",
     "server/tomorrow/audit-20261206.test.mjs": "3a08e240b69c6ed980efb4c6702d28785ab91b7ae03ec1523057132e07c8f4f2",
@@ -1211,7 +1211,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4842,
+  "cases": 4843,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

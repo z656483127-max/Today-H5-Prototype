@@ -215,6 +215,14 @@ function createLoopScheduler(options = {}) {
             run: async ({ at }) => {
               const r = await mod.runWorkDeliveryTick({ now: at, env });
               if (r.added > 0 || r.errors > 0) log.log(`[guardian] 工作域到点投递：owners=${r.owners} 新增=${r.added} 已存在=${r.skipped} 失败=${r.errors}`);
+              // 2026-12-15（R8.8）：到点提醒补发系统推送（同一 30s tick；consent/订阅/去重由 pushService 负责）。
+              try {
+                if (typeof mod.pushDueReminders === 'function') {
+                  const pr = await mod.pushDueReminders({ now: at, env });
+                  if (pr && pr.sent > 0) log.log(`[guardian] 到点提醒推送：尝试=${pr.attempted} 发出=${pr.sent} 跳过=${pr.skipped} 失败=${pr.errors}`);
+                  if (pr && pr.sent > 0) r.reminderPushes = pr.sent;
+                }
+              } catch { /* 推送失败不阻断到点投递记录 */ }
               return r;
             },
           };

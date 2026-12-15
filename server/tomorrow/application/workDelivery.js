@@ -8,6 +8,7 @@ import { rangeFor } from './scheduleEvents.js';
 import { listRoutines } from '../routines/service.js';
 import { listActors } from '../pushGuardian.js';
 import { recordNotifications, listNotifications, markNotificationsSeen } from '../workDeliveryStore.js';
+import { createDefaultPushService } from '../pushService.js';
 
 export const DEFAULT_DELIVERY_LOOKBACK_MINUTES = 180; // 错过补发窗口（默认 3 小时）；TOMORROW_WORK_DELIVERY_LOOKBACK_MINUTES 可调
 export const WORK_DELIVERY_INTERVAL_MS = 30 * 1000;
@@ -98,4 +99,44 @@ export function markSeenForActor(actor, ids = null, opts = {}) {
   return markNotificationsSeen(actor, ids, opts);
 }
 
-export default { collectDueDeliveries, runWorkDeliveryTick, notificationsForActor, markSeenForActor, WORK_DELIVERY_INTERVAL_MS };
+
+
+// 2026-12-15（R8.8）：到点提醒 → 系统 Web Push。此前 work_delivery 只记站内通知（不主动发系统推送），
+// 用户说「一分钟后提醒我睡觉」到点手机没动静。这里每次 work_delivery tick（30s）把已到点、尚未推过的
+// event reminder 通知用现有 pushService 发出（consent/订阅/去重/端点失效清理沿用 deliver；dedupKey 每人每事件一次）。
+export async function pushDueReminders({ now = Date.now(), env = process.env, actors = null } = {}) {
+  let owners = Array.isArray(actors) ? actors.slice() : null;
+  if (!owners) { try { owners = listActors(env).slice(0, 500); } catch { owners = []; } }
+  let svc; try { svc = createDefaultPushService(); } catch { return { ok: false, attempted: 0, sent: 0, skipped: 0, errors: 1 }; }
+  let vapid; try { vapid = svc.ensureConfigured(); } catch { vapid = { ok: false }; }
+  if (!vapid || !vapid.ok) return { ok: false, code: (vapid && vapid.code) || 'push.unconfigured', attempted: 0, sent: 0, skipped: 0, errors: 0 };
+  let attempted = 0, sent = 0, skipped = 0, errors = 0;
+  for (const actor of owners) {
+    let listed; try { listed = notificationsForActor(actor, { limit: 80 }); } catch { errors += 1; continue; }
+    const items = listed && Array.isArray(listed.items) ? listed.items : [];
+    for (const it of items) {
+      if (!it || it.kind !== 'reminder') continue;
+      const fireMs = Date.parse(it.fireAt || '');
+      if (!Number.isFinite(fireMs) || fireMs > now) continue;
+      if (now - fireMs > 24 * 3600e3) continue; // 只补推 24h 内到点的（更早的站内通知仍在）
+      const dedupKey = 'event-reminder|' + actor + '|' + String(it.refId || '') + '|' + String(it.fireAt || '');
+      try { if (svc.hasSent(dedupKey)) continue; } catch { /* 交给 deliver 去重 */ }
+      attempted += 1;
+      try {
+        const r = await svc.deliver({
+          actor,
+          payload: { title: '日程提醒 · ' + String(it.title || '日程'), body: String(it.text || ('到点提醒：' + (it.title || '日程'))).slice(0, 180), tag: 'tomorrow-reminder-' + String(it.id || '') },
+          target: '/tomorrow.html?notif=' + encodeURIComponent(String(it.id || '')),
+          dedupKey,
+          vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
+          category: 'pushNow',
+          nowMs: now,
+        });
+        if (r && r.ok && (r.sent || 0) > 0) sent += r.sent; else skipped += 1;
+      } catch { errors += 1; }
+    }
+  }
+  return { ok: errors === 0, attempted, sent, skipped, errors };
+}
+
+export default { collectDueDeliveries, runWorkDeliveryTick, pushDueReminders, notificationsForActor, markSeenForActor, WORK_DELIVERY_INTERVAL_MS };

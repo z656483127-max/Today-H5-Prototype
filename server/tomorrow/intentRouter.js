@@ -525,3 +525,20 @@ export function composerRoute(text) {
   if (PLAN_TIME_RE.test(s) && PLAN_ACTION_RE.test(s)) return { route: 'plan', reasonCode: 'composer-time-action' };
   return { route: 'chat', reasonCode: 'composer-chat' };
 }
+
+// 2026-12-15（R8.8）：显式提醒 + 明确时间 → 不做任务草案卡，直接交给聊天层执行（event_create/task_create）。
+// 用户实测「一分钟后提醒我睡觉」被 planTurn 做成“时间待确认”草案卡（时间未提供，未编造）——说完就该建立。
+export function isDirectReminderRequest(text) {
+  const s = SAFE(text);
+  if (!s) return false;
+  if (!/(?:提醒我|叫我|喊我)/.test(s)) return false;
+  // 相对时长：一分钟后 / 1分钟后 / 一分钟以后 / 十分钟后 / 过一分钟 / 两小时内
+  if (/(?:\d+|[零一二两三四五六七八九十百]+)\s*(?:秒钟?|分钟|分|小时|钟头)\s*(?:后|之后|以后|过后|内)/.test(s)) return true;
+  if (/过\s*(?:\d+|[零一二两三四五六七八九十百]+)\s*(?:秒钟?|分钟|分|小时|钟头)/.test(s)) return true;
+  // 明确日期 + 时段/时刻：明天下午三点提醒我开会 / 提醒我明天下午三点开会
+  if (/(?:今天|明天|后天|今晚|明早|明晚|大后天|周[一二三四五六日天]|星期[一二三四五六日天]|下周[一二三四五六日天]?)/.test(s)
+    && /(?:\d{1,2}\s*[:：]\s*\d{2}|\d{1,2}\s*点|上午|下午|中午|晚上|早上|凌晨|傍晚)/.test(s)) return true;
+  // 明确钟点：14:30 提醒我…
+  if (/\d{1,2}\s*[:：]\s*\d{2}/.test(s)) return true;
+  return false;
+}
