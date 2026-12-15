@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { tidyMaterialMarkdownWithGaps } from './generate/workPipeline.js';
+import { screenGaps, trackTaskGaps } from './application/gapDetect.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -48,4 +49,14 @@ test('提示词固化：默认直接呈现、偏好问题不算缺口、可查�
   const wp = read('server/tomorrow/generate/workPipeline.js');
   assert.match(wp, /MATERIAL_PREFERENCE_Q_RE/);
   assert.match(wp, /偏好\/下一步\/以后选项不算缺口/);
+});
+
+test('普通聊天不乱问六缺件：简单写作/求建议直接答；真正的项目派活仍问', () => {
+  for (const t of ['帮我写一句请假的话，明天下午有事', '我该换工作吗？', '要不要去爬山？']) {
+    assert.equal(screenGaps({ text: t }).triggered, false, '不该六缺件追问: ' + t);
+    assert.equal(trackTaskGaps([t]).questions.length, 0, 'trackTaskGaps 不该追问: ' + t);
+  }
+  for (const t of ['把客厅装一下吧', '帮我整理客厅装修方案', '这个项目推进一下']) {
+    assert.equal(screenGaps({ text: t }).triggered, true, '真正的项目派活仍要澄清: ' + t);
+  }
 });
