@@ -893,6 +893,8 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
       const wantDoc = /(?:文档|word|Word|docx?|PDF|pdf|PPT|ppt)/.test(raw) && !/(?:可视化|页面|看板|H5|网页)/.test(raw);
       if (wantVisual) pool = pool.filter((a) => a.kind === 'visual');
       else if (wantDoc) pool = pool.filter((a) => a.kind === 'document');
+      // listWorkArtifacts 不保证按时间倒序（实测旧版可能排在前面）→ 同对话优先，其次按 createdAt 新→旧；标题主题命中只在最新候选中挑。
+      pool = pool.slice().sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0));
       primary = pool.find((a) => a.title && terms.length && termHit(a.title)) || pool[0] || null;
     }
     const ordered = primary ? [primary, ...listedItems.filter((a) => a !== primary)] : listedItems;
