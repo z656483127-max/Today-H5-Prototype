@@ -199,7 +199,9 @@ function observeUserTurn(input, turn) {
 // 底座第一期（TOMORROW_RUNTIME_V1=1）：聊天工具改走统一入口——开关/参数/确认/每日上限/超时/记账/留痕在注册表统一做；关 = 旧路径
 export function withRuntime(input, toolContext, { env = process.env, usage = null, ledger = null, runId = null } = {}) {
   if (!runtimeV1Enabled(env) || !toolContext) return toolContext;
-  const ctx = { ...toolContext };
+  // 2026-12-15：与调用方共用同一 toolContext 对象（原来浅拷贝后，reply.js 研究前置写入的 __researchSources 到不了 invokeTool 闭包，
+  // 导致真实联网材料的 HTML 页脚仍写旧「数据来自你给的对话内容」、参考来源兜底也不生效）。共享后研究来源可被工具层读到。
+  const ctx = toolContext;
   const capUsage = usage || createCapUsage({ env });
   const runLedger = ledger || createRunLedger({ env });
   let step = 0;

@@ -230,7 +230,9 @@ export function registerChatArtifact(input = {}) {
       try { for (const m of loadTaskMemoryLinks(actor, taskId) || []) memRefs.push(m); } catch { /* 任务记忆读不到只少来源 */ }
     }
     try {
-      const query = typeof i.userText === 'string' ? i.userText.trim().slice(0, 2000) : '';
+    // 2026-12-15：附件/任务材料标记不是主题词；剥掉再检索记忆，避免「我周五要交方案…」这类无关记忆冒充材料来源。
+    const query = typeof i.userText === 'string'
+      ? i.userText.replace(/〔附件：[^〔〕\n]{1,160}〕/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 2000) : '';
       /* R8：artifact 记忆来源比任务更严——strict（≥2 个非泛词 bigram 命中）且最多 ARTIFACT_MEMORY_REFS_MAX 条；
          研究材料轮只带 ≤2 条强相关记忆（避免「做成材料」这类泛词记忆冒充来源）。 */
       const memLimit = research ? Math.min(2, ARTIFACT_MEMORY_REFS_MAX) : ARTIFACT_MEMORY_REFS_MAX;

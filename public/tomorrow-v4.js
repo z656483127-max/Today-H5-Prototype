@@ -1494,7 +1494,7 @@
       if (!ok) { toast('这个任务的材料没带上，稍后再试'); return; }
       var ci = $('composerInput');
       if (ci && !String(ci.value || '').trim()) {
-        ci.value = '帮我分析这个任务：目前进展、卡点/风险、下一步该做什么？';
+    ci.value = '帮我分析这个任务：目前进展、卡点/风险、下一步建议？';
         try { ci.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
       }
       if (ci) { try { ci.focus(); } catch (e) {} }

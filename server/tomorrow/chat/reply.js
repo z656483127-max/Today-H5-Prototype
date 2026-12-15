@@ -995,7 +995,10 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   let materialHint = null;
   let materialBlock = '';
   if (!replay && intent && intent.ok !== false) {
-    const mText = messageText(lastUser && lastUser.content);
+    // 2026-12-15（QA）：附件/任务材料标记不算用户正文；剥掉后再判材料意图，避免任务选材后的「下一步该做什么？」抢生成 docx。
+    const mText = messageText(lastUser && lastUser.content)
+      .replace(/〔附件：[^〔〕\n]{1,160}〕/g, ' ')
+      .replace(/\s+/g, ' ').trim();
     materialHint = materialIntentOf(mText, intent);
     if (materialHint && materialHint.material && !materialHint.explicitTemplate) {
       try {
@@ -1007,7 +1010,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
     }
   }
   const explicitSpec = (!replay && intent && intent.ok !== false && (intent.intent === 'document' || intent.intent === 'chat') && intent.decision !== 'ask')
-    ? workArtifactSpec(messageText(lastUser && lastUser.content), intent.formatHint) : null;
+    ? workArtifactSpec(messageText(lastUser && lastUser.content).replace(/〔附件：[^〔〕\n]{1,160}〕/g, ' ').replace(/\s+/g, ' ').trim(), intent.formatHint) : null;
   /* 2026-12-14 工作闭环（确定性执行，不交给模型自由裁量）：Event / Routine / 显式禁忌。
      回执=落库：generateReply 在规则分支里同步调用 application/workActions 落库，再发 event.created/reminder.created/
      routine.created/memory.updated 事件与规则文案；失败如实报错，不假承诺。replay（回放）不产生新写入。 */
@@ -1707,7 +1710,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   if (!reply.suite && model.requestMode === 'real' && materialResearchEnabled()) {
     try {
       const researchLastUser = Array.isArray(messages) ? [...messages].reverse().find((m) => m && m.role === 'user') : null;
-      const researchText = messageText(researchLastUser && researchLastUser.content);
+      const researchText = messageText(researchLastUser && researchLastUser.content).replace(/〔附件：[^〔〕\n]{1,160}〕/g, ' ').replace(/\s+/g, ' ').trim();
       const researchMaterial = materialIntentOf(researchText, reply.intent);
       const researchPlan = researchMaterial && researchMaterial.material && !researchMaterial.explicitTemplate
         ? materialResearchPlanFor(researchText, { nowMs: Date.now(), formatHint: researchMaterial.format })
