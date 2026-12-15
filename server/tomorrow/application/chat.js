@@ -199,16 +199,25 @@ function observeUserTurn(input, turn) {
 // 底座第一期（TOMORROW_RUNTIME_V1=1）：聊天工具改走统一入口——开关/参数/确认/每日上限/超时/记账/留痕在注册表统一做；关 = 旧路径
 export function withRuntime(input, toolContext, { env = process.env, usage = null, ledger = null, runId = null } = {}) {
   if (!runtimeV1Enabled(env) || !toolContext) return toolContext;
-  // 2026-12-15：与调用方共用同一 toolContext 对象（原来浅拷贝后，reply.js 研究前置写入的 __researchSources 到不了 invokeTool 闭包，
-  // 导致真实联网材料的 HTML 页脚仍写旧「数据来自你给的对话内容」、参考来源兜底也不生效）。共享后研究来源可被工具层读到。
+  // 2026-12-15：与调用方共用同一 toolContext 对象；另用「共享 holder」跨 context.js 的浅拷贝（memoryTools 时 toolContext 会被展开成新对象）。
+  // reply.js 研究前置把来源写入 holder；invokeTool 闭包每次 runner 时合并进传给 executeTool 的 ctx，
+  // 这样真实联网材料的 HTML 页脚/参考来源兜底都能读到 __researchSources（原来浅拷贝后丢失，页脚仍写旧文案）。
   const ctx = toolContext;
+  const researchShare = { sources: null, state: null };
+  try { ctx.__researchShare = researchShare; } catch { /* ignore */ }
   const capUsage = usage || createCapUsage({ env });
   const runLedger = ledger || createRunLedger({ env });
   let step = 0;
   ctx.invokeTool = (name, args, { emit } = {}) => invoke(defaultCatalogOnce(), name, args, {
     actor: input.actor, surface: 'chat', signal: input.signal, env, usage: capUsage, runId, step: ++step,
     emit: traceEmit({ actor: input.actor, runId, surface: 'chat', ledger: runLedger, emit, groupId: input.conversationId || 'main' }), // 第二期：每一步进运行账（runId=本轮 turnId）
-    runners: { [name]: (a) => runChatTool(name, a, ctx) },
+    runners: { [name]: (a) => {
+      let toolCtx = ctx;
+      if (researchShare.sources || researchShare.state) {
+        toolCtx = { ...ctx, __researchSources: researchShare.sources || [], __researchState: researchShare.state || null };
+      }
+      return runChatTool(name, a, toolCtx);
+    } },
   });
   return ctx;
 }

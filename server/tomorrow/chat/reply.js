@@ -1757,7 +1757,13 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
         if (toolContext) {
           try {
             toolContext.__researchSources = materialResearch.sources || [];
-            toolContext.__researchState = { attempted: true, ok: materialResearch.ok === true, gaps: Array.isArray(materialResearch.gaps) ? materialResearch.gaps : [], count: Array.isArray(materialResearch.sources) ? materialResearch.sources.length : 0 };
+            const researchState = { attempted: true, ok: materialResearch.ok === true, gaps: Array.isArray(materialResearch.gaps) ? materialResearch.gaps : [], count: Array.isArray(materialResearch.sources) ? materialResearch.sources.length : 0 };
+            toolContext.__researchState = researchState;
+            // runtime 下 invokeTool 的 runner 用的是 withRuntime 里的 ctx；context.js 可能浅拷贝过 toolContext，故经共享 holder 传过去。
+            if (toolContext.__researchShare) {
+              toolContext.__researchShare.sources = materialResearch.sources || [];
+              toolContext.__researchShare.state = researchState;
+            }
           } catch { /* ignore */ }
         }
         const researchBlock = formatResearchBlock(materialResearch);
