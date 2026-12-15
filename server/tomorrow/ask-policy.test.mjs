@@ -123,7 +123,7 @@ test('R8.10 任务到期也进铃铛+30s推送：collectDueDeliveries 写 task_d
 });
 
 test('R9.0 按用户描述修订：能识别「把标题改成/第二段改成/删掉参考来源第2条/加一节风险/其他别动」；普通聊天与新生成不误伤', () => {
-  for (const t of ['把年度总结的标题改成《2026 年度总结：把事做成》，其他内容别动', '把这份可视化材料的标题改成《今日 AI 观察 · 12月15日》，其他内容保持不变', '删掉参考来源里第 2 条，其他不变', '把第二段改成更简洁的说法', '给这份材料加一节风险', '把最后一段删掉', '语气再正式一点，其他别动']) {
+  for (const t of ['把年度总结的标题改成《2026 年度总结：把事做成》，其他内容别动', '把这份可视化材料的标题改成《今日 AI 观察 · 12月15日》，其他内容保持不变', '删掉参考来源里第 2 条，其他不变', '把第二段改成更简洁的说法', '给这份材料加一节风险', '把最后一段删掉', '语气再正式一点，其他别动', '再详细一点并且把你的分析和判断加入到里面', '再详细一点', '详细一点，加上你的分析和判断', '把你的判断加进去', '展开讲讲', '再来一版更详细的', '加一些你的判断', '重做一版', '重新生成一版，详细一点']) {
     assert.equal(isMaterialRevisionText(t), true, '应识别为修订: ' + t);
   }
   for (const t of ['做一个可视化ai材料', '帮我做一个今日ai动态的可视化材料', '明天要交报告', '今天有什么安排？', '把客厅装一下吧', '帮我写一句请假的话']) {
@@ -131,6 +131,7 @@ test('R9.0 按用户描述修订：能识别「把标题改成/第二段改成/�
   }
   const reply = fs.readFileSync('server/tomorrow/chat/reply.js', 'utf8');
   assert.match(reply, /MATERIAL_REVISION_GUIDE/);
+  assert.match(reply, /若用户要求「再详细一点\/更详细\/展开讲讲\/加上你的分析判断」/);
   assert.match(reply, /上一版内容（修订底稿）/);
   const wp = fs.readFileSync('server/tomorrow/generate/workPipeline.js', 'utf8');
   assert.match(wp, /revisionArtifact/);

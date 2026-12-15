@@ -893,6 +893,10 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
       const wantDoc = /(?:文档|word|Word|docx?|PDF|pdf|PPT|ppt)/.test(raw) && !/(?:可视化|页面|看板|H5|网页)/.test(raw);
       if (wantVisual) pool = pool.filter((a) => a.kind === 'visual');
       else if (wantDoc) pool = pool.filter((a) => a.kind === 'document');
+      // R10.1：像「再详细一点」这种无对象的短跟进，只认同一对话里的旧材料；别把别的对话最新产物当上一版（有「这份可视化/里面/标题/分析」等指代才允许跨对话）。
+      const bareFollowup = /^(?:再详细|更详细|详细一点|详细些|具体一点|再具体|展开讲|展开说|展开写|深入一点|丰富一点|再丰富|重做一版|重新做一版|重来一版|再来一版|重新生成|重做|重来|展开|详细点|好|好了吗|继续)[。.!！?？~～\s]*$/.test(raw)
+        || (!wantVisual && !wantDoc && !/(?:这份|这篇|这个|上面|刚才|上一版|里面|其中|原文|材料|总结|报告|文档|可视化|页面|周报|方案|PPT|ppt|文字|内容|这一版|这版|这页|标题|参考来源|分析|判断)/.test(raw));
+      if (bareFollowup) pool = pool.filter((a) => same.includes(a));
       // listWorkArtifacts 不保证按时间倒序（实测旧版可能排在前面）→ 同对话优先，其次按 createdAt 新→旧；标题主题命中只在最新候选中挑。
       pool = pool.slice().sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0));
       primary = pool.find((a) => a.title && terms.length && termHit(a.title)) || pool[0] || null;
