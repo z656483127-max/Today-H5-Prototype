@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { tidyMaterialMarkdownWithGaps } from './generate/workPipeline.js';
 import { screenGaps, trackTaskGaps } from './application/gapDetect.js';
+import { purposeForFile } from './memory/dsFiles.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -49,6 +50,8 @@ test('提示词固化：默认直接呈现、偏好问题不算缺口、可查�
   const wp = read('server/tomorrow/generate/workPipeline.js');
   assert.match(wp, /MATERIAL_PREFERENCE_Q_RE/);
   assert.match(wp, /偏好\/下一步\/以后选项不算缺口/);
+  assert.equal(purposeForFile({ name: 'photo.jpg', mime: 'image/jpeg', vision: true }), 'user_data', '对话图片必须走视觉理解 user_data');
+  assert.match(reply, /【附件·图片】/, '图片附件提示模型直接看画面，不只读文字');
 });
 
 test('普通聊天不乱问六缺件：简单写作/求建议直接答；真正的项目派活仍问', () => {

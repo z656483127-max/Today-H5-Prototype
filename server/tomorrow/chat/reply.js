@@ -1213,11 +1213,14 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
     const parts = currentDocs.map((d) => documentPart(d.fileId)).filter(Boolean);
     if (parts.length) {
       const names = currentDocs.map((d) => '「' + String(d.name || '文件') + '」').join('、');
+      const hasImageDoc = currentDocs.some((d) => d && d.format === 'image');
       for (let i = context.messages.length - 1; i >= 0; i--) {
         const m = context.messages[i];
         if (m && m.role === 'user') {
           const text = messageText(m.content);
-          const note = '【附件】这条消息带了 ' + names + '，文件由服务端按引用解析。回答以文件内容为准；文件里没有的别编。';
+          const note = hasImageDoc
+            ? '【附件·图片】这条消息带了图片 ' + names + '：你可以直接看到图片画面（场景、主体、人物、文字、图表、氛围与细节），不是只读文字。请先认真看画面再回答；不要因为“没有可识别文字”就说看不到内容；涉及具体文字/数字以画面为准，看不清或不确定就明说，不编造。'
+            : '【附件】这条消息带了 ' + names + '，文件由服务端按引用解析。回答以文件内容为准；文件里没有的别编。';
           context.messages[i] = { ...m, content: [{ type: 'text', text: (text ? text + '\n\n' : '') + note }, ...parts] };
           break;
         }

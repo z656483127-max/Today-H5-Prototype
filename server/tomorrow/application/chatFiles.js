@@ -93,12 +93,13 @@ export async function addChatFile(actor, { name, mime, base64, text } = {}, { en
     if (!decoded.ok) return decoded;
     const kind = fileKind({ mime, name: n });
     if (filesEnabled(env)) {
-      try { official = await upload({ buffer: decoded.buffer, name: n, mime, purpose: purposeForFile({ format: kind, mime, name: n }), env }); }
+      try { official = await upload({ buffer: decoded.buffer, name: n, mime, purpose: purposeForFile({ format: kind, mime, name: n, vision: true }), env }); }
       catch (error) { official = { ok: false, code: 'unavailable', message: String((error && error.message) || error).slice(0, 160) }; }
       if (official && official.ok === false) official = { ok: false, code: official.code || 'unavailable', message: official.message || '官方文件解析不可用' };
     }
     // 合并口径（cc 12-10 方案 A）：官方 Files API 主路（上面）；本地这一路 = 本地解析 + 图片/扫描 PDF 走 OCR（uploadParse），给展示/回退/卡片素材用
-    // 官方已收下的图片不再另付一次 OCR（同一张图两份钱）；本地文字留空，模型按 file_id 读
+    // 2026-12-15：对话图片改为 purpose=user_data 走官方「图像理解」通道（deepseek-flash 直接看图，场景/人物/图表/文字都能分析）；
+    // 不再用 text_recognition 只提字（纯照片无字会只剩噪声「1」）。官方收下后本地文字留空，模型按 file_id 直接看图；本地 OCR 仅在官方不可用时兜底。
     if (official && official.ok && kind === 'image') parsed = { ok: true, text: '', format: 'image', mime: mime || null, bytes: decoded.buffer.length };
     else try { parsed = await parseUpload({ buffer: decoded.buffer, mime, name: n, maxChars: 100000 }, { env, parse, ...(ocr ? { ocr } : {}) }); }
     catch { parsed = { ok: false, code: 'parse_failed', message: '文件解析失败（文件可能损坏或格式不标准）' }; }
@@ -206,7 +207,9 @@ export function chatFilesContext(actor, conversationId, current = [], { env = pr
     const label = f.format === 'image' ? '图片 OCR' : (f.format === 'pdf' && f.ocr ? 'PDF OCR' : (FORMAT_LABEL[f.format] || '文件'));
     return '【附件「' + f.name + '」（' + label + '，' + f.chars + ' 字' + (cut ? '，下面只是开头 ' + Math.min(max, f.text.length) + ' 字' : '') + '）】\n' + f.text.slice(0, max) + '\n【附件「' + f.name + '」到此为止】';
   };
-  const docs = current.filter((f) => f.dsFileId).map((f) => ({ fileId: f.dsFileId, name: f.name }));
+  // 2026-12-15：图片走视觉引用（文本为空），同一对话 24h 内之前发过的图片也带进 currentDocs，后续追问仍能看图（最多 2 份）。
+  const docs = [...current, ...earlier.filter((f) => f.dsFileId && f.format === 'image')]
+    .filter((f) => f.dsFileId).map((f) => ({ fileId: f.dsFileId, name: f.name, ...(f.format === 'image' ? { format: 'image' } : {}) }));
   const localCurrent = current.filter((f) => !f.dsFileId && typeof f.text === 'string' && f.text);
   const docsText = docs.length ? current.filter((f) => f.dsFileId && typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n') : '';
   return {

@@ -65,6 +65,9 @@ test('purpose 按文件类型选：纯文本/表格/电子书 → user_data；PD
     assert.equal(DS.purposeForFile({ name, mime }), 'text_recognition', name);
   }
   assert.equal(DS.purposeForFile({ name: '简历.pdf', rich: true }), 'rich_layout_recognition');
+  // 2026-12-15：对话图片 vision=true → user_data 走图像理解（deepseek-flash 直接看图）；默认仍 text_recognition（OCR 文本流）
+  assert.equal(DS.purposeForFile({ name: '照片.jpg', mime: 'image/jpeg', vision: true }), 'user_data', '对话图片走视觉理解');
+  assert.equal(DS.purposeForFile({ name: '照片.jpg', mime: 'image/jpeg' }), 'text_recognition', '默认提字用途保持');
   assert.equal(DS.purposeForFile({ name: '未知.bin' }), 'text_recognition', '未知类型交官方判断');
   assert.equal(DS.fileKind({ mime: 'application/pdf' }), 'pdf');
   assert.equal(DS.fileKind({ format: 'docx' }), 'word');

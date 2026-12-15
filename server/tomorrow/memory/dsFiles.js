@@ -67,13 +67,16 @@ export function fileKind({ format, mime, name } = {}) {
 
 /**
  * 按文件类型选 purpose（对齐官方口径）：
- *   纯文本 / 表格 / 电子书 → user_data；PDF / Word / PPT / 图片 → text_recognition；
+ *   纯文本 / 表格 / 电子书 → user_data；PDF / Word / PPT → text_recognition；
+ *   图片：默认 text_recognition（OCR 提字，供「读进记忆」等文本流）；vision=true（对话附件）→ user_data（官方图像理解通道，
+ *   deepseek-flash 直接看图：场景/人物/图表/版面/文字都能分析；text_recognition 只提字，纯照片会只剩噪声）。
  *   需要保留版面/图（rich=true）→ rich_layout_recognition。
  * 未知类型按 text_recognition 交官方判断（官方不支持的格式会在上传时明确拒绝，由调用方回退本地）。
  */
-export function purposeForFile({ format, mime, name, rich = false } = {}) {
+export function purposeForFile({ format, mime, name, rich = false, vision = false } = {}) {
   if (rich) return DS_PURPOSES.RICH_LAYOUT_RECOGNITION;
   const kind = fileKind({ format, mime, name });
+  if (kind === 'image' && vision) return DS_PURPOSES.USER_DATA;
   if (kind === 'text' || kind === 'sheet' || kind === 'ebook') return DS_PURPOSES.USER_DATA;
   return DS_PURPOSES.TEXT_RECOGNITION;
 }
