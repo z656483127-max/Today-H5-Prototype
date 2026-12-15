@@ -56,6 +56,18 @@ export function createVoiceService(kind, env, options) {
       });
       if (audio.length < PCM_MIN_BYTES) return { ok: false, code: 'voice.invalid_audio', message: '录音有效内容过短' };
     }
+    /* R10.8：全静音/底噪（无说话声）不要送给上游 ASR —— Qwen 实时识别对纯静音会幻觉出「嗯。」，对低噪会出「。」，
+       语音笔记/单轮语音会把它当成有效转写。先在本地按能量判「有没有人在说」：峰值 <160 或有效发声 <40ms → 拒识。 */
+    let peak = 0;
+    let activeSamples = 0;
+    for (let i = 0; i + 1 < audio.length; i += 2) {
+      const v = Math.abs(audio.readInt16LE(i));
+      if (v > peak) peak = v;
+      if (v >= 160) activeSamples++;
+    }
+    if (peak < 160 || activeSamples / 16 < 40) {
+      return { ok: false, code: 'voice.invalid_audio', message: '没听到说话声，请靠近麦克风再说一次' };
+    }
     return { ok: true, input: { audio, contentType: input.contentType } };
   }
 

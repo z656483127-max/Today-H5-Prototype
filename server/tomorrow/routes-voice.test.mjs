@@ -111,11 +111,30 @@ test('asr 成功路径：fake provider 被调用（校验通过后才调 provide
   let called = 0;
   const fake = async () => { called += 1; return { text: '明天开会' }; };
   const h = createVoiceHandler('asr', fake, envOn);
-  const r = await call(await h(mk('POST', '/api/tomorrow/voice/asr', { body: new Uint8Array(320), headers: { 'content-type': 'audio/pcm', 'content-length': '320' } })));
+  /* R10.8：全静音不再送上游（Qwen 会把静音幻觉成「嗯。」）；成功路径用 100ms 有效发声 PCM */
+  const body = new Uint8Array(3200);
+  for (let i = 0; i + 1 < body.length; i += 2) body[i] = 0xb0; // 低字节 176，峰值 >=160 且持续 100ms
+  const r = await call(await h(mk('POST', '/api/tomorrow/voice/asr', { body, headers: { 'content-type': 'audio/pcm', 'content-length': String(body.length) } })));
   assert.equal(r.status, 200);
   assert.equal(called, 1, 'provider 恰被调用一次');
   assert.equal(r.body.ok, true);
   assert.equal(r.body.text, '明天开会');
+});
+test('asr 无说话声：纯静音/底噪在本地拒绝，不调用 provider（防上游幻觉「嗯。」/「。」）', async () => {
+  let called = 0;
+  const fake = async () => { called += 1; return { text: '嗯。' }; };
+  const h = createVoiceHandler('asr', fake, envOn);
+  const zeros = new Uint8Array(16000);
+  const r = await call(await h(mk('POST', '/api/tomorrow/voice/asr', { body: zeros, headers: { 'content-type': 'audio/pcm', 'content-length': String(zeros.length) } })));
+  assert.equal(r.status, 400);
+  assert.equal(r.body.ok, false);
+  assert.equal(r.body.code, 'voice.invalid_audio');
+  assert.match(String(r.body.message || ''), /没听到说话声/);
+  assert.equal(called, 0, '静音不调用上游');
+  const noise = new Uint8Array(16000);
+  for (let i = 0; i + 1 < noise.length; i += 2) { noise[i] = 20; noise[i + 1] = 0; } // 峰值 20（底噪 <160）
+  const r2 = await call(await h(mk('POST', '/api/tomorrow/voice/asr', { body: noise, headers: { 'content-type': 'audio/pcm', 'content-length': String(noise.length) } })));
+  assert.equal(r2.status, 400); assert.equal(r2.body.code, 'voice.invalid_audio'); assert.equal(called, 0);
 });
 test('tts 成功路径：fake provider 被调用返回音频响应', async () => {
   let called = 0;

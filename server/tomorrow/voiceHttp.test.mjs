@@ -83,7 +83,10 @@ test('30 秒边界按 PCM 采样计，只把合法长度送至服务商', async 
     return { text: '测试' };
   }, enabled);
   for (const [bytes, status] of [[960000, 200], [960002, 400], [992000, 400]]) {
-    assert.equal((await h(fakeReq({ ct: 'audio/pcm', body: Buffer.alloc(bytes) }))).status, status);
+    /* R10.8：成功边界用有效发声 PCM（静音会被本地无语音守卫 400，不再送 provider） */
+    let body = Buffer.alloc(bytes);
+    if (status === 200) { body = Buffer.alloc(bytes); for (let i = 0; i + 1 < body.length; i += 2) body.writeInt16LE(1200, i); }
+    assert.equal((await h(fakeReq({ ct: 'audio/pcm', body }))).status, status);
   }
   assert.deepEqual(lengths, [960000]);
 });
