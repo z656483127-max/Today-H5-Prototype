@@ -34,10 +34,18 @@ export function GET(request) {
     + "  await load('/api/admin/audit?pageSize=1', 'stat-audit');\n"
     + "  const countBy = async (kind) => {\n"
     + '    try {\n'
-    + "      const res = await fetch('/api/admin/users?pageSize=200', { credentials: 'same-origin' });\n"
-    + '      const data = await res.json();\n'
-    + '      if (!data.ok) return;\n'
-    + '      const users = data.users || [];\n'
+    // admin API pageSize 上限 100（pageSize=200 会 400，首页统计一直卡在「…」）；逐页取到 total 为止。
+    + '      let page = 1, total = 0, users = [];\n'
+    + '      while (page <= 20) {\n'
+    + "        const res = await fetch('/api/admin/users?page=' + page + '&pageSize=100', { credentials: 'same-origin' });\n"
+    + '        const data = await res.json();\n'
+    + '        if (!data.ok) return;\n'
+    + '        const batch = data.users || [];\n'
+    + '        users = users.concat(batch);\n'
+    + '        total = typeof data.total === "number" ? data.total : users.length;\n'
+    + '        if (batch.length < 100 || users.length >= total) break;\n'
+    + '        page += 1;\n'
+    + '      }\n'
     + "      if (kind === 'admin') document.getElementById('stat-admins').textContent = users.filter((u) => u.role === 'admin').length;\n"
     + "      if (kind === 'suspended') document.getElementById('stat-suspended').textContent = users.filter((u) => u.status === 'suspended').length;\n"
     + '    } catch (err) {}\n'

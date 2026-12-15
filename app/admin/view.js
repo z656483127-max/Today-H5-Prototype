@@ -156,6 +156,7 @@ export function adminShell({ title, username, body, active = '' }) {
   return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n'
     + '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
     + '<title>' + escapeHtml(title) + ' · 管理后台</title>\n'
+    + '<link rel="icon" href="data:,">\n'
     + '<style>\n' + ADMIN_CSS + '\n</style>\n'
     + '</head>\n<body class="admin-body">\n<div class="admin-shell">\n'
     + '<header class="admin-topbar">\n'
