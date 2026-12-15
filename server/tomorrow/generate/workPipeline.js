@@ -930,7 +930,7 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
       }
     }
     lines.push('');
-    lines.push('（只写来源和本轮原话里有的；数字/金额/日期/承诺/案例照来源，来源没有就不写。同一事实只写一次；无关来源别用；真正影响交付的缺件集中到最后 1 节（最多 1 条关键问题；偏好/下一步/以后选项不算缺口，不要写）；没有阻断缺件就不要这一节。）');
+    lines.push('（只写来源和本轮原话里有的；数字/金额/日期/承诺/案例照来源，来源没有就不写。同一事实只写一次；无关来源别用；真正影响交付的缺件集中到最后 1 节（最多 1 条关键问题；偏好/下一步/以后选项不算缺口，不要写）；没有阻断缺件就不要这一节。交付后回复最多补一句事实/范围说明，不要用「如果需要更详细的…跟我说」「想要更全的一版，我可以换个关键词再抓一次」「需要的话我再…」「再说一句『做』/『继续』」这类泛泛邀约把下一步推回用户。）');
     const block = lines.join('\n').slice(0, 3200);
     return { block, sources, docs, taskId: link.taskId || null, projectId: link.projectId || null, taskLinkBasis: link.taskLinkBasis || null, projectLinkBasis: link.projectLinkBasis || null };
   } catch {

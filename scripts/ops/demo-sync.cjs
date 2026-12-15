@@ -12,11 +12,23 @@
 // 也提供发布留痕解析：从 3803 启动日志解析 [tomorrow-release] 的 version，
 // 供 sync-demo.ps1 在重启后校验"线上 banner 的版本 == 本次构建的 commit"。
 //
+// 发布版本口径（2026-12-15 修正 7 vs 8 位误报）：
+//   · runtime app/api/health/release.cjs 固定输出 TOMORROW_BUILD_SHA 的前 7 位
+//     （validVersion 接受 7–40 位 hex，releaseState 里 slice(0, 7)），如 fae71d3；
+//   · 部署脚本的 BUILD_SHA 来自 `git rev-parse --short HEAD`，本仓库对象数多，git 自动
+//     把它加长到 8 位，如 fae71d3b；写进 .env.local 的 TOMORROW_BUILD_SHA 也是 8 位；
+//   · 因此不能用 7 位 banner 与 8 位 short 做全等比较。校验规则（releaseVersionMatches）：
+//       banner version 必须是 7–40 位小写 hex，且与 expected(BUILD_SHA) 互为前缀（较短者 ≥7 位）。
+//     'unknown'、过短、非 hex、首 7 位不一致 → 一律 ok=false / exit 1（fail-closed）。
+//   · `release` 输出字段保持旧契约 {ok,found,version,expected,object} 不变（旧测试冻结）；
+//     `match` 子命令输出 {ok,version,expected,match,object}，供预检/自测与人工核对。
+//
 // CLI（stdout 只输出一行 ASCII JSON，供 PowerShell ConvertFrom-Json 使用）：
 //   node scripts/ops/demo-sync.cjs list   --root <repo> [--dirs docs,evals]
 //   node scripts/ops/demo-sync.cjs copy   --root <repo> --dest <demo> [--dirs docs,evals]
 //   node scripts/ops/demo-sync.cjs verify --root <repo> --dest <demo> [--dirs docs,evals]
 //   node scripts/ops/demo-sync.cjs release --log <view-out.log> [--expect <short-sha>]
+//   node scripts/ops/demo-sync.cjs match --version <banner-version> --expect <short-sha>
 // 失败 = exit 1（fail-closed），JSON 里 ok=false 并带 error。
 'use strict';
 
@@ -132,6 +144,23 @@ function releaseVersion(logPath) {
   }
 }
 
+const RELEASE_VERSION_RE = /^[0-9a-f]{7,40}$/;
+
+function normalizeReleaseVersion(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+// runtime banner version 与构建 SHA 是否指向同一提交（7 位前缀 / 8 位 short / 40 位 full 均可对齐）。
+// 规则：两者都必须是 7–40 位小写 hex，且较短者是较长者的前缀（较短者至少 7 位）。
+function releaseVersionMatches(version, expected) {
+  const banner = normalizeReleaseVersion(version);
+  const want = normalizeReleaseVersion(expected);
+  if (!RELEASE_VERSION_RE.test(banner) || !RELEASE_VERSION_RE.test(want)) return false;
+  const shorter = banner.length <= want.length ? banner : want;
+  const longer = banner.length <= want.length ? want : banner;
+  return longer.startsWith(shorter);
+}
+
 function parseArgs(argv) {
   const [command, ...rest] = argv;
   const opts = {};
@@ -174,10 +203,20 @@ function runCli(argv) {
     const logPath = requireOpt(opts, 'log');
     const expected = opts.expect || null;
     const result = releaseVersion(logPath);
-    const ok = result.found && typeof result.version === 'string' && (expected === null || result.version === expected);
+    // 旧契约字段保持不变（{ok,found,version,expected,object}）；7 位 banner vs 8 位 short 由 releaseVersionMatches 对齐。
+    const ok = result.found && typeof result.version === 'string'
+      && (expected === null || releaseVersionMatches(result.version, expected));
     return { ok, found: result.found, version: result.version, expected, object: 'demo-release-version' };
   }
-  throw new Error('未知命令: ' + String(command) + '（支持 list/copy/verify/release）');
+  if (command === 'match') {
+    const version = requireOpt(opts, 'version');
+    const expected = requireOpt(opts, 'expect');
+    const ok = releaseVersionMatches(version, expected);
+    let match = null;
+    if (ok) match = normalizeReleaseVersion(version) === normalizeReleaseVersion(expected) ? 'exact' : 'prefix';
+    return { ok, version, expected, match, object: 'demo-release-match' };
+  }
+  throw new Error('未知命令: ' + String(command) + '（支持 list/copy/verify/release/match）');
 }
 
 if (require.main === module) {
@@ -200,5 +239,8 @@ module.exports = {
   copyTracked,
   verifyTracked,
   releaseVersion,
+  RELEASE_VERSION_RE,
+  normalizeReleaseVersion,
+  releaseVersionMatches,
   runCli,
 };

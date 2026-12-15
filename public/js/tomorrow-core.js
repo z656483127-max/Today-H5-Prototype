@@ -9,11 +9,11 @@
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------- 虚拟形象 · 柔光球无嘴版（GPT V2 新形象：同一份组件注入全站每个 .tav——球体是柔光贴图
-     /assets/ob-2239d67fc50e0d4b.png 圆裁，脸只有一双棕色渐变眼睛、没有嘴；五态与内容反应全部用眼神 + 光晕
+     /assets/ob-2239d67fc50e0d4b.webp 圆裁，脸只有一双棕色渐变眼睛、没有嘴；五态与内容反应全部用眼神 + 光晕
      表现，CSS 驱动，状态全站同步。贴图版不再有 SVG 渐变 id 冲突问题，每份注入内容相同） ---------- */
   var TAV_INNER = '<span class="tav-tilt"><span class="tav-core">' +
     '<span class="tav-glowc" aria-hidden="true"></span>' +
-    '<span class="tav-orb"><img class="tav-img" src="/assets/ob-2239d67fc50e0d4b.png" alt=""></span>' +
+    '<span class="tav-orb"><img class="tav-img" src="/assets/ob-2239d67fc50e0d4b.webp" alt=""></span>' +
     '<span class="tav-warmc" aria-hidden="true"></span>' +
     '<span class="tav-face"><span class="tav-eyes"><i class="tav-eye el"></i><i class="tav-eye er"></i></span></span>' +
     '</span></span><span class="tav-shadow" aria-hidden="true"></span>';
@@ -590,7 +590,7 @@
     // Legacy feedback can contain free text. Escape it before inserting the badge.
     badge.innerHTML = rs.map(function(record){
       var r = { by:record.by, emoji:esc(record.emoji || "") };
-      return '<span class="rx-one">' + (r.by === "ai" ? '<img class="rx-av" src="/assets/ob-2239d67fc50e0d4b.png" alt="" aria-hidden="true">' : "") + '<span class="rx-emo">' + r.emoji + "</span></span>";
+      return '<span class="rx-one">' + (r.by === "ai" ? '<img class="rx-av" src="/assets/ob-2239d67fc50e0d4b.webp" alt="" aria-hidden="true">' : "") + '<span class="rx-emo">' + r.emoji + "</span></span>";
     }).join("") + (rs.length > 1 ? '<span class="rx-count">' + rs.length + '</span>' : "");
     badge.setAttribute("data-count", String(rs.length));
     var mineRx = rs.filter(function(r){ return r.by === "user"; })[0];

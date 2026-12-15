@@ -30,7 +30,7 @@ import {
   getWorkArtifact, findWorkArtifactByRequestKey,
   registerWorkArtifact, sanitizeArtifactSources,
 } from '../workArtifactStore.js';
-import { resolveWorkLink, selectRelevantMemoryRefs, loadTaskMemoryLinks } from './workMemoryLinks.js';
+import { resolveWorkLink, selectRelevantMemoryRefs, loadTaskMemoryLinks, ARTIFACT_MEMORY_REFS_MAX } from './workMemoryLinks.js';
 // R7.1 V2 发现：产物被保留 fact 引用时，必须把真实引用投影成 fact.workRefs（否则正常用一次 materials 后 coverage 必达边掉红）。
 import { projectFactWorkRefs } from './tasks.js';
 import { storeForOwner } from '../authn/ownerStore.js';
@@ -42,6 +42,67 @@ const ARTIFACT_URL_PREFIX = '/api/generate/v1/artifacts/';
 const ORIGIN_OF = Object.freeze({ document: 'chat.document', visual: 'chat.visual' });
 const MEMORY_QUERY_LIMIT = 10; // selectRelevantMemoryRefs 上限（其内部再钳到 10）；总 sources 由 sanitize 钳到 20
 const CONTENT_TEXT_MAX = 200000;
+// R8 材料研究前置（2026-12-15）：真实联网研究来源的登记（additive；不是记忆、不是同 owner 内部实体）。
+// 写端在 chat/reply.js（L2，不能 import 本 L4 模块）：同轮研究后写入进程内 registry（同一 Symbol.for 键），
+// 本函数在 generate_* → registerChatArtifact 时按 actor+turnId（或 actor+conversationId+同 userText）取回。
+export const CHAT_RESEARCH_REGISTRY_KEY = Symbol.for('tomorrow.chatResearchSources.v1');
+const RESEARCH_MATCH_TTL_MS = 30 * 60 * 1000;
+const WEB_SOURCES_MAX = 8;
+
+/** 取回本轮材料研究结果（纯读 globalThis；只认同 owner；先 actor+turnId 精确命中，再回退 actor+会话+同原文+30 分钟内）。 */
+export function recallChatResearch(actor, { turnId = null, conversationId = null, userText = '', nowMs = Date.now() } = {}) {
+  try {
+    const owner = typeof actor === 'string' ? actor.trim() : '';
+    if (!owner) return null;
+    const bucket = globalThis[CHAT_RESEARCH_REGISTRY_KEY];
+    if (!bucket || !(bucket.entries instanceof Map) || !bucket.entries.size) return null;
+    const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    let hit = null;
+    if (typeof turnId === 'string' && turnId) {
+      for (const e of bucket.entries.values()) {
+        if (e && e.actor === owner && e.turnId === turnId) { hit = e; break; }
+      }
+    }
+    if (!hit) {
+      const text = String(userText || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+      if (text) {
+        for (const e of bucket.entries.values()) {
+          if (!e || e.actor !== owner) continue;
+          if (String(e.conversationId || '') !== String(conversationId || '')) continue;
+          if (Math.abs(now - Number(e.at || 0)) > RESEARCH_MATCH_TTL_MS) continue;
+          if (String(e.userText || '').replace(/\s+/g, ' ').trim().slice(0, 300) !== text) continue;
+          if (!hit || Number(e.at || 0) > Number(hit.at || 0)) hit = e;
+        }
+      }
+    }
+    if (!hit) return null;
+    const r = hit.research && typeof hit.research === 'object' ? hit.research : {};
+    return { ...r, at: hit.at, turnId: hit.turnId || null, conversationId: hit.conversationId || null, userText: hit.userText || '' };
+  } catch { return null; }
+}
+
+/** 研究来源 → artifact.sources 的 web 条目（真实 URL；≤max 条；id=web:<url> 供 sections.sourceRefs 反查；url 由 workArtifactStore 保留）。 */
+export function webSourcesFromResearch(research, { max = WEB_SOURCES_MAX } = {}) {
+  const srcs = research && Array.isArray(research.sources) ? research.sources : [];
+  const out = [];
+  const seen = new Set();
+  for (const s of srcs) {
+    if (!s || typeof s !== 'object') continue;
+    const url = typeof s.url === 'string' ? s.url.trim() : '';
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    const label = str(s.title || s.site || s.host || url, 120) || url.slice(0, 120);
+    const excerpt = str(s.excerpt || s.body || s.snippet || '', 200);
+    const source = str(s.site || s.host || '', 80);
+    out.push({
+      type: 'web', id: 'web:' + url, url, label,
+      ...(excerpt ? { excerpt } : {}),
+      ...(source ? { source } : {}),
+    });
+    if (out.length >= max) break;
+  }
+  return out;
+}
 
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const sha256 = (s) => createHash('sha256').update(String(s)).digest('hex');
@@ -88,6 +149,11 @@ export function registerChatArtifact(input = {}) {
     const conversationId = str(i.conversationId, 100) || null;
     const turnId = typeof i.turnId === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(i.turnId) ? i.turnId : null;
     const origin = i.source === 'chat.document' || i.source === 'chat.visual' ? i.source : ORIGIN_OF[kind];
+    // R8：本轮材料研究来源（真实网页）；没有研究记录 → null（旧路径零变化）。
+    const research = recallChatResearch(actor, {
+      turnId, conversationId, userText: typeof i.userText === 'string' ? i.userText : '', nowMs,
+    });
+    const webSources = webSourcesFromResearch(research, { max: WEB_SOURCES_MAX });
 
     /* R7.1 D6（修订 R3「同 docId 只留首次版本」）：同一文档的**新版本**要进 /api/tomorrow/artifacts、任务材料、trace/W6，
        旧版本行保留（旧 hash 仍可下载、版本历史可查）。幂等键按「docId + 版本」：
@@ -157,13 +223,18 @@ export function registerChatArtifact(input = {}) {
       const taskName = String(task.name || task.title || '未命名任务').slice(0, 120);
       pushSrc({ type: 'task', id: String(task.id), label: taskName, excerpt: '任务：' + taskName });
     }
+    // 真实网页来源优先于记忆来源（研究材料的外部事实依据）。
+    for (const w of webSources) pushSrc(w);
     const memRefs = [];
     if (taskId) {
       try { for (const m of loadTaskMemoryLinks(actor, taskId) || []) memRefs.push(m); } catch { /* 任务记忆读不到只少来源 */ }
     }
     try {
       const query = typeof i.userText === 'string' ? i.userText.trim().slice(0, 2000) : '';
-      if (query) for (const m of selectRelevantMemoryRefs(actor, { query, limit: MEMORY_QUERY_LIMIT, now: nowMs }) || []) memRefs.push(m);
+      /* R8：artifact 记忆来源比任务更严——strict（≥2 个非泛词 bigram 命中）且最多 ARTIFACT_MEMORY_REFS_MAX 条；
+         研究材料轮只带 ≤2 条强相关记忆（避免「做成材料」这类泛词记忆冒充来源）。 */
+      const memLimit = research ? Math.min(2, ARTIFACT_MEMORY_REFS_MAX) : ARTIFACT_MEMORY_REFS_MAX;
+      if (query) for (const m of selectRelevantMemoryRefs(actor, { query, limit: memLimit, now: nowMs, strict: true }) || []) memRefs.push(m);
     } catch { /* 检索失败只少来源 */ }
     for (const m of memRefs) {
       if (!m || typeof m.factId !== 'string' || !m.factId) continue;
@@ -186,7 +257,9 @@ export function registerChatArtifact(input = {}) {
 
     // R7.1 D5：材料缺口来自正文后处理（tidyMaterialMarkdownWithGaps）——与正文「需要你确认」条数一致；最多 3 条，集中一节。
     const materialGaps = (() => {
-      const raw = Array.isArray(i.gaps) ? i.gaps : [];
+      // R8：研究不足/失败的局限说明也进 gaps（排在正文缺口前，≤3 条总上限）；没有研究记录 → 与旧行为逐字一致。
+      const researchGaps = research && Array.isArray(research.gaps) ? research.gaps : [];
+      const raw = [...researchGaps, ...(Array.isArray(i.gaps) ? i.gaps : [])];
       const out = [];
       for (const g of raw) {
         const need = (typeof g === 'string' ? g : (g && typeof g.need === 'string' ? g.need : '')).replace(/\s+/g, ' ').trim().slice(0, 160);

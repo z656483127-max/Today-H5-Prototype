@@ -27,7 +27,9 @@ export const FOLLOWUP_MS = 24 * 3600e3;
 const NAME_RE = /^[^\\/\u0000-\u001f]{1,80}$/u;
 const ID_RE = /^cf-[0-9a-f-]{36}$/;
 const MEMORY_ID_RE = /^mf-[0-9a-f-]{36}$/;
-const FORMAT_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本', image: '图片' };
+// 2026-12-15：PPT（.pptx）/ Excel（.xlsx）走官方 Files API 时也能读；标记与前端 ATT_MARK_RE 同一口径。
+const FORMAT_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本', image: '图片', pptx: 'PPT', xlsx: 'XLS' };
+const UNSUPPORTED_MESSAGE = '这种格式还读不了。现在能读 PDF、Word（.docx）、PPT（.pptx）、Excel（.xlsx，需服务端文档解析可用）、图片和纯文本；PPT/Excel 解析失败时可另存为 PDF 再传。';
 
 const fail = (code, message) => ({ ok: false, code, message });
 const validActor = (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
@@ -69,7 +71,7 @@ export function sizeLabel(bytes) {
 export function fileMarker(f) {
   return '〔附件：' + f.name + ' · ' + (FORMAT_LABEL[f.format] || '文件') + ' · ' + sizeLabel(f.bytes) + '〕';
 }
-export const FILE_MARKER_RE = /〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|图片|文件) · ([0-9.]+ (?:MB|KB|B))〕/;
+export const FILE_MARKER_RE = /〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|图片|PPT|XLS|文件) · ([0-9.]+ (?:MB|KB|B))〕/;
 
 const FORMAT_OF_KIND = { pdf: 'pdf', word: 'docx', ppt: 'pptx', sheet: 'xlsx', text: 'txt', ebook: 'epub', image: 'image' };
 const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, format: f.format, mime: f.mime, bytes: f.bytes, chars: f.chars, truncated: !!f.truncated, createdAt: f.createdAt,
@@ -105,6 +107,7 @@ export async function addChatFile(actor, { name, mime, base64, text } = {}, { en
       if (official && official.ok) {
         parsed = { ok: true, text: '', format: FORMAT_OF_KIND[kind] || kind, mime: mime || null, bytes: decoded.buffer.length };
       } else {
+        if (parsed.code === 'unsupported') return { ...parsed, message: UNSUPPORTED_MESSAGE };
         return parsed;
       }
     }

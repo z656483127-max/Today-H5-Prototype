@@ -20,11 +20,62 @@ import { parseFollowupReply } from '../workTime.js';
 import { getPendingFollowup, clearPendingFollowup } from '../workFollowupStore.js';
 import { autoLookupPlan } from './lookupDispatch.js';
 import { suiteIntentFor, suiteGuidanceText, isStrongWebQuery } from './suiteIntent.js';
+// R8 材料研究前置（2026-12-15）：时效/研究型材料先真实联网研究再生成；来源归一/提示块/参考来源兜底在 lib/sources.js（L1）。
+import { materialResearchPlanFor, materialResearchEnabled, formatResearchBlock } from '../../../lib/sources.js';
 import { documentPart } from '../memory/dsFiles.js';
 import { recordLoopWarn, recordLoopHardStop } from './loopMetrics.js';
 // P1-E 判断留痕：route/claim/artifact → judgments.json（L3 存储；有界脱敏 + fail-open + 同轮去重）。
 // 只写枚举/ID/计数/短模板，不写用户原文、回复正文、产物标题/正文；不新增/不改 SSE 事件。
 import { captureChatJudgmentEvent } from '../judgmentLog.js';
+
+// ── R8 材料研究前置：研究来源的进程内 registry 写端 ──────────────────────────────────────────────
+// 与 application/chatArtifactRegistry.js 的读取端共用同一个 Symbol.for 键与条目形状：
+//   · chat/reply.js 属 L2，不能 import L4 的登记模块（五层闸门 L2→L4）；同轮 generate_* → registerChatArtifact
+//     在同一进程内完成，故用进程内共享 Map 交接研究来源（不落盘、TTL 30 分钟、最多 100 条）。
+//   · 条目：{ actor, turnId, conversationId, userText, at, research:{ ok, code, topicKind, topic, topicLabel, date, dateLabel,
+//     queries, rounds, sources[{n,title,url,host,site,publishedAt,snippet,excerpt,body,bodyStatus,aiRelevant,primary,vertical,score}],
+//     primaryCount, otherCount, readCount, primaryReadCount, limited, gaps } }
+export const CHAT_RESEARCH_REGISTRY_KEY = Symbol.for('tomorrow.chatResearchSources.v1');
+export const CHAT_RESEARCH_TTL_MS = 30 * 60 * 1000;
+export function rememberChatResearchForArtifact({ actor, turnId = null, conversationId = null, userText = '', research, at = Date.now() } = {}) {
+  try {
+    const owner = typeof actor === 'string' ? actor.trim() : '';
+    if (!owner || !research || typeof research !== 'object') return false;
+    const bucket = (globalThis[CHAT_RESEARCH_REGISTRY_KEY] ??= { entries: new Map() });
+    if (!(bucket.entries instanceof Map)) bucket.entries = new Map();
+    const now = Number.isFinite(Number(at)) ? Number(at) : Date.now();
+    for (const [k, v] of bucket.entries) { if (!v || now - Number(v.at || 0) > CHAT_RESEARCH_TTL_MS) bucket.entries.delete(k); }
+    while (bucket.entries.size >= 100) { const first = bucket.entries.keys().next().value; if (first === undefined) break; bucket.entries.delete(first); }
+    const key = [owner, turnId || '', conversationId || ''].join('\u0000');
+    bucket.entries.set(key, {
+      actor: owner, turnId: turnId || null, conversationId: conversationId || null,
+      userText: String(userText || '').replace(/\s+/g, ' ').trim().slice(0, 300), at: now,
+      research: {
+        ok: research.ok === true, code: research.code || null, topicKind: research.topicKind || 'ai',
+        topic: research.topic || '', topicLabel: research.topicLabel || '', date: research.date || '', dateLabel: research.dateLabel || '',
+        queries: Array.isArray(research.queries) ? research.queries.slice(0, 8) : [], rounds: Number(research.rounds) || 0,
+        sources: Array.isArray(research.sources) ? research.sources.slice(0, 10) : [],
+        primaryCount: Number(research.primaryCount) || 0, otherCount: Number(research.otherCount) || 0,
+        readCount: Number(research.readCount) || 0, primaryReadCount: Number(research.primaryReadCount) || 0,
+        limited: research.limited === true, gaps: Array.isArray(research.gaps) ? research.gaps.slice(0, 3) : [],
+      },
+    });
+    return true;
+  } catch { return false; }
+}
+// 把研究块贴到最新一条用户消息后（只改发给模型的副本；落库消息不变）。
+function withResearchNote(messages, researchBlock) {
+  if (!researchBlock || !Array.isArray(messages)) return messages;
+  const out = messages.slice();
+  for (let i = out.length - 1; i >= 0; i -= 1) {
+    const m = out[i];
+    if (m && m.role === 'user' && typeof m.content === 'string') {
+      out[i] = { ...m, content: m.content + '\n\n（系统补充·本轮真实联网研究结果，只用于这一轮；与上文「材料真实来源」同等可信）\n' + researchBlock };
+      return out;
+    }
+  }
+  return messages;
+}
 
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
@@ -669,7 +720,7 @@ function loopHardStopText(notes) {
   const doneText = done.length
     ? '我已经做完这轮能做的：' + done.join('、') + '。'
     : '这轮的工具我还没做完。';
-  return doneText + '还有几步没走完（本轮工具步数已达上限，我先停在这里）。你回我一句「继续」，我就接着往下做。';
+  return doneText + '还有几步没走完（本轮工具步数已达上限，我先停在这里）。';
 }
 
 // P0-A 硬停/超时降级确定性文案：不再只说"步数上限"，优先把已拿到的工具结果或系统里已注入的画像/记忆收成正常答复。
@@ -679,13 +730,13 @@ function loopDegradeText(notes, messages) {
   const mem = (Array.isArray(notes) ? notes : []).filter((n) => n && n.ok && (n.name === 'memory_search' || n.name === 'list_memory_topics') && clean(n.text));
   if (mem.length) {
     const body = clean(mem[mem.length - 1].text).slice(0, 900);
-    return '我先按已经查到的记忆答：\n' + body + '\n（这轮工具步数到上限了，先答到这里；需要更细的可以回我「继续」。）';
+    return '我先按已经查到的记忆答：\n' + body + '\n（这轮工具步数到上限了，先答到这里。）';
   }
   // ② 其它工具结果（如天气/任务）：取最近两条成功结果。
   const others = (Array.isArray(notes) ? notes : []).filter((n) => n && n.ok && clean(n.text));
   if (others.length) {
     return '我先按已经拿到的结果说：\n' + others.slice(-2).map((n) => '- ' + clean(n.text).replace(/\s+/g, ' ').slice(0, 180)).join('\n')
-      + '\n（这轮工具步数到上限了，先答到这里；需要更细的可以回我「继续」。）';
+      + '\n（这轮工具步数到上限了，先答到这里。）';
   }
   // ③ 工具结果为空（超时/失败）：从系统提示里抽已注入的「本轮查到的记忆 / 画像」直接回答。
   const sys = clean(messages && messages[0] && messages[0].content);
@@ -696,7 +747,7 @@ function loopDegradeText(notes, messages) {
       const rest = sys.slice(i + heading.length);
       const end = rest.search(/\n【/);
       const body = clean(end >= 0 ? rest.slice(0, end) : rest);
-      if (body) return '我先按已经知道的答：\n' + body.slice(0, 700) + '\n（这轮工具步数到上限了，先答到这里；需要更细的可以回我「继续」。）';
+    if (body) return '我先按已经知道的答：\n' + body.slice(0, 700) + '\n（这轮工具步数到上限了，先答到这里。）';
     }
   }
   return '';
@@ -712,6 +763,7 @@ const MATERIAL_GUIDE_BODY = [
   '· 缺的信息如果会影响交付：只有真的缺了会写错的关键事实（对象、时间、范围、必须由他拍板的口径）才写进最后 1 节「需要你确认」，最多 3 条具体问题（默认只问最关键的 1 条，能自己查或能合理默认的就不要问）；不要半篇「待补充」，不要空节，不要空表格/逐格写「待补」，不要用「待补」「待补充：…」占位凑数；给客户看的版本宁可先出精简可行稿（≤3 条需要确认），也不要把未核实的报价/案例/交付周期留成表格占位。',
   '· 【默认直接呈现，不要拿问题收尾】偏好、下一步、形式、频率、未来计划都不算缺口：不要写也不要问「要不要以后扩大来源/多找几个来源汇总」「固定做成 PDF 还是照常 4:40 文字汇报」「下次要不要…」「以后这类要不要…」；格式/来源数量/频率按本轮请求合理默认，直接做完。没有真正阻断交付的问题，就不要出现「需要你确认」这一节；也不许把历史任务/草案说成已生效的例程或“照常”在做的事。',
   '· 回复里不要报没有核实的数字（别写「还空着 N 处待补」）；材料有真正阻断的缺件时，只说「缺的信息集中在文末『需要你确认』」，不要复述具体问题；没有阻断缺件就只说明交付结果与已知限制，不要再追问偏好/下一步/以后怎么办。',
+  '· 【交付即收口，不留软邀约】交付后回复里最多补一句事实/范围说明（来源数、已读正文数、范围局限）；不要写「如果需要更详细的…跟我说」「想要更全的一版，我可以换个关键词再抓一次」「需要的话我再…」「有需要随时说」这类泛泛的下一步邀约，也不要把「再说一句『做』/『继续』」推回用户——本轮能做的已经做完。真正阻断交付的关键事实才问，最多 1 个。',
   '· 日期/星期按 Asia/Shanghai 业务时区写（以「当前时间」为准；例如 2026-12-15 是周二）；同一日期不要写错星期，拿不准就只写日期不写星期。标题、正文、文件名/文档名口径一致。',
   '· 标题带上这件事/对象的名字（任务名或主题词，如「带豆包去洗澡 · 照护安排」），不要只写「周报」「材料」这种空标题；正文按内容自然分节。',
 ].join('\n');
@@ -1035,7 +1087,10 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
      单独声明 deepseek_web_search / deepseek_read_url（服务端工具与普通 tools 不能混用）。
      只在普通聊天意图、无澄清提问、非 replay 时生效；任务/文档/记忆等路由照旧走自己的工具链。
      判定守在纯函数 suiteIntentFor 里（宁可漏判，不误判内部数据问题）。 */
-  const suiteProbe = (!replay && !questions.length && (!intent ||
+  /* R8 材料研究前置（2026-12-15）：默认模型材料轮（如「帮我搜一下今日AI动态并做成材料」）不交给 suite 单轮联网或后台派活——
+     它们只回聊天正文、不出文件。这类请求由 generateReply 的研究前置阶段先真实研究、再同轮 generate_* 交付材料。 */
+  const defaultMaterialTurn = !!(materialHint && materialHint.material && !materialHint.explicitTemplate);
+  const suiteProbe = (!replay && !questions.length && !defaultMaterialTurn && (!intent ||
     (intent.ok !== false && intent.intent === 'chat' && intent.decision !== 'ask')))
     ? suiteIntentFor(lastUser && lastUser.content, { model: SUITE_MODEL })
     : null;
@@ -1169,7 +1224,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
      只认明确查询词 + 外部时效主题（见 chat/lookupDispatch.js）；记忆/任务/日程等内部问题不派。
      开关：TOMORROW_AGENT_AUTO_DISPATCH=0 可关（默认开，只在后台任务本身开着时生效）。 */
   const canAutoDispatch = !!(toolContext && toolContext.agentTasks && typeof toolContext.agentTasks.create === 'function');
-  const autoDispatch = canAutoDispatch && !suite && agentText && !questions.length && !doneSaid && !changeSaid &&
+  const autoDispatch = canAutoDispatch && !suite && !defaultMaterialTurn && agentText && !questions.length && !doneSaid && !changeSaid &&
     intent?.intent === 'chat' && // 复合请求（查完顺便建提醒/写报告）仍交给模型按任务/文档路由处理，不抢占
     process.env.TOMORROW_AGENT_AUTO_DISPATCH !== '0'
     ? autoLookupPlan(lastUser && lastUser.content)
@@ -1330,6 +1385,8 @@ export function fixRelativeWeekdays(text, nowMs = Date.now()) {
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
   const { messages, maxTokens, model, included, questions, toolContext, thinking } = reply;
+  // R8 材料研究前置：研究结果只改「发给模型的副本」；chatMessages 在规则分支之后可能被研究块增强（落库消息不变）。
+  let chatMessages = messages;
   /* P1-E 判断留痕（route/claim/artifact → judgments.json）：
      · 只在真实聊天轮生效（prepareReply 带回 workMeta.turnId；离线直接调用/质检重写草稿无 turnId → 不写盘，
        避免把重写尝试重复计入/污染真实 owner）；
@@ -1638,6 +1695,90 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     deliver(text);
     return closeWith({ ok: true, tools: [], mode: 'rule', asks, routeReceipt: reply.routeReceipt || null });
   }
+  /* ── R8 材料研究前置（2026-12-15）───────────────────────────────────────────────────────────────
+     用户要的是「今日AI动态 / 最新新闻 / 行业趋势」这类时效型材料时：先真实多源联网研究，再生成材料。
+       · 仅对「材料/报告/简报/可视化 + 研究型信号」触发（纯函数 materialResearchPlanFor；普通周报/提案/更新不触发）；
+       · 真实工具：DeepSeek 官方 web_search 多 query + 官方 Fetch/直连读正文；不再用 news_search 的固定 RSS 前 6 标题；
+       · 研究来源写进本轮提示（成文只认 [n]）→ 参考来源（真实 URL）由 lib/tools 兜底补进产物正文；
+       · 来源同步进进程内 registry（Symbol.for，chatArtifactRegistry 读取）→ artifact.sources 记真实网页；
+       · 研究不足/失败：照实标 gaps + 仍直接交付诚实短材料，不反问偏好、不编来源；生成仍走同轮 generate_* 工具。
+     走 toolContext.invokeTool('ds_web_tools') 时经统一入口记能力用量 + run-ledger 步骤；runtime 关时退回 executeTool 同一实现。 */
+  let materialResearch = null;
+  if (!reply.suite && model.requestMode === 'real' && materialResearchEnabled()) {
+    try {
+      const researchLastUser = Array.isArray(messages) ? [...messages].reverse().find((m) => m && m.role === 'user') : null;
+      const researchText = messageText(researchLastUser && researchLastUser.content);
+      const researchMaterial = materialIntentOf(researchText, reply.intent);
+      const researchPlan = researchMaterial && researchMaterial.material && !researchMaterial.explicitTemplate
+        ? materialResearchPlanFor(researchText, { nowMs: Date.now(), formatHint: researchMaterial.format })
+        : null;
+      if (researchPlan) {
+        const researchActor = (toolContext && toolContext.actor) || judgmentActor || '';
+        let out = null;
+        try {
+          if (toolContext && typeof toolContext.invokeTool === 'function') {
+            out = await toolContext.invokeTool('ds_web_tools', { plan: researchPlan }, { emit });
+          } else {
+            if (toolContext) toolContext.__researchSignal = signal;
+            out = await executeTool('ds_web_tools', { plan: researchPlan }, toolContext || undefined);
+          }
+        } catch (error) {
+          out = { ok: false, code: 'research.failed', text: String((error && error.message) || error).slice(0, 160) };
+        }
+        if (signal.aborted) return { cancelled: true };
+        const rdata = out && out.data && typeof out.data === 'object' ? out.data : null;
+        if (rdata) {
+          materialResearch = rdata;
+        } else {
+          const msg = String((out && (out.message || out.text)) || 'research_unavailable').slice(0, 120);
+          materialResearch = {
+            ok: false, code: (out && out.code) || 'research.unavailable', topicKind: researchPlan.topicKind, topic: researchPlan.topic,
+            topicLabel: researchPlan.topicLabel, date: researchPlan.date, dateLabel: researchPlan.dateLabel,
+            queries: [], rounds: 0, sources: [], primaryCount: 0, otherCount: 0, readCount: 0, primaryReadCount: 0, limited: true,
+            gaps: ['本轮联网研究未完成（' + msg + '）；材料只依据用户原话与已知信息，不编造具体新闻/数据/链接。'], failures: [], trace: [], ms: 0,
+          };
+        }
+        // 研究工具事件（SSE 留痕；run-ledger 的 ds_web_tools 步骤由统一入口记）：按真实搜索/读网页调用补 tool.started/tool.result。
+        try {
+          for (const t of Array.isArray(materialResearch.trace) ? materialResearch.trace : []) {
+            if (t.kind === 'search') {
+              emit('tool.started', { tool: 'deepseek_web_search', args: { query: t.query }, risk: 'low', approval: 'read-only', research: true });
+              emit('tool.result', { tool: 'deepseek_web_search', ok: !!t.ok, preview: t.ok ? ('搜索到 ' + Number(t.count || 0) + ' 条') : ('失败：' + String(t.error || 'no_results')), research: true, resultCount: Number(t.count || 0) });
+            } else if (t.kind === 'fetch') {
+              emit('tool.started', { tool: 'web_fetch', args: { url: t.url }, risk: 'low', approval: 'read-only', research: true });
+              emit('tool.result', { tool: 'web_fetch', ok: !!t.ok, preview: t.ok ? ('已阅读：' + String(t.title || t.url).slice(0, 80)) : ('失败：' + String(t.error || 'fetch_failed')), research: true, url: t.url });
+            }
+          }
+        } catch { /* 研究事件失败不阻断生成 */ }
+        // 研究来源交给工具层（lib/tools executeTool 读 ctx.__researchSources，兜底补参考来源）；同时记进 registry 供 artifact.sources 用。
+        if (toolContext) {
+          try {
+            toolContext.__researchSources = materialResearch.sources || [];
+            toolContext.__researchState = { attempted: true, ok: materialResearch.ok === true, gaps: Array.isArray(materialResearch.gaps) ? materialResearch.gaps : [], count: Array.isArray(materialResearch.sources) ? materialResearch.sources.length : 0 };
+          } catch { /* ignore */ }
+        }
+        const researchBlock = formatResearchBlock(materialResearch);
+        if (researchBlock) {
+          chatMessages = withResearchNote(messages, researchBlock);
+          const wm = (reply && reply.workMeta) || {};
+          rememberChatResearchForArtifact({
+            actor: researchActor || judgmentActor || '', turnId: wm.turnId || null, conversationId: wm.conversationId || null,
+            userText: researchText, research: materialResearch,
+          });
+        }
+        /* QA（ask-qa 实测）：原句曾因 tool loop maxTurns=3 被 news_search×3 耗尽，pending 的 generate_visual_page 被硬停 → 0 产物。
+           研究已由系统在循环外完成（有独立预算/熔断），循环内只保留「生成」工具：模型不会再把轮次花在旧 news_search 或其它查询上，
+           第一轮就能调 generate_*（同轮稳定交付）；旧 news_search 的固定 RSS 前 6 标题也不再可能混进「今日 AI 动态」。 */
+        if (Array.isArray(tools)) {
+          const genOnly = tools.filter((t) => t && t.function && (t.function.name === 'generate_document' || t.function.name === 'generate_visual_page'));
+          if (genOnly.length) tools = genOnly;
+        }
+      }
+    } catch (error) {
+      console.warn('[chat] material research pre-stage failed:', String((error && error.message) || error).slice(0, 200));
+      materialResearch = null;
+    }
+  }
   if (included.length) {
     try { recordRetrievalEvents({ actor, items: included }); } catch { /* Optional retrieval history. */ }
   }
@@ -1657,7 +1798,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     const plan = reply.suite;
     let attempt;
     try {
-      attempt = await complete({ messages, maxTokens, signal, dispatch, temperature: 0.2, thinking, model: plan.model, suiteTools: plan.tools });
+      attempt = await complete({ messages: chatMessages, maxTokens, signal, dispatch, temperature: 0.2, thinking, model: plan.model, suiteTools: plan.tools });
     } catch (error) {
       attempt = { ok: false, code: 'provider_error', message: String((error && error.message) || error) };
     }
@@ -1708,7 +1849,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     tools = reply.fallbackTools;
   }
   if (model.requestMode === 'real' && !tools && !questions?.length && process.env.TOMORROW_CHAT_NATIVE_STREAM === '1') {
-    for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch, onUsage, requireReceipt: true, thinking })) {
+    for await (const delta of visibleAnswer({ messages: chatMessages, signal, maxTokens, dispatch, onUsage, requireReceipt: true, thinking })) {
       if (signal.aborted) return { cancelled: true };
       deliver(delta);
     }
@@ -1732,8 +1873,8 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   let activeTools = handoffOn ? [...tools, HANDOFF_TOOL] : tools;
   let decision;
   try {
-    const options = { messages, maxTokens, signal, dispatch, temperature: 0.2, thinking };
-    observePrefix(messages);
+    const options = { messages: chatMessages, maxTokens, signal, dispatch, temperature: 0.2, thinking };
+    observePrefix(chatMessages);
     decision = await complete(activeTools ? { ...options, tools: activeTools, toolChoice: 'auto' } : options);
   } catch (error) {
     console.error('[chat] decision failed:', error.message);
@@ -1787,7 +1928,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   let rounds = 0;
   let lastKeys = '';
   let latest = decision;
-  let working = messages;
+  let working = chatMessages;
   let hardStop = null;
   let wrapUp = null;
   const callMemo = new Map();
@@ -1933,7 +2074,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       } catch (e) { console.warn('[chat] loop degrade model failed:', e && e.message); }
     }
     if (!answer) {
-      const d = loopDegradeText(toolNotes, messages);
+      const d = loopDegradeText(toolNotes, chatMessages);
       if (d) { answer = d; fallback = 'tool_results'; }
     }
     if (!answer) { answer = loopHardStopText(toolNotes); fallback = 'limit_text'; }
@@ -1956,7 +2097,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     if (!loop.enabled) {
       /* 冻结单轮路径（循环关闭，默认）：工具结果作为参考资料走流式跟进——既有行为逐字不变。 */
       const followUpText = FOLLOW_UP_HEAD + toolNotes.map(followUpLine).join('\n');
-      const followUp = fitToolFollowUp(messages, followUpText);
+        const followUp = fitToolFollowUp(chatMessages, followUpText);
       if (!followUp) {
         return { ok: false, code: 'chat.tool_context_budget_exceeded', message: '工具结果过长，请缩小查询范围后重试', retryable: false };
       }
@@ -1986,7 +2127,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     if (clean.trim()) {
       if (!(await deliverTextChunks(clean))) return { cancelled: true };
     } else {
-      for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch })) deliver(delta);
+      for await (const delta of visibleAnswer({ messages: chatMessages, signal, maxTokens, dispatch })) deliver(delta);
     }
   }
   return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, ...(handoffChain.length ? { handoffChain } : {}) });

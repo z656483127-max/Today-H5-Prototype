@@ -22,6 +22,37 @@ export const TASK_LINK_EXCERPT_MAX = 200;
 export const WORK_LINK_TEXT_MAX = 2000;
 export const WORK_LINK_NAME_MIN = 3; // 任务标题至少 3 字才参与文本包含匹配（避免「开会」这类短词误配）
 export const PROJECT_LINK_NAME_MIN = 2;
+// R8（2026-12-15）：产物（artifact）的记忆来源要比任务更严——最多 4 条、且必须命中 ≥2 个「非泛词」二元组。
+export const ARTIFACT_MEMORY_REFS_MAX = 4;
+export const ARTIFACT_MEMORY_MIN_HITS = 2;
+// 泛词二元组：只说明「要什么形态 / 怎么做 / 什么时候」的词，不代表内容主题。
+// 反例（线上实测）：用户说「帮我做一个今日ai动态的可视化材料」，单靠「材料 / 做成」就把无关记忆「做成材料」登记成唯一来源。
+// 这些词不能单独构成记忆相关；artifact strict 模式还要求至少 2 个非泛词命中。
+export const GENERIC_RELEVANCE_BIGRAMS = new Set([
+  // 产出物形态 / 材料名词
+  '材料', '文档', '页面', '报告', '周报', '月报', '日报', '简报', '总结', '汇报', '方案', '计划', '清单',
+  '表格', '演示', '幻灯', '灯片', '可视', '视化', '看板', '仪表', '表盘', '图片', '图表', '格式', '版本',
+  '内容', '文件', '文本', '文字', '纪要', '白皮书', '企划', '提案', '复盘', '评审', '草稿', '输出', '产物', '作品',
+  // 请求 / 动作
+  '帮我', '帮忙', '麻烦', '请你', '给我', '我想', '我要', '想要', '需要', '可以', '生成', '整理', '做成',
+  '做一', '做份', '做个', '一份', '一个', '写一', '写份', '写个', '出一', '出份', '弄一', '来个', '准备',
+  '起草', '梳理', '汇总', '盘点', '列出', '列一', '导出', '转成', '改成', '改为', '换成', '更新', '补充',
+  '加上', '压缩', '扩写', '精简', '润色', '改写', '换一', '加一', '补一', '看看', '一下',
+  // 时间 / 泛化限定
+  '今日', '今天', '每日', '每天', '本周', '这周', '最近', '近期', '当前', '最新', '现在', '当日', '关于',
+  '有关', '以及', '并且', '然后', '这个', '那个', '哪些', '什么', '怎么', '如何', '是否', '具体', '相关',
+  '主要', '一些', '进行', '给我', '我要',
+  // 研究 / 资讯泛词（真正的主题由其它二元组承担）
+  '动态', '新闻', '资讯', '要闻', '热点', '快讯', '早报', '晚报', '头条', '报道', '消息', '趋势', '行情',
+  '调研', '研究', '分析', '盘点',
+  // 英文泛词（小写）
+  'ai', 'ppt', 'pdf', 'word', 'excel', 'app', 'h5', 'top', 'new', 'daily', 'news', 'report', 'update',
+  'make', 'the', 'and', 'for', 'with', 'from',
+]);
+export function isGenericRelevanceBigram(token) {
+  const t = String(token == null ? '' : token).toLowerCase();
+  return t.length < 2 || GENERIC_RELEVANCE_BIGRAMS.has(t);
+}
 
 const cleanInline = (v, max = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const strArray = (v) => (Array.isArray(v) ? v : []);
@@ -31,14 +62,15 @@ const strArray = (v) => (Array.isArray(v) ? v : []);
  * 与 searchOwnerMemory 的词面分路同口径：store.search(scope=global) + 主题事实，二元组有重合才收。
  * 失败/无命中一律返回 []（不阻断调用方的主流程）。
  */
-export function selectRelevantMemoryRefs(actor, { query, limit = TASK_MEMORY_REFS_MAX, now = Date.now(), store = null } = {}) {
+export function selectRelevantMemoryRefs(actor, { query, limit = TASK_MEMORY_REFS_MAX, now = Date.now(), store = null, strict = false } = {}) {
   if (typeof actor !== 'string' || !actor.trim()) return [];
   const q = cleanInline(query, 200);
   if (!q) return [];
   const terms = new Set(tokenizeCjkBigrams(q).filter((w) => w.length >= 2));
   if (!terms.size) return [];
   const nowMs = Number.isFinite(now) ? now : Date.now();
-  const lim = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 10) : TASK_MEMORY_REFS_MAX;
+  const lim = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 10) : (strict ? ARTIFACT_MEMORY_REFS_MAX : TASK_MEMORY_REFS_MAX);
+  const minHits = strict ? ARTIFACT_MEMORY_MIN_HITS : 1;
   let mem = store;
   try { if (!mem) mem = createMemoryStore(); } catch { return []; }
   const candidates = [];
@@ -66,7 +98,9 @@ export function selectRelevantMemoryRefs(actor, { query, limit = TASK_MEMORY_REF
     if (seen.has(f.factId)) continue;
     const text = String(f.text || '').trim();
     if (!text) continue;
-    if (!tokenizeCjkBigrams(text).some((w) => terms.has(w))) continue;
+    // R8：只认「非泛词」二元组重合；strict（artifact）还要 ≥2 个不同命中——「做成材料 / 材料 / 今日动态」不再单独拉来源。
+    const hits = new Set(tokenizeCjkBigrams(text).filter((w) => terms.has(w) && !isGenericRelevanceBigram(w)));
+    if (hits.size < minHits) continue;
     seen.add(f.factId);
     out.push({
       factId: f.factId,
@@ -218,4 +252,8 @@ export default {
   TASK_MEMORY_LINKS_MAX,
   TASK_LINK_LABEL_MAX,
   TASK_LINK_EXCERPT_MAX,
+  ARTIFACT_MEMORY_REFS_MAX,
+  ARTIFACT_MEMORY_MIN_HITS,
+  GENERIC_RELEVANCE_BIGRAMS,
+  isGenericRelevanceBigram,
 };

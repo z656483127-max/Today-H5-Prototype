@@ -667,6 +667,8 @@ export function scanWorkCoverage(opts = {}) {
         if (!s || s.id == null) continue;
         const sid = String(s.id);
         if (sid.startsWith('metric:')) continue;
+        // R8（2026-12-15）：外部网页来源（真实联网研究的 url）不是同 owner 内部实体引用，不参与 unresolved/sourceOrphan 计数。
+        if (s.type === 'web' || sid.startsWith('web:')) continue;
         const kind = (s.type === 'memory' || sid.startsWith('fact-')) ? 'memory' : s.type === 'task' ? 'task' : s.type === 'project' ? 'project' : s.type === 'event' ? 'event' : 'artifact';
         if (!checkRef('sources', kind, sid)) srcRefsAllOk = false;
       }

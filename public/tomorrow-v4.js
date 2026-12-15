@@ -766,7 +766,7 @@
     no_text: '这份文件里没有能读的文字（多半是扫描件或图片）。',
     too_large: '文件太大了，最多 5 MB。',
     text_too_large: '文字太多了（超过 10 万字），拆成几份再传。',
-    unsupported: '这种格式还读不了。现在能读 PDF、Word（.docx）和纯文本。',
+    unsupported: '这种格式还读不了。现在能读 PDF、Word（.docx）、PPT（.pptx）、Excel（.xlsx）、图片和纯文本；PPT/Excel 若解析失败，另存为 PDF 再传。',
     parse_failed: '这份文件打不开，可能损坏了。换一份或另存一下再传。',
     parse_timeout: '这份文件读太久了没读完，换个小一点的试试。',
     invalid_input: '文件内容和格式对不上（扩展名可能改过）。',
@@ -786,13 +786,17 @@
     var n = String((f && f.name) || ''), t = String((f && f.type) || '');
     if (/\.pdf$/i.test(n) || t === 'application/pdf') return 'pdf';
     if (/\.docx$/i.test(n) || t === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
+    // 2026-12-15 材料分析：PPT（.pptx）/ Excel（.xlsx）线上走官方 Files API（服务端返回 fileRef，正文由官方解析）；
+    // 本地解析不支持时服务端会如实回 unsupported，不会假装读到了。
+    if (/\.pptx$/i.test(n) || t === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') return 'pptx';
+    if (/\.xlsx$/i.test(n) || t === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') return 'xlsx';
     if (/\.doc$/i.test(n) || t === 'application/msword') return 'doc';
     if (/\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(n) || /^image\/(png|jpeg|webp|gif|bmp|tiff)$/.test(t)) return 'image';
     if (/\.(heic|heif|avif)$/i.test(n) || /^image\/(heic|heif|avif)$/.test(t)) return 'heic';
     if ((t && /^text\//.test(t)) || t === 'application/json' || TEXT_EXT.test(n)) return 'txt';
     return '';
   }
-  var KIND_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本', image: '图片' };
+  var KIND_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本', image: '图片', pptx: 'PPT', xlsx: 'XLS' };
   function isTextFile(f) { return fileKind(f) === 'txt'; }
   function sizeText(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1).replace(/\.0$/, '') + ' MB' : n >= 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : n + ' B'; }
   /** 收不了的如实说，返回 false；能收返回 true */
@@ -1290,11 +1294,11 @@
   };
   function userChip(wrap, bubble, name, label, size) {
     var c = document.createElement('div'); c.className = 'v4-att v4-att-sent';
-    c.innerHTML = chipHtml(name, ({ PDF: 'pdf', Word: 'docx', '文本': 'txt', '图片': 'image' })[label] || '', 0, 'ok', esc(label + ' · ' + size));
+    c.innerHTML = chipHtml(name, ({ PDF: 'pdf', Word: 'docx', '文本': 'txt', '图片': 'image', PPT: 'pptx', XLS: 'xlsx' })[label] || '', 0, 'ok', esc(label + ' · ' + size));
     wrap.insertBefore(c, bubble ? bubble.nextSibling : null);
   }
   /* 历史里的用户消息：「〔附件：名 · PDF · 1.2 MB〕」那一行画成附件小条（对话记录里只存这一行，不存文件全文） */
-  var ATT_MARK_RE = /\n?〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|图片|文件) · ([0-9.]+ (?:MB|KB|B))〕/g;
+  var ATT_MARK_RE = /\n?〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|图片|PPT|XLS|文件) · ([0-9.]+ (?:MB|KB|B))〕/g;
   function attHistory() {
     Array.prototype.forEach.call(document.querySelectorAll('#chatBody .msg.user .bubble'), function (bubble) {
       if (bubble.dataset.v4Att || bubble.textContent.indexOf('〔附件：') < 0) return;
@@ -1381,7 +1385,168 @@
     }
   }
   function youText(t) { return String(t == null ? '' : t).replace(/用户的/g, '你的').replace(/用户/g, '你'); }
-  // 对话「+ → 附件」：PDF / Word / 纯文本先上传、放在输入框上方，发消息时一起带上（不再弹「读进记忆 / 发给我看」二选一）
+  /* ---------- 「从任务里选」（2026-12-15 材料分析）：不再只是跳到任务页，而是真的选材：
+     本人任务列表 → 选一个 → 只读汇总任务/结果/已登记材料摘要/关联记忆与过程 → 合成一份「任务材料-<标题>.txt」
+     作为附件随本轮消息发出去（仍走已有的上传→fileId→file part / 本地正文链路，来源在提示里明确标注「来自你的任务」）。
+     权限：只调本人会话的 /tasks 与 /tasks/:id/work（服务端 owner 鉴权；别人的任务 404 不会显示）。
+     读不到汇总时退回任务列表里的字段，不编造；任务里没有材料就照实写「暂无登记的材料」。 ---------- */
+  var matpOverlay = null;
+  function matpClose() { if (matpOverlay) { try { matpOverlay.remove(); } catch (e) {} matpOverlay = null; } }
+  function matpPad(n) { return (n < 10 ? '0' : '') + n; }
+  function matpDate(ts) {
+    if (ts == null || ts === '') return '';
+    var d = new Date(typeof ts === 'number' ? ts : (isNaN(Number(ts)) ? ts : Number(ts)));
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + matpPad(d.getMonth() + 1) + '-' + matpPad(d.getDate()) + ' ' + matpPad(d.getHours()) + ':' + matpPad(d.getMinutes());
+  }
+  function matpStatus(t) {
+    var s = String((t && (t.disposition || t.status)) || ''), b = String((t && t.boardStatus) || '');
+    if (s === 'cancelled' || s === 'canceled' || b === 'cancelled') return '已取消';
+    if (b === 'done' || s === 'done' || s === 'completed') return '已完成';
+    if (b === 'in_progress') return '进行中';
+    return '待办';
+  }
+  function matpOne(x) {
+    if (x == null) return '';
+    if (typeof x === 'string') return x.replace(/\s+/g, ' ').trim();
+    if (typeof x !== 'object') return String(x);
+    return String(x.text || x.title || x.label || x.name || x.summary || x.excerpt || x.note || '').replace(/\s+/g, ' ').trim();
+  }
+  /** 只读汇总 → 一份明确的「来自你的任务」材料文本（给模型看；不写长期记忆；长度封顶 9000 字并如实标注） */
+  function matpBuildText(task, work) {
+    var t = (work && work.task) || task || {};
+    var L = [];
+    L.push('【来源：来自你的任务（用户在任务页选中；系统按任务 ID 只读汇总本人数据，不是上传的文件）】');
+    L.push('任务：' + (t.title || t.name || '（未命名任务）'));
+    var meta = [];
+    var st = matpStatus(t); if (st) meta.push('状态：' + st);
+    if (t.result && t.result.modeLabel) meta.push('记录方式：' + matpOne(t.result.modeLabel));
+    var due = matpDate(t.dueAt); if (due) meta.push('截止：' + due);
+    if (t.priority) meta.push('优先级：' + matpOne(t.priority));
+    if (work && work.project && work.project.name) meta.push('项目：' + matpOne(work.project.name));
+    if (Array.isArray(t.tags) && t.tags.length) meta.push('标签：' + t.tags.map(matpOne).filter(Boolean).join('、'));
+    if (meta.length) L.push(meta.join('；'));
+    if (t.description && String(t.description).trim()) L.push('任务描述：' + String(t.description).trim().slice(0, 800));
+    var r = t.result && typeof t.result === 'object' ? t.result : null;
+    if (r) {
+      if (r.title && r.title !== (t.title || t.name)) L.push('结果标题：' + matpOne(r.title));
+      if (r.summary) L.push('结果摘要：' + matpOne(r.summary).slice(0, 600));
+      var items = Array.isArray(r.items) ? r.items.map(matpOne).filter(Boolean) : [];
+      if (items.length) { L.push('任务要点 / 结果（' + items.length + ' 条）：'); items.slice(0, 12).forEach(function (x, i) { L.push((i + 1) + '. ' + String(x).slice(0, 300)); }); }
+      var unc = Array.isArray(r.uncertainties) ? r.uncertainties.map(matpOne).filter(Boolean) : [];
+      if (unc.length) { L.push('待确认 / 不确定：'); unc.slice(0, 6).forEach(function (x, i) { L.push((i + 1) + '. ' + String(x).slice(0, 240)); }); }
+      if (typeof r.progress === 'number') L.push('进度：' + r.progress + '%');
+      if (r.sourceText && r.sourceText !== (t.title || t.name)) L.push('用户原话：' + matpOne(r.sourceText).slice(0, 300));
+    } else if (t.summary) {
+      L.push('任务摘要：' + matpOne(t.summary).slice(0, 600));
+    }
+    var arts = Array.isArray(work && work.artifacts) ? work.artifacts : [];
+    if (arts.length) {
+      L.push('已产出的材料 / 文件（' + arts.length + ' 份）：');
+      arts.slice(0, 8).forEach(function (a, i) {
+        var bits = [matpOne(a.title || a.filename) || '未命名材料', matpOne(a.kind)].filter(Boolean);
+        if (a.filename && a.title) bits.push(a.filename);
+        if (a.createdAt) bits.push('生成于 ' + String(a.createdAt).slice(0, 10));
+        var srcN = Number(a.sourcesCount || (Array.isArray(a.sourceDetails) ? a.sourceDetails.length : 0)) || 0;
+        if (srcN) bits.push('来源 ' + srcN + ' 条');
+        if (Array.isArray(a.gaps) && a.gaps.length) bits.push('标注缺口 ' + a.gaps.length + ' 处');
+        L.push((i + 1) + '. ' + bits.join(' · '));
+        if (Array.isArray(a.sourceDetails) && a.sourceDetails.length) {
+          var sd = a.sourceDetails.slice(0, 3).map(function (s) { return matpOne(s && (s.title || s.label || s.url || s.excerpt)); }).filter(Boolean).join('；');
+          if (sd) L.push('   来源：' + sd.slice(0, 240));
+        }
+      });
+      L.push('（注：材料只附了产物登记里的标题 / 来源 / 缺口摘要，没有附文件正文；要分析正文请让用户上传文件或在材料页打开。）');
+    } else {
+      L.push('已产出的材料 / 文件：任务页暂无登记的材料。');
+    }
+    var outs = Array.isArray(t.outputFiles) ? t.outputFiles : [];
+    if (outs.length) L.push('任务输出文件：' + outs.slice(0, 8).map(function (f) { return matpOne(f && (f.name || f.filename || f.title) || f); }).filter(Boolean).join('、'));
+    var refs = Array.isArray(work && work.memoryRefs) ? work.memoryRefs : [];
+    if (refs.length) { L.push('关联记忆（可能相关，不等于任务事实）：'); refs.slice(0, 6).forEach(function (m, i) { var x = matpOne(m && (m.text || m.excerpt || m.label) || m); if (x) L.push((i + 1) + '. ' + x.slice(0, 220)); }); }
+    var proc = Array.isArray(work && work.process) ? work.process : [];
+    if (proc.length) { L.push('最近过程记录：'); proc.slice(0, 6).forEach(function (p, i) { var x = matpOne(p && (p.text || p.label || p.summary || p.title) || p); if (x) L.push((i + 1) + '. ' + x.slice(0, 220)); }); }
+    var ats = Array.isArray(work && work.agentTasks) ? work.agentTasks : [];
+    if (ats.length) { L.push('关联后台任务：'); ats.slice(0, 4).forEach(function (a, i) { var x = [a && (a.name || a.title), a && a.status, a && (a.summary || a.detail)].filter(Boolean).map(matpOne).join(' · '); if (x) L.push((i + 1) + '. ' + x.slice(0, 240)); }); }
+    if (Array.isArray(work && work.limitations) && work.limitations.length) L.push('（读取范围说明：' + work.limitations.slice(0, 3).map(matpOne).filter(Boolean).join('；').slice(0, 300) + '）');
+    L.push('（以上是任务页当前保存的内容，由系统只读汇总；任务里没写的不要编。）');
+    var out = L.join('\n');
+    if (out.length > 9000) out = out.slice(0, 9000) + '\n（汇总过长，已只保留前 9000 字；其余请在任务页查看。）';
+    return out;
+  }
+  window.__v4TaskMaterialText = matpBuildText;
+  /** 合成附件名「任务材料-<安全标题>.txt」：去路径分隔符/全角括号/换行，最多 40 字（要能过服务端 NAME_RE 与前端标记正则） */
+  function matpFileName(title) {
+    var rawTitle = String(title || '任务').replace(/[\\\/〔〕\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || '任务';
+    return '任务材料-' + rawTitle + '.txt';
+  }
+  window.__v4TaskMaterialName = matpFileName;
+  function matpPick(task) {
+    var id = String(task.id || task.taskId || '');
+    api('GET', 'tasks/' + encodeURIComponent(id) + '/work').then(function (r) {
+      var work = r.ok && r.data && r.data.object === 'taskWork' ? r.data : null; // 读不到汇总就退回任务列表里的字段（不编）
+      var text = matpBuildText(task, work);
+      var rawTitle = String(task.title || task.name || '任务').replace(/[\\\/〔〕\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || '任务';
+      var fname = matpFileName(task.title || task.name);
+      var ok = false;
+      try { ok = !!(window.__v4Attach && window.__v4Attach(new File([text], fname, { type: 'text/plain' }))); } catch (e) { ok = false; }
+      matpClose();
+      if (!ok) { toast('这个任务的材料没带上，稍后再试'); return; }
+      var ci = $('composerInput');
+      if (ci && !String(ci.value || '').trim()) {
+        ci.value = '帮我分析这个任务：目前进展、卡点/风险、下一步该做什么？';
+        try { ci.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+      }
+      if (ci) { try { ci.focus(); } catch (e) {} }
+      toast('已选任务「' + rawTitle + '」：详情和材料摘要会一起发给 AI 分析');
+    });
+  }
+  function matpOpen() {
+    matpClose();
+    var ov = document.createElement('div');
+    ov.id = 'v4TaskPick';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '从任务里选');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.42);display:flex;align-items:flex-end;justify-content:center;';
+    ov.innerHTML = '<div style="background:#fff;color:#0f172a;width:min(560px,100%);max-height:76vh;display:flex;flex-direction:column;border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.22);overflow:hidden">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px"><b style="font-size:16px">从任务里选</b><button type="button" data-matp-close aria-label="关闭" style="border:0;background:transparent;font-size:24px;line-height:1;padding:2px 8px;cursor:pointer;color:#64748b">×</button></div>' +
+      '<p style="margin:0;padding:0 16px 8px;font-size:12.5px;color:#64748b;line-height:1.6">选一个你的任务，把它和它已登记的材料摘要作为来源发给 AI 分析；只有你自己看得到，不会写进长期记忆。</p>' +
+      '<div data-matp-list style="overflow:auto;padding:4px 12px 16px;flex:1;-webkit-overflow-scrolling:touch"><p style="padding:14px 6px;color:#64748b;font-size:13px">正在读取你的任务…</p></div></div>';
+    document.body.appendChild(ov);
+    matpOverlay = ov;
+    var onKey = function (e) { if (e.key === 'Escape' && matpOverlay === ov) { matpClose(); document.removeEventListener('keydown', onKey); } };
+    document.addEventListener('keydown', onKey);
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov || (e.target.closest && e.target.closest('[data-matp-close]'))) { matpClose(); document.removeEventListener('keydown', onKey); }
+    });
+    api('GET', 'tasks?limit=50').then(function (r) {
+      if (matpOverlay !== ov) return;
+      var list = ov.querySelector('[data-matp-list]');
+      var items = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : null;
+      if (!items) { list.innerHTML = '<p style="padding:14px 6px;color:#64748b;font-size:13px">任务暂时没取到，稍后再试。</p>'; return; }
+      if (!items.length) { list.innerHTML = '<p style="padding:14px 6px;color:#64748b;font-size:13px">任务页里还没有任务。先在任务页建一件，或直接点「附件」把材料发给 AI。</p>'; return; }
+      list.innerHTML = items.map(function (t) {
+        var id = String(t.id || t.taskId || '');
+        var title = String(t.title || t.name || '未命名任务');
+        var due = matpDate(t.dueAt);
+        var bits = [matpStatus(t), due ? '截止 ' + due : '', t.result && t.result.modeLabel ? matpOne(t.result.modeLabel) : ''].filter(Boolean).join(' · ');
+        var art = Array.isArray(t.outputFiles) ? t.outputFiles.length : 0;
+        return '<button type="button" data-matp-task="' + esc(id) + '" style="display:block;width:100%;text-align:left;border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:10px 12px;margin:6px 0;cursor:pointer">' +
+          '<span style="display:block;font-size:14px;font-weight:600;color:#0f172a;line-height:1.45">' + esc(title) + '</span>' +
+          '<span style="display:block;font-size:12px;color:#64748b;margin-top:3px">' + esc(bits || '任务') + (art ? ' · 文件 ' + art + ' 份' : '') + '</span></button>';
+      }).join('');
+      list.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-matp-task]') : null; if (!b || b.disabled) return;
+        var id = b.getAttribute('data-matp-task');
+        var task = items.filter(function (x) { return String(x.id || x.taskId || '') === id; })[0];
+        if (!task) return;
+        b.disabled = true; b.style.opacity = '.6';
+        matpPick(task);
+      });
+      var first = list.querySelector('[data-matp-task]'); if (first) { try { first.focus(); } catch (e) {} }
+    });
+  }
+  window.__v4PickTask = matpOpen;
+  // 对话「+ → 附件」：PDF / Word / PPT / Excel / 纯文本先上传、放在输入框上方，发消息时一起带上（不再弹「读进记忆 / 发给我看」二选一）
   window.__v4Attach = function (f) {
     if (!f) return false;
     attach(f);

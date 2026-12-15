@@ -28,6 +28,7 @@ import { listMemoryTopics } from '../memory/topicBrowse.js';
 import { rrfFuse, CONCEPT_RECALL_WEIGHTS } from '../memory/fusion.js';
 import { updateMemoryByTool, forgetMemoryByTool } from '../memory/memoryTools.js';
 import { detectFactEpisodeConflicts, conflictNoteText } from '../memory/conflictReconcile.js';
+import { withMaterialAnalysisGuide } from './materialAnalysis.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -387,6 +388,9 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   if (!replay && process.env.TOMORROW_MEMORY_CHANGES === '1') {
     try { const snap = createMemoryStore().profileSnapshot(actor); if (snap.ok) changesText = recentChanges(snap.state.facts.filter((f) => f.actor === actor)).text; } catch { changesText = ''; }
   }
-  const attachmentContext = toolContext && toolContext.attachments ? toolContext.attachments : null; // 对话附件（chatFiles.js；同轮重试也带）
+  // 对话附件（chatFiles.js；同轮重试也带）。2026-12-15 材料分析：本轮/本对话有附件或「从任务里选」的材料时，
+  // 把 Today 级分析结构并入 earlierText（reply.js 会放进本轮系统事实段；官方 Files API 的 file part 与本地正文两条路都生效）。
+  // 没有材料 → withMaterialAnalysisGuide 原样返回同一引用，既有请求形状逐字不变。
+  const attachmentContext = withMaterialAnalysisGuide(toolContext && toolContext.attachments ? toolContext.attachments : null);
   return prepareReply({ changesText, memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, workMeta: { turnId, conversationId, actor }, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }

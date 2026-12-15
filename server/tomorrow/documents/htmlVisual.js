@@ -149,10 +149,10 @@ function listHtml(items, ordered) {
 
 /**
  * 生成可视化页面 HTML。
- * @param {{title?:string, markdown:string, subtitle?:string, theme?:'auto'|'light'|'dark'}} input
+ * @param {{title?:string, markdown:string, subtitle?:string, theme?:'auto'|'light'|'dark', sourceNote?:string}} input
  * @returns {string} 完整 HTML 文档
  */
-export function renderVisualHtml({ title = '可视化页面', markdown = '', subtitle = '', theme = 'auto' } = {}) {
+export function renderVisualHtml({ title = '可视化页面', markdown = '', subtitle = '', theme = 'auto', sourceNote = '' } = {}) {
   const blocks = parseBlocks(markdown);
   const allListLines = [];
   for (const b of blocks) if (b.type === 'list') allListLines.push(...b.items.map((x) => '- ' + x));
@@ -274,7 +274,7 @@ export function renderVisualHtml({ title = '可视化页面', markdown = '', sub
   <div class="card">
     ${bodyParts.join('\n')}
   </div>
-  <footer>由 Tomorrow 生成 · 数据来自你给的对话内容</footer>
+ <footer>由 Tomorrow 生成 · ${esc(String(sourceNote || '数据来自你给的对话内容'))}</footer>
 </div>
 <script>
   // 入场：给卡片一个轻微浮入（无依赖、尊重 reduced-motion）

@@ -16,7 +16,9 @@ export const MAX_SOURCE_LABEL = 120;
 export const MAX_SOURCE_EXCERPT = 200;
 export const MAX_SOURCE_ID = 120;
 export const MAX_SOURCE_SOURCE = 80;
-export const ARTIFACT_SOURCE_TYPES = Object.freeze(['memory', 'task', 'event', 'project', 'metric', 'unknown']);
+export const MAX_SOURCE_URL = 500;
+// R8（2026-12-15，additive）：web = 本轮真实联网研究得到的公开网页来源（外部来源：带 url，不是同 owner 内部实体）。
+export const ARTIFACT_SOURCE_TYPES = Object.freeze(['memory', 'task', 'event', 'project', 'metric', 'web', 'unknown']);
 
 export function workArtifactsPath(env = process.env) {
   return env.TOMORROW_WORK_ARTIFACTS_PATH
@@ -49,12 +51,16 @@ function cleanSourceItem(raw) {
   let id = clipChars(raw.id != null ? raw.id : (raw.factId != null ? raw.factId : (raw.memoryId != null ? raw.memoryId : '')), MAX_SOURCE_ID);
   let factId = clipChars(raw.factId != null ? raw.factId : '', MAX_SOURCE_ID);
   let memoryId = clipChars(raw.memoryId != null ? raw.memoryId : '', MAX_SOURCE_ID);
+  const sourceUrl = cleanSourceUrl(raw.url);
+  // R8：声明为 web（或 web: id）却没有合法 http(s) URL 的条目一律丢弃——宁缺勿错，绝不登记假来源。
+  if ((rawType === 'web' || id.startsWith('web:')) && !sourceUrl) return null;
   if (!type || type === 'unknown') {
     if (factId || memoryId || id.startsWith('fact-')) type = 'memory';
     else if (id.startsWith('prj-')) type = 'project';
     else if (id.startsWith('task-') || id.startsWith('plan-')) type = 'task';
     else if (id.startsWith('cal-')) type = 'event';
     else if (id.startsWith('metric:')) type = 'metric';
+    else if (id.startsWith('web:') || sourceUrl) type = 'web';
   }
   if (type === 'memory') {
     if (!id) id = factId || memoryId;
@@ -64,12 +70,32 @@ function cleanSourceItem(raw) {
   if (!id) return null;
   const out = { type, id };
   if (type === 'memory') { out.factId = factId; out.memoryId = memoryId; }
+  if (sourceUrl) out.url = sourceUrl;
   const label = maskSensitiveText(raw.label != null ? raw.label : (raw.title != null ? raw.title : ''), MAX_SOURCE_LABEL);
   if (label) out.label = label;
   const excerpt = maskSensitiveText(raw.excerpt != null ? raw.excerpt : '', MAX_SOURCE_EXCERPT);
   if (excerpt) out.excerpt = excerpt;
   const source = maskSensitiveText(raw.source != null ? raw.source : '', MAX_SOURCE_SOURCE);
   if (source) out.source = source;
+  return out;
+}
+// R8：外部网页 URL 清洗（additive）——只收合法 http(s)、去 userinfo/敏感查询参数；脱敏失败（不再是合法 URL）则丢弃。
+// 说明：URL 是公开链接，不能整串套 maskSensitiveText（会打坏长数字/哈希路径）；凭证类信息在 userinfo 与敏感 query 名上拦截。
+function cleanSourceUrl(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s || s.length > 1500) return '';
+  let u;
+  try { u = new URL(s); } catch { return ''; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+  if (u.username || u.password) return '';
+  u.hash = '';
+  for (const k of [...u.searchParams.keys()]) {
+    if (/^(?:access_?token|token|auth|authorization|sign|signature|sig|key|api_?key|secret|password|passwd|session|sessionid|sid|cookie|credential)$/i.test(k)) u.searchParams.delete(k);
+  }
+  let out = u.toString();
+  if (out.length > MAX_SOURCE_URL) return '';
+  // 双保险：若 URL 里出现明显凭证样式（sk-/ghp_ 等），丢弃而不是落盘。
+  if (/\b(?:sk|pk|rk|ghp|gho|glpat|xox[baprs]|AKIA)[-_A-Za-z0-9]{10,}\b/.test(out)) return '';
   return out;
 }
 /** 把任意来源明细收敛为有界/脱敏的存储形状（≤20 条，按 type:id 去重，保序）。非数组 → []。 */
@@ -169,5 +195,5 @@ export function findWorkArtifactByDocId(actor, docId, { env = process.env } = {}
 
 export default {
   workArtifactsPath, listWorkArtifacts, findWorkArtifactByRequestKey, findWorkArtifactByDocId, getWorkArtifact, registerWorkArtifact,
-  maskSensitiveText, sanitizeArtifactSources, MAX_ARTIFACT_SOURCES, MAX_SOURCE_LABEL, MAX_SOURCE_EXCERPT,
+  maskSensitiveText, sanitizeArtifactSources, MAX_ARTIFACT_SOURCES, MAX_SOURCE_LABEL, MAX_SOURCE_EXCERPT, MAX_SOURCE_URL,
 };

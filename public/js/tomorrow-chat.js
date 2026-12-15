@@ -873,7 +873,8 @@
     b.addEventListener("click", function(){
       hidePlus();
       var kind = b.getAttribute("data-plus");
-      if(kind === "从任务里选"){ goTab("tasks"); return; }
+      /* 2026-12-15 材料分析：从任务里选 = 真的选材（本人任务 → 任务详情/材料摘要作为来源附进本轮），不再只是跳到任务页；没有选材面板时退回旧行为 */
+      if(kind === "从任务里选"){ if(typeof window.__v4PickTask === "function"){ window.__v4PickTask(); return; } goTab("tasks"); return; }
       attachInput.accept = kind === "拍照" ? "image/*" : "";
       attachInput.capture = kind === "拍照" ? "environment" : "";
       attachInput.click();
