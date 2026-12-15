@@ -17,7 +17,7 @@ import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
 import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement, workArtifactSpec, materialIntentOf, isMaterialRevisionText } from '../intentRouter.js';
 import { parseFollowupReply } from '../workTime.js';
-import { resolveContextualReminder } from '../contextReminder.js';
+import { resolveContextualReminder, resolveRoutineReschedule } from '../contextReminder.js';
 import { getPendingFollowup, clearPendingFollowup } from '../workFollowupStore.js';
 import { autoLookupPlan } from './lookupDispatch.js';
 import { suiteIntentFor, suiteGuidanceText, isStrongWebQuery } from './suiteIntent.js';
@@ -935,10 +935,21 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   if (!replay && workMeta && workMeta.actor && toolContext && Array.isArray(toolContext.recentMessages)) {
     try { contextReminder = resolveContextualReminder({ text: lastUserText, history: toolContext.recentMessages, nowMs: Date.now() }); } catch { contextReminder = null; }
   }
-  let intent = routeIntentStamped(contextReminder ? contextReminder.resolvedText : lastUserText, stampedMeta);
-  if (contextReminder && !(intent && intent.ok !== false && intent.intent === 'event')) {
-    contextReminder = null;
-    intent = routeIntentStamped(lastUserText, stampedMeta);
+  /* R10.2：例程改时间跟进（「改成九点吧」）——只认最近对话里明确提到的例程（入口注入 toolContext.routines），直接改例程 schedule。 */
+  let contextRoutine = null;
+  if (!replay && !contextReminder && workMeta && workMeta.actor && toolContext && Array.isArray(toolContext.routines)) {
+    try { contextRoutine = resolveRoutineReschedule({ text: lastUserText, history: toolContext.recentMessages || [], routines: toolContext.routines, nowMs: Date.now() }); } catch { contextRoutine = null; }
+  }
+  let intent;
+  if (contextRoutine) {
+    intent = { ok: true, decision: 'route', confidence: 'high', intent: 'routine_update', target: 'routines.update', reasonCode: 'ak7-routine-reschedule',
+      reason: '命中上下文例程改时间（「' + contextRoutine.title + '」' + contextRoutine.oldAt + '→' + contextRoutine.newAt + '）', asks: [], formatHint: null, memoryKind: null };
+  } else {
+    intent = routeIntentStamped(contextReminder ? contextReminder.resolvedText : lastUserText, stampedMeta);
+    if (contextReminder && !(intent && intent.ok !== false && intent.intent === 'event')) {
+      contextReminder = null;
+      intent = routeIntentStamped(lastUserText, stampedMeta);
+    }
   }
   /* 第五轮 P0-R1：显式待办句有时被 composerRoute 判成 chat（如「帮我记一件待办：下周一给阳台的绿萝换盆」
      「…把借同事的充电宝还回去」）→ routeIntent 落到 chat fallback；对这类**明确写了待办/任务/记一下**的句子，
@@ -1045,7 +1056,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
      回执=落库：generateReply 在规则分支里同步调用 application/workActions 落库，再发 event.created/reminder.created/
      routine.created/memory.updated 事件与规则文案；失败如实报错，不假承诺。replay（回放）不产生新写入。 */
   if (!replay && intent && intent.ok !== false
-      && (intent.intent === 'event' || intent.intent === 'routine'
+      && (intent.intent === 'event' || intent.intent === 'routine' || contextRoutine
         || (intent.intent === 'task' && intent.reasonCode === 'ak7-task-explicit' && taskRuleEnabled()
           && workMeta && workMeta.turnId
           && deterministicTaskEligible(messageText(lastUser && lastUser.content)))
@@ -1072,6 +1083,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
         kind: waKind,
         text: contextReminder ? contextReminder.resolvedText : (messageText(lastUser && lastUser.content) || String((lastUser && lastUser.content) || '')),
         ...(contextReminder ? { replyText: contextReminder.replyText, contextReminder: { title: contextReminder.title, eventDate: contextReminder.eventDate, start: contextReminder.start, leadDays: contextReminder.leadDays, leadBasis: contextReminder.leadBasis, trigger: contextReminder.trigger, sourceQuote: contextReminder.sourceQuote } } : {}),
+        ...(contextRoutine ? { routineId: contextRoutine.routineId, schedule: contextRoutine.schedule, replyText: contextRoutine.replyText } : {}),
         ...((intent.intent === 'document' || explicitSpec) ? { formatHint: explicitSpec ? (explicitSpec.kind === 'visual' ? 'page' : 'docx') : (intent.formatHint || null) } : {}),
         ...(intent.reasonCode === 'ak7-ask-date' ? { question: Array.isArray(intent.asks) && intent.asks[0] ? intent.asks[0] : '没说是哪天——比如「明天9点提醒我」。' } : {}),
         turnId: workMeta && workMeta.turnId ? String(workMeta.turnId) : null,
@@ -1641,7 +1653,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       worked = wa.kind === 'clarify'
         ? { ok: true, receiptText: String(wa.question || '没说是哪天——比如「明天9点提醒我」。') }
         : run
-        ? await run({ kind: wa.kind, text: wa.text, formatHint: wa.formatHint || null, turnId: wa.turnId, conversationId: wa.conversationId, followup: wa.followup || null, eventId: wa.eventId || null })
+        ? await run({ kind: wa.kind, text: wa.text, formatHint: wa.formatHint || null, turnId: wa.turnId, conversationId: wa.conversationId, followup: wa.followup || null, eventId: wa.eventId || null, routineId: wa.routineId || null, schedule: wa.schedule || null })
         : { ok: false, code: 'work.unavailable', message: '这类事目前没接通，稍后再试。' };
     } catch (error) {
       worked = { ok: false, code: 'work.failed', message: '这次没办成，稍后再试。' };

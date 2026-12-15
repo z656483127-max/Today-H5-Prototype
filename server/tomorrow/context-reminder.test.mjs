@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveContextualReminder, __test__ } from './contextReminder.js';
+import { resolveContextualReminder, resolveRoutineReschedule } from './contextReminder.js';
 import { parseWorkTime } from './workTime.js';
+import { composerRoute } from './intentRouter.js';
 import { routeIntent } from './intentRouter.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -126,7 +127,7 @@ test('R10.0 接线：intent 路由认上下文提醒→chat/direct；chat 入口
   assert.match(chat, /toolContext\.recentMessages =/);
   assert.match(chat, /createMessageStore\(\)\.list\(\{ actor: session\.actor, conversationId: conversationId \|\| 'main', limit: 12 \}\)/);
   const reply = read('server/tomorrow/chat/reply.js');
-  assert.match(reply, /import \{ resolveContextualReminder \} from '\.\.\/contextReminder\.js'/);
+  assert.match(reply, /import \{ resolveContextualReminder[^}]*\} from '\.\.\/contextReminder\.js'/);
   assert.match(reply, /resolveContextualReminder\(\{ text: lastUserText, history: toolContext\.recentMessages/);
   assert.match(reply, /text: contextReminder \? contextReminder\.resolvedText/);
   assert.match(reply, /replyText: contextReminder\.replyText/);
@@ -136,4 +137,45 @@ test('R10.0 接线：intent 路由认上下文提醒→chat/direct；chat 入口
   const src = read('server/tomorrow/contextReminder.js');
   assert.match(src, /零 IO|纯函数/);
   assert.equal(/fetch\s*\(|XMLHttpRequest|localStorage|messageStore/.test(src), false, '纯解析模块不联网/不读存储');
+});
+
+test('R10.2 每天推送点号时间 + 例程改时间：8.30 解析为例程（不再一次性任务）；「改成九点吧」改到已建例程而不是 task_reschedule', () => {
+  const now = Date.parse('2026-12-15T04:23:25Z'); // 12:23 CST
+  const a = parseWorkTime('ok以后每天8.30给我推送今天也要推送', { nowMs: now });
+  assert.equal(a.ok, true); assert.equal(a.kind, 'routine');
+  assert.deepEqual(a.repeat, { type: 'daily', at: '08:30' });
+  assert.equal(a.title, '推送', '标题不再残留 8 30 / ok / 给我');
+  assert.equal(routeIntent('ok以后每天8.30给我推送今天也要推送').intent, 'routine');
+  const b = parseWorkTime('每天8.30提醒我推送今日AI动态', { nowMs: now });
+  assert.equal(b.kind, 'routine'); assert.deepEqual(b.repeat, { type: 'daily', at: '08:30' }); assert.equal(b.title, '推送今日AI动态');
+  const c = parseWorkTime('每周一8.30提醒我开周会', { nowMs: now });
+  assert.equal(c.kind, 'routine'); assert.deepEqual(c.repeat, { type: 'weekly', at: '08:30', days: [1] }); assert.equal(c.title, '开周会');
+  const d = parseWorkTime('12月15日开会', { nowMs: now });
+  assert.equal(d.kind, 'event'); assert.equal(d.title, '开会'); assert.equal(d.start, '2026-12-15T00:00:00+08:00', '点号时钟不能把 12月15日 日期吃掉');
+  // 例程改时间：上下文提到「推送今日AI动态」例程 + 用户说「改成九点吧」
+  const hist = [
+    { role: 'assistant', text: '已建定时任务：每天 08:30 推送今日AI动态提醒（在例程里能看到；要停/改时间跟我说）。', ts: '2026-12-15T04:23:25Z' },
+    { role: 'user', text: '以后每天8.30提醒我推送今日AI动态', ts: '2026-12-15T04:23:24Z' },
+  ];
+  const routines = [{ id: 'routine-test-push', title: '推送今日AI动态', schedule: { type: 'daily', at: '08:30' }, enabled: true }];
+  const upd = resolveRoutineReschedule({ text: '改成九点吧', history: hist, routines, nowMs: Date.parse('2026-12-15T04:24:25Z') });
+  assert.ok(upd);
+  assert.equal(upd.routineId, 'routine-test-push'); assert.equal(upd.oldAt, '08:30'); assert.equal(upd.newAt, '09:00');
+  assert.deepEqual(upd.schedule, { type: 'daily', at: '09:00' });
+  assert.match(upd.replyText, /例程「推送今日AI动态」的时间从 08:30 改到 09:00/);
+  // 不抢：没有例程上下文/无例程/明确改日期/不是改时间 → null
+  assert.equal(resolveRoutineReschedule({ text: '改成九点吧', history: hist, routines: [], nowMs: now }), null);
+  assert.equal(resolveRoutineReschedule({ text: '把会议改成九点', history: [{ role: 'user', text: '明天开会', ts: '2026-12-15T04:00:00Z' }], routines, nowMs: now }), null);
+  assert.equal(resolveRoutineReschedule({ text: '改成明天九点吧', history: hist, routines, nowMs: now }), null);
+  assert.equal(resolveRoutineReschedule({ text: '改成八点半吧', history: hist, routines, nowMs: now }), null, '相同时间不算修改');
+  // 接线
+  const reply = read('server/tomorrow/chat/reply.js');
+  assert.match(reply, /resolveRoutineReschedule/);
+  assert.match(reply, /intent: 'routine_update', target: 'routines\.update'/);
+  assert.match(reply, /routineId: contextRoutine\.routineId, schedule: contextRoutine\.schedule/);
+  const route = read('app/api/chat/route.js');
+  assert.match(route, /toolContext\.routines =/);
+  assert.match(route, /kind === 'routine_update'/);
+  assert.match(route, /updateRoutine\(session\.actor, String\(routineId\), \{ schedule \}\)/);
+  assert.match(read('server/tomorrow/workTime.js'), /R10\.2/);
 });

@@ -447,9 +447,18 @@ export async function POST(req) {
       } catch (e) { return { ok: false, code: 'artifact.failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
     // 工作闭环确定性执行器（Event/Routine/显式禁忌）：由入口注入给 L2 chat/reply（避免 L2→L4 跨层 import）。
-    runWorkAction: async ({ kind, text, formatHint = null, conversationId = null, turnId = null, followup = null, eventId = null } = {}) => {
+    runWorkAction: async ({ kind, text, formatHint = null, conversationId = null, turnId = null, followup = null, eventId = null, routineId = null, schedule = null } = {}) => {
       try {
         const mod = await import('@/server/tomorrow/application/workActions');
+        // R10.2：例程改时间（确定性；只改 schedule，保留 title/action/enabled；旧的一次性任务不走这里）。
+        if (kind === 'routine_update') {
+          if (!routineId || !schedule || typeof schedule !== 'object' || Array.isArray(schedule)) return { ok: false, code: 'routine.invalid_input', message: '没找到要改的例程，稍后再试' };
+          const { updateRoutine } = await import('@/server/tomorrow/routines/service');
+          const upd = updateRoutine(session.actor, String(routineId), { schedule });
+          if (!upd || upd.status >= 400 || !upd.body || !upd.body.routine) return { ok: false, code: (upd && upd.body && upd.body.code) || 'routine.update_failed', message: (upd && upd.body && upd.body.message) || '例程没改成，稍后再试' };
+          const routine = upd.body.routine;
+          return { ok: true, routine, events: [{ event: 'routine.created', data: { object: 'routine', routine } }] };
+        }
         // 第五轮 P0-R1（2026-12-14）：显式待办句（ak7-task-explicit）走确定性建任务，不等模型自由裁量。
         // 复用同一个 toolContext.createTask（due/项目/memoryRefs/settle 全一致）；幂等/诚实失败在 chatTasks 内。
         if (kind === 'task') {
@@ -491,6 +500,12 @@ export async function POST(req) {
     const recentRead = createMessageStore().list({ actor: session.actor, conversationId: conversationId || 'main', limit: 12 });
     toolContext.recentMessages = recentRead && recentRead.ok && Array.isArray(recentRead.items) ? recentRead.items : [];
   } catch { toolContext.recentMessages = []; }
+  // R10.2：上下文例程改时间（「改成九点吧」）需要当前 owner 的例程列表；只读、fail-open。
+  try {
+    const { listRoutines } = await import('@/server/tomorrow/routines/service');
+    const routinesRead = listRoutines(session.actor);
+    toolContext.routines = routinesRead && routinesRead.status === 200 && routinesRead.body && Array.isArray(routinesRead.body.items) ? routinesRead.body.items : [];
+  } catch { toolContext.routines = []; }
   const turn = beginChat({ actor: session.actor, text: said.trim() + (attached.markers ? '\n' + attached.markers : ''), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined, inputChannel: sourceChannel, noMemory: parsed.body.noMemory === true }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
   // 12 SSE 心跳：流存活期间每 15s 发一帧 heartbeat 保活（运输层帧，不进入对话事件序列）。

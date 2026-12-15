@@ -389,4 +389,36 @@ function expectIsoIsoWithOffset(ms) {
   return p.y + '-' + pad2(p.m) + '-' + pad2(p.d) + 'T' + pad2(p.hh) + ':' + pad2(p.mm) + ':00+08:00';
 }
 
+
+// R10.2：例程改时间跟进（「改成九点吧」）——只认最近对话里明确在建/在说的例程，不动普通一次性任务。
+// 返回 { routineId,title,oldAt,newAt,schedule,replyText } 或 null（无匹配/非改时间/冲突留给原链路）。
+export function resolveRoutineReschedule({ text, history = [], routines = [], nowMs = Date.now() } = {}) {
+  const s = safeText(text);
+  if (!s || s.length > 24) return null;
+  if (!/(?:改到|改成|换成|调到|调整到|挪到|推迟到|往后推|提前到|改一下时间|改时间)/.test(s)) return null;
+  if (/(?:明天|后天|今天|下周|周[一二三四五六日天]|下个月|月底|月份|\d+\s*[月日号])/.test(s)) return null;
+  const ck = clockIn(s);
+  if (!ck) return null;
+  const recent = normHistory(history).slice(-8);
+  if (!recent.length) return null;
+  const ctxText = recent.map((m) => m.text).join('\n');
+  if (!/(?:已建定时任务|定时任务|例程|每天|每日|每周|每月|工作日)/.test(ctxText)) return null;
+  const active = (Array.isArray(routines) ? routines : []).filter((r) => r && r.id && r.enabled !== false && r.schedule && typeof r.schedule === 'object');
+  if (!active.length) return null;
+  let cand = active.filter((r) => r.title && ctxText.includes(r.title));
+  if (!cand.length && active.length === 1) cand = active.slice();
+  if (!cand.length) return null;
+  cand.sort((a, b) => String(b.title || '').length - String(a.title || '').length);
+  const r = cand[0];
+  const oldAt = String(r.schedule.at || '');
+  const newAt = pad2(ck.h) + ':' + pad2(ck.min);
+  if (oldAt === newAt) return null;
+  const schedule = { ...r.schedule, at: newAt };
+  const freq = r.schedule.type === 'daily' ? '每天' : (r.schedule.type === 'weekly' ? '每周' : (r.schedule.type === 'monthly' ? '每月' : ''));
+  return {
+    routineId: r.id, title: r.title, oldAt, newAt, schedule,
+    replyText: '改好了：例程「' + r.title + '」的时间从 ' + oldAt + ' 改到 ' + newAt + '（' + freq + '），下次触发按新时间算。',
+  };
+}
+
 export const __test__ = { dateCandidatesIn, deriveTitle, curCoreOf, explicitLeadDays, clockIn };

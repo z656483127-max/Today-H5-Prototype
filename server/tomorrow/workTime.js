@@ -93,6 +93,15 @@ function clockTokens(s) {
       out.push({ ok: true, hh, mm, index: m.index + (m[0].startsWith(m[1]) ? 0 : 1), length: m[0].length });
     }
   }
+  // R10.2：点号时间（「每天8.30」「改到9.00」）——只在日程/周期语境里认，避免把日期 12.15 当 12:15。
+  if (!out.length) {
+    const re3 = /(每天|每日|每周[一二三四五六日天]?|每星期[一二三四五六日天]?|每月|工作日|以后|改到|改成|换成|调到|时间|上午|下午|晚上|早上|中午|凌晨|傍晚)\s*([0-9０-９]{1,2})[.．]([0-5０-５][0-9０-９])(?!\d)/g;
+    while ((m = re3.exec(s))) {
+      const hh = cnToNum(m[2]); const mm = cnToNum(m[3]);
+      if (hh === null || hh < 0 || hh > 23 || mm === null || mm < 0 || mm > 59) return { bad: true };
+      out.push({ ok: true, hh, mm, index: m.index + m[0].indexOf(m[2]), length: m[0].length - m[1].length });
+    }
+  }
   return { tokens: out };
 }
 
@@ -202,10 +211,15 @@ function stripTitle(s, { period }) {
   // 所有钟点 + 区间连接词
   t = t.replace(new RegExp(CLOCK_SRC, 'g'), ' ');
   t = t.replace(/[0-9０-９]{1,2}[:：][0-9０-９]{2}/g, ' ');
+  t = t.replace(/[0-9０-９]{1,2}[.．][0-5０-５][0-9０-９]/g, ' '); // R10.2 点号时间 8.30
   t = t.replace(/(?:到|至)\s*(?=[\s，,。]|$)/g, ' ');
   t = t.replace(/(?:一下|一声|这个点|的时候|开始)/g, ' ');
   t = t.replace(/[，,。.!！？?～~；;：:\s]+/g, ' ').trim();
+  t = t.replace(/^(?:ok|OK|Ok|好的|好|嗯|行|可以)[，,。.!！\s]*/g, ' ');
+  t = t.replace(/^\s+/g, '');
+  t = t.replace(/(?:今天)?也要推送?/g, ' ');
   t = t.replace(/^(?:(?:请|麻烦|你|帮我|给我|我|要|得|想|准备|记一下|记下|记住|以后|往后|的|把|给|去|在|到|和|跟|还有)+)+/g, '');
+  t = t.replace(/^\s+/g, '');
   t = t.replace(/(?:吧|啊|哦|呀|了|哈|呢|嘛)+$/g, '');
   t = t.trim();
   if (!t || /^(?:提醒|日程|安排|事情|事)$/.test(t)) return '';
