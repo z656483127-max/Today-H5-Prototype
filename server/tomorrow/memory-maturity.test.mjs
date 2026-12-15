@@ -67,7 +67,7 @@ test('#3 归类任务：只认清单编号与词表主题；归过的不再归�
   assert.ok(TOPICS.includes('家人朋友') && topicSection(todo).startsWith('待归类的记忆'));
 });
 
-test('#3 存储 + 分组 + 接口：目标单列，按主题计数，记忆页数据', async () => {
+test('#3 存储 + 分组 + 接口：目标单列；主题计数只算事实（与记着的事列表一致，目标不重复计入）', async () => {
   const { dir, store } = tmpStore();
   const a = add(store, '在减肥，目标60公斤');
   const b = add(store, '女儿叫小满');
@@ -75,7 +75,7 @@ test('#3 存储 + 分组 + 接口：目标单列，按主题计数，记忆页�
   assert.deepEqual(store.labelTopics('u1', [{ factId: a.factId, topic: '健康运动', goal: true }, { factId: b.factId, topic: '家人朋友' }]).labeled.length, 2);
   const out = memoryTopicsFor('u1', { store });
   assert.deepEqual(out.goals.map((g) => g.factId), [a.factId]);
-  assert.deepEqual(out.groups, [{ topic: '家人朋友', count: 1 }, { topic: '健康运动', count: 1 }, { topic: '未归类', count: 1 }]);
+  assert.deepEqual(out.groups, [{ topic: '家人朋友', count: 1 }, { topic: '未归类', count: 1 }], '目标 a 单列在 goals，不重复计入主题 count');
   assert.deepEqual(out.byFact[a.factId], { topic: '健康运动', goal: true });
   const res = topicsGET(new Request('http://x/api/tomorrow/memory/topics'), {}, { ownerSession: () => ({ ok: true, actor: 'u1', headers: {} }), topics: (actor) => memoryTopicsFor(actor, { store }) });
   const body = await res.json();

@@ -23,7 +23,11 @@ export function memoryTopicsFor(actor, { store = createMemoryStore() } = {}) {
   for (const r of rows) if (r.topic || r.goal) byFact[r.factId] = { topic: r.topic, goal: r.goal };
   return {
     goals: g.goals.map((x) => ({ factId: x.factId, text: x.text, topic: x.topic, ...(x.goalReason ? { reason: x.goalReason } : {}) })),
-    groups: g.groups.map((x) => ({ topic: x.topic, count: x.items.length })),
+    /* R10.5：主题瓷砖计数只算「记着的事」里的事实（与事实列表的组标题/总数、点分类看到的条数一致）。
+       目标是单列在「你一直在追的」，不进事实列表，所以不再重复计入主题 count（之前工作 21 vs 20、合计 46 vs 45）。 */
+    groups: g.groups
+      .map((x) => ({ topic: x.topic, count: x.items.filter((it) => !(it && (it.goal === true || it.type === 'goal'))).length }))
+      .filter((x) => x.count > 0),
     byFact,
   };
 }

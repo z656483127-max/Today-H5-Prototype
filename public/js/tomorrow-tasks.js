@@ -96,8 +96,9 @@
     var pending = Number(c.pending || 0), open = Number(c.open || 0), total = Number(c.totalPlan || 0);
     var head = document.createElement("p");
     head.style.cssText = "margin:0 0 4px;font-weight:600";
+    /* R10.5：把「待处置 24 / 未结 25」口径写清楚——差额是「延后」的待办，不是重复或漏算。 */
     var parts = ["待处置共 " + pending + " 件"];
-    if(open > 0 && open !== pending){ parts.push("未结 " + open + " 件"); }
+    if(open > 0 && open !== pending){ parts.push("另有延后 " + (open - pending) + " 件（未结 " + open + " 件）"); }
     if(total > open){ parts.push("已办/已归档 " + (total - open) + " 件"); }
     var listed = (typeof S !== "undefined" && S && Array.isArray(S.tasks)) ? S.tasks.length : 0;
     if(listed && listed < total){ parts.push("当前列表显示 " + listed + " 条"); }

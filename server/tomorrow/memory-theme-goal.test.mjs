@@ -214,7 +214,7 @@ test('#1 索引段按主题折叠：同主题 >3 条折一行；目标排在前�
   assert.match(idx.text, /今年减到60公斤/);
 });
 
-test('#1/#2 记忆页数据：目标单列 + 主题计数 + byFact 带目标标记（接口契约不变）', () => {
+test('#1/#2 记忆页数据：目标单列 + 主题计数只算事实（目标不重复计入）+ byFact 带目标标记（接口契约不变）', () => {
   const { dir, store } = tmpStore();
   const a = add(store, '今年减到60公斤', { type: 'goal', topic: '健康运动', goal: true, goalReason: '目标词' });
   const b = add(store, '女儿叫小满', { topic: '家人朋友' });
@@ -223,7 +223,7 @@ test('#1/#2 记忆页数据：目标单列 + 主题计数 + byFact 带目标标�
   assert.deepEqual(out.goals.map((g) => [g.factId, g.reason]), [[a.factId, '目标词']]);
   assert.deepEqual(out.byFact[a.factId], { topic: '健康运动', goal: true });
   assert.deepEqual(out.byFact[b.factId], { topic: '家人朋友', goal: false });
-  assert.deepEqual(out.groups, [{ topic: '家人朋友', count: 1 }, { topic: '健康运动', count: 1 }, { topic: '未归类', count: 1 }]);
+  assert.deepEqual(out.groups, [{ topic: '家人朋友', count: 1 }, { topic: '未归类', count: 1 }], '目标单列不重复计入主题 count');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
