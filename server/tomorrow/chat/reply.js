@@ -1259,6 +1259,21 @@ function chatProviderFailure(result, dispatch) {
   };
 }
 
+// R7.2 QA：自由文本里的相对星期（今天/明天/后天 + 周X）按 Asia/Shanghai 校正（如 12-15 周二 说「明天周二」→「明天周三」）。
+// 放在 L2 chat 本地纯函数，避免 chat→L4 generate 的跨层 import；只改星期，不改日期/事项。
+const REPLY_CN_WD = ['日', '一', '二', '三', '四', '五', '六'];
+export function fixRelativeWeekdays(text, nowMs = Date.now()) {
+  const src = typeof text === 'string' ? text : String(text == null ? '' : text);
+  if (!src || !/(今天|今日|明天|明日|后天)/.test(src)) return src;
+  const d = new Date((Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()) + 8 * 3600e3);
+  const base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return src.replace(/(今天|今日|明天|明日|后天)(\s*[（(]?\s*)(周|星期|礼拜)[一二三四五六日天](\s*[)）]?)/g, (whole, word, gap, style, tail) => {
+    const off = (word === '今天' || word === '今日') ? 0 : ((word === '明天' || word === '明日') ? 1 : 2);
+    const wd = REPLY_CN_WD[new Date(base + off * 86400e3).getUTCDay()];
+    return word + gap + style + wd + tail;
+  });
+}
+
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
   const { messages, maxTokens, model, included, questions, toolContext, thinking } = reply;
   /* P1-E 判断留痕（route/claim/artifact → judgments.json）：
@@ -1310,13 +1325,16 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   let finalText = '';
   const chatGuard = createChatOutputGuard();
   const deliver = (delta) => {
-    const clean = chatGuard.push(delta);
+    // R7.2 QA：聊天正文的相对星期同样校正（流式分片按片校正；短句通常在同一片）。
+    const rawClean = chatGuard.push(delta);
+    const clean = rawClean ? fixRelativeWeekdays(rawClean) : rawClean;
     if (!clean) return;
     finalText += clean;
     emit('message.delta', { delta: clean });
   };
   const deliverClose = () => {
-    const tail = chatGuard.flush();
+    const rawTail = chatGuard.flush();
+    const tail = rawTail ? fixRelativeWeekdays(rawTail) : rawTail;
     if (tail) { finalText += tail; emit('message.delta', { delta: tail }); }
     const summary = chatGuard.summary();
     if (!summary.filtered) return {};
