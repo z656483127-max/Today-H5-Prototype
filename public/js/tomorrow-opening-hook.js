@@ -3,7 +3,8 @@
    ----------------------------------------------------------------------------
    输入只有 onboarding 刚拿到、且已在本机的 S.context：weather（本地天气）与 location
    （2 位小数坐标，仅用来确认「确实授权过位置」）。不新增请求、不落盘、不展示经纬度；
-   天气接口不返回城市名，所以文案只说「你那边现在 x°C、天气」，绝不编城市。
+   R9.8：天气接口在坐标落于天津范围时返回 city='天津'（本地范围判断，不逆地理编码）→ 文案说「天津现在 x°C、天气」；
+   没有 city（范围外/旧数据）仍说「你那边现在 x°C、天气」；任何情况下都不编城市。
    可用的本地天气必须同时满足：location 有效 + weather.ok === true + temp 是有限数字 +
    at 可解析且在 12 小时内（与 tomorrow-today.js 的 localWeatherForToday 同一新鲜度口径）。
    天气文本只认短中文天气词（未知/缺失就不说天气名，也不给天气贴士）；没有位置/天气、
@@ -57,6 +58,15 @@
     };
   }
 
+  /* 城市名只信 2–4 字纯中文（如「天津」；区级 6 字长名不用，避免把「天津市和平区」当城市）；空/英文/标签/超长一律不用，退化为「你那边」。 */
+  function normalizeCity(city) {
+    if (typeof city !== "string") { return ""; }
+    var t = city.trim();
+    if (!t || t.length < 2 || t.length > 4) { return ""; }
+    if (!/^[\u4e00-\u9fa5]+$/.test(t)) { return ""; }
+    return t;
+  }
+
   /* 天气文本只信短中文天气词；含数字/字母/符号/标签/过长的一律当未知，不往气泡里放。 */
   function normalizeWeatherText(text) {
     if (typeof text !== "string") { return ""; }
@@ -101,6 +111,7 @@
       text: hasText ? text : "",
       category: category,
       hasText: hasText,
+      city: normalizeCity(weather.city),
       at: at
     };
   }
@@ -164,7 +175,8 @@
     var head = parts.greeting + (name ? "，" + name : "") + "。";
     var core = "我是 Tomorrow，你不用一直打开我；你不在的时候，我也在替你留意：急的才来找你，不急的攒到早上。";
     if (!weather) { return head + core; }
-    var clause = "你那边现在 " + weather.temp + "°C" + (weather.text ? "、" + weather.text : "") + (tip ? "，" + tip : "");
+    var place = weather.city ? weather.city + "现在 " : "你那边现在 ";
+    var clause = place + weather.temp + "°C" + (weather.text ? "、" + weather.text : "") + (tip ? "，" + tip : "");
     return head + clause + "——" + core;
   }
 
@@ -234,6 +246,7 @@
         hasName: !!name, hasIdentity: !!identity, hasFocus: !!focus, hasTryText: !!tryText,
         hasLocation: hasLocation,
         weatherUsed: !!weather,
+    cityUsed: weather && weather.city ? weather.city : '',
         weatherTempC: weather ? weather.temp : null,
         weatherText: weather ? weather.text : "",
         weatherCategory: weather ? weather.category : "",

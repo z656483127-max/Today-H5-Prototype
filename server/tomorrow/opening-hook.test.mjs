@@ -551,3 +551,25 @@ test('静态接线：tomorrow.html 在 chat 之前引入模块；obComplete 经 
   assert.match(perm, /obFreshWeather\(w\)/);
   assert.match(perm, /天气是早先的，点一下重取/);
 });
+
+test('R9.8 天津城市名：天气带 city=天津 → 说「天津现在 -3°C、多云」；非法/缺失 city → 回退「你那边」，不注入标签/长文本', () => {
+  const withTj = { ...wx(MORNING, -3, '多云'), city: '天津' };
+  const r = run(MORNING, { name: '阿澈', focus: '每天的安排', weather: withTj });
+  assert.equal(r.messages[0].text, '早上好，阿澈。天津现在 -3°C、多云，出门多穿一件——' + CORE);
+  assert.equal(r.meta.cityUsed, '天津');
+  assert.equal(r.meta.weatherUsed, true);
+  for (const bad of ['', '上海<b>', 'Tianjin', '天津1', '天津市和平区', undefined, null, 123]) {
+    const w = { ...wx(MORNING, -3, '多云') }; if (bad !== undefined) w.city = bad;
+    const b = run(MORNING, { name: '阿澈', weather: w });
+    assert.match(b.messages[0].text, /早上好，阿澈。你那边现在 -3°C、多云，出门多穿一件——/);
+    assert.equal(b.meta.cityUsed, '');
+    assert.equal(/天津/.test(allText(b)), false, '非法 city 不出现在文案');
+  }
+  const f = H.freshLocalWeather(withTj, MORNING);
+  assert.equal(f.city, '天津');
+  const f2 = H.freshLocalWeather({ ...wx(MORNING, -3, '多云'), city: '<img>' }, MORNING);
+  assert.equal(f2.city, '');
+  const noGeo = run(MORNING, { name: '阿澈', weather: null, location: null });
+  assert.equal(noGeo.meta.cityUsed, '');
+  assert.equal(/天津|°C|你那边/.test(allText(noGeo)), false, '无天气不报城市/温度');
+});

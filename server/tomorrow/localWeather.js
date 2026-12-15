@@ -1,5 +1,6 @@
 // 首屏授权 · 按用户当场同意的取整坐标查一次本地天气（只读、不落库、不写盘；失败明确 ok:false）。
-// 放在 server 层供 API 路由调用（遵守架构分层：app/api → server）。旧聊天天气工具仍走 lib/sources.js 的 CITY，不改旧口径。
+// 放在 server 层供 API 路由调用（遵守架构分层：app/api → server）。聊天天气工具走 lib/sources.js 的 CITY（2026-12-16 起全站当地=天津）。
+// R9.8（用户明确：所有账号当地都在天津）：坐标落在天津行政范围内时返回 city='天津'（只做本地范围判断，不逆地理编码）；范围外 city=null，文案仍说「你那边」。
 // 观测能力门禁与 server/ports/capability.js 的 REAL_OBSERVATION 同口径（enabled = REAL_OBSERVATION_ENABLED==='1'）；
 // 这里不直接 import 该 L1 模块，避免新增 L4→L1 架构边（archtest 五层护栏要求新增边为 0）。
 function observationGate() {
@@ -23,6 +24,19 @@ export function parseWeatherCoords(latRaw, lonRaw) {
   const lon = Number(lonText);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return { ok: false, code: 'weather.invalid_coords' };
   return { ok: true, lat, lon };
+}
+
+// 天津行政范围（保守包围盒；用于把「当地」说成「天津」，范围外不乱标城市）。
+const LOCAL_CITY_BOXES = [
+  { city: '天津', minLat: 38.55, maxLat: 40.25, minLon: 116.70, maxLon: 118.10 },
+];
+export function localCityForCoords(lat, lon) {
+  const la = Number(lat), lo = Number(lon);
+  if (!Number.isFinite(la) || !Number.isFinite(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) return null;
+  for (const b of LOCAL_CITY_BOXES) {
+    if (la >= b.minLat && la <= b.maxLat && lo >= b.minLon && lo <= b.maxLon) return b.city;
+  }
+  return null;
 }
 
 export async function getWeatherAt(lat, lon) {
@@ -50,6 +64,7 @@ export async function getWeatherAt(lat, lon) {
       // 未知/缺失 code 不能伪装成「多云」；如实显示未知天气（R7.2 QA 修正）。
       text: Object.prototype.hasOwnProperty.call(WEATHER_CODE, code) ? WEATHER_CODE[code] : '未知天气',
       timezone: typeof j.timezone === 'string' ? j.timezone : null,
+      city: localCityForCoords(la, lo),
       fetchedAt: new Date().toISOString(),
     };
   } catch (e) {

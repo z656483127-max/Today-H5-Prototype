@@ -1,7 +1,7 @@
 // 首屏授权 · 本地天气（只读）：GET /api/tomorrow/weather?lat=&lon=
 // 只在用户点「允许定位」后由首屏带取整坐标（2 位小数）查一次；不落库、不保存用户/坐标、不追踪。
 // 进程内仅按取整坐标短缓存天气结果 10 分钟（key 只有坐标、不含 owner，用于减少外呼）；不写磁盘。
-// 鉴权：ownerSession（readForOwner）；失败明确 ok:false，不拿固定上海天气冒充本地天气。
+// 鉴权：ownerSession（readForOwner）；失败明确 ok:false，不拿固定城市天气冒充本地天气。
 import { readForOwner } from '@/server/tomorrow/ownerRead';
 import { getWeatherAt, parseWeatherCoords } from '@/server/tomorrow/localWeather';
 
@@ -50,7 +50,7 @@ export function GET(request) {
     }
     const w = await pending;
     const value = w.ok
-      ? { ok: true, temp: w.temp, code: w.code, text: w.text, timezone: w.timezone }
+      ? { ok: true, temp: w.temp, code: w.code, text: w.text, timezone: w.timezone, city: w.city || null }
       : {
         ok: false,
         code: w.errorCode || 'weather.upstream_failed',

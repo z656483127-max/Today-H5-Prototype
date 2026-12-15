@@ -1960,7 +1960,7 @@
       if(p.geo === "granted" && ctx.location){
         var w = ctx.weather, fw = obFreshWeather(w);
         if(fw){
-          obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", fw.temp + "°C" + (fw.text ? " " + fw.text : "") + " · 只用于天气/出行", { ok:true });
+          obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", (fw.city ? fw.city + " " : "") + fw.temp + "°C" + (fw.text ? " " + fw.text : "") + " · 只用于天气/出行", { ok:true });
         } else if(w && w.disabled){
           obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", "位置记住了 · 本地天气暂未开放", { ok:true });
         } else if(w && w.ok === true){
@@ -2005,7 +2005,7 @@
     var out = [], ctx = obPermCtx(), p = ctx.permissions;
     if(p.geo === "granted" && ctx.location){
       var w = ctx.weather, fw = obFreshWeather(w);
-      if(fw){ out.push("位置已备好（" + fw.temp + "°C" + (fw.text ? " " + fw.text : "") + "）"); }
+      if(fw){ out.push("位置已备好（" + (fw.city ? fw.city + " " : "") + fw.temp + "°C" + (fw.text ? " " + fw.text : "") + "）"); }
       else if(w && w.disabled){ out.push("位置已记下（本地天气暂未开放）"); }
       else if(w && w.ok === true){ out.push("位置已记下（天气是早先的，这次不报）"); }
       else { out.push("位置已记下（只用于本地天气）"); }
@@ -2028,7 +2028,7 @@
       btn.textContent = "看天气…";
       TomorrowAPI.get("/api/tomorrow/weather?lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lon)).then(function(w){
         if(w && w.ok === true && typeof w.temp === "number"){
-          c.weather = { ok:true, temp:w.temp, text:w.text || "", at:new Date().toISOString() }; save();
+          c.weather = { ok:true, temp:w.temp, text:w.text || "", city: typeof w.city === "string" ? w.city : "", at:new Date().toISOString() }; save();
           obRenderPermRow("geo"); obBoing();
         } else if(w && w.code === "weather.capability_disabled"){
           c.weather = { ok:false, disabled:true, at:new Date().toISOString() }; save();
