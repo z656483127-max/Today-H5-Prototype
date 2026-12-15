@@ -908,7 +908,7 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
       });
     }
     let revisionArtifact = (revision && primary && typeof primary.revisionMarkdown === 'string' && primary.revisionMarkdown.trim())
-      ? { hash: primary.hash, title: primary.title || primary.filename || '上一版', kind: primary.kind || null, format: primary.kind === 'visual' ? 'page' : (String(primary.filename || '').split('.').pop() || 'docx'), ...(primary.docId ? { docId: primary.docId, docVersion: primary.docVersion || null } : {}), sources: Array.isArray(primary.sources) ? primary.sources : [] }
+      ? { hash: primary.hash, title: primary.title || primary.filename || '上一版', kind: primary.kind || null, format: primary.kind === 'visual' ? 'page' : (String(primary.filename || '').split('.').pop() || 'docx'), ...(primary.docId ? { docId: primary.docId, docVersion: primary.docVersion || null } : {}), sources: Array.isArray(primary.sources) ? primary.sources : [], markdown: String(primary.revisionMarkdown || '') }
       : null;
 
     // —— 有界 + 脱敏来源清单 ——
