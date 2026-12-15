@@ -1,0 +1,1160 @@
+{
+  "generatedAt": "2026-12-14T20:49:39.146Z",
+  "mode": "authn(account) in-process route GET /api/tomorrow/suggestions",
+  "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+  "businessDate": null,
+  "dataCopy": "D:/r3tmp/a4-proof-data",
+  "environment": {
+    "timezone": "Asia/Shanghai",
+    "authnEnabled": true,
+    "demo": false
+  },
+  "unauth": {
+    "status": 401,
+    "body": {
+      "object": "error",
+      "code": "authn.unauthorized",
+      "message": "未登录或会话已过期"
+    }
+  },
+  "default": {
+    "status": 200,
+    "cacheControl": "private, no-store",
+    "vary": "Cookie, x-tomorrow-owner",
+    "body": {
+      "object": "suggestions",
+      "ownerScoped": true,
+      "surface": "inspiration",
+      "businessDate": "2026-12-15",
+      "timezone": "Asia/Shanghai",
+      "asOf": "2026-12-14T20:49:39.175Z",
+      "version": "be38c1ed3cca74c5865887d4",
+      "count": 4,
+      "items": [
+        {
+          "id": "sg-35aa1f5df5e01e4f",
+          "text": "离「交季度报告」还有 1 天，做一条准备时间线",
+          "kind": "task",
+          "action": "visual",
+          "reason": "任务「交季度报告」将在 1 天后到期",
+          "sourceRefs": [
+            {
+              "type": "task",
+              "id": "task-mxk957ci-w5p8",
+              "label": "任务·交季度报告"
+            }
+          ],
+          "grounded": true,
+          "starter": false,
+          "appropriate": true,
+          "personalized": true,
+          "route": {
+            "composer": "chat",
+            "composerReasonCode": "composer-visual",
+            "intent": "document",
+            "target": "documents.generate",
+            "formatHint": "page"
+          }
+        },
+        {
+          "id": "sg-4d0b884fcc66ea02",
+          "text": "离「交房租」还有 1 天，做一条准备时间线",
+          "kind": "task",
+          "action": "visual",
+          "reason": "任务「交房租」将在 1 天后到期",
+          "sourceRefs": [
+            {
+              "type": "task",
+              "id": "task-mxdhcdq9-2tnm",
+              "label": "任务·交房租"
+            }
+          ],
+          "grounded": true,
+          "starter": false,
+          "appropriate": true,
+          "personalized": true,
+          "route": {
+            "composer": "chat",
+            "composerReasonCode": "composer-visual",
+            "intent": "document",
+            "target": "documents.generate",
+            "formatHint": "page"
+          }
+        },
+        {
+          "id": "sg-f594aa3a11239558",
+          "text": "离「带豆包去洗澡」还有 4 天，做一条准备时间线",
+          "kind": "task",
+          "action": "visual",
+          "reason": "任务「带豆包去洗澡」将在 4 天后到期",
+          "sourceRefs": [
+            {
+              "type": "task",
+              "id": "task-mxni1e6k-bjt1",
+              "label": "任务·带豆包去洗澡"
+            }
+          ],
+          "grounded": true,
+          "starter": false,
+          "appropriate": true,
+          "personalized": true,
+          "route": {
+            "composer": "chat",
+            "composerReasonCode": "composer-visual",
+            "intent": "document",
+            "target": "documents.generate",
+            "formatHint": "page"
+          }
+        },
+        {
+          "id": "sg-3257e698df21dca7",
+          "text": "《今天的安排》还有 1 处缺口，帮我列个补充清单",
+          "kind": "artifact",
+          "action": "document",
+          "reason": "最近生成的材料《今天的安排》还有 1 处缺口",
+          "sourceRefs": [
+            {
+              "type": "artifact",
+              "id": "j7ElOxM29C5wOVmVzJvYL6mNRhoUyRtHtnC4OLWl0ZkDHto1fHkIE0MGZCH183ex",
+              "label": "材料·今天的安排"
+            }
+          ],
+          "grounded": true,
+          "starter": false,
+          "appropriate": true,
+          "personalized": true,
+          "route": {
+            "composer": "chat",
+            "composerReasonCode": "composer-document",
+            "intent": "document",
+            "target": "documents.generate",
+            "formatHint": "docx"
+          }
+        }
+      ],
+      "mode": "live",
+      "personalized": true,
+      "appropriate": true,
+      "starter": false,
+      "batch": {
+        "requested": 4,
+        "returned": 4,
+        "totalCandidates": 16,
+        "liveCandidates": 12,
+        "availableFresh": 16,
+        "cooledCount": 0,
+        "excludedCount": 0,
+        "rotatedBy": 0,
+        "refreshed": false,
+        "seedUsed": false,
+        "hasMore": true,
+        "nextExclude": [
+          "sg-35aa1f5df5e01e4f",
+          "sg-4d0b884fcc66ea02",
+          "sg-f594aa3a11239558",
+          "sg-3257e698df21dca7"
+        ]
+      },
+      "cooldown": {
+        "mode": "exclude",
+        "ttlHours": 24,
+        "scope": "business-date",
+        "excluded": 0,
+        "note": "已展示/点击过的 id 由客户端以 exclude 回传即降温；候选不足时按顺序回卷补齐，跨业务日 id 自然失效"
+      },
+      "signals": {
+        "tasks": 33,
+        "dueToday": 0,
+        "todayEvents": 0,
+        "upcomingEvents": 0,
+        "eligibleFacts": 32,
+        "pending": 0,
+        "artifacts": 5,
+        "projects": 0,
+        "conversations": 222
+      },
+      "dropped": {
+        "byRoute": 3,
+        "byFilter": 0,
+        "droppedTemplates": [
+          "task-breakdown",
+          "conversation-next",
+          "conversation-next"
+        ]
+      },
+      "tips": [
+        {
+          "id": "artifact-gaps",
+          "trigger": "state",
+          "kind": "artifact",
+          "text": "《今天的安排》还有 1 处缺口，要不要现在补一下？"
+        },
+        {
+          "id": "attach",
+          "trigger": "attach",
+          "kind": "help",
+          "text": "可以直接把 PDF、Word 或图片发给我：点左边「＋」→ 附件。"
+        },
+        {
+          "id": "nomem",
+          "trigger": "nomem",
+          "kind": "help",
+          "text": "想说点不想被记住的：点「＋」→「这次聊天不记」，这段不进记忆和日记。"
+        }
+      ],
+      "tipsPolicy": "state tips only from owner signals (pending/artifact gaps); help tips (attach/nomem) are contextual and shown by composer keyword; no hardcoded TIPS in public",
+      "routePolicy": "all suggestions: composerRoute=chat (never plan); organize/chat→intent chat, document→intent document, visual→intent document+formatHint page; legacy static prompts kept only for regression allowlist",
+      "readErrors": []
+    }
+  },
+  "sameDataStable": true,
+  "nextBatch": {
+    "requestedExclude": [
+      "sg-35aa1f5df5e01e4f",
+      "sg-4d0b884fcc66ea02",
+      "sg-f594aa3a11239558",
+      "sg-3257e698df21dca7"
+    ],
+    "status": 200,
+    "items": [
+      {
+        "id": "sg-48dd71c99417aab2",
+        "text": "《今天的安排》还有 2 处缺口，帮我列个补充清单",
+        "kind": "artifact",
+        "action": "document",
+        "reason": "最近生成的材料《今天的安排》还有 2 处缺口",
+        "sourceRefs": [
+          {
+            "type": "artifact",
+            "id": "qAwv4y_fBSLqDQPYXN86UED2Yn055tg7ld5aHP1te83px2b55Tz4MZIfQW-g6fid",
+            "label": "材料·今天的安排"
+          }
+        ],
+        "grounded": true,
+        "starter": false,
+        "appropriate": true,
+        "personalized": true,
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-document",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "docx"
+        }
+      },
+      {
+        "id": "sg-ed60bb4f6f8b8329",
+        "text": "围绕「产品评审」，帮我列个下一步清单",
+        "kind": "memory",
+        "action": "document",
+        "reason": "来自你记下的「产品评审」",
+        "sourceRefs": [
+          {
+            "type": "memory",
+            "id": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+            "label": "记忆·产品评审"
+          }
+        ],
+        "grounded": true,
+        "starter": false,
+        "appropriate": true,
+        "personalized": true,
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-document",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "docx"
+        }
+      },
+      {
+        "id": "sg-4d875826e90e61ce",
+        "text": "「睡觉」已经过期了，帮我理一下接下来先补哪一步？",
+        "kind": "task",
+        "action": "chat",
+        "reason": "任务「睡觉」已过期，还没办完",
+        "sourceRefs": [
+          {
+            "type": "task",
+            "id": "task-mxkbsr15-ntqa",
+            "label": "任务·睡觉"
+          }
+        ],
+        "grounded": true,
+        "starter": false,
+        "appropriate": true,
+        "personalized": true,
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-question",
+          "intent": "chat",
+          "target": "chat.plain",
+          "formatHint": null
+        }
+      },
+      {
+        "id": "sg-668a2918d554375b",
+        "text": "围绕「公司年会」，帮我列个下一步清单",
+        "kind": "memory",
+        "action": "document",
+        "reason": "来自你记下的「公司年会」",
+        "sourceRefs": [
+          {
+            "type": "memory",
+            "id": "fact-068ef597-cb24-4a5c-bbbc-96d1bcbbe131",
+            "label": "记忆·公司年会"
+          }
+        ],
+        "grounded": true,
+        "starter": false,
+        "appropriate": true,
+        "personalized": true,
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-document",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "docx"
+        }
+      }
+    ],
+    "batch": {
+      "requested": 4,
+      "returned": 4,
+      "totalCandidates": 16,
+      "liveCandidates": 12,
+      "availableFresh": 12,
+      "cooledCount": 4,
+      "excludedCount": 4,
+      "rotatedBy": 0,
+      "refreshed": true,
+      "seedUsed": false,
+      "hasMore": true,
+      "nextExclude": [
+        "sg-35aa1f5df5e01e4f",
+        "sg-4d0b884fcc66ea02",
+        "sg-f594aa3a11239558",
+        "sg-3257e698df21dca7",
+        "sg-48dd71c99417aab2",
+        "sg-ed60bb4f6f8b8329",
+        "sg-4d875826e90e61ce",
+        "sg-668a2918d554375b"
+      ]
+    },
+    "overlapWithFirst": []
+  },
+  "allBatches": {
+    "batches": 4,
+    "totalUniqueItems": 16,
+    "liveCount": 12,
+    "starterCount": 4,
+    "byKind": {
+      "task": 6,
+      "artifact": 2,
+      "memory": 4,
+      "starter": 4
+    },
+    "liveItems": [
+      {
+        "id": "sg-35aa1f5df5e01e4f",
+        "text": "离「交季度报告」还有 1 天，做一条准备时间线",
+        "kind": "task",
+        "action": "visual",
+        "reason": "任务「交季度报告」将在 1 天后到期",
+        "sourceRefs": [
+          {
+            "type": "task",
+            "id": "task-mxk957ci-w5p8",
+            "label": "任务·交季度报告"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-visual",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "page"
+        }
+      },
+      {
+        "id": "sg-4d0b884fcc66ea02",
+        "text": "离「交房租」还有 1 天，做一条准备时间线",
+        "kind": "task",
+        "action": "visual",
+        "reason": "任务「交房租」将在 1 天后到期",
+        "sourceRefs": [
+          {
+            "type": "task",
+            "id": "task-mxdhcdq9-2tnm",
+            "label": "任务·交房租"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-visual",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "page"
+        }
+      },
+      {
+        "id": "sg-f594aa3a11239558",
+        "text": "离「带豆包去洗澡」还有 4 天，做一条准备时间线",
+        "kind": "task",
+        "action": "visual",
+        "reason": "任务「带豆包去洗澡」将在 4 天后到期",
+        "sourceRefs": [
+          {
+            "type": "task",
+            "id": "task-mxni1e6k-bjt1",
+            "label": "任务·带豆包去洗澡"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-visual",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "page"
+        }
+      },
+      {
+        "id": "sg-3257e698df21dca7",
+        "text": "《今天的安排》还有 1 处缺口，帮我列个补充清单",
+        "kind": "artifact",
+        "action": "document",
+        "reason": "最近生成的材料《今天的安排》还有 1 处缺口",
+        "sourceRefs": [
+          {
+            "type": "artifact",
+            "id": "j7ElOxM29C5wOVmVzJvYL6mNRhoUyRtHtnC4OLWl0ZkDHto1fHkIE0MGZCH183ex",
+            "label": "材料·今天的安排"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-document",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "docx"
+        }
+      },
+      {
+        "id": "sg-48dd71c99417aab2",
+        "text": "《今天的安排》还有 2 处缺口，帮我列个补充清单",
+        "kind": "artifact",
+        "action": "document",
+        "reason": "最近生成的材料《今天的安排》还有 2 处缺口",
+        "sourceRefs": [
+          {
+            "type": "artifact",
+            "id": "qAwv4y_fBSLqDQPYXN86UED2Yn055tg7ld5aHP1te83px2b55Tz4MZIfQW-g6fid",
+            "label": "材料·今天的安排"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-document",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "docx"
+        }
+      },
+      {
+        "id": "sg-ed60bb4f6f8b8329",
+        "text": "围绕「产品评审」，帮我列个下一步清单",
+        "kind": "memory",
+        "action": "document",
+        "reason": "来自你记下的「产品评审」",
+        "sourceRefs": [
+          {
+            "type": "memory",
+            "id": "fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0",
+            "label": "记忆·产品评审"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-document",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "docx"
+        }
+      },
+      {
+        "id": "sg-4d875826e90e61ce",
+        "text": "「睡觉」已经过期了，帮我理一下接下来先补哪一步？",
+        "kind": "task",
+        "action": "chat",
+        "reason": "任务「睡觉」已过期，还没办完",
+        "sourceRefs": [
+          {
+            "type": "task",
+            "id": "task-mxkbsr15-ntqa",
+            "label": "任务·睡觉"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-question",
+          "intent": "chat",
+          "target": "chat.plain",
+          "formatHint": null
+        }
+      },
+      {
+        "id": "sg-668a2918d554375b",
+        "text": "围绕「公司年会」，帮我列个下一步清单",
+        "kind": "memory",
+        "action": "document",
+        "reason": "来自你记下的「公司年会」",
+        "sourceRefs": [
+          {
+            "type": "memory",
+            "id": "fact-068ef597-cb24-4a5c-bbbc-96d1bcbbe131",
+            "label": "记忆·公司年会"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-document",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "docx"
+        }
+      },
+      {
+        "id": "sg-d4e4b7232254b372",
+        "text": "「取快递」已经过期了，帮我理一下接下来先补哪一步？",
+        "kind": "task",
+        "action": "chat",
+        "reason": "任务「取快递」已过期，还没办完",
+        "sourceRefs": [
+          {
+            "type": "task",
+            "id": "task-mxdhd1yx-dp9t",
+            "label": "任务·取快递"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-question",
+          "intent": "chat",
+          "target": "chat.plain",
+          "formatHint": null
+        }
+      },
+      {
+        "id": "sg-5e7ed3ae5d8a7098",
+        "text": "围绕「客户提案」，帮我列个下一步清单",
+        "kind": "memory",
+        "action": "document",
+        "reason": "来自你记下的「客户提案」",
+        "sourceRefs": [
+          {
+            "type": "memory",
+            "id": "fact-c26b7975-3f9b-490b-9425-34492d77a625",
+            "label": "记忆·客户提案"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-document",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "docx"
+        }
+      },
+      {
+        "id": "sg-74c8150a99e3cefd",
+        "text": "把「交水电费」拆成待办步骤",
+        "kind": "task",
+        "action": "chat",
+        "reason": "来自你未完成的任务「交水电费」",
+        "sourceRefs": [
+          {
+            "type": "task",
+            "id": "task-mxdhd8fy-jei1",
+            "label": "任务·交水电费"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-content",
+          "intent": "chat",
+          "target": "chat.plain",
+          "formatHint": null
+        }
+      },
+      {
+        "id": "sg-a62d2ab4039a5ae4",
+        "text": "围绕「B2项目」，帮我列个下一步清单",
+        "kind": "memory",
+        "action": "document",
+        "reason": "来自你记下的「B2项目」",
+        "sourceRefs": [
+          {
+            "type": "memory",
+            "id": "fact-a5caae79-e8be-4f9e-8682-ee7e671b0386",
+            "label": "记忆·B2项目"
+          }
+        ],
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-document",
+          "intent": "document",
+          "target": "documents.generate",
+          "formatHint": "docx"
+        }
+      }
+    ],
+    "starterItems": [
+      {
+        "id": "sg-0cfea9b337fb5e48",
+        "text": "先记一件今天想做的事",
+        "kind": "starter",
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-chat",
+          "intent": "chat",
+          "target": "chat.plain",
+          "formatHint": null
+        },
+        "sourceRefs": [],
+        "starter": true,
+        "personalized": false
+      },
+      {
+        "id": "sg-3ea440fbbc0328d0",
+        "text": "设个提醒",
+        "kind": "starter",
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-chat",
+          "intent": "chat",
+          "target": "chat.plain",
+          "formatHint": null
+        },
+        "sourceRefs": [],
+        "starter": true,
+        "personalized": false
+      },
+      {
+        "id": "sg-5e25285b2507e3fb",
+        "text": "我还能做什么",
+        "kind": "starter",
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-question",
+          "intent": "chat",
+          "target": "chat.plain",
+          "formatHint": null
+        },
+        "sourceRefs": [],
+        "starter": true,
+        "personalized": false
+      },
+      {
+        "id": "sg-2d16d7dc1f0e830a",
+        "text": "帮我理一理最近记下的事",
+        "kind": "starter",
+        "route": {
+          "composer": "chat",
+          "composerReasonCode": "composer-organize",
+          "intent": "chat",
+          "target": "chat.plain",
+          "formatHint": null
+        },
+        "sourceRefs": [],
+        "starter": true,
+        "personalized": false
+      }
+    ]
+  },
+  "routeChecks": {
+    "total": 16,
+    "illegalCount": 0,
+    "illegal": [],
+    "checks": [
+      {
+        "id": "sg-35aa1f5df5e01e4f",
+        "text": "离「交季度报告」还有 1 天，做一条准备时间线",
+        "action": "visual",
+        "kind": "task",
+        "composer": "chat",
+        "composerReasonCode": "composer-visual",
+        "intent": "document",
+        "decision": "route",
+        "target": "documents.generate",
+        "formatHint": "page",
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-4d0b884fcc66ea02",
+        "text": "离「交房租」还有 1 天，做一条准备时间线",
+        "action": "visual",
+        "kind": "task",
+        "composer": "chat",
+        "composerReasonCode": "composer-visual",
+        "intent": "document",
+        "decision": "route",
+        "target": "documents.generate",
+        "formatHint": "page",
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-f594aa3a11239558",
+        "text": "离「带豆包去洗澡」还有 4 天，做一条准备时间线",
+        "action": "visual",
+        "kind": "task",
+        "composer": "chat",
+        "composerReasonCode": "composer-visual",
+        "intent": "document",
+        "decision": "route",
+        "target": "documents.generate",
+        "formatHint": "page",
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-3257e698df21dca7",
+        "text": "《今天的安排》还有 1 处缺口，帮我列个补充清单",
+        "action": "document",
+        "kind": "artifact",
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "decision": "route",
+        "target": "documents.generate",
+        "formatHint": "docx",
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-48dd71c99417aab2",
+        "text": "《今天的安排》还有 2 处缺口，帮我列个补充清单",
+        "action": "document",
+        "kind": "artifact",
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "decision": "route",
+        "target": "documents.generate",
+        "formatHint": "docx",
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-ed60bb4f6f8b8329",
+        "text": "围绕「产品评审」，帮我列个下一步清单",
+        "action": "document",
+        "kind": "memory",
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "decision": "route",
+        "target": "documents.generate",
+        "formatHint": "docx",
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-4d875826e90e61ce",
+        "text": "「睡觉」已经过期了，帮我理一下接下来先补哪一步？",
+        "action": "chat",
+        "kind": "task",
+        "composer": "chat",
+        "composerReasonCode": "composer-question",
+        "intent": "chat",
+        "decision": "route",
+        "target": "chat.plain",
+        "formatHint": null,
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-668a2918d554375b",
+        "text": "围绕「公司年会」，帮我列个下一步清单",
+        "action": "document",
+        "kind": "memory",
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "decision": "route",
+        "target": "documents.generate",
+        "formatHint": "docx",
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-d4e4b7232254b372",
+        "text": "「取快递」已经过期了，帮我理一下接下来先补哪一步？",
+        "action": "chat",
+        "kind": "task",
+        "composer": "chat",
+        "composerReasonCode": "composer-question",
+        "intent": "chat",
+        "decision": "route",
+        "target": "chat.plain",
+        "formatHint": null,
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-5e7ed3ae5d8a7098",
+        "text": "围绕「客户提案」，帮我列个下一步清单",
+        "action": "document",
+        "kind": "memory",
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "decision": "route",
+        "target": "documents.generate",
+        "formatHint": "docx",
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-74c8150a99e3cefd",
+        "text": "把「交水电费」拆成待办步骤",
+        "action": "chat",
+        "kind": "task",
+        "composer": "chat",
+        "composerReasonCode": "composer-content",
+        "intent": "chat",
+        "decision": "route",
+        "target": "chat.plain",
+        "formatHint": null,
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-a62d2ab4039a5ae4",
+        "text": "围绕「B2项目」，帮我列个下一步清单",
+        "action": "document",
+        "kind": "memory",
+        "composer": "chat",
+        "composerReasonCode": "composer-document",
+        "intent": "document",
+        "decision": "route",
+        "target": "documents.generate",
+        "formatHint": "docx",
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-0cfea9b337fb5e48",
+        "text": "先记一件今天想做的事",
+        "action": "starter",
+        "kind": "starter",
+        "composer": "chat",
+        "composerReasonCode": "composer-chat",
+        "intent": "chat",
+        "decision": "route",
+        "target": "chat.plain",
+        "formatHint": null,
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-3ea440fbbc0328d0",
+        "text": "设个提醒",
+        "action": "starter",
+        "kind": "starter",
+        "composer": "chat",
+        "composerReasonCode": "composer-chat",
+        "intent": "chat",
+        "decision": "route",
+        "target": "chat.plain",
+        "formatHint": null,
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-5e25285b2507e3fb",
+        "text": "我还能做什么",
+        "action": "starter",
+        "kind": "starter",
+        "composer": "chat",
+        "composerReasonCode": "composer-question",
+        "intent": "chat",
+        "decision": "route",
+        "target": "chat.plain",
+        "formatHint": null,
+        "checkOk": true,
+        "issues": []
+      },
+      {
+        "id": "sg-2d16d7dc1f0e830a",
+        "text": "帮我理一理最近记下的事",
+        "action": "starter",
+        "kind": "starter",
+        "composer": "chat",
+        "composerReasonCode": "composer-organize",
+        "intent": "chat",
+        "decision": "route",
+        "target": "chat.plain",
+        "formatHint": null,
+        "checkOk": true,
+        "issues": []
+      }
+    ]
+  },
+  "legacyOrDraftLeak": [],
+  "sourceRefsCheck": {
+    "refCount": 12,
+    "errors": [],
+    "ownerPools": {
+      "tasks": 90,
+      "events": 1,
+      "facts": 70,
+      "pending": 0,
+      "artifacts": 5,
+      "projects": 1,
+      "conversations": 58
+    }
+  },
+  "sensitiveLeak": [],
+  "dataChange": {
+    "beforeVersion": "be38c1ed3cca74c5865887d4",
+    "beforeTexts": [
+      "离「交季度报告」还有 1 天，做一条准备时间线",
+      "离「交房租」还有 1 天，做一条准备时间线",
+      "离「带豆包去洗澡」还有 4 天，做一条准备时间线",
+      "《今天的安排》还有 1 处缺口，帮我列个补充清单"
+    ],
+    "afterVersion": "24ddbf7b714a2e44c4410c01",
+    "afterTexts": [
+      "离「交季度报告」还有 1 天，做一条准备时间线",
+      "离「交房租」还有 1 天，做一条准备时间线",
+      "离「给豆包预约周末洗澡」还有 2 天，做一条准备时间线",
+      "《今天的安排》还有 1 处缺口，帮我列个补充清单"
+    ],
+    "versionChanged": true,
+    "newTaskId": "a4-proof-injected-task",
+    "newTaskInFirstBatch": true,
+    "newTaskInSomeBatch": true,
+    "injectedCandidateText": "离「给豆包预约周末洗澡」还有 2 天，做一条准备时间线",
+    "afterCleanupVersion": "be38c1ed3cca74c5865887d4",
+    "restoredToBeforeVersion": true
+  },
+  "emptyAccount": {
+    "provisioned": true,
+    "username": "a4-proof-empty-mxnqxfvj",
+    "actor": "own-6b2924b8-670f-4622-8541-287bb632d555",
+    "status": 200,
+    "body": {
+      "object": "suggestions",
+      "ownerScoped": true,
+      "surface": "inspiration",
+      "businessDate": "2026-12-15",
+      "timezone": "Asia/Shanghai",
+      "asOf": "2026-12-14T20:49:40.064Z",
+      "version": "590f67f4e2cd902f87a16dd0",
+      "count": 4,
+      "items": [
+        {
+          "id": "sg-0cfea9b337fb5e48",
+          "text": "先记一件今天想做的事",
+          "kind": "starter",
+          "action": "starter",
+          "reason": "通用起步 · 先记下一件事",
+          "sourceRefs": [],
+          "grounded": false,
+          "starter": true,
+          "appropriate": true,
+          "personalized": false,
+          "route": {
+            "composer": "chat",
+            "composerReasonCode": "composer-chat",
+            "intent": "chat",
+            "target": "chat.plain",
+            "formatHint": null
+          }
+        },
+        {
+          "id": "sg-3ea440fbbc0328d0",
+          "text": "设个提醒",
+          "kind": "starter",
+          "action": "starter",
+          "reason": "通用起步 · 还没排上的事交给提醒",
+          "sourceRefs": [],
+          "grounded": false,
+          "starter": true,
+          "appropriate": true,
+          "personalized": false,
+          "route": {
+            "composer": "chat",
+            "composerReasonCode": "composer-chat",
+            "intent": "chat",
+            "target": "chat.plain",
+            "formatHint": null
+          }
+        },
+        {
+          "id": "sg-5e25285b2507e3fb",
+          "text": "我还能做什么",
+          "kind": "starter",
+          "action": "starter",
+          "reason": "通用起步 · 看看 Tomorrow 还能帮什么",
+          "sourceRefs": [],
+          "grounded": false,
+          "starter": true,
+          "appropriate": true,
+          "personalized": false,
+          "route": {
+            "composer": "chat",
+            "composerReasonCode": "composer-question",
+            "intent": "chat",
+            "target": "chat.plain",
+            "formatHint": null
+          }
+        },
+        {
+          "id": "sg-2d16d7dc1f0e830a",
+          "text": "帮我理一理最近记下的事",
+          "kind": "starter",
+          "action": "starter",
+          "reason": "通用起步 · 把零散的记忆理一理",
+          "sourceRefs": [],
+          "grounded": false,
+          "starter": true,
+          "appropriate": true,
+          "personalized": false,
+          "route": {
+            "composer": "chat",
+            "composerReasonCode": "composer-organize",
+            "intent": "chat",
+            "target": "chat.plain",
+            "formatHint": null
+          }
+        }
+      ],
+      "mode": "starter",
+      "personalized": false,
+      "appropriate": true,
+      "starter": true,
+      "batch": {
+        "requested": 4,
+        "returned": 4,
+        "totalCandidates": 4,
+        "liveCandidates": 0,
+        "availableFresh": 4,
+        "cooledCount": 0,
+        "excludedCount": 0,
+        "rotatedBy": 0,
+        "refreshed": false,
+        "seedUsed": false,
+        "hasMore": false,
+        "nextExclude": [
+          "sg-0cfea9b337fb5e48",
+          "sg-3ea440fbbc0328d0",
+          "sg-5e25285b2507e3fb",
+          "sg-2d16d7dc1f0e830a"
+        ]
+      },
+      "cooldown": {
+        "mode": "exclude",
+        "ttlHours": 24,
+        "scope": "business-date",
+        "excluded": 0,
+        "note": "已展示/点击过的 id 由客户端以 exclude 回传即降温；候选不足时按顺序回卷补齐，跨业务日 id 自然失效"
+      },
+      "signals": {
+        "tasks": 0,
+        "dueToday": 0,
+        "todayEvents": 0,
+        "upcomingEvents": 0,
+        "eligibleFacts": 0,
+        "pending": 0,
+        "artifacts": 0,
+        "projects": 0,
+        "conversations": 0
+      },
+      "dropped": {
+        "byRoute": 0,
+        "byFilter": 0,
+        "droppedTemplates": []
+      },
+      "tips": [
+        {
+          "id": "attach",
+          "trigger": "attach",
+          "kind": "help",
+          "text": "可以直接把 PDF、Word 或图片发给我：点左边「＋」→ 附件。"
+        },
+        {
+          "id": "nomem",
+          "trigger": "nomem",
+          "kind": "help",
+          "text": "想说点不想被记住的：点「＋」→「这次聊天不记」，这段不进记忆和日记。"
+        }
+      ],
+      "tipsPolicy": "state tips only from owner signals (pending/artifact gaps); help tips (attach/nomem) are contextual and shown by composer keyword; no hardcoded TIPS in public",
+      "routePolicy": "all suggestions: composerRoute=chat (never plan); organize/chat→intent chat, document→intent document, visual→intent document+formatHint page; legacy static prompts kept only for regression allowlist",
+      "readErrors": []
+    },
+    "leaksBeta05": false
+  },
+  "head": {
+    "object": "suggestions",
+    "ownerScoped": true,
+    "businessDate": "2026-12-15",
+    "timezone": "Asia/Shanghai",
+    "version": "be38c1ed3cca74c5865887d4",
+    "asOf": "2026-12-14T20:49:39.175Z",
+    "count": 4,
+    "mode": "live",
+    "personalized": true,
+    "appropriate": true,
+    "batch": {
+      "requested": 4,
+      "returned": 4,
+      "totalCandidates": 16,
+      "liveCandidates": 12,
+      "availableFresh": 16,
+      "cooledCount": 0,
+      "excludedCount": 0,
+      "rotatedBy": 0,
+      "refreshed": false,
+      "seedUsed": false,
+      "hasMore": true,
+      "nextExclude": [
+        "sg-35aa1f5df5e01e4f",
+        "sg-4d0b884fcc66ea02",
+        "sg-f594aa3a11239558",
+        "sg-3257e698df21dca7"
+      ]
+    },
+    "cooldown": {
+      "mode": "exclude",
+      "ttlHours": 24,
+      "scope": "business-date",
+      "excluded": 0,
+      "note": "已展示/点击过的 id 由客户端以 exclude 回传即降温；候选不足时按顺序回卷补齐，跨业务日 id 自然失效"
+    },
+    "signals": {
+      "tasks": 33,
+      "dueToday": 0,
+      "todayEvents": 0,
+      "upcomingEvents": 0,
+      "eligibleFacts": 32,
+      "pending": 0,
+      "artifacts": 5,
+      "projects": 0,
+      "conversations": 222
+    },
+    "dropped": {
+      "byRoute": 3,
+      "byFilter": 0,
+      "droppedTemplates": [
+        "task-breakdown",
+        "conversation-next",
+        "conversation-next"
+      ]
+    },
+    "routePolicy": "all suggestions: composerRoute=chat (never plan); organize/chat→intent chat, document→intent document, visual→intent document+formatHint page; legacy static prompts kept only for regression allowlist"
+  }
+}

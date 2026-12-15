@@ -1,0 +1,209 @@
+{
+ "at": "2026-12-14T20:56:12.848Z",
+ "base": "http://127.0.0.1:3834",
+ "owner": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+ "count": 11,
+ "items": [
+  {
+   "hash": "73SbzWrzTA1lNYwgNO8-T097Mar-PLe0etK9NO-Wg8jarLrzws9-kJC_xkCK8c3s",
+   "kind": "document",
+   "template": null,
+   "title": "周报模板",
+   "filename": "周报模板.docx",
+   "conversationId": "v2-probe-mxnr3xwj63e9-p14_report_template",
+   "taskId": null,
+   "sourcesCount": 2,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:56:02.728Z",
+   "saved": {
+    "file": "document-untitled-73SbzWrzTA.docx",
+    "bytes": 2657,
+    "status": 200
+   }
+  },
+  {
+   "hash": "1Cy1efyqFCvTHhWldXNsIrYzaDi5qw0g1p5brI0PfS27BXOKOKeVgRwdUvSOFhun",
+   "kind": "document",
+   "template": null,
+   "title": "客户提案（客户版）",
+   "filename": "客户提案（客户版）.docx",
+   "conversationId": "v2-probe-mxnr3xwj63e9-p09_client_version",
+   "taskId": null,
+   "sourcesCount": 5,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:55:46.686Z",
+   "saved": {
+    "file": "document-untitled-1Cy1efyqFC.docx",
+    "bytes": 2878,
+    "status": 200
+   }
+  },
+  {
+   "hash": "BjtNzohObyj8-ksMqIKrrUKJvaC7MJr3oJMsmmLtRSKHVpEo0LlNpEIcxJvrzgnh",
+   "kind": "document",
+   "template": null,
+   "title": "带豆包去洗澡 · 给家人的照护安排",
+   "filename": "带豆包去洗澡 · 给家人的照护安排.docx",
+   "conversationId": "v2-probe-mxnr3xwj63e9-p07_care_plan",
+   "taskId": "task-mxni1e6k-bjt1",
+   "sourcesCount": 7,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:55:35.740Z",
+   "saved": {
+    "file": "document-untitled-BjtNzohOby.docx",
+    "bytes": 2609,
+    "status": 200
+   }
+  },
+  {
+   "hash": "yec74oGM7iNUve3B9QsS-B-3sQdKQEd8yak_ERzTWnWVVFjB3QAUdIKeZnd6SpMk",
+   "kind": "visual",
+   "template": null,
+   "title": "今天的安排 · 12月15日 周二",
+   "filename": "visual-12-15-20261214205528-nb6l.html",
+   "conversationId": "v2-probe-mxnr3xwj63e9-p06_visual_vague",
+   "taskId": null,
+   "sourcesCount": 3,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:55:28.573Z",
+   "saved": {
+    "file": "visual-untitled-yec74oGM7i.html",
+    "bytes": 7298,
+    "status": 200
+   }
+  },
+  {
+   "hash": "VS4HE3DdSbjLZMSyDrd2DV_xOj998kH6sLFgkb4AhcTACY2wlH8DQ9Ys3YvUmIE9",
+   "kind": "document",
+   "template": null,
+   "title": "客户提案 · 框架稿",
+   "filename": "客户提案 · 框架稿.docx",
+   "conversationId": "v2-probe-mxnr3xwj63e9-p05_proposal_doc",
+   "taskId": null,
+   "sourcesCount": 1,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:55:18.228Z",
+   "saved": {
+    "file": "document-untitled-VS4HE3DdSb.docx",
+    "bytes": 2817,
+    "status": 200
+   }
+  },
+  {
+   "hash": "VnQaKww_fbc5GyXQo9oAd9nXZuaOX9gimflGI3NSmG7VFMvGXcviOde5MqtS2zU1",
+   "kind": "document",
+   "template": null,
+   "title": "产品评审 · 待办计划",
+   "filename": "产品评审 · 待办计划.docx",
+   "conversationId": "v2-probe-mxnr3xwj63e9-p04_todo_plan",
+   "taskId": null,
+   "sourcesCount": 3,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:55:13.092Z",
+   "saved": {
+    "file": "document-untitled-VnQaKww_fb.docx",
+    "bytes": 2602,
+    "status": 200
+   }
+  },
+  {
+   "hash": "U75kTYjQgagJEVkFZBgJFa_7dIECddHUV0xdIDS5o3eNAOJ-hzHyU6EcInm85HaH",
+   "kind": "document",
+   "template": null,
+   "title": "今天的安排 · 12月15日 周二",
+   "filename": "今天的安排 · 12月15日 周二.docx",
+   "conversationId": "v2-probe-mxnr3xwj63e9-p02_organize_today",
+   "taskId": null,
+   "sourcesCount": 2,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:54:59.373Z",
+   "saved": {
+    "file": "document-untitled-U75kTYjQga.docx",
+    "bytes": 2636,
+    "status": 200
+   }
+  },
+  {
+   "hash": "iqR6Y3suNd5jknJMK0Z6eaO_NVow1z3QEWNVxmy78F3hi-jLhNYdqY4tyyUx6a9t",
+   "kind": "visual",
+   "template": null,
+   "title": "今天的安排 · 12月15日 周二",
+   "filename": "visual-12-15-20261214205452-14pd.html",
+   "conversationId": "v2-probe-mxnr3xwj63e9-p01_visual_today",
+   "taskId": null,
+   "sourcesCount": 1,
+   "gaps": [],
+   "createdAt": "2026-12-14T20:54:52.582Z",
+   "saved": {
+    "file": "visual-untitled-iqR6Y3suNd.html",
+    "bytes": 7529,
+    "status": 200
+   }
+  },
+  {
+   "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+   "kind": "document",
+   "template": null,
+   "title": "带豆包去洗澡 · 照护清单",
+   "filename": "带豆包去洗澡 · 照护清单.docx",
+   "conversationId": "r6-lead-prod-1797275341",
+   "taskId": "task-mxni1e6k-bjt1",
+   "sourcesCount": 8,
+   "gaps": [],
+   "createdAt": "2026-12-14T19:09:05.714Z",
+   "saved": {
+    "file": "document-untitled-XG-ws77qrH.docx",
+    "bytes": 3325,
+    "status": 200
+   }
+  },
+  {
+   "hash": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+   "kind": "document",
+   "template": "weekly",
+   "title": "带豆包去洗澡 · 周报",
+   "filename": "带豆包去洗澡 · 周报.docx",
+   "conversationId": null,
+   "taskId": "task-mxni1e6k-bjt1",
+   "sourcesCount": 6,
+   "gaps": [
+    {
+     "sectionId": "blockers",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    },
+    {
+     "sectionId": "next",
+     "need": "需要你确认下一步要做什么（或先补任务）"
+    }
+   ],
+   "createdAt": "2026-12-14T16:41:01.864Z",
+   "saved": {
+    "file": "document-weekly-k3j2WMnP3k.docx",
+    "bytes": 2801,
+    "status": 200
+   }
+  },
+  {
+   "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+   "kind": "document",
+   "template": "proposal",
+   "title": "客户提案",
+   "filename": "客户提案.docx",
+   "conversationId": null,
+   "taskId": null,
+   "sourcesCount": 5,
+   "gaps": [
+    {
+     "sectionId": "risks",
+     "need": "需要你确认风险/卡点（没有已打开的任务可作依据）"
+    }
+   ],
+   "createdAt": "2026-12-14T13:51:08.142Z",
+   "saved": {
+    "file": "document-proposal-HIroE9SQuE.docx",
+    "bytes": 2615,
+    "status": 200
+   }
+  }
+ ]
+}

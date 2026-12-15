@@ -251,13 +251,9 @@
       </div>
       <div id="todaySchedBody" aria-live="polite"><p class="today-sched-state">正在读你今天的日程…</p></div>
     </section>
-    <!-- 任务 B：快捷入口（复用对话页同一组 chips 文案；点一下进对话、填好问题、等你点发送） -->
-    <div class="today-quick" id="todayQuick" aria-label="快捷入口">
-      <button class="btn btn-quiet" type="button" data-today-quick="今天还有什么安排？">今天还有什么安排？</button>
-      <button class="btn btn-quiet" type="button" data-today-quick="帮我整理今天的任务。">帮我整理今天的任务。</button>
-      <button class="btn btn-quiet" type="button" data-today-quick="今天有什么重要的事？">今天有什么重要的事？</button>
-      <button class="btn btn-quiet" type="button" data-today-quick="帮我记一件事。">帮我记一件事。</button>
-    </div>
+    <!-- 任务 B：快捷入口（P1-B A4 动态化：S3 由 /api/tomorrow/suggestions?surface=today 填 3–4 条与当前 Today 数据一致的「此刻可做」；
+         点一下切到对话页并填进输入框，等你点发送，不自动发。空数据/失败给诚实通用起步。由 /tomorrow-inspiration.js 渲染，不再写死 4 颗。） -->
+    <div class="today-quick" id="todayQuick" aria-label="快捷入口（动态建议）" data-tmn-quick="today" aria-live="polite"></div>
     <!-- ============ 任务 B 补丁 ① 结束 ============ -->
 
     <!-- STATE: live-widgets（实时组件：现在/接下来 + 今日进展）
@@ -792,12 +788,9 @@
   <!-- STATE: working-layers（第 2 层任务清单 → 第 3 层审计明细，逐层点开） -->
   <div class="worklayers" id="worklayers" hidden></div>
   <div class="chat-body" id="chatBody">
-    <div class="chips" role="group" aria-label="快捷提问">
-      <button class="chip" type="button" data-chip="今天还有什么安排？">今天还有什么安排？</button>
-      <button class="chip" type="button" data-chip="帮我记一件事">帮我记一件事</button>
-      <button class="chip" type="button" data-chip="帮我回一条消息">帮我回消息</button>
-      <button class="chip" type="button" data-vizchip="1">生成可视化页</button>
-    </div>
+    <!-- P1-B A4 动态化（S2）：主聊快捷由 /api/tomorrow/suggestions?surface=chat 填 3 条「此刻可做」；点一下只填输入框不自动发。
+         旧 4 静态句已移除；空数据/失败由脚本给诚实通用起步（不是个性化）。 -->
+    <div class="chips" role="group" aria-label="快捷提问（动态建议）" data-tmn-quick="chat" aria-live="polite"></div>
   </div>
   <button class="scroll-bottom" type="button" id="scrollBottomBtn" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
@@ -828,7 +821,9 @@
       <button class="cbtn" type="button" id="plusBtn" aria-label="更多" aria-expanded="false">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-      <textarea id="composerInput" rows="1" placeholder="发消息给 Tomorrow" aria-label="输入消息" autocomplete="off"></textarea>
+      <!-- P1-B A4 S7：输入框 placeholder 不再写死；由 /tomorrow-inspiration.js 按当前 top 动态建议设置（如「试试：离带豆包去洗澡还有 4 天…」），
+           无建议/未加载时为不发日期的通用占位「说说你现在想做什么」；语音聆听/识别中仍由聊天脚本显示状态，不覆盖。 -->
+      <textarea id="composerInput" rows="1" aria-label="输入消息" autocomplete="off"></textarea>
       <button class="cbtn" type="button" id="micBtn" aria-label="语音输入（听写）">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>

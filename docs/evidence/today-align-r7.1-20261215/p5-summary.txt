@@ -1,0 +1,9 @@
+R7.1 最终 p5（main worktree，scripts/run-p5.cjs；全日志归档 C:\todaycap\r7.1-evidence-archive\p5-r71-final.log）
+最终复跑于 legacy PATCH workRefs 修复 `7e327ba3` + V1 805fc929 / V2 40ae0262 合并之后（见 git log）
+# tests 4810
+# pass 4809
+# fail 0
+# skipped 1
+exit 0
+manifest: scripts/p5-manifest.json cases 4810；package.json p5TestFiles 602
+说明：R7.1 比 R7（4783）净增 27 cases：A1 audit 22→23(+1 及既有 E1/D1 测试并入 22→23)、A3 active-materials 9→12(+3)、A5 r71-a5-quality +9、P0 work-overview 2→3(+1)、p0-write-source +12 等；另有测试内容修订（accomplishments/factKind/curate/contract 等）。首次 main p5 出现 6 fail（hygiene asOf/brief batch 50/旧 TIPS/旧 brief 契约/workOverview 开库登记）已修；R7.1 中途 V2 发现 A1 tasks test 假绿已修并复跑；最后 2 fail（旧契约测试 rememberExplicit 来源适配）已按新契约同义更新。最终 p5 无失败（4810/4809/0/1 exit0）。

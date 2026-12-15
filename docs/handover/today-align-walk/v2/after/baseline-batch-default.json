@@ -1,0 +1,204 @@
+{
+ "object": "brief-batch",
+ "schemaVersion": 1,
+ "mode": "rule",
+ "readOnly": true,
+ "scope": "current_feed",
+ "timeZone": "Asia/Shanghai",
+ "dayKey": "2026-12-15",
+ "generatedAt": "2026-12-14T20:54:01.408Z",
+ "batch": {
+  "id": "brief-batch-dbb538fc3358fec1f80b52910f78115ca0f9e56e559027de7f52ab2cffb7abd8",
+  "count": 1,
+  "memberTaskIds": [
+   "task-mxni1e6k-bjt1"
+  ],
+  "summary": "本次可查看 1 项：带豆包去洗澡。",
+  "summaryTruncated": false,
+  "members": [
+   {
+    "taskId": "task-mxni1e6k-bjt1",
+    "title": "带豆包去洗澡",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "带豆包去洗澡",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "带豆包去洗澡",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxni1e6k-bjt1",
+      "runId": null,
+      "type": "user_input",
+      "text": "带豆包去洗澡",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hygiene": {
+  "version": 1,
+  "asOf": "2026-12-14T20:54:01.408Z",
+  "timeZone": "Asia/Shanghai",
+  "counts": {
+   "totalPlan": 33,
+   "open": 29,
+   "pending": 28,
+   "duplicateGroups": 0,
+   "conflictGroups": 3,
+   "groups": 3,
+   "testTasks": 2,
+   "testOpen": 2,
+   "longOverdue": 3
+  },
+  "groups": [
+   {
+    "groupId": "tg-1",
+    "kind": "conflict",
+    "key": "睡觉",
+    "title": "睡觉",
+    "taskIds": [
+     "task-mxkh0l06-1yyj",
+     "task-mxkbsr15-ntqa",
+     "task-mxk94tcb-7e0o"
+    ],
+    "count": 3,
+    "dueAts": [
+     {
+      "ms": 1797074580000,
+      "iso": "2026-12-12T11:23:00.000Z",
+      "dayKey": "2026-12-12"
+     },
+     {
+      "ms": 1797070140000,
+      "iso": "2026-12-12T10:09:00.000Z",
+      "dayKey": "2026-12-12"
+     }
+    ],
+    "hasConflictDue": true,
+    "allTest": false,
+    "suggestion": "review",
+    "autoMerge": false,
+    "reason": "同题不同截止：建议保留一条/合并或忽略（需用户确认，不自动合并）"
+   },
+   {
+    "groupId": "tg-2",
+    "kind": "conflict",
+    "key": "交季度报告",
+    "title": "交季度报告",
+    "taskIds": [
+     "task-mxk957ci-w5p8",
+     "task-mxinpq7v-bqf2"
+    ],
+    "count": 2,
+    "dueAts": [
+     {
+      "ms": 1797415200000,
+      "iso": "2026-12-16T10:00:00.000Z",
+      "dayKey": "2026-12-16"
+     },
+     {
+      "ms": 1797782340000,
+      "iso": "2026-12-20T15:59:00.000Z",
+      "dayKey": "2026-12-20"
+     }
+    ],
+    "hasConflictDue": true,
+    "allTest": false,
+    "suggestion": "review",
+    "autoMerge": false,
+    "reason": "同题不同截止：建议保留一条/合并或忽略（需用户确认，不自动合并）"
+   },
+   {
+    "groupId": "tg-3",
+    "kind": "conflict",
+    "key": "取快递",
+    "title": "去取快递",
+    "taskIds": [
+     "plan-d4483f08abaf8331",
+     "task-mxdhd1yx-dp9t"
+    ],
+    "count": 2,
+    "dueAts": [
+     {
+      "ms": 1797782340000,
+      "iso": "2026-12-20T15:59:00.000Z",
+      "dayKey": "2026-12-20"
+     },
+     {
+      "ms": 1797213600000,
+      "iso": "2026-12-14T02:00:00.000Z",
+      "dayKey": "2026-12-14"
+     }
+    ],
+    "hasConflictDue": true,
+    "allTest": false,
+    "suggestion": "review",
+    "autoMerge": false,
+    "reason": "同题不同截止：建议保留一条/合并或忽略（需用户确认，不自动合并）"
+   }
+  ],
+  "archiveCandidates": [
+   {
+    "taskId": "plan-190fecb48d58b1be",
+    "title": "开会",
+    "open": true,
+    "disposition": null,
+    "suggestion": "archive"
+   },
+   {
+    "taskId": "plan-94a2d307c64d922f",
+    "title": "行动清单（4 项）",
+    "open": true,
+    "disposition": null,
+    "suggestion": "archive"
+   }
+  ],
+  "longOverdue": [
+   {
+    "taskId": "task-mxa7jjbe-xeiw",
+    "title": "和李总开会",
+    "dueAt": 1796540400000,
+    "dueAtIso": "2026-12-06T07:00:00.000Z",
+    "overdueDays": 8,
+    "suggestion": "review"
+   },
+   {
+    "taskId": "task-mxa5rqr9-62y5",
+    "title": "和李总开会（明天下午3点）",
+    "dueAt": 1796540400000,
+    "dueAtIso": "2026-12-06T07:00:00.000Z",
+    "overdueDays": 8,
+    "suggestion": "review"
+   },
+   {
+    "taskId": "plan-43d325a76bc3532f",
+    "title": "跟王总开会",
+    "dueAt": 1796367600000,
+    "dueAtIso": "2026-12-04T07:00:00.000Z",
+    "overdueDays": 10,
+    "suggestion": "review"
+   }
+  ],
+  "note": "只报告与建议（merge/archive/review）；不自动合并、不删除、不改任务。合并/归档需用户或 lead 决策后走既有写口。"
+ }
+}

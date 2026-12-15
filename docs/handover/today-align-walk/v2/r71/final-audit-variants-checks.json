@@ -1,0 +1,305 @@
+{
+ "at": "2026-12-14T23:31:51.760Z",
+ "summary": {
+  "pass": true,
+  "checks": 8,
+  "failed": [],
+  "variants": 8,
+  "variantsPassed": 8
+ },
+ "checks": [
+  {
+   "id": "allowlist.all_have_reason",
+   "ok": true,
+   "detail": {
+    "count": 3
+   }
+  },
+  {
+   "id": "allowlist.files_exist",
+   "ok": true,
+   "detail": {
+    "entries": [
+     {
+      "id": "route-regression-old-prompts",
+      "file": "public/tomorrow-inspiration.js",
+      "exists": true
+     },
+     {
+      "id": "ob-demo-identities",
+      "file": "public/js/tomorrow-chat.js",
+      "exists": true
+     },
+     {
+      "id": "layout-form-placeholders",
+      "file": "public/tomorrow.html",
+      "exists": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "allowlist.minimal_scope_static_only",
+   "ok": true,
+   "detail": {
+    "entries": [
+     {
+      "id": "route-regression-old-prompts",
+      "domain": "static_surfaces",
+      "kind": "route_regression_prompts",
+      "hideWords": []
+     },
+     {
+      "id": "ob-demo-identities",
+      "domain": "static_surfaces",
+      "kind": "demo",
+      "hideWords": []
+     },
+     {
+      "id": "layout-form-placeholders",
+      "domain": "static_surfaces",
+      "kind": "layout_example",
+      "hideWords": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "allowlist.no_unfixed_hiding_words",
+   "ok": true,
+   "detail": {
+    "hits": []
+   }
+  },
+  {
+   "id": "allowlist.route_regression_not_live",
+   "ok": true,
+   "detail": [
+    {
+     "liveRender": false,
+     "promptsDefined": true,
+     "usesSuggestionsApi": true,
+     "dataTmnPrompt": false
+    }
+   ]
+  },
+  {
+   "id": "allowlist.demo_is_labeled_demo",
+   "ok": true,
+   "detail": [
+    {
+     "hitLines": [
+      1760,
+      1837,
+      1869,
+      1872,
+      1873,
+      1877,
+      1886,
+      1919
+     ],
+     "count": 8,
+     "labeledDemo": true,
+     "contextHead": "   /* 第 1 幕：先给价值——四条消息自己飞进来，Tomorrow 当场分好：现在给 / 改形态 / 延后 / 不给（与四决定标签同名）。用户只看，不用判断。 */   var OB_DEMO = [     { text:\"供应商报价到了\", color:\"#15803d\", pile:\"now\" },     { text:\"明早 9 点的会\", color:\"#008aff\", pile:\"later\" },     { text:\"订阅到期提醒\", color:\"#98989f\", pile:\"dro"
+    }
+   ]
+  },
+  {
+   "id": "allowlist.layout_is_form_placeholder",
+   "ok": true,
+   "detail": [
+    {
+     "placeholderCount": 10,
+     "sample": [
+      "搜索对话",
+      "记一条新事实，一句话就行",
+      "比如：上班族 / 创业·带团队 / 自由职业 / 学生",
+      "标题（例如：和周明对需求）",
+      "地点（可选）",
+      "https://你的后端地址",
+      "搜对话、任务、卡片、记忆",
+      "再说一句（可不填）"
+     ],
+     "inputLike": true
+    }
+   ]
+  },
+  {
+   "id": "redproofs.all_9_pass",
+   "ok": true,
+   "detail": {
+    "passed": 9,
+    "total": 9,
+    "clean": {
+     "gate": "pass",
+     "score": 100,
+     "violations": 0,
+     "exitCode": 0,
+     "domains": {
+      "static_surfaces": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      },
+      "routes": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      },
+      "brief_consistency": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      },
+      "facts_hygiene": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      },
+      "insights_quality": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      },
+      "tasks_hygiene": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      },
+      "materials_quality": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      },
+      "feed_truth": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      },
+      "source_truth": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      },
+      "cross_reads": {
+       "total": 0,
+       "score": 100,
+       "p0": 0
+      }
+     }
+    },
+    "final": {
+     "gate": "pass",
+     "score": 100,
+     "violations": 0,
+     "exitCode": 0
+    }
+   }
+  }
+ ],
+ "allowlistVerdict": {
+  "count": 3,
+  "allHaveReason": true,
+  "allFilesExist": true,
+  "minimalScope": true,
+  "noHideWords": true,
+  "routeRegressionNotLive": true,
+  "demoLabeled": true,
+  "layoutIsFormPlaceholders": true
+ },
+ "variants": [
+  {
+   "name": "title_dup_same_due_new",
+   "pass": true,
+   "targetDomain": "tasks_hygiene",
+   "domainTotal": 3,
+   "rules": [
+    "conflict_due_group",
+    "duplicate_task_group"
+   ],
+   "gate": "fail"
+  },
+  {
+   "name": "title_conflict_diff_due_new",
+   "pass": true,
+   "targetDomain": "tasks_hygiene",
+   "domainTotal": 3,
+   "rules": [
+    "conflict_due_group",
+    "duplicate_task_group"
+   ],
+   "gate": "fail"
+  },
+  {
+   "name": "static_newfile_prompts_chips",
+   "pass": true,
+   "targetDomain": "static_surfaces",
+   "domainTotal": 6,
+   "rules": [
+    "static_chip",
+    "static_prompt"
+   ],
+   "gate": "fail"
+  },
+  {
+   "name": "fact_wording_variants",
+   "pass": true,
+   "targetDomain": "facts_hygiene",
+   "domainTotal": 4,
+   "rules": [
+    "polluted_fact",
+    "proactive_polluted",
+    "profile_polluted"
+   ],
+   "gate": "fail"
+  },
+  {
+   "name": "tz_LA_day_mismatch",
+   "pass": true,
+   "targetDomain": "brief_consistency",
+   "domainTotal": 3,
+   "rules": [
+    "batch_day_mismatch",
+    "businessDate_mismatch",
+    "timezone_mismatch"
+   ],
+   "gate": "fail"
+  },
+  {
+   "name": "tz_boundary_2359_sh",
+   "pass": true,
+   "targetDomain": "brief_consistency",
+   "domainTotal": 2,
+   "rules": [
+    "batch_day_mismatch",
+    "businessDate_mismatch"
+   ],
+   "gate": "fail"
+  },
+  {
+   "name": "tz_boundary_0001_sh",
+   "pass": true,
+   "targetDomain": "brief_consistency",
+   "domainTotal": 2,
+   "rules": [
+    "batch_day_mismatch",
+    "businessDate_mismatch"
+   ],
+   "gate": "fail"
+  },
+  {
+   "name": "allowlist_live_prompts_rejected",
+   "pass": true,
+   "targetDomain": "static_surfaces",
+   "domainTotal": 6,
+   "rules": [
+    "static_prompt"
+   ],
+   "gate": "fail"
+  }
+ ],
+ "realAfterAudit": {
+  "skipped": true,
+  "note": "V2_AFTER_BASE/V2_AFTER_DATA 未设置"
+ }
+}

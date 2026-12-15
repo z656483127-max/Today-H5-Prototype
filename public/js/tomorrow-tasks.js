@@ -45,6 +45,79 @@
     else { var dd = Math.floor(m / 1440), hh = Math.round((m % 1440) / 60); txt = dd + " 天" + (hh ? " " + hh + " 小时" : ""); }
     return diff >= 0 ? ("还有 " + txt) : ("已过 " + txt);
   }
+  /* ---------- R7.1/B2：任务 hygiene UI（重复/截止冲突/测试归档建议）+ 总待处置数 ----------
+     数据来自 GET /api/tomorrow/tasks/quality（只报告、不自动合并）；列表/看板都露出提示。
+     任务列表默认取 50 条（/tasks 默认 limit 改为 50），避免 33 条任务只画 20 张、待处置 28 说不清。 */
+  var TASK_HYGIENE = null, taskHygieneLoading = false, taskHygieneSeq = 0;
+  function taskHygieneOf(id){
+    var marks = TASK_HYGIENE && TASK_HYGIENE.marks;
+    return marks && id ? (marks[id] || null) : null;
+  }
+  function loadTaskHygiene(){
+    if(typeof TomorrowAPI === "undefined" || !TomorrowAPI.get || taskHygieneLoading){ return; }
+    taskHygieneLoading = true;
+    var seq = ++taskHygieneSeq;
+    TomorrowAPI.get("/api/tomorrow/tasks/quality").then(function(d){
+      taskHygieneLoading = false;
+      if(seq !== taskHygieneSeq || !d || d.object !== "task-quality" || !d.counts){ return; }
+      var prev = TASK_HYGIENE ? JSON.stringify({ c: TASK_HYGIENE.counts, g: TASK_HYGIENE.groups, m: TASK_HYGIENE.marks }) : "";
+      var next = JSON.stringify({ c: d.counts, g: d.groups, m: d.marks });
+      TASK_HYGIENE = d;
+      if(prev !== next){
+        if(typeof taskView !== "undefined" && taskView === "board"){ if(typeof renderTaskBoard === "function"){ renderTaskBoard(); } }
+        else { renderTasks(); }
+      }
+    }, function(){ taskHygieneLoading = false; });
+  }
+  function renderTaskHygieneNote(){
+    if(typeof document === "undefined" || !document.createElement || !document.getElementById){ return; }
+    var list = document.getElementById("taskList"); if(!list || !list.parentNode){ return; }
+    var note = document.getElementById("taskHygieneNote");
+    if(!note){
+      note = document.createElement("div");
+      note.id = "taskHygieneNote"; note.className = "task-hygiene-note";
+      note.setAttribute("role", "status");
+      note.style.cssText = "margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(255,138,61,.08);border:1px solid rgba(255,138,61,.25);font-size:13px;line-height:1.55";
+      var anchor = document.getElementById("taskBoardView") || list;
+      anchor.parentNode.insertBefore(note, anchor);
+    }
+    var h = TASK_HYGIENE;
+    note.textContent = "";
+    if(!h || !h.counts){ note.hidden = true; return; }
+    note.hidden = false;
+    var groups = Array.isArray(h.groups) ? h.groups : [];
+    var c = h.counts;
+    var pending = Number(c.pending || 0), open = Number(c.open || 0), total = Number(c.totalPlan || 0);
+    var head = document.createElement("p");
+    head.style.cssText = "margin:0 0 4px;font-weight:600";
+    var parts = ["待处置共 " + pending + " 件"];
+    if(open > 0 && open !== pending){ parts.push("未结 " + open + " 件"); }
+    if(total > open){ parts.push("已办/已归档 " + (total - open) + " 件"); }
+    var listed = (typeof S !== "undefined" && S && Array.isArray(S.tasks)) ? S.tasks.length : 0;
+    if(listed && listed < total){ parts.push("当前列表显示 " + listed + " 条"); }
+    head.textContent = parts.join(" · ");
+    note.appendChild(head);
+    if(groups.length){
+      var conflictN = groups.filter(function(g){ return g && g.kind === "conflict"; }).length;
+      var dupN = groups.length - conflictN;
+      var tip = document.createElement("p");
+      tip.style.cssText = "margin:0 0 4px";
+      tip.textContent = "发现 " + groups.length + " 组同题任务" + (conflictN ? "（其中 " + conflictN + " 组截止时间不一致）" : "") + (dupN ? "（" + dupN + " 组重复）" : "") + "：建议核对后保留一条，其余取消/忽略；不会自动合并。";
+      note.appendChild(tip);
+      groups.slice(0, 4).forEach(function(g){
+        if(!g){ return; }
+        var row = document.createElement("p");
+        row.style.cssText = "margin:0 0 2px;opacity:.9";
+        row.textContent = "· " + (g.title || "同题任务") + " ×" + Number(g.count || 0) + "：" + (g.kind === "conflict" ? "截止时间不一致" : "同题重复") + (g.allTest ? "（测试任务，建议归档）" : "");
+        note.appendChild(row);
+      });
+      if(groups.length > 4){
+        var more = document.createElement("p"); more.style.cssText = "margin:0;opacity:.75";
+        more.textContent = "…另有 " + (groups.length - 4) + " 组";
+        note.appendChild(more);
+      }
+    }
+  }
   /* 快捷操作按当前处置状态给合法动作（服务端只允许 pending → done/deferred/cancelled、done/deferred → restore）。
      ③ 任务页三操作：取消（pending/deferred）、删除（done/cancelled）、改时间（pending/deferred）。 */
   function taskQuickActions(task){
@@ -82,6 +155,8 @@
     var dueAbs = (task.remote || dueView.hasTime) ? ("到期 " + dueView.text) : "";
     var EXEC_CARD_LABEL = { running:"执行中", succeeded:"整理完成", failed:"执行失败", queued:"排队中", needs_reconciliation:"结果待核对" };
     var execCard = EXEC_CARD_LABEL[task.exec && task.exec.key] || (task.exec && task.exec.label) || "";
+    var hy = (typeof taskHygieneOf === "function") ? taskHygieneOf(task.id) : null;
+    var hyCue = hy ? '<span class="tag tag-later hygiene-cue" title="同题重复或截止时间不一致：建议核对后保留一条（不会自动合并）">' + (hy.conflict ? "截止冲突" : "同题重复") + '</span>' : "";
     var subBits = [];
     if(dueAbs){ subBits.push('<b class="due-abs">' + esc(dueAbs) + '</b>'); }
     if(task.subtitle){ subBits.push(esc(task.subtitle)); }
@@ -89,7 +164,7 @@
       '<span class="time">' + esc(dueView.hasTime ? dueView.rel : taskDueRel(task)) + '</span>' +
       (task.salience && task.salience.label ? '<span class="sal-label">' + esc(task.salience.label) + '</span>' : "") + '</span>' +
       (subBits.length ? '<span class="sub">' + subBits.join(' · ') + '</span>' : "") +
-      '<span class="axes">' + (typeof taskPriorityBadge === "function" ? taskPriorityBadge(task) : "") + '<span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
+      '<span class="axes">' + (typeof taskPriorityBadge === "function" ? taskPriorityBadge(task) : "") + hyCue + '<span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
       '<span class="tag ' + task.disp.cls + '" title="处置状态：' + esc(task.disp.label) + '">' + esc(task.disp.label) + '</span>' +
       (task.delivery ? '<span class="tag ' + task.delivery.cls + '">' + task.delivery.label + '</span>' : "") + '</span>';
     if(task.exec.key === "running"){ html += '<span class="run-line" aria-hidden="true"><i></i></span>'; }
@@ -135,6 +210,7 @@
   }
   function renderTasks(){
     TASKS = S.tasks;
+    if(typeof loadTaskHygiene === "function"){ loadTaskHygiene(); }
     /* P0 看板（2026-12-12）：看板模式走独立读口；列表模式保持原有四组 salience 渲染。
        下面两处 typeof 守卫是给既有 vm 测试（只抽取 renderTasks 单函数）留的，不改变浏览器行为。 */
     if(typeof taskView !== "undefined" && taskView === "board"){
@@ -181,6 +257,7 @@
       if(mn.parentNode){ mn.parentNode.hidden = !muted; } /* 傻瓜版：没有就不说 */
     }
     renderWorkbar();
+    if(typeof renderTaskHygieneNote === "function"){ renderTaskHygieneNote(); }
   }
 
   /* ---------- 任务详情（成果四层 + 证据时间线） ---------- */
@@ -342,6 +419,8 @@
   function renderTaskBoard(){
     if(!taskBoardView){ return; }
     taskBoardView.hidden = false;
+    if(typeof loadTaskHygiene === "function"){ loadTaskHygiene(); }
+    if(typeof renderTaskHygieneNote === "function"){ renderTaskHygieneNote(); }
     if(taskList){ taskList.hidden = true; }
     var mutedNote = $("#taskMutedNote");
     if(mutedNote && mutedNote.parentNode){ mutedNote.parentNode.hidden = true; }
@@ -678,14 +757,41 @@
     return '<p class="ax-note" style="margin-top:6px">和「' + esc(name) + '」是同一句话里说的</p>';
   }
   /* ---------- 任务材料（工作闭环 1.3：GET/POST /api/tomorrow/artifacts） ---------- */
+  /* R7 P1-A（A3 活材料）：模板降级为显式可选脚手架——
+     · 主入口「生成合适材料」→ 走对话默认模型路径（AI 按任务内容选形态 + 真实任务/记忆/日程/已有材料现写，不再被固定模板抢走）；
+     · 推荐形态随任务内容走（照护清单/行程时间线/进展汇报/提案/复盘…）；
+     · 固定模板收进「更多形态（可选模板脚手架）」，显式选才走模板管线（保留 9 个模板，不再默认摆 5 个按钮抢主位）；
+     · 版本更新：不再按天写死 requestKey——来源没变 → duplicate 同一份；任务/记忆/日程变了 → 新 requestKey → 新版本。 */
   var MAT_TEMPLATES = [
     { kind: "document", template: "proposal", label: "提案" },
     { kind: "document", template: "weekly", label: "周报" },
     { kind: "document", template: "review", label: "评审" },
     { kind: "document", template: "plan", label: "方案" },
-    { kind: "visual", template: "project-status", label: "可视化报告" }
+    { kind: "visual", template: "timeline", label: "时间线" },
+    { kind: "visual", template: "project-status", label: "进展看板" },
+    { kind: "visual", template: "data-report", label: "数据报告" },
+    { kind: "visual", template: "retro", label: "复盘" },
+    { kind: "visual", template: "compare", label: "对比" }
   ];
-  var MAT_TEMPLATE_LABEL = { proposal: "提案", weekly: "周报", review: "评审", plan: "方案", "project-status": "可视化报告", timeline: "时间线", compare: "对比", "data-report": "数据报告", retro: "复盘" };
+  var MAT_TEMPLATE_LABEL = { proposal: "提案", weekly: "周报", review: "评审", plan: "方案", "project-status": "进展看板", timeline: "时间线", compare: "对比", "data-report": "数据报告", retro: "复盘" };
+  var MAT_DOC_TEMPLATES = { proposal: 1, weekly: 1, review: 1, plan: 1 };
+  /* 推荐（只给建议文案/推荐模板，不替用户截胡）：跟任务标题/提示词走，返回 {form, reason, template?, templateLabel?} */
+  function matRecommend(task){
+    var text = String((task && (task.title || task.name)) || "") + " " + String((task && task.hint) || "");
+    if(/照护|照顾|看护|宠物|狗|猫|豆包|洗澡|疫苗|复诊|体检|带娃|宝宝|孩子|家人|出行|旅行|搬家|装修|入住|看病|住院|打针/.test(text)){
+      return { form: "照护清单 / 行程时间线", reason: "偏生活安排：按时间顺序列清要带什么、什么时候做，给家人看也方便" };
+    }
+    if(/客户|提案|报价|合同|签约|投标|商务|甲方/.test(text)){
+      return { form: "客户提案 / 会前清单", reason: "对外沟通：先讲方案思路，再列需要确认的报价/案例/交付", template: "proposal", templateLabel: "提案" };
+    }
+    if(/周报|月报|周总结|汇报|进展|总结|复盘|项目/.test(text)){
+      return { form: "进展汇报 / 周报 / 复盘", reason: "周期性汇报：先给结果和数字，再列卡点与下一步（没有卡点就不硬写）", template: "weekly", templateLabel: "周报" };
+    }
+    if(/评审|方案|计划|规划|设计|调研|研究|策划|安排/.test(text)){
+      return { form: "方案 / 评审", reason: "需要对齐方案：背景、要点、待确认项；数据少先写短材料", template: "plan", templateLabel: "方案" };
+    }
+    return { form: "进展汇报 / 清单 / 时间线", reason: "按任务内容与已有记录选形态；数据少先写短材料", template: "plan", templateLabel: "方案" };
+  }
   var matCache = {}; /* key: task:<id> / project:<id> → items 数组；生成成功后失效重拉 */
   var matInflight = {};
   var matGenerating = false;
@@ -696,9 +802,11 @@
   }
   function matItemHtml(it){
     var gaps = Array.isArray(it.gaps) ? it.gaps.length : 0;
-    var meta = [MAT_TEMPLATE_LABEL[it.template] || it.template || "", matTimeText(it.createdAt),
+    /* R7 P1-A：模板为 null 的是默认模型「AI 现写」材料（不再冒充模板）；版本号/来源数照样显示。 */
+    var formLabel = it.template ? (MAT_TEMPLATE_LABEL[it.template] || it.template) : "AI 现写";
+    var meta = [formLabel, matTimeText(it.createdAt),
       "依据 " + (Number(it.sourcesCount) || 0) + " 条来源",
-      gaps ? ("待补 " + gaps + " 处") : "无待补",
+      gaps ? ("需确认 " + gaps + " 处") : "无待补",
       it.docVersion ? ("第 " + it.docVersion + " 版") : ""].filter(Boolean).join(" · ");
     var isVisual = it.kind === "visual";
     var url = isVisual ? (it.previewUrl || it.downloadUrl) : (it.downloadUrl || it.previewUrl);
@@ -710,7 +818,7 @@
       '<p class="small" style="margin:2px 0 0">' + esc(meta) + '</p></div>' + act + '</div>';
   }
   function matListHtml(items){
-    if(!items.length){ return '<p class="small" style="margin:0">还没有材料，点下面的「生成材料」就能生成第一份。</p>'; }
+    if(!items.length){ return '<p class="small" style="margin:0">还没有材料，点下面的「生成合适材料」让 AI 按这件事现写第一份；也可以展开「更多形态」显式选模板。</p>'; }
     return items.map(matItemHtml).join("");
   }
   /* 只在内容变化时写 DOM，避免观察容器自激（纪律：写前比对） */
@@ -749,13 +857,23 @@
       return '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">材料</h3>' +
         '<p class="small" style="margin:0">这是本机任务，还没有材料；同步到服务后就能在这里生成。</p></div>';
     }
+    var rec = matRecommend(task);
     var tplBtns = MAT_TEMPLATES.map(function(t){
       return '<button class="btn btn-ghost mat-tpl" type="button" data-mat-template="' + t.template + '" data-mat-kind="' + t.kind + '" data-mat-label="' + t.label + '">' + t.label + '</button>';
     }).join("");
+    var recBtn = rec.template
+      ? '<button class="btn btn-ghost mat-tpl" type="button" data-mat-template="' + rec.template + '" data-mat-kind="' + (MAT_DOC_TEMPLATES[rec.template] ? "document" : "visual") + '" data-mat-label="' + esc(rec.templateLabel || "推荐") + '">按推荐模板：' + esc(rec.templateLabel || "推荐") + '</button>'
+      : "";
     return '<div class="card" id="taskMaterials"><h3 style="font-size:var(--text-base);margin-bottom:6px">材料</h3>' +
       '<div id="taskMatList"><p class="small" style="margin:0">正在读这个任务的材料…</p></div>' +
-      '<p class="small" style="margin:10px 0 6px">生成材料（选一种，依据这个任务的真实数据生成，缺的会标待补）：</p>' +
-      '<div class="mat-tpls">' + tplBtns + '</div>' +
+      '<p class="small" style="margin:10px 0 6px">推荐形态：<b>' + esc(rec.form) + '</b> —— ' + esc(rec.reason) + '</p>' +
+      '<div class="mat-tpls">' +
+        '<button class="btn btn-primary mat-auto" type="button" id="taskMatAuto" data-mat-auto="1">生成合适材料</button>' + recBtn +
+      '</div>' +
+      '<p class="small" style="margin:8px 0 0">「生成合适材料」让 AI 按这件事的内容和真实记录现写（任务/相关记忆/日程/已有材料，缺的集中在最后列出），不套固定模板。</p>' +
+      '<details style="margin-top:8px"><summary class="small" style="cursor:pointer">更多形态（可选模板脚手架）</summary>' +
+        '<p class="small" style="margin:6px 0">显式选一个模板生成——同任务同日也能更新出新版本：任务/记忆/日程/相关材料变了再点就是新版本；没变会复用下面同一份。</p>' +
+        '<div class="mat-tpls">' + tplBtns + '</div></details>' +
       '<p class="small" id="taskMatMsg" style="margin:8px 0 0" role="status"></p></div>';
   }
   function fillTaskMaterials(task){
@@ -776,21 +894,20 @@
   function generateTaskMaterial(task, tpl){
     if(matGenerating){ return; }
     var msg = document.getElementById("taskMatMsg");
-    var btns = $$("[data-mat-template]", detailBody);
+    var btns = $$("[data-mat-template], [data-mat-auto]", detailBody);
     if(typeof apiSend !== "function"){
       if(msg){ msg.textContent = "还没有连接服务，生成不了材料。"; }
       return;
     }
     matGenerating = true;
     btns.forEach(function(b){ b.disabled = true; });
-    if(msg){ msg.textContent = "正在生成「" + tpl.label + "」，稍等一下…"; }
-    var now = new Date(), p2 = function(n){ return String(n).padStart(2, "0"); };
-    var day = now.getFullYear() + "-" + p2(now.getMonth() + 1) + "-" + p2(now.getDate());
+    if(msg){ msg.textContent = "正在按模板生成「" + tpl.label + "」，依据这个任务的真实记录，稍等一下…"; }
+    /* R7 P1-A：不再按天写死 requestKey（同任务同日不再只能一份）。
+       默认 auto requestKey = 来源指纹 + 模板 + 标题：来源没变 → duplicate 同一份；任务/记忆/日程/相关材料变了 → 新版本。 */
     var body = {
       kind: tpl.kind, template: tpl.template,
       title: (task.title || "任务") + " · " + tpl.label,
-      taskId: task.id,
-      requestKey: "task:" + task.id + ":" + tpl.template + ":" + day
+      taskId: task.id
     };
     if(task.projectId){ body.projectId = task.projectId; }
     apiSend("POST", "/api/tomorrow/artifacts", body).then(function(r){
@@ -800,16 +917,55 @@
       if(!currentDetail || currentDetail.id !== task.id){ return; }
       if(r.ok && r.data && r.data.hash){
         invalidateWorkCaches(task.id, task.projectId); /* R2/R3:材料+项目工作记忆+任务工作记忆一起失效 */
-        if(aliveMsg){ aliveMsg.textContent = r.data.duplicate ? "今天已经生成过这份了，就是下面这一份。" : "生成好了，在下面，点开就能看。"; }
-        showToast(r.data.duplicate ? "已生成过" : "材料生成好了");
+        var verText = r.data.docVersion ? ("（第 " + r.data.docVersion + " 版）") : "";
+        if(aliveMsg){
+          aliveMsg.textContent = r.data.duplicate
+            ? "来源没变，还是下面同一份；任务或相关记忆/日程有更新后再点，会生成新版本。"
+            : ("生成好了" + verText + "，在下面，点开就能看。");
+        }
+        showToast(r.data.duplicate ? "来源没变，还是这一份" : "材料生成好了");
         /* 成功条目先插顶部，再失效重拉对齐登记表 */
         var box = document.getElementById("taskMatList");
-        if(box){ matSetHtml(box, matItemHtml(r.data) + (box.__matHtml && box.__matHtml.indexOf("还没有材料") === -1 ? box.__matHtml : "")); }
+        if(box && !r.data.duplicate){ matSetHtml(box, matItemHtml(r.data) + (box.__matHtml && box.__matHtml.indexOf("还没有材料") === -1 ? box.__matHtml : "")); }
         fillTaskMaterials(task);
       } else if(aliveMsg){
         aliveMsg.textContent = matErrorText(r);
       }
     });
+  }
+  /* 主按钮「生成合适材料」：走对话默认模型路径（AI 按任务内容/受众/数据选形态 + 真实来源现写）——
+     把请求放进输入框并发送；产出的文档/页面会经 R3 登记回到下面的材料列表（任务上下文按标题自动关联）。 */
+  function askChatForMaterial(task){
+    var msg = document.getElementById("taskMatMsg");
+    var rec = matRecommend(task);
+    var input = document.getElementById("composerInput");
+    var form = document.getElementById("composer");
+    var title = String((task && (task.title || task.name)) || "这件事");
+    if(!input || typeof goTab !== "function"){
+      var fallback = "去对话里说：给任务「" + title + "」生成一份合适的材料（按这件事选形态，只用真实记录和相关记忆）。";
+      if(msg){ msg.textContent = "聊天输入框还没准备好。" + fallback; }
+      showToast("去对话里说一句就能生成");
+      return;
+    }
+    if(input.value.trim()){
+      if(msg){ msg.textContent = "输入框里已有草稿，先发送或清空，再点「生成合适材料」。"; }
+      showToast("输入框已有草稿，先发送或清空");
+      return;
+    }
+    input.value = "给任务「" + title + "」生成一份合适的材料：按这件事的目的和数据选合适的形态（比如" + rec.form + "），只用这个任务的真实记录和相关记忆/日程/材料，缺的集中在最后列出来。";
+    try { input.dispatchEvent(new Event("input", { bubbles: true })); } catch(_){}
+    if(typeof closeSubs === "function"){ closeSubs(); }
+    goTab("chat");
+    if(typeof closeDrawer === "function"){ closeDrawer(); }
+    if(msg){ msg.textContent = "已把材料请求发到对话：AI 会按这件事现写，生成的文件/页面会回到下面的材料列表里。"; }
+    showToast("正在让 AI 按这件事生成合适材料…");
+    var submit = function(){
+      try {
+        if(form && typeof form.requestSubmit === "function"){ form.requestSubmit(); }
+        else { var b = document.getElementById("sendBtn"); if(b){ b.click(); } }
+      } catch(_){}
+    };
+    setTimeout(submit, 60);
   }
   function bindTaskMaterials(task){
     if(!task.remote){ return; }
@@ -818,6 +974,8 @@
         generateTaskMaterial(task, { kind: b.getAttribute("data-mat-kind"), template: b.getAttribute("data-mat-template"), label: b.getAttribute("data-mat-label") });
       });
     });
+    var autoBtn = document.getElementById("taskMatAuto");
+    if(autoBtn){ autoBtn.addEventListener("click", function(){ askChatForMaterial(task); }); }
     fillTaskMaterials(task);
   }
   /* ---------- 任务工作记忆（W6 P0-1：GET /api/tomorrow/tasks/:id/work，只读） ---------- */

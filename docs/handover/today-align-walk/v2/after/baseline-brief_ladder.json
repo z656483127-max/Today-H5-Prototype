@@ -1,0 +1,962 @@
+{
+ "object": "brief-ladder",
+ "mode": "rule",
+ "capacity": {
+  "capacity": "full",
+  "label": "满",
+  "reason": "待处理 21 项、今日已处置 4 项，达到规则阈值（pending≥5 或 done≥8）：按「满」处理——只影响这一次呈现，不做能力判断"
+ },
+ "items": [
+  {
+   "id": "task-mxni1e6k-bjt1",
+   "title": "带豆包去洗澡",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "带豆包去洗澡",
+    "brief": {
+     "conclusion": "带豆包去洗澡",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "带豆包去洗澡",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxkh0l06-1yyj",
+   "title": "睡觉",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "睡觉",
+    "brief": {
+     "conclusion": "睡觉",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "睡觉",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxkbsr15-ntqa",
+   "title": "睡觉",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "睡觉",
+    "brief": {
+     "conclusion": "睡觉",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "睡觉",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxkb1806-fybh",
+   "title": "公司年会（苏州金鸡湖）",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "公司年会（苏州金鸡湖）",
+    "brief": {
+     "conclusion": "公司年会（苏州金鸡湖）",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "公司年会（苏州金鸡湖）",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxk957ci-w5p8",
+   "title": "交季度报告",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "交季度报告",
+    "brief": {
+     "conclusion": "交季度报告",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "交季度报告",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxk94tcb-7e0o",
+   "title": "睡觉提醒",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "睡觉提醒",
+    "brief": {
+     "conclusion": "睡觉提醒",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "睡觉提醒",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "plan-7b60115962334d82",
+   "title": "行动清单（2 项）",
+   "deliveryState": "push_reform",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "行动清单（2 项）",
+    "brief": {
+     "conclusion": "行动清单（2 项）",
+     "evidence": "给我记一个定时任务，十分钟后提醒我上厕所",
+     "uncertainty": "未提供具体时间点（仅到时段），未自动补出精确时间"
+    },
+    "full": {
+     "conclusion": "行动清单（2 项）",
+     "evidence": [
+      "给我记一个定时任务，十分钟后提醒我上厕所"
+     ],
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间",
+      "部分事项未给出时间，已标为待确认"
+     ]
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxiucn89-qkbl",
+   "title": "产品评审会",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "产品评审会",
+    "brief": {
+     "conclusion": "产品评审会",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "产品评审会",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxinpq7v-bqf2",
+   "title": "交季度报告",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "交季度报告",
+    "brief": {
+     "conclusion": "交季度报告",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "交季度报告",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxhf82vj-9pkt",
+   "title": "打球",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "打球",
+    "brief": {
+     "conclusion": "打球",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "打球",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "plan-190fecb48d58b1be",
+   "title": "开会",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "开会",
+    "brief": {
+     "conclusion": "开会",
+     "evidence": "明天10点提醒我开会，会议主题是GA26界面测试",
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "开会",
+     "evidence": [
+      "明天10点提醒我开会，会议主题是GA26界面测试"
+     ],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "plan-04a82a3d7f58afd4",
+   "title": "开会",
+   "deliveryState": "push_reform",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "开会",
+    "brief": {
+     "conclusion": "开会",
+     "evidence": "明天10点提醒我开会",
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "开会",
+     "evidence": [
+      "明天10点提醒我开会"
+     ],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "plan-94a2d307c64d922f",
+   "title": "行动清单（4 项）",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "行动清单（4 项）",
+    "brief": {
+     "conclusion": "行动清单（4 项）",
+     "evidence": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+     "uncertainty": "未提供具体时间点（仅到时段），未自动补出精确时间"
+    },
+    "full": {
+     "conclusion": "行动清单（4 项）",
+     "evidence": [
+      "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？"
+     ],
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间",
+      "部分事项未给出时间，已标为待确认"
+     ]
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxfxndgr-0ejn",
+   "title": "去协和医院复查",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "去协和医院复查",
+    "brief": {
+     "conclusion": "去协和医院复查",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "去协和医院复查",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxfvwlph-jqmg",
+   "title": "去超市买车厘子",
+   "deliveryState": "deferred_dnd",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "去超市买车厘子",
+    "brief": {
+     "conclusion": "去超市买车厘子",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "去超市买车厘子",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxfoyyfp-4hki",
+   "title": "跟客户吃饭",
+   "deliveryState": "push_reform",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "跟客户吃饭",
+    "brief": {
+     "conclusion": "跟客户吃饭",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "跟客户吃饭",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "plan-88915812d3b2bee5",
+   "title": "给客户回电话",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "给客户回电话",
+    "brief": {
+     "conclusion": "给客户回电话",
+     "evidence": "提醒我明天下午四点给客户回电话",
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "给客户回电话",
+     "evidence": [
+      "提醒我明天下午四点给客户回电话"
+     ],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "plan-d4483f08abaf8331",
+   "title": "去取快递",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "去取快递",
+    "brief": {
+     "conclusion": "去取快递",
+     "evidence": "提醒我下周去取快递",
+     "uncertainty": "未提供具体时间点（仅到时段），未自动补出精确时间"
+    },
+    "full": {
+     "conclusion": "去取快递",
+     "evidence": [
+      "提醒我下周去取快递"
+     ],
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间"
+     ]
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxdhd8fy-jei1",
+   "title": "交水电费",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "交水电费",
+    "brief": {
+     "conclusion": "交水电费",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "交水电费",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxdhd1yx-dp9t",
+   "title": "取快递",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "取快递",
+    "brief": {
+     "conclusion": "取快递",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "取快递",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxdhcva8-jwm4",
+   "title": "整理报价",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "整理报价",
+    "brief": {
+     "conclusion": "整理报价",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "整理报价",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxdhcpms-yfkj",
+   "title": "交话费",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "交话费",
+    "brief": {
+     "conclusion": "交话费",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "交话费",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "task-mxdhcdq9-2tnm",
+   "title": "交房租",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "交房租",
+    "brief": {
+     "conclusion": "交房租",
+     "evidence": null,
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "交房租",
+     "evidence": [],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "plan-dc71e0b9ec6c11cb",
+   "title": "买牛奶",
+   "deliveryState": "push_reform",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "买牛奶",
+    "brief": {
+     "conclusion": "买牛奶",
+     "evidence": "提醒我明天买牛奶",
+     "uncertainty": "未提供具体时间点（仅到时段），未自动补出精确时间"
+    },
+    "full": {
+     "conclusion": "买牛奶",
+     "evidence": [
+      "提醒我明天买牛奶"
+     ],
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间"
+     ]
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "plan-a8e483e550eb928f",
+   "title": "下周行动清单（2 项）",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "下周行动清单（2 项）",
+    "brief": {
+     "conclusion": "下周行动清单（2 项）",
+     "evidence": "帮我安排下周三下午三点跟李总开会，提前十分钟提醒我",
+     "uncertainty": "未提供具体时间点（仅到时段），未自动补出精确时间"
+    },
+    "full": {
+     "conclusion": "下周行动清单（2 项）",
+     "evidence": [
+      "帮我安排下周三下午三点跟李总开会，提前十分钟提醒我"
+     ],
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间"
+     ]
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  },
+  {
+   "id": "plan-43d325a76bc3532f",
+   "title": "跟王总开会",
+   "deliveryState": "push",
+   "form": "full",
+   "tier": "one",
+   "label": "一句话",
+   "ladder": {
+    "one": "跟王总开会",
+    "brief": {
+     "conclusion": "跟王总开会",
+     "evidence": "明天下午三点跟王总开会",
+     "uncertainty": null
+    },
+    "full": {
+     "conclusion": "跟王总开会",
+     "evidence": [
+      "明天下午三点跟王总开会"
+     ],
+     "uncertainties": []
+    }
+   },
+   "capacity": {
+    "capacity": "full",
+    "label": "满",
+    "forced": true,
+    "note": "容量=满 → 形态改「一句话」（原形态=full；整合批挂接 #63 selectForm，本模块不改 briefForm.js）",
+    "reasonSuffix": "；容量=满，按一句话给（规则版）",
+    "integration": {
+     "target": "briefForm.selectForm",
+     "hook": "capacityNoteOf",
+     "status": "applied-in-ladder",
+     "note": "#56 ladderOf 已接上：容量=满 → 强制一句话"
+    }
+   },
+   "note": "默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  }
+ ],
+ "muse": {
+  "grade": "s",
+  "label": "一句话",
+  "text": "带豆包去洗澡；睡觉；睡觉",
+  "grades": {
+   "s": "带豆包去洗澡",
+   "m": "带豆包去洗澡；睡觉；睡觉",
+   "l": "带豆包去洗澡——默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）；睡觉——默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）；睡觉——默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）；公司年会（苏州金鸡湖）——默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）；交季度报告——默认：完整四层（结论/依据/不确定/出处）；容量=满，按一句话给（规则版）"
+  }
+ },
+ "note": "长度阶梯（规则版）"
+}

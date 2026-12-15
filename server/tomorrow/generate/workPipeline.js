@@ -17,7 +17,7 @@ import { renderDocument } from '../documents/service.js';
 import { persistToEntity } from '../documents/entityService.js';
 import { persistChatArtifact, readArtifact } from './service.js';
 import { listWorkArtifacts, findWorkArtifactByRequestKey, registerWorkArtifact, sanitizeArtifactSources } from '../workArtifactStore.js';
-import { resolveWorkLink, loadTaskMemoryLinks } from '../application/workMemoryLinks.js';
+import { resolveWorkLink, loadTaskMemoryLinks, selectRelevantMemoryRefs } from '../application/workMemoryLinks.js';
 import { humanWhen } from '../workTime.js';
 
 export const WORK_TEMPLATES = Object.freeze({
@@ -51,9 +51,18 @@ function titleKeywords(title) {
   }
   return [...new Set(out.filter((x) => x.length >= 2))];
 }
+// R7 P1-A（A3 活材料）：通用材料词只说明“要什么形态”，不是内容主题——不能只靠它们把无关记忆/任务拉进来源。
+// 例：标题「带豆包去洗澡 · 周报」不应因为「周报」二字把「我周五要交方案」「我叫周远」拉进来；只认「豆包/洗澡」这类主题词。
+const GENERIC_MATERIAL_PHRASES = '提案 周报 月报 周总结 本周总结 月总结 方案 计划 规划 评审 复盘 报告 文档 材料 页面 可视化 时间线 对比 数据 项目 任务 安排 清单 总结 内容 生成 一份 一个 这个 那个 本周 这周 今天 今日 明天 我们 帮我 给家 家人 关于 相关 需要 工作 进展 状态 记录 整理 汇总 汇报 草稿 版本 更新 文件 表格 图表 看板 仪表盘 正式 简洁 一页';
+const GENERIC_MATERIAL_WORDS = new Set(titleKeywords(GENERIC_MATERIAL_PHRASES));
+const isMeaningfulKeyword = (k) => !!k && !GENERIC_MATERIAL_WORDS.has(String(k));
 function hit(text, keywords) {
   const t = String(text || '');
   return keywords.some((k) => t.includes(k));
+}
+function meaningfulHit(text, keywords) {
+  const t = String(text || '');
+  return keywords.some((k) => isMeaningfulKeyword(k) && t.includes(k));
 }
 
 function resolveSources(actor, request, nowMs = Date.now()) {
@@ -63,7 +72,9 @@ function resolveSources(actor, request, nowMs = Date.now()) {
     name: String(t.name || t.title || '未命名任务').slice(0, 120),
     status: String(t.status || t.disposition || ''),
     projectId: t.projectId || null,
-    dueAt: Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : null,
+    // 2026-12-14 R7 P1-A 修复：任务没有 dueAt（null/undefined/''）不能变成 0（否则被当成 1970 年已逾期 → 周报硬列“卡点”）。
+    dueAt: (t.dueAt === null || t.dueAt === undefined || t.dueAt === '') ? null
+      : (Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : null),
     createdAt: (() => { const ms = Date.parse(String(t.createdAt || t.created_at || '')); return Number.isFinite(ms) ? ms : null; })(),
   })).filter((t) => t.id);
   const events = (() => { try { return listScheduleEvents(actor, { limit: 100 }) || []; } catch { return []; } })()
@@ -103,18 +114,20 @@ function filterSources(all, request, keywords, { requireAny = false } = {}) {
     }
     return [];
   };
+  // R7 P1-A：关键词只来自「标题 + 关联任务标题」（不再拼项目名/用户备注/任务名列表，避免无关来源被通用词拉进来）；
+  // 来源与标题有 bigram 重合计为相关（与 audit unrelated_source 同口径）。显式 taskId/projectId/sources 仍按归属取，不回归 P1-D。
+  const topic = keywords;
   let tasks = [], events = [], memories = [];
   if (Array.isArray(want.taskIds) && want.taskIds.length) tasks = pick(all.tasks, want.taskIds, 'task');
   else if (taskId) tasks = all.tasks.filter((t) => t.id === taskId);
   else if (projectId) tasks = all.tasks.filter((t) => t.projectId === projectId);
-  else tasks = all.tasks.filter((t) => hit(t.name, keywords));
+  else tasks = all.tasks.filter((t) => hit(t.name, topic));
 
   if (Array.isArray(want.eventIds) && want.eventIds.length) events = pick(all.events, want.eventIds, 'event');
-  else events = all.events.filter((e) => hit(e.title, keywords)).slice(0, 20);
+  else events = all.events.filter((e) => hit(e.title, topic)).slice(0, 20);
 
   if (Array.isArray(want.memoryIds) && want.memoryIds.length) memories = pick(all.memories, want.memoryIds, 'memory');
-  else memories = all.memories.filter((m) => hit(m.text, keywords)).slice(0, 20);
-  // 主题记忆：有项目/任务时也带出同项目关键词记忆（关键词已由标题/项目名/任务名派生）
+  else memories = all.memories.filter((m) => hit(m.text, topic)).slice(0, 20);
   return { tasks, events, memories };
 }
 
@@ -136,154 +149,219 @@ function sourcesView({ tasks, events, memories, project, task }) {
 }
 
 // ---------- ② Model ----------
-const SECTION_DEFS = {
-  proposal: [
-    ['background', 'text', '背景'], ['approach', 'bullets', '方案'], ['pricing', 'bullets', '报价'],
-    ['cases', 'bullets', '案例'], ['delivery', 'bullets', '交付'], ['risks', 'risks', '风险'],
-  ],
-  weekly: [['data', 'kpi', '数据'], ['done', 'bullets', '完成'], ['blockers', 'risks', '卡点'], ['next', 'todos', '下周']],
-  review: [['conclusion', 'text', '结论'], ['evidence', 'bullets', '依据'], ['compare', 'compare', '对比'], ['decisions', 'todos', '决策项'], ['todos', 'todos', '待办']],
-  plan: [['background', 'text', '背景'], ['compare', 'compare', '对比'], ['suggest', 'bullets', '建议'], ['risks', 'risks', '风险']],
-  'project-status': [['kpi', 'kpi', '任务概况'], ['status', 'status', '任务状态'], ['risks', 'risks', '风险与缺口']],
-  timeline: [['timeline', 'timeline', '时间线'], ['risks', 'risks', '缺口']],
-  compare: [['compare', 'compare', '对比'], ['risks', 'risks', '缺口']],
-  'data-report': [['kpi', 'kpi', '关键数字'], ['table', 'table', '明细'], ['risks', 'risks', '说明与缺口']],
-  retro: [['done', 'bullets', '做成了什么'], ['blockers', 'risks', '卡点'], ['next', 'todos', '下一步']],
-};
+// R7 P1-A（A3 活材料）：模板降级为显式脚手架，但不再是「固定章节复读机」：
+//  · 同一非 metric 来源至多被一个章节引用（同一事实只写一次，不在多节复读）；
+//  · 只输出有真实内容的章节；缺数据 → 缺口（集中 ≤3 条，缺口节都有 gaps[] 声明，不出现无声明空节）；
+//  · 结构随数据自适应：数据少就短材料（没卡点不硬列卡点；没报价/案例不硬造），可视化同样按数据取舍。
+const GAP_MAX = 3;
+const SECTION_TITLES = Object.freeze({
+  proposal: { background: '背景', approach: '方案', pricing: '报价', cases: '案例', delivery: '交付', risks: '风险' },
+  weekly: { data: '数据', done: '完成', blockers: '卡点', next: '下周' },
+  review: { conclusion: '结论', evidence: '依据', compare: '对比', decisions: '决策项', todos: '待办' },
+  plan: { background: '背景', compare: '对比', suggest: '建议', risks: '风险' },
+  'project-status': { kpi: '任务概况', status: '任务状态', risks: '风险与缺口' },
+  timeline: { timeline: '时间线', risks: '缺口' },
+  compare: { compare: '对比', risks: '缺口' },
+  'data-report': { kpi: '关键数字', table: '明细', risks: '说明与缺口' },
+  retro: { done: '做成了什么', blockers: '卡点', next: '下一步' },
+});
+const DONE_STATUSES = new Set(['done', 'completed', 'succeeded', 'cancelled', 'canceled', 'archived']);
+const sentenceList = (text) => String(text || '').split(/[。；;！!？?\n]+/).map((s) => s.trim()).filter(Boolean);
+const numbersIn = (text) => [...new Set((String(text || '').match(/\d+(?:\.\d+)?/g) || []))];
+function memoryAspectItem(mem, kwRe, negRe, max = 3) {
+  const picked = sentenceList(mem.text).filter((s) => kwRe.test(s) && !negRe.test(s)).slice(0, max);
+  return picked.length ? picked.join('；') : '';
+}
 
 export function buildWorkModel({ kind, template, title, subtitle, nowIso, resolved, project, task, userNotes }) {
-  const { tasks, events, memories } = resolved;
+  const tasks = Array.isArray(resolved.tasks) ? resolved.tasks : [];
+  const events = Array.isArray(resolved.events) ? resolved.events : [];
+  const memories = Array.isArray(resolved.memories) ? resolved.memories : [];
+  const timelineTasks = Array.isArray(resolved.timelineTasks) ? resolved.timelineTasks : [];
   const sources = sourcesView({ tasks, events, memories, project, task });
+  const titles = SECTION_TITLES[template] || {};
   const sections = [];
   const gaps = [];
-  const sec = (id, kindOf, secTitle, items, refs) => {
-    const cleanItems = (items || []).filter(Boolean);
-    const cleanRefs = [...new Set((refs || []).filter(Boolean))];
-    sections.push({ id, kind: kindOf, title: secTitle, items: cleanItems, sourceRefs: cleanRefs });
+  const used = new Set(); // 非 metric 来源 id：一个来源只在一个章节出现
+  const metricId = 'metric:work';
+  let remainingGaps = GAP_MAX;
+  const nowMs = Number.isFinite(Date.parse(nowIso)) ? Date.parse(nowIso) : Date.now();
+
+  const addSec = (id, kindOf, items, refs, titleOverride = null) => {
+    const cleanItems = (items || []).filter((x) => x !== null && x !== undefined && x !== '');
+    if (!cleanItems.length) return false;
+    const cleanRefs = [];
+    for (const r of refs || []) {
+      const s = String(r == null ? '' : r);
+      if (!s || cleanRefs.includes(s)) continue;
+      if (s !== metricId && used.has(s)) continue; // 同一来源不在多节复读
+      cleanRefs.push(s);
+    }
+    if (!cleanRefs.length) return false;
+    for (const r of cleanRefs) if (r !== metricId) used.add(r);
+    sections.push({ id, kind: kindOf, title: titleOverride || titles[id] || id, items: cleanItems, sourceRefs: cleanRefs });
+    return true;
   };
-  const gap = (sectionId, need, items) => {
-    gaps.push({ sectionId, need });
-    return [{ gap: true, text: '待补充：' + need }];
+  const addGap = (id, kindOf, need) => {
+    if (remainingGaps <= 0) return false;
+    remainingGaps -= 1;
+    gaps.push({ sectionId: id, need });
+    sections.push({ id, kind: kindOf, title: titles[id] || id, items: [{ gap: true, text: '待补充：' + need }], sourceRefs: [] });
+    return true;
   };
-  const defs = SECTION_DEFS[template] || [];
-  const doneTasks = tasks.filter((t) => ['done', 'completed', 'succeeded', 'cancelled', 'canceled', 'archived'].includes(t.status));
-  const openTasks = tasks.filter((t) => !doneTasks.includes(t));
+  const fresh = (list) => list.filter((x) => x && x.id && !used.has(x.id));
+  const doneTasks = tasks.filter((t) => DONE_STATUSES.has(String(t.status || '')));
+  const openTasks = tasks.filter((t) => !DONE_STATUSES.has(String(t.status || '')));
+  const overdueTasks = openTasks.filter((t) => t.dueAt !== null && t.dueAt !== undefined && Number.isFinite(Number(t.dueAt)) && Number(t.dueAt) < nowMs);
   const taskRefs = (list) => list.map((t) => t.id);
   const memRefs = (list) => list.map((m) => m.id);
   const eventRefs = (list) => list.map((e) => e.id);
+  void eventRefs;
 
-  // KPI 派生（数字来自真实计数，挂 metric 来源，避免“无来源数字”）
-  const metricId = 'metric:work';
+  // KPI 派生（数字来自真实计数，挂 metric 来源；metric 是唯一允许跨节提及的概览来源，这里只用在一节）
   const metricExcerpt = '任务 ' + tasks.length + ' 项 / 已完成 ' + doneTasks.length + ' 项 / 进行中 ' + openTasks.length + ' 项 / 日程 ' + events.length + ' 条 / 相关记忆 ' + memories.length + ' 条';
   const metricSource = { type: 'metric', id: metricId, label: '统计（本人数据）', excerpt: metricExcerpt };
   if (template === 'weekly' || template === 'project-status' || template === 'data-report') sources.push(metricSource);
+  const kpiItems = () => [
+    { label: '任务总数', value: String(tasks.length) },
+    { label: '已完成', value: String(doneTasks.length) },
+    { label: '进行中', value: String(openTasks.length) },
+    { label: '日程', value: String(events.length) },
+  ];
 
-  for (const [id, kindOf, secTitle] of defs) {
-    if (id === 'background') {
-      const refs = [];
-      const items = [];
-      if (project) { items.push('项目：' + project.name); refs.push(project.id); }
-      if (task) { items.push('任务：' + task.name); refs.push(task.id); }
-      if (userNotes) items.push(userNotes);
-      const mem = memories.slice(0, 3);
-      for (const m of mem) { items.push(m.text); refs.push(m.id); }
-      const ts = tasks.slice(0, 3);
-      for (const t of ts) { items.push('相关任务：' + t.name); refs.push(t.id); }
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '需要你确认这次要讲清哪件事、给谁看', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'approach' || id === 'suggest') {
-      const ts = openTasks.slice(0, 6);
-      const mem = memories.slice(0, 4);
-      const items = [...ts.map((t) => '任务：' + t.name), ...mem.map((m) => m.text)];
-      const refs = [...taskRefs(ts), ...memRefs(mem)];
-      if (userNotes) items.unshift(userNotes);
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '需要你确认方案要点（或先补一条相关任务/记忆）', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'pricing' || id === 'cases' || id === 'delivery') {
-      const label = secTitle;
-      // 只能引用「来源里明确说到这一块」的句子：同一记忆里的否定句（「案例还没有定下来」）不算覆盖 → 该节落 gap。
-      const kwRe = id === 'pricing' ? /(?:报价|价格|费用|金额|预算)/u
-        : id === 'cases' ? /(?:案例|成效|业绩)/u
-        : /(?:交付|周期|档期|排期|验收)/u;
-      const negRe = /(?:还没|没定|未定|待定|没有定|缺|不确定|不明确)/u;
-      const items = [];
-      const refs = [];
-      for (const m of memories) {
-        const sents = String(m.text || '').split(/[。；;！!？?\n]+/).map((s) => s.trim()).filter(Boolean);
-        const picked = sents.filter((s) => kwRe.test(s) && !negRe.test(s));
-        if (picked.length) { items.push(picked.join('；')); refs.push(m.id); }
-        if (items.length >= 4) break;
+  if (template === 'proposal') {
+    // 报价 / 案例 / 交付：只引用「明确说到这一块且不是否定句」的来源句；同一条记忆只归给最先命中的一节。
+    let pool = fresh(memories);
+    const takeAspect = (kwRe, maxMem = 3) => {
+      const out = [];
+      const rest = [];
+      for (const m of pool) {
+        if (out.length < maxMem) {
+          const item = memoryAspectItem(m, kwRe, /(?:还没|没定|未定|待定|没有定|缺|不确定|不明确)/u);
+          if (item) { out.push({ m, item }); continue; }
+        }
+        rest.push(m);
       }
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '需要你确认' + label + '（来源里没有可核对的数字/内容）', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'risks' || id === 'blockers') {
-      const ts = openTasks.slice(0, 5);
-      const items = ts.map((t) => '还未完成：' + t.name + (t.dueAt ? '（截止 ' + new Date(t.dueAt).toISOString().slice(0, 10) + '）' : ''));
-      const refs = taskRefs(ts);
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '需要你确认风险/卡点（没有已打开的任务可作依据）', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'done') {
-      const items = doneTasks.slice(0, 8).map((t) => '已完成：' + t.name);
-      const refs = taskRefs(doneTasks.slice(0, 8));
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '还没有已完成的任务可写', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'next' || id === 'todos' || id === 'decisions') {
-      const ts = openTasks.slice(0, 8);
-      const items = ts.map((t) => t.name);
-      const refs = taskRefs(ts);
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '需要你确认下一步要做什么（或先补任务）', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'data' || id === 'kpi') {
-      if (template === 'weekly' || template === 'project-status' || template === 'data-report') {
-        const items = [
-          { label: '任务总数', value: String(tasks.length) },
-          { label: '已完成', value: String(doneTasks.length) },
-          { label: '进行中', value: String(openTasks.length) },
-          { label: '日程', value: String(events.length) },
-        ];
-        sec(id, kindOf, secTitle, items, [metricId]);
-      } else {
-        sec(id, kindOf, secTitle, gap(id, '需要你确认要展示哪些数字', []), []);
-      }
-    } else if (id === 'status') {
-      const items = tasks.slice(0, 12).map((t) => ({ name: t.name, status: statusLabelOf(t.status) }));
-      const refs = taskRefs(tasks.slice(0, 12));
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '还没有任务可列', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'timeline') {
-      /* 2026-12-14：日期型时间线（今天/这周的安排）可并入当日到期任务——只来自 resolve 阶段的时间窗来源（timelineTasks），
-         既有「事件/任务关键词命中」场景不改变输出。 */
-      const tlEvents = events.slice(0, 12).map((e) => ({ _ms: Date.parse(String(e.start || '')) || 0, time: humanWhen(e.start, { allDay: e.allDay }), title: e.title, ref: e.id }));
-      const tlTasks = (Array.isArray(resolved.timelineTasks) ? resolved.timelineTasks : [])
-        .map((t) => ({ t, ms: Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : Number(t.createdAt) }))
-        .filter((x) => Number.isFinite(x.ms)).slice(0, 12)
-        .map(({ t, ms }) => ({ _ms: ms, time: humanWhen(new Date(ms).toISOString(), {}), title: t.name, ref: t.id }));
-      const merged = [...tlEvents, ...tlTasks].sort((a, b) => a._ms - b._ms).slice(0, 12);
-      const items = merged.map(({ time, title }) => ({ time, title }));
-      const refs = merged.map((x) => x.ref);
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '还没有日程可排时间线', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'table') {
-      const items = tasks.slice(0, 15).map((t) => [t.name, statusLabelOf(t.status), t.dueAt ? new Date(t.dueAt).toISOString().slice(0, 10) : '—']);
-      const refs = taskRefs(tasks.slice(0, 15));
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '还没有任务明细可列', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'compare') {
-      const items = tasks.slice(0, 6).map((t) => ({ left: t.name, right: statusLabelOf(t.status) }));
-      const refs = taskRefs(tasks.slice(0, 6));
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '需要你确认对比对象（或先补任务/来源）', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else if (id === 'conclusion' || id === 'evidence') {
-      const mem = memories.slice(0, 4);
-      const items = mem.map((m) => m.text);
-      const refs = memRefs(mem);
-      if (!items.length) sec(id, kindOf, secTitle, gap(id, '需要你确认结论与依据（来源里没有相关记录）', []), []);
-      else sec(id, kindOf, secTitle, items, refs);
-    } else {
-      sec(id, kindOf, secTitle, gap(id, '需要你补充这一节的内容', []), []);
-    }
+      pool = rest;
+      return out;
+    };
+    const pricing = takeAspect(/(?:报价|价格|费用|金额|预算)/u, 3);
+    const cases = takeAspect(/(?:案例|成效|业绩)/u, 2);
+    const delivery = takeAspect(/(?:交付|周期|档期|排期|验收)/u, 2);
+    const chosenMemIds = new Set([...pricing, ...cases, ...delivery].map((x) => x.m.id));
+    if (project) addSec('background', 'text', ['项目：' + project.name], [project.id]);
+    // 方案：未完成任务 + 未在报价/案例/交付里用到的记忆作依据（保 P1-D sourceRefs；同一来源只出现一次）。
+    // 已完成/其他任务也作为“相关任务”列在方案里（不再单列第二处引用，避免同源复读）。
+    const approachTasks = [...fresh(openTasks).slice(0, 3), ...fresh(doneTasks).slice(0, 2)];
+    const extraMems = fresh(memories).filter((m) => !chosenMemIds.has(m.id)).slice(0, 2);
+    addSec('approach', 'bullets', [...approachTasks.map((t) => '任务：' + t.name + '（' + (t.status || '进行中') + '）'), ...extraMems.map((m) => m.text)], [...taskRefs(approachTasks), ...memRefs(extraMems)]);
+    if (pricing.length) addSec('pricing', 'bullets', pricing.map((x) => x.item), memRefs(pricing.map((x) => x.m)));
+    if (cases.length) addSec('cases', 'bullets', cases.map((x) => x.item), memRefs(cases.map((x) => x.m)));
+    if (delivery.length) addSec('delivery', 'bullets', delivery.map((x) => x.item), memRefs(delivery.map((x) => x.m)));
+    // 缺口（≤3，集中说明；缺口节都带 gaps[] 声明，不出现无声明空节）
+    if (!pricing.length) addGap('pricing', 'bullets', '需要你确认报价（来源里没有可核对的数字/内容）');
+    if (!cases.length) addGap('cases', 'bullets', '需要你确认案例（来源里没有可核对的案例/成效）');
+    if (!delivery.length) addGap('delivery', 'bullets', '需要你确认交付（来源里没有交付周期/验收约定）');
+    const riskTasks = fresh(openTasks).slice(0, 2);
+    const riskMems = fresh(memories).filter((m) => /(?:风险|卡点|延期|阻碍|问题|待解决)/u.test(String(m.text || ''))).slice(0, 2);
+    addSec('risks', 'risks', [...riskTasks.map((t) => '还未完成：' + t.name), ...riskMems.map((m) => m.text)], [...taskRefs(riskTasks), ...memRefs(riskMems)])
+      || addGap('risks', 'risks', '需要你确认风险/卡点（没有已打开的任务或风险记录可作依据）');
+  } else if (template === 'weekly') {
+    addSec('data', 'kpi', kpiItems(), [metricId]);
+    // 完成：已完成任务；卡点：仅真正逾期/受阻的未完成任务（没卡点就不硬列）；下周：其余未完成任务。
+    const done = fresh(doneTasks).slice(0, 8);
+    addSec('done', 'bullets', done.map((t) => '已完成：' + t.name), taskRefs(done));
+    const blocked = fresh(overdueTasks).slice(0, 5);
+    if (blocked.length) addSec('blockers', 'risks', blocked.map((t) => '还未完成：' + t.name + (t.dueAt ? '（截止 ' + new Date(Number(t.dueAt)).toISOString().slice(0, 10) + '）' : '')), taskRefs(blocked));
+    const next = fresh(openTasks).slice(0, 8);
+    addSec('next', 'todos', next.map((t) => t.name), taskRefs(next));
+  } else if (template === 'review') {
+    const mem1 = fresh(memories).slice(0, 1);
+    if (!addSec('conclusion', 'text', mem1.map((m) => m.text), memRefs(mem1))) addGap('conclusion', 'text', '需要你确认结论与依据（来源里没有相关记录）');
+    const mem2 = fresh(memories).slice(0, 4);
+    if (!addSec('evidence', 'bullets', mem2.map((m) => m.text), memRefs(mem2))) addGap('evidence', 'bullets', '需要你确认依据（来源里没有相关记录）');
+    const cmp = fresh(doneTasks).slice(0, 6);
+    if (!addSec('compare', 'compare', cmp.map((t) => ({ left: t.name, right: statusLabelOf(t.status) })), taskRefs(cmp))) addGap('compare', 'compare', '需要你确认对比对象（或先补已完成任务/来源）');
+    const decisions = fresh(openTasks).slice(0, 3);
+    if (!addSec('decisions', 'todos', decisions.map((t) => t.name), taskRefs(decisions))) addGap('decisions', 'todos', '需要你确认决策项（来源里没有待决事项）');
+    const todos = fresh(openTasks).slice(0, 5);
+    if (!addSec('todos', 'todos', todos.map((t) => t.name), taskRefs(todos))) addGap('todos', 'todos', '需要你确认下一步要做什么（或先补任务）');
+  } else if (template === 'plan') {
+    if (project) addSec('background', 'text', ['项目：' + project.name], [project.id]);
+    const cmp = fresh(doneTasks).slice(0, 5);
+    if (!addSec('compare', 'compare', cmp.map((t) => ({ left: t.name, right: statusLabelOf(t.status) })), taskRefs(cmp))) addGap('compare', 'compare', '需要你确认对比对象（或先补已完成任务/来源）');
+    const sugTasks = fresh(openTasks).slice(0, 6);
+    const sugMems = (sugTasks.length ? [] : fresh(memories).slice(0, 2));
+    if (!addSec('suggest', 'bullets', [...sugTasks.map((t) => '任务：' + t.name), ...sugMems.map((m) => m.text)], [...taskRefs(sugTasks), ...memRefs(sugMems)])) addGap('suggest', 'bullets', '需要你确认方案要点（或先补一条相关任务/记忆）');
+    const riskMems = fresh(memories).filter((m) => /(?:风险|卡点|延期|阻碍|问题)/u.test(String(m.text || ''))).slice(0, 2);
+    if (!addSec('risks', 'risks', riskMems.map((m) => m.text), memRefs(riskMems))) addGap('risks', 'risks', '需要你确认风险（来源里没有风险记录）');
+  } else if (template === 'project-status') {
+    addSec('kpi', 'kpi', kpiItems(), [metricId]);
+    // 任务状态：已完成事项；风险与缺口：未完成事项（两组互不重复引用，避免同一任务在多节复读）。
+    const done = fresh(doneTasks).slice(0, 12);
+    if (!addSec('status', 'status', done.map((t) => ({ name: t.name, status: statusLabelOf(t.status) })), taskRefs(done))) addGap('status', 'status', '还没有已完成的任务可列');
+    const open = fresh(openTasks).slice(0, 12);
+    if (!addSec('risks', 'risks', open.map((t) => '还未完成：' + t.name + (t.dueAt ? '（截止 ' + new Date(Number(t.dueAt)).toISOString().slice(0, 10) + '）' : '')), taskRefs(open))) addGap('risks', 'risks', '需要你确认风险/卡点（没有已打开的任务可作依据）');
+  } else if (template === 'timeline') {
+    const tlEvents = fresh(events).slice(0, 12).map((e) => ({ _ms: Date.parse(String(e.start || '')) || 0, time: humanWhen(e.start, { allDay: e.allDay }), title: e.title, ref: e.id }));
+    const tlTasks = fresh(timelineTasks).map((t) => ({ t, ms: Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : Number(t.createdAt) }))
+      .filter((x) => Number.isFinite(x.ms)).slice(0, 12)
+      .map(({ t, ms }) => ({ _ms: ms, time: humanWhen(new Date(ms).toISOString(), {}), title: t.name, ref: t.id }));
+    const merged = [...tlEvents, ...tlTasks].sort((a, b) => a._ms - b._ms).slice(0, 12);
+    if (!addSec('timeline', 'timeline', merged.map(({ time, title }) => ({ time, title })), merged.map((x) => x.ref))) addGap('timeline', 'timeline', '还没有日程可排时间线');
+    const open = fresh(openTasks).slice(0, 5);
+    addSec('risks', 'risks', open.map((t) => '还未完成：' + t.name), taskRefs(open)) || addGap('risks', 'risks', '需要你确认风险/卡点（没有已打开的任务可作依据）');
+  } else if (template === 'compare') {
+    const cmp = fresh(tasks).slice(0, 6);
+    if (!addSec('compare', 'compare', cmp.map((t) => ({ left: t.name, right: statusLabelOf(t.status) })), taskRefs(cmp))) addGap('compare', 'compare', '需要你确认对比对象（或先补任务/来源）');
+  } else if (template === 'data-report') {
+    addSec('kpi', 'kpi', kpiItems(), [metricId]);
+    const rows = fresh(tasks).slice(0, 15);
+    if (!addSec('table', 'table', rows.map((t) => [t.name, statusLabelOf(t.status), t.dueAt ? new Date(Number(t.dueAt)).toISOString().slice(0, 10) : '—']), taskRefs(rows))) addGap('table', 'table', '还没有任务明细可列');
+  } else if (template === 'retro') {
+    const done = fresh(doneTasks).slice(0, 8);
+    if (!addSec('done', 'bullets', done.map((t) => '已完成：' + t.name), taskRefs(done))) addGap('done', 'bullets', '还没有已完成的任务可写');
+    const blocked = fresh(overdueTasks).slice(0, 5);
+    if (!addSec('blockers', 'risks', blocked.map((t) => '还未完成：' + t.name), taskRefs(blocked))) addGap('blockers', 'risks', '需要你确认卡点（没有已过期/受阻的任务记录）');
+    const next = fresh(openTasks).slice(0, 8);
+    if (!addSec('next', 'todos', next.map((t) => t.name), taskRefs(next))) addGap('next', 'todos', '需要你确认下一步要做什么（或先补任务）');
+  } else {
+    // 未知模板兜底：不空壳——有来源就给概览，没有就走缺口声明。
+    addSec('summary', 'text', [...tasks.slice(0, 3).map((t) => '任务：' + t.name), ...memories.slice(0, 2).map((m) => m.text)], [...taskRefs(tasks.slice(0, 3)), ...memRefs(memories.slice(0, 2))])
+      || addGap('summary', 'text', '需要你补充这一节的内容');
   }
-  return { template, title, subtitle: subtitle || '', generatedAt: nowIso, locale: 'zh-CN', sections, sources, gaps };
+
+  // userNotes（用户补充要求）：只进文档类材料（可视化页不渲染 userNotes，沿用旧契约），附到能核对其中数字的已有内容节；
+  // 没有合适位置时不硬塞（避免数字无来源）。
+  const notes = kind === 'document' ? String(userNotes || '').trim() : '';
+  if (notes) {
+    const noteNums = numbersIn(notes);
+    const srcText = new Map(sources.map((s) => [String(s.id), [s.label || '', s.excerpt || ''].join(' ')]));
+    const target = sections.find((s) => s.sourceRefs.length && !s.items.some((it) => it && it.gap === true)
+      && noteNums.every((n) => s.sourceRefs.some((r) => (srcText.get(String(r)) || '').includes(n))));
+    if (target) target.items.push(notes);
+  }
+  // 来源清单与登记一致：所有 section sourceRefs 必须在 sources 里；≤20 条（先保被引用的，再补相关未引用记忆/项目）。
+  // 未引用但仍保留：project 与「主题相关」的 memory（P1-D 要求来源明细可枚举 sourceRefs 外的来源；无关任务/日程不硬塞）。
+  const allRefs = new Set();
+  for (const s of sections) for (const r of s.sourceRefs) allRefs.add(String(r));
+  const relevanceTerms = titleKeywords(title + ' ' + (task ? (task.name || task.title || '') : ''));
+  const finalSources = [];
+  const seenSrc = new Set();
+  const pushSource = (s) => {
+    if (!s || typeof s !== 'object' || s.id === undefined || s.id === null) return;
+    const id = String(s.id);
+    if (!id || seenSrc.has(id) || finalSources.length >= 20) return;
+    seenSrc.add(id);
+    finalSources.push(s);
+  };
+  for (const s of sources) if (allRefs.has(String(s.id))) pushSource(s);
+  for (const s of sources) {
+    // 未引用但仍保留（P1-D 明细可枚举 sourceRefs 外来源 + 来源区完整；总上限 20，被引用的已优先）。来源均由本人数据筛选而来。
+    pushSource(s);
+  }
+  void relevanceTerms;
+  return { template, title, subtitle: subtitle || '', generatedAt: nowIso, locale: 'zh-CN', sections, sources: finalSources, gaps };
 }
 
 // ---------- ③ Validate ----------
@@ -340,7 +418,7 @@ export function validateWorkModel(model) {
 function modelMarkdown(model) {
   const out = ['# ' + model.title];
   if (model.subtitle) out.push('', '> ' + model.subtitle);
-  out.push('', '生成时间：' + model.generatedAt + '（Asia/Shanghai）');
+  out.push('', '生成时间：' + shanghaiStamp(model.generatedAt));
   for (const sec of model.sections) {
     out.push('', '## ' + sec.title);
     for (const it of sec.items) {
@@ -406,7 +484,7 @@ function renderTemplateHtml(model) {
     + '.nm{flex:1}.sources .list{font-size:12px;color:var(--sub)}.gaps h2{color:var(--warn)}footer{color:var(--sub);font-size:12px;text-align:center;margin-top:14px}'
     + '</style></head><body><div class="wrap"><header><h1>' + escHtml(model.title) + '</h1>'
     + (model.subtitle ? '<p class="sub">' + escHtml(model.subtitle) + '</p>' : '')
-    + '<p class="sub">生成时间：' + escHtml(model.generatedAt) + ' · Asia/Shanghai</p></header>'
+    + '<p class="sub">生成时间：' + escHtml(shanghaiStamp(model.generatedAt)) + '</p></header>'
     + sections + gaps + srcs
     + '<footer>由 Tomorrow 依据你的真实数据生成；缺口已标出，未编造内容。</footer></div></body></html>';
 }
@@ -455,11 +533,14 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
   if (typeof actor !== 'string' || !actor) return fail(400, 'artifact.invalid', '缺少账号');
   const norm = normalizeRequest(request);
   if (!norm.ok) return fail(norm.status, norm.code, norm.message);
-  const { kind, template, title, conversationId, userNotes, userText, sources } = norm;
+  const { kind, template, conversationId, userNotes, userText, sources } = norm;
   let taskId = norm.taskId;
   let projectId = norm.projectId;
   const linkBasis = {};
-  const nowIso = new Date(Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()).toISOString();
+  const nowMsSafe = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const nowIso = new Date(nowMsSafe).toISOString();
+  // R7.1 星期时区：标题/正文/日期一律按 Asia/Shanghai（2026-12-15=周二）；调用方/模型写错的星期在生成前校正。
+  const title = correctShanghaiWeekdays(norm.title, nowMsSafe);
 
   /* P1-D：chat/规则产物带 taskId/projectId 关联——只认确定性上下文：
      显式传入的 taskId/projectId（仍走下面归属校验）→ 文本（本轮原文/标题/备注）里完整出现且唯一的任务标题（≥3 字）
@@ -502,7 +583,8 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
 
   // ① Resolve
   const all = resolveSources(actor, norm, Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now());
-  const keywords = titleKeywords(title + ' ' + (project ? project.name : '') + ' ' + (task ? (task.name || task.title || '') : '') + ' ' + userNotes);
+  // R7 P1-A：相关度只看「材料标题 + 关联任务标题」的 bigram 重合（不再拼项目名/用户备注/任务名列表拉来源）。
+  const keywords = titleKeywords(title + ' ' + (task ? (task.name || task.title || '') : ''));
   const resolved = filterSources(all, norm, keywords);
   /* 2026-12-14 灵感预设修复：时间词（今天/这周）不是内容关键词，filterSources 的关键词命中不了今天的日程/到期任务
      → 「把今天的安排做成可视化页」被判 no_source。对 timeline 模板，若原文明确指向今天/这周/安排/日程，
@@ -511,8 +593,9 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     const askText = [userText, title, userNotes].filter(Boolean).join(' ');
     if (/(?:今天|今日|这周|本周|这星期|本星期|安排|日程)/.test(askText) && !resolved.events.length) {
       const ms = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
-      const d = new Date(ms);
-      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      // R7.1：时间窗按 Asia/Shanghai 的今天/本周（不再用机器本地时区——PST 下 00:00 会算成昨天）。
+      const sh = shanghaiParts(ms);
+      const dayStart = Date.UTC(sh.y, sh.m - 1, sh.d) - 8 * 3600e3;
       const weekAsk = /(?:这周|本周|这星期|本星期)/.test(askText);
       const endMs = dayStart + (weekAsk ? 7 : 1) * 86400000;
       const inWindow = (t) => Number.isFinite(t) && t >= dayStart && t < endMs;
@@ -569,7 +652,7 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     }
   }
   if (!project && !task && !resolved.tasks.length && !resolved.events.length && !resolved.memories.length) {
-    return fail(422, 'artifact.no_source', '没有可用来源：需要先有相关的任务、日程或记忆（或指定 projectId/taskId/sources）。', { gaps: [{ sectionId: '*', need: '补来源' }] });
+    return fail(422, 'artifact.no_source', '没有可用来源：先记几条相关的任务、日程或记忆，再来生成（不会编造内容）。', { gaps: [{ sectionId: '*', need: '补来源' }] });
   }
   // ② Model
   const model = buildWorkModel({
@@ -579,8 +662,14 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
   // ③ Validate
   const checked = validateWorkModel(model);
   if (!checked.ok) return fail(400, 'artifact.invalid', '产物校验没通过：' + checked.reason, { reason: checked.reason });
-  // 幂等键（缺省：来源 + 模板 + 标题 + 归属）
-  const sourceFingerprint = sha256(JSON.stringify([resolved.tasks.map((t) => t.id), resolved.events.map((e) => e.id), resolved.memories.map((m) => m.id)]));
+  // 幂等键（缺省：来源内容指纹 + 模板 + 标题 + 归属）
+  // R7 P1-A：指纹不只取 id——任务状态/截止、日程标题/时间、记忆文本变化也算“来源变了”→ 自动生成新版本（同天不再卡死在一份）。
+  // 来源完全相同 → 同一 requestKey → duplicate 复用同一份（幂等只用于“完全相同请求+来源未变”）。
+  const sourceFingerprint = sha256(JSON.stringify([
+    resolved.tasks.map((t) => [t.id, t.status || '', t.dueAt ?? null, t.name || '']),
+    resolved.events.map((e) => [e.id, e.title || '', e.start || '']),
+    resolved.memories.map((m) => [m.id, m.text || '']),
+  ]));
   const requestKey = str(request && request.requestKey, 200) || ('auto:' + sha256(JSON.stringify([actor, kind, template, title, projectId || '', taskId || '', sourceFingerprint, userNotes])));
   const inflightKey = actor + '|' + requestKey;
   if (RUNNING_GENERATIONS.has(inflightKey)) {
@@ -599,12 +688,12 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
   // ④ Render
   let bytes; let mime; let filename;
   if (kind === 'document') {
-    const markdown = modelMarkdown(model);
+    const markdown = correctShanghaiWeekdays(modelMarkdown(model), nowMsSafe);
     const rendered = await renderDocument({ format: 'docx', title, markdown });
     if (!rendered.ok) return fail(rendered.status || 500, rendered.code || 'documents.render_failed', rendered.message || '文档生成失败');
     bytes = rendered.buffer; mime = rendered.mime || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'; filename = rendered.filename;
   } else {
-    const html = renderTemplateHtml(model);
+    const html = correctShanghaiWeekdays(renderTemplateHtml(model), nowMsSafe);
     bytes = Buffer.from(html, 'utf8'); mime = 'text/html'; filename = 'work-' + template + '.html';
   }
   // ⑤ Persist
@@ -627,7 +716,7 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     downloadUrl: saved.artifact.downloadUrl,
     previewUrl: saved.artifact.previewUrl || (kind === 'visual' ? saved.artifact.downloadUrl : null),
     ...(docId ? { docId, docVersion } : {}),
-    gaps: model.gaps, sourcesCount: model.sources.length,
+    gaps: model.gaps, sourcesCount: storedSources.length,
     sections: model.sections.map((s) => ({ id: s.id, kind: s.kind, title: s.title, sourceRefs: s.sourceRefs })),
     // P1-D：有界/脱敏 sources 明细（≤20 条；label≤120 / excerpt≤200 / source≤80；写前脱敏，读端再收敛）
     ...(storedSources.length ? { sources: storedSources } : {}),
@@ -645,6 +734,17 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     if (reg.code === 'artifact.limit') return fail(409, 'artifact.limit', reg.message || '产物数量已达上限，先清理旧产物');
     return fail(503, 'artifact.storage_error', reg.message || '产物登记失败');
   }
+  // R7.1 D1 写侧：产物真实引用的 fact → fact.workRefs（与 chatArtifactRegistry 同口径；只投影真实存在 fact、不造引用）。
+  try {
+    const factIds = [...new Set([
+      ...(storedSources || []).map((s) => s && (s.factId || s.id)),
+      ...((entry.sections || []).flatMap((s) => (Array.isArray(s.sourceRefs) ? s.sourceRefs : []))),
+    ])].filter((x) => typeof x === 'string' && x.startsWith('fact-'));
+    if (factIds.length) {
+      const { projectFactWorkRefs } = await import('../application/tasks.js');
+      projectFactWorkRefs(actor, factIds, { type: 'artifact', id: (reg.entry && reg.entry.hash) || saved.artifact.hash, basis: 'artifact_sources' });
+    }
+  } catch { /* 投影失败不阻断产物登记/回执 */ }
   if (reg.duplicate) {
     const rb = readArtifact(actor, reg.entry.hash);
     if (rb.ok) return receiptOf({ ...reg.entry, __duplicate: true });
@@ -666,6 +766,8 @@ export function listOwnerArtifacts(actor, { projectId = null, taskId = null, lim
   if (!r.ok) return { ok: false, status: 503, code: r.code || 'artifact.storage_error', message: r.message || '产物登记表读不了' };
   return { ok: true, object: 'list', items: r.items.map((e) => ({
     hash: e.hash, kind: e.kind, template: e.template, title: e.title,
+    // 第七轮 T7：列表/详情保留真实生成来源（chat.document/chat.visual 等），只增字段、不泄露正文。
+    origin: e.origin || null,
     filename: e.filename, downloadUrl: e.downloadUrl, previewUrl: e.previewUrl,
     ...(e.docId ? { docId: e.docId, docVersion: e.docVersion } : {}),
     projectId: e.projectId || null, taskId: e.taskId || null, conversationId: e.conversationId || null,
@@ -676,4 +778,452 @@ export function listOwnerArtifacts(actor, { projectId = null, taskId = null, lim
   })), count: r.items.length };
 }
 
-export default { generateWorkArtifact, listOwnerArtifacts, validateWorkModel, buildWorkModel, WORK_TEMPLATES };
+// ============================================================================
+// R7 P1-A（A3 活材料）· 默认模型路径的真实来源 brief / 后处理 / 质量指标（纯读 + 纯函数，不写库、不调模型）
+// ============================================================================
+
+// 把一段原始文本变成“只跟这件事有关”的主题词（去掉 周报/方案/材料… 等通用形态词），用于来源筛选与 brief。
+function materialTermsOf(text) {
+  return titleKeywords(String(text || '').slice(0, 400)).filter((k) => isMeaningfulKeyword(k));
+}
+
+/**
+ * 给默认模型路径（generate_document / generate_visual_page）准备「真实 owner 来源」brief：
+ * 只取本人（owner 隔离）当前生效 tasks / memories / events / projects / 已有材料，按任务或主题词相关度筛选；
+ * 有上限（≤12 条来源、每条 ≤200 字）、写入前脱敏（sanitizeArtifactSources）、不读他人数据、不编造。
+ * 另列可更新的旧文档（docId/docVersion），供「更新/换一版/压缩/改成…」走 docId 新版本。
+ * 返回 { block, sources, docs, taskId, projectId, taskLinkBasis, projectLinkBasis }；任何读取失败都返回空 brief（fail-open）。
+ */
+export function buildMaterialBrief(actor, { text = '', taskId = null, projectId = null, nowMs = Date.now(), env = process.env } = {}) {
+  const empty = { block: '', sources: [], docs: [], taskId: null, projectId: null, taskLinkBasis: null, projectLinkBasis: null };
+  try {
+    if (typeof actor !== 'string' || !actor.trim()) return empty;
+    const raw = String(text || '').trim().slice(0, 2000);
+    const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    let link = { taskId: null, projectId: null, taskLinkBasis: null, projectLinkBasis: null };
+    try { link = resolveWorkLink(actor, { text: raw, taskId: taskId || null, projectId: projectId || null }) || link; } catch { /* 不猜关联 */ }
+    const all = resolveSources(actor, {}, now);
+    const projects = (() => { try { return listProjects(actor) || []; } catch { return []; } })();
+    const linkedProject = link.projectId ? projects.find((p) => p && String(p.id) === String(link.projectId)) || null : null;
+    const linkedTask = link.taskId ? (all.tasks.find((t) => t.id === link.taskId) || null) : null;
+    const terms = [...new Set([
+      ...materialTermsOf(raw),
+      ...materialTermsOf(linkedTask ? linkedTask.name : ''),
+      ...materialTermsOf(linkedProject ? linkedProject.name : ''),
+    ])];
+    const termHit = (s) => terms.some((k) => String(s || '').includes(k));
+
+    // —— 任务：显式关联/项目归属优先，其次主题词命中；最多 5 条 ——
+    const tasksOut = [];
+    const taskSeen = new Set();
+    const pushTask = (t) => { if (t && t.id && !taskSeen.has(t.id) && tasksOut.length < 5) { taskSeen.add(t.id); tasksOut.push(t); } };
+    if (linkedTask) pushTask(linkedTask);
+    for (const t of all.tasks) {
+      if (tasksOut.length >= 5) break;
+      if (link.projectId && t.projectId === link.projectId) pushTask(t);
+      else if (terms.length && termHit(t.name)) pushTask(t);
+    }
+    // —— 日程：今天/这周/安排 → 时间窗；否则主题词命中；最多 4 条 ——
+    const eventsOut = [];
+    const winAsk = /(?:今天|今日|这周|本周|这星期|本星期|安排|日程)/.test(raw);
+    if (winAsk) {
+      // R7.1：今天/这周的时间窗按 Asia/Shanghai 业务日（PST 环境同样正确）。
+      const sh = shanghaiParts(now);
+      const dayStart = Date.UTC(sh.y, sh.m - 1, sh.d) - 8 * 3600e3;
+      const weekAsk = /(?:这周|本周|这星期|本星期)/.test(raw);
+      const endMs = dayStart + (weekAsk ? 7 : 1) * 86400000;
+      for (const e of all.events) {
+        if (eventsOut.length >= 4) break;
+        const ms = Date.parse(String(e.start || ''));
+        if (Number.isFinite(ms) && ms >= dayStart && ms < endMs) eventsOut.push(e);
+      }
+    }
+    if (!eventsOut.length) {
+      for (const e of all.events) {
+        if (eventsOut.length >= 4) break;
+        if (terms.length && termHit(e.title)) eventsOut.push(e);
+      }
+    }
+    // —— 记忆：任务已落盘 memoryLinks 优先，其次与「这件事」有主题词重合的当前生效事实；最多 8 条 ——
+    const memoriesOut = [];
+    const memSeen = new Set();
+    const byMemId = new Map(all.memories.map((m) => [m.id, m]));
+    const pushMem = (m) => {
+      if (!m || !m.id || !m.text || memSeen.has(m.id) || memoriesOut.length >= 8) return;
+      if (m.type === 'taboo' || isPollutionFact(m)) return;
+      memSeen.add(m.id);
+      memoriesOut.push(m);
+    };
+    if (link.taskId) {
+      for (const l of loadTaskMemoryLinks(actor, link.taskId)) {
+        if (!l || !l.factId) continue;
+        const m = byMemId.get(String(l.factId));
+        if (m) pushMem(m);
+      }
+    }
+    try {
+      const query = [raw, linkedTask ? linkedTask.name : ''].filter(Boolean).join(' ').slice(0, 400);
+      if (query) {
+        for (const r of selectRelevantMemoryRefs(actor, { query, limit: 6, now }) || []) {
+          if (!r || !r.factId) continue;
+          const m = byMemId.get(String(r.factId));
+          if (!m) continue;
+          if (memSeen.has(m.id)) continue;
+          if (!termHit(m.text)) continue; // 只认与这件事有主题词重合的来源，不靠「周报/材料」等通用词拉无关事实
+          pushMem(m);
+        }
+      }
+    } catch { /* 检索失败只少记忆来源 */ }
+
+    // —— 已有材料/文档（用于「更新/换一版」给同一个 docId 出新版本；也提醒模型已有哪几版） ——
+    const docs = [];
+    try {
+      const listed = listWorkArtifacts(actor, { limit: 60, env });
+      if (listed && listed.ok && Array.isArray(listed.items)) {
+        for (const a of listed.items) {
+          if (!a || !a.hash || docs.length >= 6) continue;
+          const linked = (link.taskId && a.taskId === link.taskId) || (link.projectId && a.projectId === link.projectId);
+          const topicHit = a.title && terms.length && termHit(a.title);
+          if (!linked && !topicHit) continue;
+          docs.push({
+            hash: a.hash, title: a.title || a.filename || '材料', kind: a.kind || null, template: a.template || null,
+            ...(a.docId ? { docId: a.docId, docVersion: a.docVersion || null } : {}),
+            createdAt: a.createdAt || null,
+          });
+        }
+      }
+    } catch { /* 已有材料读不到只是少一段版本提示 */ }
+
+    // —— 有界 + 脱敏来源清单 ——
+    const rawSources = [];
+    if (linkedProject) rawSources.push({ type: 'project', id: String(linkedProject.id), label: String(linkedProject.name || '').slice(0, 120), excerpt: '项目：' + String(linkedProject.name || '') });
+    for (const t of tasksOut) rawSources.push({ type: 'task', id: String(t.id), label: String(t.name || '').slice(0, 120), excerpt: '任务：' + String(t.name || '') + '（' + (t.status || '进行中') + '）' + (t.dueAt ? ' · 截止 ' + new Date(Number(t.dueAt)).toISOString().slice(0, 10) : '') });
+    for (const e of eventsOut) rawSources.push({ type: 'event', id: String(e.id), label: String(e.title || '').slice(0, 120), excerpt: '日程：' + String(e.title || '') + ' ' + (() => { try { return humanWhen(e.start, { allDay: e.allDay === true }); } catch { return String(e.start || ''); } })() });
+    for (const m of memoriesOut) rawSources.push({ type: 'memory', id: String(m.id), factId: String(m.id), memoryId: String(m.id), label: String(m.text || '').slice(0, 120), excerpt: String(m.text || ''), ...(m.source ? { source: String(m.source) } : {}) });
+    const sources = sanitizeArtifactSources(rawSources).slice(0, 12);
+
+    const lines = [];
+    if (sources.length) {
+      lines.push('【材料真实来源（本人数据，已脱敏；共 ' + sources.length + ' 条，编号只为方便你核对，不要写进正文）】');
+      const typeLabel = { project: '项目', task: '任务', event: '日程', memory: '记忆', metric: '统计', unknown: '来源' };
+      let n = 0;
+      for (const s of sources) {
+        n += 1;
+        const label = typeLabel[s.type] || '来源';
+        const head = '- S' + n + ' [' + label + '] ';
+        const body = String(s.excerpt || s.label || '').replace(/\s+/g, ' ').trim();
+        if (!body) continue;
+        const line = head + body.slice(0, 200);
+        if (lines.join('\n').length + line.length > 2400) break;
+        lines.push(line);
+      }
+    } else {
+      lines.push('【材料真实来源（本人数据）】');
+      lines.push('（没有检索到与这件事直接相关的任务/记忆/日程/材料。不要编：只依据他原话里给的信息写短材料；缺的集中列 1–3 条「需要你确认」，或先问一个最关键的问题。）');
+    }
+    if (docs.length) {
+      lines.push('');
+      lines.push('【已有材料/文档（用户要“更新/换一版/压缩/改成…/加最新进展”时：给 generate_document 传同一个 docId 出新版本，不要另起一份；没有 docId 的旧模板 HTML 可重新生成一份新的）】');
+      for (const d of docs) {
+        const ver = d.docId ? ('docId=' + d.docId + (d.docVersion ? '，当前第 ' + d.docVersion + ' 版' : '')) : '无 docId（旧模板产物）';
+        lines.push('- 「' + String(d.title).slice(0, 60) + '」' + (d.kind === 'visual' ? '（可视化页，' : '（文档，') + ver + '）');
+      }
+    }
+    lines.push('');
+    lines.push('（只写来源和本轮原话里有的；数字/金额/日期/承诺/案例照来源，来源没有就不写。同一事实只写一次；无关来源别用；缺口集中到最后 1 节 ≤3 条，不要空节。）');
+    const block = lines.join('\n').slice(0, 3200);
+    return { block, sources, docs, taskId: link.taskId || null, projectId: link.projectId || null, taskLinkBasis: link.taskLinkBasis || null, projectLinkBasis: link.projectLinkBasis || null };
+  } catch {
+    return empty;
+  }
+}
+
+const MATERIAL_HEADING_RE = /^\s{0,3}(#{1,6})\s+/;
+const MATERIAL_BULLET_RE = /^\s*(?:[-*+]\s+|\d+[.、)]\s+)/;
+const MATERIAL_GAP_LINE_RE = /^\s*(?:[-*+]\s+)?(?:待补充|待确认|需要你确认|需你确认|待你确认)\s*[：:]/;
+// R7.1 D5：缺口/占位/需确认的识别面（含 V1 客户版提案里大量出现的短写法「待补」「此段待补」「**待补**」与表格单元格「待补」）。
+const MATERIAL_GAP_TOKEN_RE = /(?:待补(?:充)?|待确认|待你确认|需你确认|需要你确认|待定待补|TBD|N\/A)/i;
+const MATERIAL_GAP_SECTION_RE = /^(?:[一二三四五六七八九十0-9]+[、.．)）]\s*)?(?:待补充?|待确认|需要你确认|需你确认|待你确认|还需你确认|要你确认)/;
+const MATERIAL_NEEDS_TITLE = '需要你确认';
+const CN_NUM_RE = /^([一二两三四五六七八九十])(?:处|项|条|个)?$/;
+
+function shanghaiParts(ms) {
+  const at = new Date((Number.isFinite(Number(ms)) ? Number(ms) : Date.now()) + 8 * 3600e3);
+  return { y: at.getUTCFullYear(), m: at.getUTCMonth() + 1, d: at.getUTCDate(), wd: at.getUTCDay() };
+}
+const CN_WD = ['日', '一', '二', '三', '四', '五', '六'];
+
+/**
+ * R7.1 D5/星期时区：把材料标题/正文里「日期 + 星期」的错误星期按 **Asia/Shanghai** 校正
+ * （2026-12-15 = 周二；V1 证：模型把 12月15日 写成「周一」，其余日期对）。纯函数、零 IO；
+ * 支持 `2026-12-15（周一）` / `2026年12月15日 周一` / `12月15日（周一）` / `12-15 周一` 四种写法；
+ * 年份缺省时取「离 now 最近」的那一年（跨年 12/31↔1/1 不误判）；只改星期，不改日期本身；无法判定的不动。
+ */
+export function correctShanghaiWeekdays(text, nowMs = Date.now()) {
+  const src = typeof text === 'string' ? text : String(text == null ? '' : text);
+  if (!src || !/(?:周|星期|礼拜)[一二三四五六日天]/.test(src)) return src;
+  const now = shanghaiParts(nowMs);
+  const dayNo = (y, m, d) => Date.UTC(y, m - 1, d) / 86400e3;
+  const pickYear = (m, d) => {
+    let y = now.y;
+    // 同一年内检查该日期离 now 是否超过 ±180 天；是则取相邻年份里更近的（处理 now=1月/12月 跨年）
+    const cands = [y - 1, y, y + 1].map((yy) => ({ yy, dist: Math.abs(dayNo(yy, m, d) - dayNo(now.y, now.m, now.d)) }));
+    cands.sort((a, b) => a.dist - b.dist);
+    return cands[0].yy;
+  };
+  const fix = (whole, yRaw, mRaw, dRaw, style) => {
+    const m = Number(mRaw); const d = Number(dRaw);
+    if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return whole;
+    const y = yRaw ? Number(yRaw) : pickYear(m, d);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return whole; // 非法日期不动
+    const wd = CN_WD[dt.getUTCDay()];
+    if (style === 'year') return whole.replace(/([（(]?(?:周|星期|礼拜))[一二三四五六日天]([)）]?)$/u, '$1' + wd + '$2');
+    return whole.replace(/([（(]?(?:周|星期|礼拜))[一二三四五六日天]([)）]?)$/u, '$1' + wd + '$2');
+  };
+  return src
+    .replace(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fix(w, y, m, d, 'year'))
+    .replace(/(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fix(w, null, m, d, 'md'))
+    .replace(/(\d{4})-(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fix(w, y, m, d, 'iso'))
+    .replace(/(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fix(w, null, m, d, 'md'));
+}
+
+function gapTopicOf(raw) {
+  let t = String(raw || '')
+    .replace(MATERIAL_HEADING_RE, '')
+    .replace(/^\s*(?:[-*+]\s+|\d+[.、)）]\s*)/, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^(?:[一二三四五六七八九十0-9]+[、.．)）]\s*)/, '')
+    .replace(MATERIAL_GAP_TOKEN_RE, '')
+    .replace(/(?:此段|此处|这里|内容|暂无|暂缺|还没定|未定|待定|空着|均|全部|几乎每格|每格|的|：|:|，|,|（|）|\(|\)|「|」|\s)+/g, '')
+    .trim();
+  if (!t) return '';
+  if (t.length > 24) t = t.slice(0, 24);
+  return t;
+}
+
+/**
+ * R7.1 D5 增强版材料 markdown 后处理（默认模型材料）：
+ *  ① 连续空行 ≤2、行尾空白；重复正文/列表行只留一次（同一事实只写一次）；
+ *  ② 缺口/占位（待补 / 待补充 / 待确认 / 需你确认 / 此段待补 / **待补** / 表格逐格待补）集中：
+ *     - 纯占位小节（标题即「待补充/待确认/…」或标题含待补）整节移出；
+ *     - 纯占位段落/列表项删除；含真实内容但夹带「（待补）」的去掉占位词保留正文；
+ *     - 表格：含占位单元格的行整行删除；只剩表头/分隔线的空表整表删除；
+ *     - 全部占位信息汇总成**唯一**一个文末 `## 需要你确认`，最多 3 条（主题来自被删小节/表行，去重）；
+ *  ③ 若清完占位后正文已无实际内容：输出精简诚实稿（当前来源没有可引用内容 + ≤3 条需要你确认），不留空表/空节；
+ *  ④ 干净输入逐字返回原串（R3 hash/回执/下载不回归）。
+ * 返回 { markdown, gaps, gapCount }：gaps = [{sectionId:'needs-confirm', need}]（≤3），与正文「需要你确认」条数一一对应。
+ */
+export function tidyMaterialMarkdownWithGaps(markdown, { title = '' } = {}) {
+  const src = String(markdown == null ? '' : markdown).replace(/\r\n/g, '\n');
+  if (!src.trim()) return { markdown: src, gaps: [], gapCount: 0 };
+  // 先按 H1–H6 切块，识别“整节都是占位”的节（标题含缺口词，或正文全是占位/空）
+  const lines = src.split('\n');
+  const topics = [];
+  const addTopic = (raw) => {
+    const t = gapTopicOf(raw);
+    if (t && !topics.includes(t)) topics.push(t);
+  };
+  // 找节边界（仅 H2+ 作为小节；H1 视为标题，不参与整节删除判断，但如果 H1 含缺口词也只收集主题）
+  const isH = (l) => { const m = MATERIAL_HEADING_RE.exec(l); return m ? m[1].length : 0; };
+  const blocks = [];
+  let cur = { heading: null, lines: [] };
+  for (const l of lines) {
+    if (isH(l) > 0) {
+      if (cur.heading !== null || cur.lines.some((x) => x.trim())) blocks.push(cur);
+      cur = { heading: l, lines: [] };
+    } else cur.lines.push(l);
+  }
+  if (cur.heading !== null || cur.lines.some((x) => x.trim())) blocks.push(cur);
+  const kept = [];
+  for (const b of blocks) {
+    const hText = b.heading === null ? '' : String(b.heading).replace(MATERIAL_HEADING_RE, '').replace(/\*\*|__|`/g, '').trim();
+    const hGap = !!hText && (MATERIAL_GAP_SECTION_RE.test(hText) || MATERIAL_GAP_TOKEN_RE.test(hText));
+    if (hGap) {
+      // 整节占位移出：标题主题 + 节内残留的真实文本（若有）一并收集成需要确认主题
+      addTopic(hText);
+      // 该节里若有明确内容行（非纯占位）也保留其正文？为短材料简洁与缺口一致，整节按占位处理；纯内容行主题并入。
+      for (const l of b.lines) {
+        if (l.trim() && !MATERIAL_GAP_TOKEN_RE.test(l) && gapTopicOf(l)) addTopic(l);
+        else if (l.trim()) addTopic(hText);
+      }
+      continue;
+    }
+    const bodyOut = [];
+    for (const rawLine of b.lines) {
+      const line = rawLine.replace(/[ \t]+$/g, '');
+      if (!line.trim()) { bodyOut.push(line); continue; }
+      const isTableRow = /^\s*\|.*\|\s*$/.test(line);
+      const isTableSep = isTableRow && /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line);
+      if (isTableRow && !isTableSep) {
+        const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.replace(/\*\*|__|`/g, '').trim());
+        const gapCells = cells.filter((c) => !c || MATERIAL_GAP_TOKEN_RE.test(c) || /^(?:—|-|–|无|暂无|\?|？)$/.test(c));
+        if (gapCells.length >= 1) {
+          // 含占位/空格的行整行移除；主题取表头行或本节标题（稍后处理：这里先用小节标题）
+          if (hText) addTopic(hText);
+          for (const c of cells) if (c && MATERIAL_GAP_TOKEN_RE.test(c)) addTopic(c);
+          continue;
+        }
+        bodyOut.push(line);
+        continue;
+      }
+      if (MATERIAL_GAP_TOKEN_RE.test(line)) {
+        // 纯占位段落/列表项 → 删除并收主题；含真实内容 → 去掉占位词句保留正文
+        const substantive = line
+          .replace(/^\s*(?:[-*+]\s+|\d+[.、)）]\s*)/, '')
+          .replace(/\*\*|__|`/g, '')
+          .replace(new RegExp('[（(]?[^（）()，。；;\\n]{0,10}' + MATERIAL_GAP_TOKEN_RE.source + '[^（）()，。；;\\n]{0,10}[)）]?', 'gi'), '')
+          .replace(/[\s，,。；;：:、—\-|·]/g, '');
+        if (substantive.length <= 6) { if (hText) addTopic(hText); addTopic(line); continue; }
+        // 保留正文、抹掉占位短语（如「（待补）」）
+        const cleaned = line.replace(new RegExp('[（(]?\\s*' + MATERIAL_GAP_TOKEN_RE.source + '\\s*[)）]?', 'gi'), '').replace(/[（(]\s*[)）]/g, '').replace(/[ \t]{2,}/g, ' ').replace(/\s+([，。；;])/g, '$1').trim();
+        bodyOut.push(cleaned || line);
+        continue;
+      }
+      bodyOut.push(line);
+    }
+    kept.push({ heading: b.heading, lines: bodyOut });
+  }
+  // 表格整表为空（没有任何数据行）→ 去掉表头+分隔线块
+  const outBlocks = [];
+  for (const b of kept) {
+    const ls = b.lines;
+    const res = [];
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i];
+      const isRow = /^\s*\|.*\|\s*$/.test(l);
+      if (isRow) {
+        // 向后看连续表格行：至少有一个非分隔行的数据行才保留整块
+        let j = i; let hasData = false;
+        while (j < ls.length && /^\s*\|.*\|\s*$/.test(ls[j])) {
+          if (!/^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(ls[j])) hasData = true;
+          j += 1;
+        }
+        const hasSeparator = ls.slice(i, j).some((x) => /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(x));
+        const dataRows = ls.slice(i, j).filter((x) => !/^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(x)).length;
+        // 只有表头（1 行）+分隔线的空表 → 整块去掉
+        if (hasSeparator && dataRows <= 1) { i = j - 1; continue; }
+        res.push(l); i += 1; continue;
+      }
+      res.push(l);
+    }
+    outBlocks.push({ heading: b.heading, lines: res });
+  }
+  // 重建行、去重、空节删除、连续空行≤2
+  const pass = [];
+  const seen = new Set();
+  for (const b of outBlocks) {
+    if (b.heading !== null) {
+      const hText = String(b.heading).replace(MATERIAL_HEADING_RE, '').replace(/\*\*|__|`/g, '').trim();
+      const bodyText = b.lines.map((x) => x.trim()).filter(Boolean).join(' ');
+      if (isH(b.heading) >= 2 && !bodyText) continue; // 无正文空节删除
+      if (!bodyText && !hText) continue;
+      pass.push(b.heading);
+    }
+    for (const l of b.lines) {
+      if (!l.trim()) { pass.push(''); continue; }
+      const key = l.trim().replace(/\s+/g, ' ');
+      if (MATERIAL_HEADING_RE.test(l)) { pass.push(l); continue; }
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pass.push(l);
+    }
+  }
+  // 压缩空行（≤2 连续空行 = 最多 2 个空白行）
+  const compact = [];
+  let blankRun = 0;
+  for (const l of pass) {
+    if (!l.trim()) { blankRun += 1; if (blankRun <= 2) compact.push(''); continue; }
+    blankRun = 0; compact.push(l);
+  }
+  // 修掉块级首尾多余空白与重复空行
+  let body = compact.join('\n').replace(/^\n+/, '').replace(/\n+$/, '');
+  const h1Match = /^\s*#\s+(.+)$/m.exec(body);
+  const docTitle = (h1Match && h1Match[1].trim()) || String(title || '').trim() || '材料';
+  // 正文实质内容（去掉标题行后）是否为空 → 精简诚实稿
+  const substantiveLines = body.split('\n').filter((l) => l.trim() && !MATERIAL_HEADING_RE.test(l));
+  const uniqueTopics = topics.slice(0, 3);
+  if (!substantiveLines.length) {
+    const t = uniqueTopics.length ? uniqueTopics : ['现有信息'];
+    const gapLines = t.map((x) => '- ' + x + '：需你确认（来源里没有可核对的内容）');
+    body = '# ' + docTitle + '\n\n当前来源里还没有可直接引用的具体内容（' + t.join('、') + ' 等未核实到），先给一版精简说明：只基于已知事实，不编造。\n\n## ' + MATERIAL_NEEDS_TITLE + '\n' + gapLines.join('\n');
+    const gaps = t.map((x) => ({ sectionId: 'needs-confirm', need: x + '：需你确认（来源里没有可核对的内容）' }));
+    return { markdown: body, gaps, gapCount: gaps.length };
+  }
+  // 汇总需要确认（≤3）：主题去重；已有真实正文时也不重复编号/标题词
+  if (uniqueTopics.length) {
+    const secLines = uniqueTopics.map((x) => '- ' + x + '：需你确认（来源里没有可核对的内容）');
+    body = body.replace(/\n+$/, '') + '\n\n## ' + MATERIAL_NEEDS_TITLE + '\n' + secLines.join('\n');
+    const gaps = uniqueTopics.map((x) => ({ sectionId: 'needs-confirm', need: x + '：需你确认（来源里没有可核对的内容）' }));
+    return { markdown: body, gaps, gapCount: gaps.length };
+  }
+  // 无缺口：干净材料；若原始就是干净输入（未改动）→ 逐字返回原串
+  const joined = body === src ? src : (body === src.replace(/\r\n/g, '\n') ? body : body);
+  return { markdown: body === src ? src : body, gaps: [], gapCount: 0 };
+}
+
+export function tidyMaterialMarkdown(markdown, opts = null) {
+  return tidyMaterialMarkdownWithGaps(markdown, opts || {}).markdown;
+}
+
+/**
+ * 材料质量指标（纯函数，供测试/证据/audit 对照）：不阻断生成，只如实统计。
+ * 返回 { sections, emptySections, duplicateLines, gapLines, gaps, chars, numbers, unverifiedNumbers }。
+ */
+export function materialQualityReport(markdown, { sources = [], userText = '', title = '' } = {}) {
+  const src = String(markdown == null ? '' : markdown).replace(/\r\n/g, '\n');
+  const lines = src.split('\n');
+  const heads = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^\s{0,3}(#{2,6})\s+(.+?)\s*#*\s*$/.exec(lines[i]);
+    if (m) heads.push({ index: i, title: m[2].trim() });
+  }
+  const bodyOf = (from, to) => lines.slice(from, to).join('\n');
+  const sections = [];
+  if (!heads.length) {
+    if (src.trim()) sections.push({ title: title || '正文', body: src });
+  } else {
+    for (let k = 0; k < heads.length; k++) {
+      const end = k + 1 < heads.length ? heads[k + 1].index : lines.length;
+      sections.push({ title: heads[k].title, body: bodyOf(heads[k].index + 1, end) });
+    }
+  }
+  const emptySections = sections.filter((s) => !s.body.trim()).length;
+  const seen = new Set();
+  let duplicateLines = 0;
+  let gapLines = 0;
+  let gapBullets = 0;
+  for (const sec of sections) {
+    const isGapSec = MATERIAL_GAP_SECTION_RE.test(sec.title);
+    for (const l of sec.body.split('\n')) {
+      if (!l.trim() || MATERIAL_HEADING_RE.test(l)) continue;
+      const key = l.trim().replace(/\s+/g, ' ');
+      if (seen.has(key)) duplicateLines += 1; else seen.add(key);
+      if (isGapSec) { gapLines += 1; gapBullets += 1; }
+      else if (MATERIAL_GAP_TOKEN_RE.test(l)) gapLines += 1;
+    }
+  }
+  if (!heads.length) {
+    for (const l of lines) if (l.trim() && MATERIAL_GAP_TOKEN_RE.test(l)) gapLines += 1;
+  }
+  const pool = [
+    ...sources.map((s) => [s.label || '', s.excerpt || '', s.source || ''].join(' ')),
+    String(userText || ''), String(title || ''),
+  ].join('\n');
+  const nums = [...new Set((src.match(/\d+(?:\.\d+)?/g) || []))];
+  const unverifiedNumbers = nums.filter((n) => !pool.includes(n));
+  return { sections: sections.length, emptySections, duplicateLines, gapLines, gaps: gapBullets, chars: src.length, numbers: nums.length, unverifiedNumbers };
+}
+
+function shanghaiStamp(iso) {
+  const ms = Date.parse(String(iso || ''));
+  if (!Number.isFinite(ms)) return String(iso || '');
+  const p = shanghaiParts(ms);
+  const d = new Date(ms + 8 * 3600e3);
+  return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}（Asia/Shanghai）`;
+}
+
+export default {
+  generateWorkArtifact, listOwnerArtifacts, validateWorkModel, buildWorkModel, WORK_TEMPLATES,
+  buildMaterialBrief, tidyMaterialMarkdown, tidyMaterialMarkdownWithGaps, materialQualityReport, correctShanghaiWeekdays,
+};

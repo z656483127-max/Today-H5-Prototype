@@ -1,7 +1,7 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { ownerSession, ownerWriteSession, readForOwner } from '@/server/tomorrow/ownerRead';
-import { getFeed, setFeedPrompt, saveFeedPosts, fetchFeedPosts, FEED_CACHE_MS } from '@/server/tomorrow/x9Feed';
+import { getFeed, setFeedPrompt, saveFeedPosts, fetchFeedPosts, describeFeedPrompt, FEED_CACHE_MS, DEFAULT_FEED_PROMPT } from '@/server/tomorrow/x9Feed';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const runtime = 'nodejs';
@@ -18,17 +18,27 @@ export async function GET(request) {
   try {
     const cur = getFeed({ actor });
     if (!cur.ok) return Response.json(errorBody('demo.storage_error', '动态读取失败：' + cur.error), { status: 503, headers: session.headers });
+    // A5/G6：如实暴露版块指示解析结果（主题/关键词/是否真个性化），缓存命中与现场抓取同字段。
+    const plan = describeFeedPrompt(cur.prompt);
+    const meta = { personalized: plan.personalized, topic: plan.topic, mode: plan.mode, keywords: plan.keywords, aiFiltered: plan.mode === 'ai',
+      customPrompt: String(cur.prompt || '').trim() !== DEFAULT_FEED_PROMPT };
     const fresh = cur.updatedAt && (Date.now() - cur.updatedAt) < FEED_CACHE_MS;
     if (fresh && cur.posts.length) {
-      return Response.json({ object: 'x9Feed', prompt: cur.prompt, posts: cur.posts, updatedAt: cur.updatedAt, cached: true }, { headers: session.headers });
+      return Response.json({ object: 'x9Feed', prompt: cur.prompt, posts: cur.posts, updatedAt: cur.updatedAt, cached: true, ...meta }, { headers: session.headers });
     }
     // 现场抓取（真实 RSS）
     const fetched = await fetchFeedPosts({ prompt: cur.prompt });
     if (!fetched.ok) {
-      return Response.json({ object: 'x9Feed', ok: false, prompt: cur.prompt, posts: cur.posts, updatedAt: cur.updatedAt, message: fetched.message, errors: fetched.errors }, { headers: session.headers });
+      return Response.json({ object: 'x9Feed', ok: false, prompt: cur.prompt, posts: cur.posts, updatedAt: cur.updatedAt, message: fetched.message, errors: fetched.errors, ...meta, ...(fetched.empty ? { empty: true } : {}) }, { headers: session.headers });
     }
     saveFeedPosts({ actor, posts: fetched.posts });
-    return Response.json({ object: 'x9Feed', prompt: cur.prompt, posts: fetched.posts, updatedAt: Date.now(), cached: false, aiFiltered: !!fetched.aiFiltered }, { headers: session.headers });
+    return Response.json({
+      object: 'x9Feed', prompt: cur.prompt, posts: fetched.posts, updatedAt: Date.now(), cached: false,
+      personalized: fetched.personalized, topic: fetched.topic, mode: fetched.mode, keywords: fetched.keywords,
+      aiFiltered: !!fetched.aiFiltered, fetchedCount: fetched.fetchedCount, matchedCount: fetched.matchedCount,
+      customPrompt: String(cur.prompt || '').trim() !== DEFAULT_FEED_PROMPT,
+      ...(fetched.empty ? { empty: true, message: fetched.message } : {}),
+    }, { headers: session.headers });
   } catch (e) {
     return Response.json(errorBody('demo.storage_error', '动态生成失败：' + String((e && e.message) || e)), { status: 503, headers: session.headers });
   }

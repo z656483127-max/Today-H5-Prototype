@@ -28,7 +28,8 @@ test('要文件的请求直接产出，不追问验收人/预算', () => {
 
 test('文档意图轮：贴本轮提醒（先调工具、没调不能说做好了）', () => {
   const src = fs.readFileSync(new URL('./chat/reply.js', import.meta.url), 'utf8');
-  assert.match(src, /const docReminder = intent\?\.intent === 'document'/);
+  // R7 P1-A：常见材料请求默认走模型 + 真实来源（materialWanted），文档路由与活材料轮都要贴本轮提醒。
+  assert.match(src, /const docReminder = \(intent\?\.intent === 'document' \|\| materialWanted\)/);
   assert.match(src, /\[changeGuide, doneGuide, docReminder\]/);
 });
 

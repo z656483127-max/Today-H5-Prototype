@@ -1,0 +1,1156 @@
+{
+  "schemaVersion": "today-align-red-proofs-v1",
+  "generatedAt": "2026-12-14T21:41:28.614Z",
+  "suite": "today-align-red-proofs-v1",
+  "fixedNow": "2026-12-15T04:00:00.000Z",
+  "businessDate": "2026-12-15",
+  "isolation": {
+    "mode": "isolated temp root (copied 3 modules) + synthetic clean fixture; no worktree product files modified",
+    "tempRootKept": null,
+    "cleanRoot": "(temp removed)",
+    "cleanFixture": "synthetic minimal compliant store (1 task / 1 fact / 1 clean artifact / 1 clean insight / honest sources)",
+    "note": "真实 spawn audit.mjs 子进程；R1/R9 通过替换 temp root 的 intentRouter.js 注入旧 bug；R2/R7 通过 publicFiles overlay 注入；其余通过 fixture store 注入。"
+  },
+  "cleanBaseline": {
+    "gate": "pass",
+    "score": 100,
+    "violations": 0,
+    "exitCode": 0,
+    "domains": {
+      "static_surfaces": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      },
+      "routes": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      },
+      "brief_consistency": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      },
+      "facts_hygiene": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      },
+      "insights_quality": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      },
+      "tasks_hygiene": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      },
+      "materials_quality": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      },
+      "feed_truth": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      },
+      "source_truth": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      },
+      "cross_reads": {
+        "total": 0,
+        "score": 100,
+        "p0": 0
+      }
+    }
+  },
+  "proofs": [
+    {
+      "id": "R1",
+      "name": "workArtifactSpec 客户提案模板截胡",
+      "targetDomain": "materials_quality",
+      "pass": true,
+      "assertions": {
+        "beforeGateFailAndTargetViolations": true,
+        "afterGatePassAllZero": true,
+        "routerRestored": true
+      },
+      "injection": {
+        "routeMutation": "buggyMaterial (工作树旧 intentRouter 原样)",
+        "note": null
+      },
+      "check": {
+        "ok": true,
+        "matched": [
+          "关键词模板截胡：「把今天的安排做成可视化页」被抢进 visual/timeline",
+          "关键词模板截胡：「给客户提案生成一份提案文档」被抢进 document/proposal",
+          "关键词模板截胡：「给我做一份周报」被抢进 document/weekly",
+          "关键词模板截胡：「生成一份客户提案文档」被抢进 document/proposal"
+        ],
+        "detail": "spec_hijack 命中「做一份客户提案」→ proposal"
+      },
+      "before": {
+        "exitCode": 1,
+        "gate": "fail",
+        "score": 87,
+        "violations": 8,
+        "p0": 8,
+        "domains": {
+          "static_surfaces": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "routes": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "brief_consistency": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "facts_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "insights_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "tasks_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "materials_quality": {
+            "total": 8,
+            "score": 0,
+            "p0": 8
+          },
+          "feed_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "source_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "cross_reads": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          }
+        },
+        "domainViolations": {
+          "materials_quality": [
+            {
+              "rule": "spec_hijack",
+              "title": "关键词模板截胡：「把今天的安排做成可视化页」被抢进 visual/timeline",
+              "message": "workArtifactSpec(\"把今天的安排做成可视化页\") → {\"kind\":\"visual\",\"template\":\"timeline\"}；默认应走模型+真实来源，模板仅显式脚手架"
+            },
+            {
+              "rule": "spec_hijack",
+              "title": "关键词模板截胡：「给客户提案生成一份提案文档」被抢进 document/proposal",
+              "message": "workArtifactSpec(\"给客户提案生成一份提案文档\") → {\"kind\":\"document\",\"template\":\"proposal\"}；默认应走模型+真实来源，模板仅显式脚手架"
+            },
+            {
+              "rule": "spec_hijack",
+              "title": "关键词模板截胡：「给我做一份周报」被抢进 document/weekly",
+              "message": "workArtifactSpec(\"给我做一份周报\") → {\"kind\":\"document\",\"template\":\"weekly\"}；默认应走模型+真实来源，模板仅显式脚手架"
+            },
+            {
+              "rule": "spec_hijack",
+              "title": "关键词模板截胡：「生成一份客户提案文档」被抢进 document/proposal",
+              "message": "workArtifactSpec(\"生成一份客户提案文档\") → {\"kind\":\"document\",\"template\":\"proposal\"}；默认应走模型+真实来源，模板仅显式脚手架"
+            },
+            {
+              "rule": "spec_hijack",
+              "title": "关键词模板截胡：「写本周周报」被抢进 document/weekly",
+              "message": "workArtifactSpec(\"写本周周报\") → {\"kind\":\"document\",\"template\":\"weekly\"}；默认应走模型+真实来源，模板仅显式脚手架"
+            },
+            {
+              "rule": "spec_hijack",
+              "title": "关键词模板截胡：「做个方案」被抢进 document/plan",
+              "message": "workArtifactSpec(\"做个方案\") → {\"kind\":\"document\",\"template\":\"plan\"}；默认应走模型+真实来源，模板仅显式脚手架"
+            },
+            {
+              "rule": "spec_hijack",
+              "title": "关键词模板截胡：「做一份客户提案」被抢进 document/proposal",
+              "message": "workArtifactSpec(\"做一份客户提案\") → {\"kind\":\"document\",\"template\":\"proposal\"}；默认应走模型+真实来源，模板仅显式脚手架"
+            },
+            {
+              "rule": "spec_hijack",
+              "title": "关键词模板截胡：「做一个可视化页」被抢进 visual/project-status",
+              "message": "workArtifactSpec(\"做一个可视化页\") → {\"kind\":\"visual\",\"template\":\"project-status\"}；默认应走模型+真实来源，模板仅显式脚手架"
+            }
+          ]
+        }
+      },
+      "after": {
+        "gate": "pass",
+        "score": 100,
+        "violations": 0,
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "R2",
+      "name": "静态 6 句灵感 / 4 chips 未豁免",
+      "targetDomain": "static_surfaces",
+      "pass": true,
+      "assertions": {
+        "beforeGateFailAndTargetViolations": true,
+        "afterGatePassAllZero": true,
+        "routerRestored": true
+      },
+      "injection": {
+        "routeMutation": "clean",
+        "note": "publicFiles overlay: 6 live PROMPTS + 4 data-chip"
+      },
+      "check": {
+        "ok": true,
+        "matched": {
+          "prompts": 6,
+          "chips": 4
+        },
+        "detail": "6 条 static_prompt + 4 条 static_chip；旧 PROMPTS allowlist 因仍渲染被拒"
+      },
+      "before": {
+        "exitCode": 1,
+        "gate": "fail",
+        "score": 89,
+        "violations": 10,
+        "p0": 10,
+        "domains": {
+          "static_surfaces": {
+            "total": 10,
+            "score": 0,
+            "p0": 10
+          },
+          "routes": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "brief_consistency": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "facts_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "insights_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "tasks_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "materials_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "feed_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "source_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "cross_reads": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          }
+        },
+        "domainViolations": {
+          "static_surfaces": [
+            {
+              "rule": "static_chip",
+              "title": "对话快捷 chip静态写死「今天还有什么安排？」",
+              "message": "public/tomorrow.html:2 chip=\"今天还有什么安排？\" 为写死文案，未随当前 owner 数据生成"
+            },
+            {
+              "rule": "static_chip",
+              "title": "对话快捷 chip静态写死「帮我记一件事」",
+              "message": "public/tomorrow.html:3 chip=\"帮我记一件事\" 为写死文案，未随当前 owner 数据生成"
+            },
+            {
+              "rule": "static_chip",
+              "title": "对话快捷 chip静态写死「帮我回一条消息」",
+              "message": "public/tomorrow.html:4 chip=\"帮我回一条消息\" 为写死文案，未随当前 owner 数据生成"
+            },
+            {
+              "rule": "static_chip",
+              "title": "对话快捷 chip 静态写死「生成可视化页」",
+              "message": "public/tomorrow.html:5 data-vizchip=\"1\" 按钮「生成可视化页」为写死文案（固定第 4 颗 chip），未随当前 owner 数据生成"
+            },
+            {
+              "rule": "static_prompt",
+              "title": "未豁免静态灵感预设「帮我记一件事」",
+              "message": "public/tomorrow-inspiration.js:1 的 PROMPTS 仍被渲染为灵感预设（live render）；应由当前 signals 动态生成"
+            },
+            {
+              "rule": "static_prompt",
+              "title": "未豁免静态灵感预设「整理今天的安排」",
+              "message": "public/tomorrow-inspiration.js:1 的 PROMPTS 仍被渲染为灵感预设（live render）；应由当前 signals 动态生成"
+            },
+            {
+              "rule": "static_prompt",
+              "title": "未豁免静态灵感预设「把这周复盘一下」",
+              "message": "public/tomorrow-inspiration.js:3 的 PROMPTS 仍被渲染为灵感预设（live render）；应由当前 signals 动态生成"
+            },
+            {
+              "rule": "static_prompt",
+              "title": "未豁免静态灵感预设「给这件事列个待办计划」",
+              "message": "public/tomorrow-inspiration.js:4 的 PROMPTS 仍被渲染为灵感预设（live render）；应由当前 signals 动态生成"
+            },
+            {
+              "rule": "static_prompt",
+              "title": "未豁免静态灵感预设「生成一份提案文档」",
+              "message": "public/tomorrow-inspiration.js:5 的 PROMPTS 仍被渲染为灵感预设（live render）；应由当前 signals 动态生成"
+            },
+            {
+              "rule": "static_prompt",
+              "title": "未豁免静态灵感预设「把今天的安排做成可视化页」",
+              "message": "public/tomorrow-inspiration.js:6 的 PROMPTS 仍被渲染为灵感预设（live render）；应由当前 signals 动态生成"
+            }
+          ]
+        }
+      },
+      "after": {
+        "gate": "pass",
+        "score": 100,
+        "violations": 0,
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "R3",
+      "name": "system_outcome 事实（我替你办成了…）进入懂你层",
+      "targetDomain": "facts_hygiene",
+      "pass": true,
+      "assertions": {
+        "beforeGateFailAndTargetViolations": true,
+        "afterGatePassAllZero": true,
+        "routerRestored": true
+      },
+      "injection": {
+        "routeMutation": "clean",
+        "note": null
+      },
+      "check": {
+        "ok": true,
+        "matched": {
+          "systemOutcome": 1,
+          "profile": 1,
+          "proactive": 1
+        },
+        "detail": "facts system_outcome + profile 输入 + proactive 队列均被检出"
+      },
+      "before": {
+        "exitCode": 1,
+        "gate": "fail",
+        "score": 90,
+        "violations": 3,
+        "p0": 3,
+        "domains": {
+          "static_surfaces": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "routes": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "brief_consistency": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "facts_hygiene": {
+            "total": 3,
+            "score": 25,
+            "p0": 3
+          },
+          "insights_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "tasks_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "materials_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "feed_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "source_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "cross_reads": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          }
+        },
+        "domainViolations": {
+          "facts_hygiene": [
+            {
+              "rule": "polluted_fact",
+              "title": "助手动作/自动提交（我替你办成了…）进入 memory facts：1 条",
+              "message": "命中分型 system_outcome：我替你办成了：生成了文件《客户提案.docx》"
+            },
+            {
+              "rule": "proactive_polluted",
+              "title": "proactive 队列/重要发现输入含 system/test/system_outcome：1 条",
+              "message": "如「你刚记下一条重要发现（fact-r3-sys）：我替你办成了：生成了文件《客户提案.docx》，要不要展开看看？」"
+            },
+            {
+              "rule": "profile_polluted",
+              "title": "画像/档案输入被测试/系统事实污染：1 个 profile",
+              "message": "如 memorySummary: 你计划这个周末带豆包去洗澡。 我替你办成了：生成了文件《客户提案.docx》"
+            }
+          ]
+        }
+      },
+      "after": {
+        "gate": "pass",
+        "score": 100,
+        "violations": 0,
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "R4",
+      "name": "test 事实 GA26/验收进入 memory facts",
+      "targetDomain": "facts_hygiene",
+      "pass": true,
+      "assertions": {
+        "beforeGateFailAndTargetViolations": true,
+        "afterGatePassAllZero": true,
+        "routerRestored": true
+      },
+      "injection": {
+        "routeMutation": "clean",
+        "note": null
+      },
+      "check": {
+        "ok": true,
+        "matched": {
+          "metaTest": 2,
+          "titles": [
+            "测试/验收/开发元事实进入 memory facts：2 条"
+          ]
+        },
+        "detail": "GA26测试员 + 验收任务 两条均归 meta_test"
+      },
+      "before": {
+        "exitCode": 1,
+        "gate": "fail",
+        "score": 97,
+        "violations": 1,
+        "p0": 1,
+        "domains": {
+          "static_surfaces": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "routes": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "brief_consistency": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "facts_hygiene": {
+            "total": 1,
+            "score": 75,
+            "p0": 1
+          },
+          "insights_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "tasks_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "materials_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "feed_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "source_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "cross_reads": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          }
+        },
+        "domainViolations": {
+          "facts_hygiene": [
+            {
+              "rule": "polluted_fact",
+              "title": "测试/验收/开发元事实进入 memory facts：2 条",
+              "message": "命中分型 meta_test：用户姓名是 GA26测试员 / 验收任务a5be3a开会"
+            }
+          ]
+        }
+      },
+      "after": {
+        "gate": "pass",
+        "score": 100,
+        "violations": 0,
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "R5",
+      "name": "brief 28 vs today batch 1（计数/首卡/待处置/文本不一致）",
+      "targetDomain": "brief_consistency",
+      "pass": true,
+      "assertions": {
+        "beforeGateFailAndTargetViolations": true,
+        "afterGatePassAllZero": true,
+        "routerRestored": true
+      },
+      "injection": {
+        "routeMutation": "clean",
+        "note": null
+      },
+      "check": {
+        "ok": true,
+        "matched": {
+          "hit": [
+            "cards_mismatch",
+            "first_card_mismatch",
+            "text_card_count_mismatch",
+            "text_first_task_mismatch",
+            "pending_mismatch",
+            "text_pending_mismatch"
+          ],
+          "rules": [
+            "cards_mismatch",
+            "first_card_id_mismatch",
+            "first_card_mismatch",
+            "pending_mismatch",
+            "text_card_count_mismatch",
+            "text_first_task_mismatch",
+            "text_pending_mismatch"
+          ]
+        },
+        "detail": "卡片数/首卡/待处置/文本数字均对账失败（batch 仍 1 张「带豆包去洗澡」）"
+      },
+      "before": {
+        "exitCode": 1,
+        "gate": "fail",
+        "score": 87,
+        "violations": 7,
+        "p0": 7,
+        "domains": {
+          "static_surfaces": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "routes": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "brief_consistency": {
+            "total": 7,
+            "score": 0,
+            "p0": 7
+          },
+          "facts_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "insights_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "tasks_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "materials_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "feed_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "source_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "cross_reads": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          }
+        },
+        "domainViolations": {
+          "brief_consistency": [
+            {
+              "rule": "cards_mismatch",
+              "title": "简报卡片数 28 ≠ 今日批次 1",
+              "message": "briefs.counts.cards=28，今日批次 count=1（G1）"
+            },
+            {
+              "rule": "first_card_id_mismatch",
+              "title": "简报首卡 id 与今日批次首成员不一致",
+              "message": "declared=task-milk expected=task-t1"
+            },
+            {
+              "rule": "first_card_mismatch",
+              "title": "简报首卡「买牛奶」≠ 今日批次首卡「带豆包去洗澡」",
+              "message": "briefs.counts.firstCard 与今日批次 members[0] 不一致"
+            },
+            {
+              "rule": "pending_mismatch",
+              "title": "简报待处置 28 ≠ 任务 store 1",
+              "message": "briefs.counts.pendingTasks=28，store 独立计数=1（taskType=plan, disposition pending/空, status≠canceled）"
+            },
+            {
+              "rule": "text_card_count_mismatch",
+              "title": "简报文本「今天 28 件事」≠ 今日批次 1",
+              "message": "文本「今天有 28 张卡片等你看，最上面是「买牛奶」。」；今日批次 count=1（G1：28 vs 1 类）"
+            },
+            {
+              "rule": "text_first_task_mismatch",
+              "title": "简报文本首卡「买牛奶」≠ 批次首卡「带豆包去洗澡」",
+              "message": "文本「今天有 28 张卡片等你看，最上面是「买牛奶」。」"
+            },
+            {
+              "rule": "text_pending_mismatch",
+              "title": "简报文本「还有 28 件未处理」≠ 任务 store 1",
+              "message": "文本「今天完成 0 件，还有 28 件未处理。」；独立 pending=1"
+            }
+          ]
+        }
+      },
+      "after": {
+        "gate": "pass",
+        "score": 100,
+        "violations": 0,
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "R6",
+      "name": "重复/冲突任务 交季度报告（同题不同截止）",
+      "targetDomain": "tasks_hygiene",
+      "pass": true,
+      "assertions": {
+        "beforeGateFailAndTargetViolations": true,
+        "afterGatePassAllZero": true,
+        "routerRestored": true
+      },
+      "injection": {
+        "routeMutation": "clean",
+        "note": null
+      },
+      "check": {
+        "ok": true,
+        "matched": {
+          "duplicate": 1,
+          "conflict": 1
+        },
+        "detail": "同题重复组 + 不同 dueAt 冲突组（交季度报告）均检出"
+      },
+      "before": {
+        "exitCode": 1,
+        "gate": "fail",
+        "score": 94,
+        "violations": 2,
+        "p0": 2,
+        "domains": {
+          "static_surfaces": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "routes": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "brief_consistency": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "facts_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "insights_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "tasks_hygiene": {
+            "total": 2,
+            "score": 50,
+            "p0": 2
+          },
+          "materials_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "feed_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "source_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "cross_reads": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          }
+        },
+        "domainViolations": {
+          "tasks_hygiene": [
+            {
+              "rule": "conflict_due_group",
+              "title": "同题冲突截止组「交季度报告」：2 个截止",
+              "message": "同题 2 条、不同 dueAt=[1797501600000,1797760800000]；需用户确认保留/合并/标 ignored"
+            },
+            {
+              "rule": "duplicate_task_group",
+              "title": "未处理重复任务组「交季度报告」×2",
+              "message": "同题重复：2 条 open（同时截止冲突）；建议 needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认"
+            }
+          ]
+        }
+      },
+      "after": {
+        "gate": "pass",
+        "score": 100,
+        "violations": 0,
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "R7",
+      "name": "feed 非 AI prompt 被忽略 + 假标签「按你的指示筛」",
+      "targetDomain": "feed_truth",
+      "pass": true,
+      "assertions": {
+        "beforeGateFailAndTargetViolations": true,
+        "afterGatePassAllZero": true,
+        "routerRestored": true
+      },
+      "injection": {
+        "routeMutation": "clean",
+        "note": null
+      },
+      "check": {
+        "ok": true,
+        "matched": {
+          "labelViolations": 2,
+          "probe": {
+            "promptFiltered": false,
+            "posts": 3,
+            "nonStock": [
+              "AI 大模型发布新版本 LLM 与 Agent 工具链更新",
+              "周末城市漫步指南 旅行路线与咖啡馆推荐"
+            ]
+          }
+        },
+        "detail": "stub-fetch 探针（prompt=股票）返回非股票条目 → 旧 aiWanted 二值过滤；标签 overclaim 命中"
+      },
+      "before": {
+        "exitCode": 1,
+        "gate": "fail",
+        "score": 97,
+        "violations": 2,
+        "p0": 2,
+        "domains": {
+          "static_surfaces": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "routes": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "brief_consistency": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "facts_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "insights_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "tasks_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "materials_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "feed_truth": {
+            "total": 2,
+            "score": 50,
+            "p0": 2
+          },
+          "source_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "cross_reads": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          }
+        },
+        "domainViolations": {
+          "feed_truth": [
+            {
+              "rule": "feed_label_overclaim",
+              "title": "动态资讯标签「按你的指示」与实现不符（非 AI 指示未真筛选）",
+              "message": "public/js/tomorrow-chat.js:1 声称按用户指示筛选，但 fetchFeedPosts(prompt=股票) 仍返回 3 条中的非股票条目 2 条（实现仅 aiWanted 二值 AI 过滤）"
+            },
+            {
+              "rule": "feed_label_overclaim",
+              "title": "动态资讯标签「按新指示」与实现不符（非 AI 指示未真筛选）",
+              "message": "public/js/tomorrow-chat.js:1 声称按用户指示筛选，但 fetchFeedPosts(prompt=股票) 仍返回 3 条中的非股票条目 2 条（实现仅 aiWanted 二值 AI 过滤）"
+            }
+          ]
+        }
+      },
+      "after": {
+        "gate": "pass",
+        "score": 100,
+        "violations": 0,
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "R8",
+      "name": "data-source 假 active（device/mcp 无 probe/计数）",
+      "targetDomain": "source_truth",
+      "pass": true,
+      "assertions": {
+        "beforeGateFailAndTargetViolations": true,
+        "afterGatePassAllZero": true,
+        "routerRestored": true
+      },
+      "injection": {
+        "routeMutation": "clean",
+        "note": null
+      },
+      "check": {
+        "ok": true,
+        "matched": {
+          "ids": [
+            "device",
+            "mcp"
+          ],
+          "violations": 2
+        },
+        "detail": "device + mcp active 但 itemCount=0/lastCollectedAt=null → 假 active"
+      },
+      "before": {
+        "exitCode": 1,
+        "gate": "fail",
+        "score": 96,
+        "violations": 4,
+        "p0": 2,
+        "domains": {
+          "static_surfaces": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "routes": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "brief_consistency": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "facts_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "insights_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "tasks_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "materials_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "feed_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "source_truth": {
+            "total": 4,
+            "score": 30,
+            "p0": 2
+          },
+          "cross_reads": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          }
+        },
+        "domainViolations": {
+          "source_truth": [
+            {
+              "rule": "active_without_evidence",
+              "title": "数据源「设备（基础）」假 active：无真实 probe/计数",
+              "message": "status=active 但 itemCount=0、lastCollectedAt=null（kind=h5）；"
+            },
+            {
+              "rule": "active_without_evidence",
+              "title": "数据源「MCP」假 active：无真实 probe/计数",
+              "message": "status=active 但 itemCount=0、lastCollectedAt=null（kind=h5）；H5 走 HTTP MCP；本地进程 MCP 为原生能力"
+            },
+            {
+              "rule": "collect_summary_mismatch",
+              "title": "collect/status activeSources 与 sources 明细不一致",
+              "message": "declared=2 actual=4"
+            },
+            {
+              "rule": "collect_summary_mismatch",
+              "title": "collect/status reservedSources 与 sources 明细不一致",
+              "message": "declared=1 actual=0"
+            }
+          ]
+        }
+      },
+      "after": {
+        "gate": "pass",
+        "score": 100,
+        "violations": 0,
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "R9",
+      "name": "动态句「把今天的安排做成可视化页」非法路由到 task / 无来源",
+      "targetDomain": "routes",
+      "pass": true,
+      "assertions": {
+        "beforeGateFailAndTargetViolations": true,
+        "afterGatePassAllZero": true,
+        "routerRestored": true
+      },
+      "injection": {
+        "routeMutation": "buggyRoutes (visual/organize/retro → tasks.create)",
+        "note": null
+      },
+      "check": {
+        "ok": true,
+        "matched": {
+          "illegal": [
+            "建议句路由非法「把今天的安排做成可视化页」"
+          ],
+          "why": "visual 句被路由到 plan/task（routeIntent=task/tasks.create, composerRoute=chat）"
+        },
+        "detail": "旧路由 bug 注入后，可视化动态句 routeIntent=task/tasks.create → illegal_route"
+      },
+      "before": {
+        "exitCode": 1,
+        "gate": "fail",
+        "score": 98,
+        "violations": 1,
+        "p0": 1,
+        "domains": {
+          "static_surfaces": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "routes": {
+            "total": 1,
+            "score": 75,
+            "p0": 1
+          },
+          "brief_consistency": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "facts_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "insights_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "tasks_hygiene": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "materials_quality": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "feed_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "source_truth": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          },
+          "cross_reads": {
+            "total": 0,
+            "score": 100,
+            "p0": 0
+          }
+        },
+        "domainViolations": {
+          "routes": [
+            {
+              "rule": "illegal_route",
+              "title": "建议句路由非法「把今天的安排做成可视化页」",
+              "message": "visual 句被路由到 plan/task（routeIntent=task/tasks.create, composerRoute=chat）"
+            }
+          ]
+        }
+      },
+      "after": {
+        "gate": "pass",
+        "score": 100,
+        "violations": 0,
+        "exitCode": 0
+      },
+      "extra": {
+        "name": "R9b 动态句无 sourceRefs（无数据仍推句）",
+        "pass": true,
+        "matched": {
+          "missingRefs": 1,
+          "danglingRefs": 1
+        }
+      }
+    }
+  ],
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "allBeforeRed": true,
+    "allAfterGreen": true,
+    "cleanBaselineGreen": true,
+    "finalCleanGreen": true,
+    "finalClean": {
+      "gate": "pass",
+      "score": 100,
+      "violations": 0,
+      "exitCode": 0
+    },
+    "realBaseline": {
+      "available": true,
+      "dataDir": "D:\\r3tmp\\run7\\r71-final3-data",
+      "gate": "fail",
+      "score": 100,
+      "domainsWithViolations": {},
+      "exitCode": 1,
+      "note": "data-only（无 --base）时 brief/insights 的 live 读口不完整；完整 before 见 docs/evidence/.../a1/before.json（hybrid）"
+    },
+    "pass": true
+  }
+}

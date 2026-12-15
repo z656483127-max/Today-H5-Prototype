@@ -28,7 +28,8 @@ export async function GET(request) {
     stats[id] = { itemCount: p.itemCountToday ?? 0, lastCollectedAt: p.lastCollectedAt ?? null };
   }
   const todayTotal = probe.todayTotal ?? 0;
-  const sources = snapshotSources(stats);
+  // A5/G7：active 只给真 probe 成功且有真实证据（计数>0 或 30 天内最近采集）的源；device/MCP 不假 active。
+  const sources = snapshotSources(stats, probe.sources || {});
   const active = sources.filter(s => s.status === 'active');
   const body = {
     object: 'collect-status',

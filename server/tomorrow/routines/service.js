@@ -77,6 +77,9 @@ export function projectRoutine(routine, nowMs = Date.now()) {
     createdAt: routine.createdAt,
     updatedAt: routine.updatedAt,
     lastRun: routine.lastRun,
+    // P0-1 写侧来源（R7.1，additive）：新写入对象带来源时回显同名字段；旧对象无这些字段时形状不变。
+    ...Object.fromEntries(['origin', 'source', 'sourceKind', 'sourceBasis', 'sourceConversationId', 'sourceMessageId', 'sourceTurnId', 'conversationId', 'messageId', 'turnId', 'taskId', 'projectId']
+      .filter((key) => typeof routine[key] === 'string' && routine[key]).map((key) => [key, routine[key]])),
   };
 }
 
@@ -88,7 +91,7 @@ export function listRoutines(actor) {
   return { status: 200, body: { object: 'list', items, count: items.length } };
 }
 
-export function createRoutine(actor, input) {
+export function createRoutine(actor, input, options = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { status: 400, body: errorBody('demo.invalid_input', '请求体必须是 JSON 对象') };
   }
@@ -102,6 +105,8 @@ export function createRoutine(actor, input) {
     action: input.action,
     schedule: input.schedule,
     enabled: input.enabled === undefined ? true : input.enabled,
+    // P0-1 写侧来源（R7.1，additive）：只接受内部调用方（工具/规则/手动入口）传入的真实来源对象；外部 HTTP body 不接受 source 字段。
+    ...(options && options.source && typeof options.source === 'object' ? { source: options.source } : {}),
   });
   return result.ok
     ? { status: 200, body: { object: 'routine', routine: projectRoutine(result.routine) } }

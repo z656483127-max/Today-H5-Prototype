@@ -1,0 +1,48 @@
+✔ 5a 根因 A：提问意图不被 wantsPlan 拦截（含"帮我"也走 chat） (2.6129ms)
+✔ wantsPlan 冻结口径不回退（既有豁免与命中逐条重放） (1.8246ms)
+✔ 5a 根因 B：提问类消息 noTools:false（模型拿得到 ask_user） (1.4047ms)
+✔ wantsDoc / 普通消息工具开关不回退 (0.6532ms)
+(node:5572) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/r3tmp/wt-ta-a4-suggestions/server/tomorrow/chat/reply.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\r3tmp\wt-ta-a4-suggestions\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:5572) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+✔ ③ 文档生成：工具结果带 downloadUrl（此前被丢，用户拿不到文件） (3.4932ms)
+✔ ③ 下载卡标记：只认本服务相对链接；文档/页面各自口径 (0.3746ms)
+✔ ④ 照见：服务端条目带 id；认/不认写回 insight-board，不再只改本机；没有最小一步不显示「走最小一步」 (0.6381ms)
+✔ ①②⑤⑥ 前端接线：文件读进记忆 / 时机反馈 / 毕业 / 后台任务停下 (0.7474ms)
+✔ ③ 交叉验证抓到：模型照抄历史标记编出 404 链接 / 说「下载卡在下面」却没生成 → 当场更正；真生成的不打扰 (0.5549ms)
+✔ 12-10 用户定：照见 12 格 / 三级递进 / 毕业是算法参数，不给用户看（留给管理平台） (0.3541ms)
+(node:23440) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/r3tmp/wt-ta-a4-suggestions/server/tomorrow/readModels/profile.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\r3tmp\wt-ta-a4-suggestions\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23440) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+✔ ① 资料字段：认识我各项都有服务端字段（他填的优先于推断） (0.8735ms)
+✔ ① 前端：保存资料 / 改认识我 / 引导答案都写服务端；打开时以服务端为准，老的本机数据补存一次 (0.9323ms)
+✔ ② 「记忆已更新」可撤销：真删这条（mode clear，不删原话）；「早就记着了」不给撤销 (0.1912ms)
+✔ ③ 日记：能删某一天，展开有那天的几件事 (0.1147ms)
+✔ ④ 手动生成早报：用服务端 /briefs 的早报；连不上才用本机拼并如实说 (0.5163ms)
+(node:22220) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/r3tmp/wt-ta-a4-suggestions/server/tomorrow/intentRouter.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\r3tmp\wt-ta-a4-suggestions\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:22220) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+✔ P0-4 危险方向清零：输入框判 chat 的句子，聊天层一律不判 task（回放/留出/残留全量） (22.6976ms)
+✔ P0-4 同一判断：非文档/记忆/反问句上，聊天层 task ⇔ 输入框 plan (1.4398ms)
+✔ P0-4 审计复现句：帮我记一件事不再反向建任务；「记一下」是显式存储意图 → 直接记忆（2026-12-14 手册口径） (0.4612ms)
+✔ P0-4 前端降级：composerRouteOf 不再用本地词表猜，超时/失败 showToast 明确提示并按 chat 处理 (7.4094ms)
+✔ P0-4 聊天层 prepareReply 同口径：「帮我记一件事」即使前端 noTools 也不开 task_create (94.597ms)
+✔ 灵感预设 6 句：可视化/复盘/整理安排不得被当成建任务草案（2026-12-14 真机翻车回归） (0.931ms)
+✔ 只有一套正式版界面：始终加 html.lite；样式外置（不涨 tomorrow.html 行数门） (3.5002ms)
+✔ v4 原则：简化用法不删功能——这些功能入口绝不允许被 display:none (0.7526ms)
+✔ v4 入口都有家：页尾「更多」折叠、首次引导、每天的记录、定时任务 (0.2935ms)
+✔ 文案：候选确认区（我猜的，对吗？/对，记下）随确认卡下线移除；记忆显示把「用户」说成「你」（只改显示） (2.1855ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 265.0303

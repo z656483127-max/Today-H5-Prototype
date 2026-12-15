@@ -8,6 +8,10 @@ import { agentTaskService, agentTaskContextText, agentTasksEnabled } from '@/ser
 import { attachToTurn, chatFilesContext } from '@/server/tomorrow/application/chatFiles.js';
 import { detachEnabled, openRun, sseFrame } from '@/server/tomorrow/application/chatRuns.js';
 import { selectRelevantMemoryRefs, resolveWorkLink, assignTaskProject, TASK_MEMORY_REFS_MAX } from '@/server/tomorrow/application/workMemoryLinks.js';
+// R7 P1-A 活材料（A3）：默认模型材料路径 — 入口注入真实 owner 来源 brief；材料 markdown 轻量后处理（干净输入逐字不变）。
+import { materialIntentOf } from '@/server/tomorrow/intentRouter.js';
+import { buildMaterialBrief, tidyMaterialMarkdown, tidyMaterialMarkdownWithGaps, correctShanghaiWeekdays } from '@/server/tomorrow/generate/workPipeline.js';
+import { chatSourceContext } from '@/server/tomorrow/application/tasks.js';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -60,6 +64,10 @@ export async function POST(req) {
   // 事件按序号进 runBuffer，客户端回来带序号续；「停止生成」走 /api/chat/runs/<turnId>/cancel。
   const detach = detachEnabled() && typeof turnId === 'string' && !!turnId;
   const signal = detach ? abort.signal : AbortSignal.any([req.signal, abort.signal]);
+  // P0-1 写侧来源（R7.1，additive）：只读本轮真实上下文（会话/轮次/本轮用户消息 id；消息必须真实存在于 messages.json），
+  // 查不到就不写、不编造；供 createTask/createRoutine 写 result/对象来源字段用。不改任何既有回执/工具行为。
+  // 逻辑在 L4 application/tasks.js（chatSourceContext），入口层不直连 L3 messageStore。
+  const sourceContextOf = (conversation, turn) => chatSourceContext(session.actor, { conversationId: conversation, turnId: turn, text: said });
   // 文档生成属 L4（documents service）：由入口（L5）注入给工具层，避免 L1/L2 跨级 import。
   const toolContext = {
     // 技能（skills）执行器需要 owner 作用域：每日复盘要读“这个人当天”的任务与记忆。
@@ -95,6 +103,19 @@ export async function POST(req) {
       message: (input) => agentTaskService().message({ actor: session.actor, name: input && input.name, text: input && input.text }),
       stop: (input) => agentTaskService().stop({ actor: session.actor, name: input && input.name }),
     },
+    // R7 P1-A 活材料：默认模型材料（提案/周报/方案/评审/复盘/可视化/照护清单…）的真实 owner 来源 brief。
+    // L2 chat/reply 不直连 L4：由入口按 owner 现算并注入。只读本人 tasks/memories/events/projects/已有材料；
+    // ≤12 条、写入前脱敏、只取与这件事主题相关的；另有 docId 版本清单供“更新/换一版”。读取失败返回空 brief（不编）。
+    materialContext: ({ text: mText, formatHint } = {}) => {
+      try {
+        const r = buildMaterialBrief(session.actor, {
+          text: (typeof mText === 'string' && mText.trim()) ? mText : (text || said || ''),
+          nowMs: Date.now(),
+          formatHint: formatHint || null,
+        });
+        return r && typeof r.block === 'string' ? r.block : '';
+      } catch { return ''; }
+    },
     // 接缝②：文档统一走受控产物层（generate/service.generateArtifact）——owner 内容寻址落盘
     // （data/artifacts/<ownerKey>/<hash>），下载走 /api/generate/v1/artifacts/<hash>（owner 会话鉴权）。
     // 不再返回只活在内存里的 buffer；聊天文档生成是已上线入口，不随 GENERATE_BYPASS 特性开关
@@ -102,14 +123,32 @@ export async function POST(req) {
     generateDocument: async (input) => {
       try {
         const { generateArtifact, readArtifact, chatArtifactEnv } = await import('@/server/tomorrow/generate/service');
+        // R7 P1-A / R7.1：默认模型材料 markdown 轻量后处理 + D5 缺口集中（≤3「需要你确认」、去空表/逐格待补、去空节）。
+        // 干净输入逐字不变（R3 hash 不回归）；材料标题/正文星期按 Asia/Shanghai 校正（2026-12-15=周二）。
+        const nowMs = Date.now();
+        const askedMaterial = materialIntentOf((typeof text === 'string' && text.trim()) ? text : (typeof said === 'string' ? said : ''));
+        const rawTitle = (input && input.title) || '';
+        const title = askedMaterial ? correctShanghaiWeekdays(rawTitle, nowMs) : rawTitle;
+    // R7.1 D5 只约束“给客户看的版本”：严格缺口整理（删空表/占位段→≤3需确认）只用于客户版；
+    // 周报模板/内部提案等保留原有结构（填充表格/五段骨架），避免把可填模板/真实表格行当占位删掉（V1 R7.1 待确认 S1）。
+    const materialText = (typeof text === 'string' && text.trim()) ? text : (typeof said === 'string' ? said : '');
+    const customerFacing = askedMaterial && /客户版|客户看的|给客户看|给客户看的|客户版本|对外版|对外的版本/.test(String(materialText || ''));
+    const tidyRes = askedMaterial
+      ? (customerFacing
+        ? tidyMaterialMarkdownWithGaps(input && input.markdown, { title })
+        : { markdown: tidyMaterialMarkdown(input && input.markdown, { title }), gaps: [] })
+      : { markdown: input && input.markdown, gaps: [] };
+        const md = askedMaterial ? correctShanghaiWeekdays(tidyRes.markdown, nowMs) : (input && input.markdown);
+        const gapsOut = askedMaterial ? (tidyRes.gaps || []).slice(0, 3) : [];
+        try { if (toolContext) toolContext.__lastMaterialGaps = gapsOut.length; } catch { /* 仅用于收尾对账 */ }
         const result = await generateArtifact({
           format: input && input.format,
-          payload: { title: (input && input.title) || '', markdown: input && input.markdown },
+          payload: { title, markdown: md },
           labels: { kind: 'unknown' },
           owner: session.actor,
           source: 'chat.document',
           turnId: turnId ?? null,
-          nowMs: Date.now(),
+          nowMs,
         }, { env: chatArtifactEnv() });
         if (!result.ok) return result;
         // 写后读回：下载链接必须真实可用——持久化/校验失败一律报失败，绝不显示“可下载”。
@@ -123,7 +162,7 @@ export async function POST(req) {
             const e = persistToEntity({
               owner: session.actor,
               format: input && input.format,
-              title: (input && input.title) || '',
+              title,
               artifactHash: saved.artifact.hash,
               filename: saved.meta.filename,
               docId: (input && input.docId) || null,
@@ -143,6 +182,7 @@ export async function POST(req) {
           hash: saved.artifact.hash,
           downloadUrl: saved.artifact.downloadUrl,
           previewUrl: saved.artifact.previewUrl,
+          ...(gapsOut.length ? { gaps: gapsOut, gapCount: gapsOut.length } : {}),
           ...(entity ? { docId: entity.docId, docVersion: entity.version } : {}),
         };
         // R3（2026-12-15）：聊天成功生成文档后登记进 work-artifacts（与任务面板/规则产物同一登记表/读口）。
@@ -155,12 +195,13 @@ export async function POST(req) {
             kind: 'document',
             source: 'chat.document',
             hash: saved.artifact.hash,
-            title: (input && input.title) || '',
+            title,
             filename: saved.meta.filename,
             downloadUrl: saved.artifact.downloadUrl,
             previewUrl: saved.artifact.previewUrl || null,
             docId: entity ? entity.docId : null,
             docVersion: entity ? entity.version : null,
+            gaps: gapsOut,
             conversationId: (typeof conversationId === 'string' && conversationId.trim() ? conversationId.trim() : 'main'),
             turnId: turnId ?? null,
             userText: (typeof text === 'string' && text.trim() ? text : said) || '',
@@ -188,6 +229,9 @@ export async function POST(req) {
         const title = String((input && input.title) || '未命名任务').slice(0, 120);
         // P1-D：chat 里建的任务带 conversationId（真实上下文；让 taskWork 的 conversationId 口径 / agentTask 关联可用）。
         const taskConversationId = typeof conversationId === 'string' && conversationId.trim() ? conversationId.trim().slice(0, 100) : null;
+        // P0-1：来源上下文（真实 conversation/message/turn；调用方显式给的 source 字段优先，如 rule 路径的 sourceKind:'rule'）。
+        const inputSource = input && input.source && typeof input.source === 'object' && !Array.isArray(input.source) ? input.source : {};
+        const taskSource = { sourceKind: 'tool', sourceBasis: 'chat_user_statement', ...sourceContextOf(taskConversationId || 'main', turnId), ...inputSource };
         /* P0 修复（GAP 实测）：sqlite 的 tasks.create 要 id/name，只传 title 会报
            "Provided value cannot be bound to SQLite parameter 1"。三个键都给，兼容两种 schema。 */
         const taskId = 'task-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
@@ -199,6 +243,7 @@ export async function POST(req) {
           status: 'queued',
           taskType: 'plan',
           source: 'tool',
+          sourceKind: 'chat',
           ...(taskConversationId ? { conversationId: taskConversationId } : {}),
           createdAt: new Date().toISOString(),
         });
@@ -238,6 +283,8 @@ export async function POST(req) {
           // 修复：原先引用未定义的 dueMs（ReferenceError 被 catch 吞掉，收口永远不执行）
           const dueMs = dueMeta.dueAt;
           await settleChatTask(store, taskId, title, {
+            actor: session.actor,
+            source: taskSource,
             duePrecision: dueMs === null ? null : dueProvenance(text, dueMs), dueFor: dueMs,
             memoryRefs: memoryLinks.map((x) => x.factId), memoryLinks,
           });
@@ -270,8 +317,27 @@ export async function POST(req) {
       try {
         const { renderVisualHtml, visualFileName } = await import('@/server/tomorrow/documents/htmlVisual.js');
         const { persistChatArtifact } = await import('@/server/tomorrow/generate/service');
-        const html = renderVisualHtml(input || {});
-        const filename = visualFileName(input && input.title);
+        // R7.1：可视化页 markdown 同样后处理（D5 缺口集中≤3 + 去逐格待补/空表；星期按 Asia/Shanghai）。
+        // 干净输入逐字不变；指纹/登记/回执口径不变。
+        const nowMs = Date.now();
+        const askedMaterial = materialIntentOf((typeof text === 'string' && text.trim()) ? text : (typeof said === 'string' ? said : ''));
+        const rawTitle = (input && input.title) || '';
+        const title = askedMaterial ? correctShanghaiWeekdays(rawTitle, nowMs) : rawTitle;
+        const subTitle = (input && input.subtitle) || '';
+    const materialText2 = (typeof text === 'string' && text.trim()) ? text : (typeof said === 'string' ? said : '');
+    const customerFacing2 = askedMaterial && /客户版|客户看的|给客户看|给客户看的|客户版本|对外版|对外的版本/.test(String(materialText2 || ''));
+    const tidyRes = askedMaterial
+      ? (customerFacing2
+        ? tidyMaterialMarkdownWithGaps(input && input.markdown, { title })
+        : { markdown: tidyMaterialMarkdown(input && input.markdown, { title }), gaps: [] })
+      : { markdown: input && input.markdown, gaps: [] };
+        const md = askedMaterial ? correctShanghaiWeekdays(tidyRes.markdown, nowMs) : (input && input.markdown);
+        const gapsOut = askedMaterial ? (tidyRes.gaps || []).slice(0, 3) : [];
+        try { if (toolContext) toolContext.__lastMaterialGaps = gapsOut.length; } catch { /* 仅用于收尾对账 */ }
+        const visualInput = (askedMaterial && input && typeof input === 'object')
+          ? { ...input, title, subtitle: correctShanghaiWeekdays(subTitle, nowMs), markdown: md } : input;
+        const html = renderVisualHtml(visualInput || {});
+        const filename = visualFileName(askedMaterial ? title : rawTitle);
         const saved = persistChatArtifact({
           owner: session.actor,
           source: 'chat.visual',
@@ -279,7 +345,7 @@ export async function POST(req) {
           filename,
           bytes: Buffer.from(html, 'utf8'),
           turnId: turnId ?? null,
-          nowMs: Date.now(),
+          nowMs,
         });
         if (!saved.ok) return { ok: false, code: 'visual.render_failed', message: saved.message || '页面生成失败' };
         const receipt = {
@@ -289,6 +355,7 @@ export async function POST(req) {
           downloadUrl: saved.artifact.downloadUrl,
           size: saved.meta.bytes,
           hash: saved.artifact.hash,
+          ...(gapsOut.length ? { gaps: gapsOut, gapCount: gapsOut.length } : {}),
         };
         // R3（2026-12-15）：聊天成功生成可视化页面后登记进 work-artifacts（同 generateDocument 口径）。
         // 关联用本轮原文（resolveWorkLink，不猜）；visual HTML 每次含生成时间/hash 不稳定 → 登记幂等键用输入内容指纹，
@@ -300,7 +367,7 @@ export async function POST(req) {
             kind: 'visual',
             source: 'chat.visual',
             hash: saved.artifact.hash,
-            title: (input && input.title) || '',
+            title,
             filename,
             downloadUrl: saved.artifact.downloadUrl,
             previewUrl: receipt.url,
@@ -309,10 +376,11 @@ export async function POST(req) {
             userText: (typeof text === 'string' && text.trim() ? text : said) || '',
             taskId: (input && (input.taskId || input.linkedTaskId)) || null,
             projectId: (input && input.projectId) || null,
+            gaps: gapsOut,
             content: {
-              title: (input && input.title) || '',
-              subtitle: (input && input.subtitle) || '',
-              markdown: (input && input.markdown) || '',
+              title,
+              subtitle: (visualInput && visualInput.subtitle) || '',
+              markdown: (visualInput && visualInput.markdown) || '',
             },
             nowMs: Date.now(),
           });
@@ -332,13 +400,14 @@ export async function POST(req) {
     createEvent: async (input) => {
       try {
         const { createEventFromTool } = await import('@/server/tomorrow/application/workActions');
-        return createEventFromTool({ actor: session.actor, input });
+        return createEventFromTool({ actor: session.actor, input,
+          context: { ...sourceContextOf(conversationId || 'main', turnId), sourceKind: 'tool', sourceBasis: 'chat_user_statement' } });
       } catch (e) { return { ok: false, code: 'event.create_failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
     createRoutine: async (input) => {
       try {
         const { createRoutineFromTool } = await import('@/server/tomorrow/application/workActions');
-        return createRoutineFromTool({ actor: session.actor, input });
+        return createRoutineFromTool({ actor: session.actor, input, context: { ...sourceContextOf(conversationId || 'main', turnId), sourceKind: 'tool', sourceBasis: 'chat_user_statement' } });
       } catch (e) { return { ok: false, code: 'routine.create_failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
     generateWorkArtifact: async (input) => {
@@ -373,7 +442,8 @@ export async function POST(req) {
         if (kind === 'artifact') return mod.performArtifactFromText({ actor: session.actor, text, formatHint, nowMs: Date.now(), conversationId: conversationId || null, turnId: turnId || null });
         if (kind === 'followup') return mod.applyFollowupReply({ actor: session.actor, text, followup, eventId, conversationId: conversationId || 'main', nowMs: Date.now() });
         if (kind === 'past') return mod.performPast({ actor: session.actor, text, nowMs: Date.now() });
-        return mod.performWorkAction({ actor: session.actor, kind, text, nowMs: Date.now(), conversationId, turnId });
+        return mod.performWorkAction({ actor: session.actor, kind, text, nowMs: Date.now(), conversationId, turnId,
+          source: kind === 'routine' ? { ...sourceContextOf(conversationId || 'main', turnId), sourceKind: 'rule', sourceBasis: 'deterministic_user_statement' } : null });
       } catch (e) { return { ok: false, code: 'work.failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
     // 11b QA 卡 v2（工具路径注入，QA_CARD_V2=1 才生效）：

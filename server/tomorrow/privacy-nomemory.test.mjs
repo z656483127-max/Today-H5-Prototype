@@ -32,7 +32,8 @@ test('接线：路由读 noMemory → 用户消息标 private；不记的轮不�
   assert.match(chat, /if \(!turn\.noMemory\) observeUserTurn\(input, turn\)/);
   assert.match(chat, /async function admitMemory\(turn, signal, emit, assistantText = ''\) \{\r?\n  if \(turn\.noMemory\) return;/);
   assert.match(chat, /promised = turn\.noMemory \? null : rememberCommitment/);
-  assert.match(chat, /remembered = rememberExplicit\(actor, turn\.text\)/, '明说「记住」照样记');
+  // R7.1 P0-1：显式记忆带真实 turn 来源字段（同义语义：明说「记住」照样记）。
+  assert.match(chat, /remembered = rememberExplicit\(actor, turn\.text, \{ source: \{ conversationId: turn\.conversationId, messageId: turn\.user && turn\.user\.id, turnId: turn\.turnId, sourceKind: 'explicit_remember' \} \}\)/, '明说「记住」照样记');
   const conv = fs.readFileSync(new URL('../tck/sources/conversation.mjs', import.meta.url), 'utf8');
   assert.match(conv, /filter\(\(item\) => item\.private !== true\)/);
   const html = tomorrowPageSource();

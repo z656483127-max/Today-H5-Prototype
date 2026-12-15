@@ -1,0 +1,17 @@
+{
+ "object": "insight-candidates",
+ "items": [
+  {
+   "candidateId": "cand-ce5a305932db37ff",
+   "kind": "gap",
+   "category": "continue",
+   "text": "好久没听你提「我办成的事」了",
+   "basisJson": "[]",
+   "status": "pending",
+   "createdAt": "2026-12-14T20:37:19.707Z",
+   "evidenceExpired": false,
+   "basis": []
+  }
+ ],
+ "rule": "规则版四发现（重复/拉扯/变化/空白）；候选是推断，认不认你说了算"
+}

@@ -130,7 +130,10 @@ export function performEvent({ actor, text, nowMs = Date.now(), conversationId =
       return { ok: true, duplicate: true, event: ev2, events: dupeEvents, receiptText: rec };
     }
   } catch { /* 查重失败不阻断：下面仍会创建 */ }
-  const created = createEventFor(actor, { title, start, ...(end ? { end } : {}), allDay, location: null, repeat: null, reminders });
+  const created = createEventFor(actor, { title, start, ...(end ? { end } : {}), allDay, location: null, repeat: null, reminders,
+    sourceKind: 'chat', sourceBasis: 'chat_event',
+    ...(conversationId ? { sourceConversationId: conversationId } : {}),
+    ...(turnId ? { sourceTurnId: turnId } : {}) });
   if (!created || created.status >= 400) {
     const body = (created && created.body) || {};
     return { ok: false, code: body.code || 'event.create_failed', message: body.message || '日程没记上，稍后再试', status: created && created.status };
@@ -156,7 +159,7 @@ export function performEvent({ actor, text, nowMs = Date.now(), conversationId =
 }
 
 // ② Routine：parse → 幂等查重 → createRoutine（action=message 提醒）→ 回执 + SSE 事件
-export function performRoutine({ actor, text, nowMs = Date.now() } = {}) {
+export function performRoutine({ actor, text, nowMs = Date.now(), source = null } = {}) {
   const parsed = parseWorkTime(text, { nowMs });
   if (parsed && !parsed.ok && parsed.reason === 'unsupported_recurrence') {
     return {
@@ -178,7 +181,8 @@ export function performRoutine({ actor, text, nowMs = Date.now() } = {}) {
       return { ok: true, duplicate: true, routine: existing, events: [], receiptText: '已建定时任务：' + scheduleText(existing.schedule) + ' ' + existing.title + '提醒（重复设置不会多建一条）。' };
     }
   } catch { /* 查重失败继续尝试创建 */ }
-  const created = createRoutine(actor, { title, schedule, action: { type: 'message', text: title + '提醒' }, enabled: true });
+  const routineSource = source && typeof source === 'object' && !Array.isArray(source) ? source : null;
+  const created = createRoutine(actor, { title, schedule, action: { type: 'message', text: title + '提醒' }, enabled: true }, routineSource ? { source: routineSource } : {});
   if (!created || created.status >= 400) {
     const body = (created && created.body) || {};
     return { ok: false, code: body.code || 'routine.create_failed', message: body.message || '定时任务没建成，稍后再试', status: created && created.status };
@@ -191,8 +195,8 @@ export function performRoutine({ actor, text, nowMs = Date.now() } = {}) {
   };
 }
 
-export function performWorkAction({ actor, kind, text, nowMs = Date.now(), conversationId = null, turnId = null } = {}) {
-  if (kind === 'routine') return performRoutine({ actor, text, nowMs });
+export function performWorkAction({ actor, kind, text, nowMs = Date.now(), conversationId = null, turnId = null, source = null } = {}) {
+  if (kind === 'routine') return performRoutine({ actor, text, nowMs, ...(source ? { source } : {}) });
   if (kind === 'event') return performEvent({ actor, text, nowMs, conversationId, turnId });
   if (kind === 'past') return performPast({ actor, text, nowMs });
   return { ok: false, code: 'work.unknown_kind', message: '这类事我还不会直接办。' };
@@ -293,10 +297,13 @@ export function applyFollowupReply({ actor, text = '', followup = null, eventId 
 // 不调模型写正文：来源驱动；缺数据留「待补充」，绝不编数字。
 function artifactTitleOf(text, spec) {
   let s = String(text || '').trim();
+  // R7 P1-A：显式模板/脚手架短语不进入标题（「用提案模板给客户提案生成一份提案文档」→ 标题「客户提案」）。
+  s = s.replace(/(?:用|按|按照|依照|照|套|套用|套着|走|使用|采用|指定|选择)?[^\s，,。；;]{0,10}(?:模板|脚手架)(?:来做?|来|做)?/g, ' ').replace(/\s+/g, ' ').trim();
   const m = /(?:给|帮|为)?(.{1,16}?)(?:生成|做|写|出|整|弄|准备|来|导)(?:成|为)?(?:一份|一个|个)?/.exec(s);
   let title = m && m[1] ? m[1].trim() : '';
   if (!title) title = s.replace(/(?:生成|做|写|出|整|弄|准备|来|导)(?:成|为)?(?:一份|一个|个)?/g, ' ').replace(/[，,。.!！?？]/g, ' ').trim();
   title = title.replace(/^(?:请|麻烦|帮我|给我|你|我|把)/, '').replace(/^(?:(?:下|本|这)?(?:周|星期|礼拜)[一二三四五六日天]?|明天|今天|后天)(?!的)/, '').trim();
+  title = title.replace(/^(?:一份|一个|张|套|个)/, '').trim();
   title = title.replace(/(?:的)$/, '').trim();
   if (!title) title = spec.kind === 'visual' ? '可视化报告' : '文档';
   return title.slice(0, 40);
@@ -322,7 +329,12 @@ export async function performArtifactFromText({ actor, text, formatHint = null, 
     },
   });
   if (!r || r.ok !== true) {
-    return { ok: false, code: (r && r.code) || 'artifact.failed', message: (r && r.message) || '产物没生成成功', status: r && r.status, gaps: (r && r.gaps) || [] };
+    const code = (r && r.code) || 'artifact.failed';
+    // 对用户说人话：不暴露 projectId/taskId/sources 等内部口径；没来源时给可执行替代（说一句让我按原话写短版/先记几条）。
+    const message = code === 'artifact.no_source'
+      ? '这件事还没有可用的任务、日程或记忆，我没法编一份。先记几条再来；或者直接说「帮我给这件事写一份合适的材料」，我先按你说的写个短版。'
+      : ((r && r.message) || '产物没生成成功');
+    return { ok: false, code, message, status: r && r.status, gaps: (r && r.gaps) || [] };
   }
   const url = spec.kind === 'visual' ? (r.previewUrl || r.downloadUrl) : r.downloadUrl;
   const marker = spec.kind === 'visual' ? '\n\n【页面】' + r.filename + '｜' + url : '\n\n【文件】' + r.filename + '｜' + url;
@@ -342,7 +354,7 @@ export async function performArtifactFromText({ actor, text, formatHint = null, 
 }
 
 // ---- 模型工具入口（校验结构化入参，落同一批服务；与应用路由同一 idempotency 口径） ----
-export function createEventFromTool({ actor, input } = {}) {
+export function createEventFromTool({ actor, input, context = null } = {}) {
   const i = input && typeof input === 'object' ? input : {};
   const title = String(i.title || '').trim().slice(0, 120);
   if (!title) return { ok: false, code: 'event.invalid_input', message: '缺少 title' };
@@ -366,7 +378,12 @@ export function createEventFromTool({ actor, input } = {}) {
       return { ok: true, duplicate: true, event: existing, text: '已记到日程：' + w + ' ' + existing.title + (Array.isArray(existing.reminders) && existing.reminders.length ? '（含提醒）' : '') + '。' };
     }
   } catch { /* 查重失败继续创建 */ }
-  const created = createEventFor(actor, { title, start, end, allDay, location: typeof i.location === 'string' ? i.location.slice(0, 200) : null, repeat: null, reminders });
+  const ctx = context && typeof context === 'object' ? context : {};
+  const created = createEventFor(actor, { title, start, end, allDay, location: typeof i.location === 'string' ? i.location.slice(0, 200) : null, repeat: null, reminders,
+    sourceKind: 'tool', sourceBasis: 'chat_event',
+    ...(ctx.sourceConversationId || ctx.conversationId ? { sourceConversationId: ctx.sourceConversationId || ctx.conversationId } : {}),
+    ...(ctx.sourceMessageId ? { sourceMessageId: ctx.sourceMessageId } : {}),
+    ...(ctx.sourceTurnId || ctx.turnId ? { sourceTurnId: ctx.sourceTurnId || ctx.turnId } : {}) });
   if (!created || created.status >= 400) {
     const body = (created && created.body) || {};
     return { ok: false, code: body.code || 'event.create_failed', message: body.message || '日程没记上' };
@@ -380,7 +397,7 @@ export function createEventFromTool({ actor, input } = {}) {
   };
 }
 
-export function createRoutineFromTool({ actor, input } = {}) {
+export function createRoutineFromTool({ actor, input, context = null } = {}) {
   const i = input && typeof input === 'object' ? input : {};
   const title = String(i.title || '').trim().slice(0, 100);
   if (!title) return { ok: false, code: 'routine.invalid_input', message: '缺少 title' };
@@ -395,7 +412,9 @@ export function createRoutineFromTool({ actor, input } = {}) {
     const existing = items.find((r) => r && r.title === title && JSON.stringify(r.schedule) === JSON.stringify(schedule));
     if (existing) return { ok: true, duplicate: true, routine: existing, text: '已建定时任务：' + scheduleText(existing.schedule) + ' ' + existing.title + '（重复设置不会多建）' };
   } catch { /* 查重失败继续创建 */ }
-  const created = createRoutine(actor, { title, schedule, action, enabled: i.enabled !== false });
+  // P0-1 写侧来源（R7.1，additive）：工具入口注入的真实会话/消息/轮次上下文透传到新例程（无上下文不写、不猜）。
+  const routineSource = context && typeof context === 'object' && !Array.isArray(context) ? context : null;
+  const created = createRoutine(actor, { title, schedule, action, enabled: i.enabled !== false }, routineSource ? { source: routineSource } : {});
   if (!created || created.status >= 400) {
     const body = (created && created.body) || {};
     return { ok: false, code: body.code || 'routine.create_failed', message: body.message || '定时任务没建成' };

@@ -135,7 +135,8 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
     if (!freshAll.length) {
       return { ok: true, added: 0, candidateAdmissions: [], ...metadata };
     }
-    const saved = addPending(actor, freshAll, { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt });
+    const saved = addPending(actor, freshAll, { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt,
+      ...(conversationId ? { conversationId } : {}), ...(turnId ? { turnId, messageId: 'user-' + turnId } : {}) });
     // 关系自动抽取（P1 修复 2026-12-03：此前只在手动 POST /extract 触发，对话链路没接）：
     // 对话里出现「我爸/王总/客户」→ 落关系图；失败不影响记忆候选。
     let relationAdds = 0;
@@ -328,8 +329,19 @@ function reconcileInBackground(args) {
   }).catch(() => {}).finally(() => pregenSummary(args.actor));
 }
 
+// P0-1 写侧来源（R7.1，additive）：本轮真实会话/消息/轮次上下文；user 消息 id 由 openChatTurn 固定为 user-<turnId>。
+// 只有真实存在的上下文才写入；无 turnId 就不写 messageId/turnId（不编造）。
+function turnFactSource(origin, { conversationId = null, turnId = null } = {}) {
+  return {
+    origin,
+    ...(typeof conversationId === 'string' && conversationId.trim() ? { conversationId: conversationId.trim().slice(0, 100) } : {}),
+    ...(typeof turnId === 'string' && turnId.trim() ? { turnId: turnId.trim().slice(0, 100), messageId: ('user-' + turnId.trim()).slice(0, 120) } : {}),
+  };
+}
+
 // Candidate admissions carry a stable origin and may be retried after replay.
 export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt, signal, replay, assistantText = '' }) {
+  const autoSource = turnFactSource('auto_commit', { conversationId, turnId });
   // 2026-12-14 工作闭环：显式禁忌（「别再提X」）已由本轮主控确定性自动生效（workActions.applyExplicitTaboo：
   // 记忆 taboo + 屏蔽规则），不再走候选抽取/待确认队列（否则队列里会堆 explicit taboo）。只跳过这一句，其余抽取不变。
   if (explicitTabooIntent(text)) {
@@ -356,6 +368,9 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
           type: 'fact',
           source: 'side:' + conversationId,
           provenance: 'user_statement',
+          origin: 'user_statement', sourceKind: 'side_chat',
+          ...(typeof conversationId === 'string' && conversationId.trim() ? { conversationId: conversationId.trim().slice(0, 100) } : {}),
+          ...(typeof turnId === 'string' && turnId.trim() ? { turnId: turnId.trim().slice(0, 100), messageId: ('user-' + turnId.trim()).slice(0, 120) } : {}),
         });
         // fail-closed：saveAs 可能返回 {ok:false} 而不抛异常（权限拒绝/存储降级）——必须可观测，不能假写入
         if (!saved || saved.ok === false) {
@@ -398,7 +413,7 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
       for (const cf of corrFacts) if (!freshAll.some((f) => f && String(f.text).replace(/\s+/g, '') === String(cf.text).replace(/\s+/g, ''))) freshAll.push(cf);
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的当场记、回执「记忆已更新」；推断/禁忌/问句仍进待确认
       const { commit, pending } = autoCommit ? (noRecordTurn(text) ? { commit: [], pending: [] } : splitForCommit(freshAll, text)) : { commit: [], pending: freshAll };
-      const committed = commit.length ? commitStated(actor, commit) : [];
+      const committed = commit.length ? commitStated(actor, commit, { source: autoSource }) : [];
       // 直写更正：带 conflictWith 的旧冲突事实失效（居住地槽位已自动 supersede 的会跳过——幂等、不删历史）。
       if (committed.length && corrFacts.length) {
         try {
@@ -413,7 +428,7 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
       // 记忆整理：刚写进来的和旧条目说的是同一件事 → 合并成一条（确定性、零模型调用；失效不删除，记忆页可撤回）
       if (committed.length && process.env.TOMORROW_MEMORY_MERGE !== '0') { try { createMemoryStore().mergeDuplicates(actor, { oneOff: ONE_OFF_REQUEST }); } catch { /* 整理失败不影响写入 */ } }
       if (pending.length) {
-        const saved = addPending(actor, pending, { originText: text });
+        const saved = addPending(actor, pending, { originText: text, ...(conversationId ? { conversationId } : {}), ...(turnId ? { turnId, messageId: 'user-' + turnId } : {}) });
         if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);
       }
       return { ok: true, via: 'auto', committed, pendingAdded: pending.length };
@@ -459,15 +474,20 @@ export function deterministicCorrectionCandidates({ actor, text, at = Date.now()
 }
 
 // 他亲口说的事实直写记忆（与明说「记住」同一来源标签与槽位对账口径，见 application/explicitMemory.js）
-export function commitStated(actor, facts, { store = null } = {}) {
+export function commitStated(actor, facts, { store = null, source = null } = {}) {
   const out = [];
   let mem;
   try { mem = store || createMemoryStore(); } catch { return out; }
+  // P0-1 写侧来源（R7.1，additive）：直写时把真实上下文（origin/conversationId/messageId/turnId/sourceKind）随事实落盘。
+  const src = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
+  const pick = (key, max) => (typeof src[key] === 'string' && src[key].trim() ? { [key]: src[key].trim().slice(0, max) } : {});
+  const sourceFields = { ...pick('origin', 60), ...pick('conversationId', 100), ...pick('messageId', 120), ...pick('turnId', 100), ...pick('sourceKind', 40) };
   let beforeText = new Map();
   try { beforeText = new Map((mem.list({ actor, scope: 'global' }).items || []).map((f) => [f.factId, f.text])); } catch {}
   for (const f of facts) {
     try {
       const saved = mem.saveAs('chat', actor, { text: String(f.text).trim(), scope: f.scope || 'global', certainty: 'stated', source: AUTO_COMMIT_SOURCE,
+        ...sourceFields,
         ...(['self', 'other'].includes(f.subject) ? { subject: f.subject } : {}), ...(typeof f.domain === 'string' && f.domain ? { domain: f.domain } : {}),
          // 记忆架构补强 #1/#2：直写也要带上主题与目标类（此前只带 domain，直写会把抽取时的归类丢掉）
          ...(f.type === 'goal' ? { type: 'goal' } : {}), ...(typeof f.topic === 'string' && f.topic ? { topic: f.topic } : {}),

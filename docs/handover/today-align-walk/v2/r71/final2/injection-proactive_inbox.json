@@ -1,0 +1,28 @@
+{
+ "object": "proactive-inbox",
+ "items": [
+  {
+   "id": "pq-mxnx1af6-a5qkh",
+   "key": "proactive|nudge|fact-c439fe25-fbb4-47c1-a4a7-5304407f32b0|1797291636738",
+   "actor": "own-dc73f086-7e83-4300-8954-8657b8707b25",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-c439fe25-fbb4-47c1-a4a7-5304407f32b0）：我最近在准备产品评审，周三前要交评审材料。要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797291636738,
+   "read": true
+  },
+  {
+   "id": "pq-mxnx1af6-bjtsk",
+   "key": "proactive|nudge|fact-3d753754-4300-483e-a900-be942caa4864|1797291636738",
+   "actor": "own-dc73f086-7e83-4300-8954-8657b8707b25",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-3d753754-4300-483e-a900-be942caa4864）：我养了一只叫豆包的柯基，下周三要带它去宠物店洗澡。要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797291636738,
+   "read": true
+  }
+ ],
+ "count": 2,
+ "unread": 0,
+ "rule": "主动开口（App 内）：来自心跳判断的「该说的话」，不是系统推送"
+}

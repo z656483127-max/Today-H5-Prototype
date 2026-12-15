@@ -1,0 +1,732 @@
+{
+  "mode": "apply",
+  "now": "2026-12-14T21:30:00.000Z",
+  "counts": {
+    "facts": {
+      "total": 156,
+      "keep": 97,
+      "archive": 59,
+      "after": 97,
+      "archiveAfter": 59
+    },
+    "factsByKind": {
+      "user_fact": {
+        "keep": 36,
+        "archive": 3
+      },
+      "preference": {
+        "keep": 29,
+        "archive": 1
+      },
+      "commitment": {
+        "keep": 11,
+        "archive": 0
+      },
+      "event": {
+        "keep": 20,
+        "archive": 2
+      },
+      "system_outcome": {
+        "keep": 0,
+        "archive": 35
+      },
+      "meta_test": {
+        "keep": 1,
+        "archive": 18
+      }
+    },
+    "tasks": {
+      "total": 129,
+      "keep": 41,
+      "archive": 88,
+      "after": 41,
+      "openBefore": 104,
+      "openAfter": 33
+    },
+    "calendar": {
+      "scheduleArchive": 7,
+      "calendarArchive": 3
+    },
+    "artifacts": {
+      "total": 10,
+      "keep": 1,
+      "archive": 9,
+      "after": 1
+    },
+    "documents": {
+      "total": 138,
+      "archive": 32,
+      "after": 138
+    },
+    "projects": {
+      "total": 1,
+      "archive": 1
+    },
+    "insightCandidates": {
+      "total": 50,
+      "archive": 49,
+      "after": 1
+    },
+    "proactiveQueue": {
+      "total": 100,
+      "removed": 63,
+      "after": 37
+    },
+    "notifications": {
+      "total": 2,
+      "archive": 2,
+      "after": 0
+    },
+    "routines": {
+      "total": 1,
+      "archive": 1,
+      "after": 0
+    },
+    "profiles": {
+      "before": 45,
+      "staleRemoved": 3,
+      "regenerated": 14,
+      "after": 56
+    },
+    "briefJobs": {
+      "before": 6,
+      "removedToday": 0,
+      "rebuilt": 15,
+      "after": 7
+    }
+  },
+  "before": {
+    "facts": {
+      "total": 156,
+      "archive": 0,
+      "byKind": {
+        "user_fact": 39,
+        "preference": 30,
+        "commitment": 11,
+        "event": 22,
+        "system_outcome": 35,
+        "meta_test": 19,
+        "other": 0
+      },
+      "eligibleBroad": 96,
+      "eligibleProfile": 75,
+      "systemOrMeta": 54
+    },
+    "tasks": {
+      "total": 129,
+      "byStatus": {
+        "completed": 8,
+        "succeeded": 56,
+        "canceled": 7,
+        "queued": 58
+      },
+      "open": 104,
+      "ownerless": 8,
+      "testLike": 66
+    },
+    "tasksDetail": {
+      "demoPresent": true
+    },
+    "scheduleEvents": {
+      "total": 11,
+      "active": 7,
+      "testLikeActive": 6
+    },
+    "calendarEntries": {
+      "total": 4,
+      "testLike": 3
+    },
+    "artifacts": {
+      "total": 10
+    },
+    "documents": {
+      "total": 138,
+      "byStatus": {
+        "deleted": 105,
+        "active": 33
+      },
+      "active": 33,
+      "testLikeActive": 6
+    },
+    "projects": {
+      "total": 1,
+      "byStatus": {
+        "active": 1
+      }
+    },
+    "insightCandidates": {
+      "total": 50,
+      "byStatus": {
+        "pending": 45,
+        "graduate": 4,
+        "deny": 1
+      }
+    },
+    "proactiveQueue": {
+      "total": 100,
+      "unread": 100
+    },
+    "notifications": {
+      "total": 2,
+      "acceptanceTest": 2
+    },
+    "routines": {
+      "total": 1,
+      "sourceless": 1
+    },
+    "briefJobs": {
+      "total": 6
+    },
+    "profiles": {
+      "total": 45,
+      "byKind": {
+        "memorySummary": 7,
+        "diary": 38
+      }
+    }
+  },
+  "after": {
+    "facts": {
+      "total": 97,
+      "archive": 59,
+      "byKind": {
+        "user_fact": 36,
+        "preference": 29,
+        "commitment": 11,
+        "event": 20,
+        "system_outcome": 0,
+        "meta_test": 1,
+        "other": 0
+      },
+      "eligibleBroad": 96,
+      "eligibleProfile": 75,
+      "systemOrMeta": 1
+    },
+    "tasks": {
+      "total": 41,
+      "byStatus": {
+        "succeeded": 38,
+        "canceled": 3
+      },
+      "open": 33,
+      "ownerless": 0,
+      "testLike": 0
+    },
+    "tasksDetail": {
+      "demoPresent": true
+    },
+    "scheduleEvents": {
+      "total": 11,
+      "active": 0,
+      "testLikeActive": 0
+    },
+    "calendarEntries": {
+      "total": 1,
+      "testLike": 0
+    },
+    "artifacts": {
+      "total": 1
+    },
+    "documents": {
+      "total": 138,
+      "byStatus": {
+        "deleted": 105,
+        "archived": 32,
+        "active": 1
+      },
+      "active": 1,
+      "testLikeActive": 0
+    },
+    "projects": {
+      "total": 1,
+      "byStatus": {
+        "archived": 1
+      }
+    },
+    "insightCandidates": {
+      "total": 1,
+      "byStatus": {
+        "deny": 1
+      }
+    },
+    "proactiveQueue": {
+      "total": 37,
+      "unread": 37
+    },
+    "notifications": {
+      "total": 0,
+      "acceptanceTest": 0
+    },
+    "routines": {
+      "total": 0,
+      "sourceless": 0
+    },
+    "briefJobs": {
+      "total": 7
+    },
+    "profiles": {
+      "total": 56,
+      "byKind": {
+        "memorySummary": 4,
+        "diary": 38,
+        "userFacts": 14
+      }
+    }
+  },
+  "verification": {
+    "ok": true,
+    "invariants": {
+      "noUnexpectedSystemOrMetaFacts": true,
+      "artifactRefsResolvableNoDangling": true,
+      "careListArtifactKept": true,
+      "artifactRefFact9046Kept": true,
+      "demoTaskPresent": true,
+      "noTestLikeTasksLeft": true,
+      "noOwnerlessTasksLeft": true,
+      "noD4DuplicateGroupsRemaining": true,
+      "scheduleEventsAllArchivedCalendarRealKept": true,
+      "onlyCareListDocActive": true,
+      "acceptanceNotificationsArchived": true,
+      "sourcelessRoutinesArchived": true,
+      "noActiveTestScheduleLeft": true,
+      "noActiveTestDocsLeft": true,
+      "noActiveEmptyTestProject": true,
+      "noPendingInsightCandidatesLeft": true,
+      "factsArchivedRecoverable": true,
+      "countsConsistent": true
+    },
+    "memoryAfter": true,
+    "sqliteAfter": true,
+    "backup": {
+      "dir": "D:\\r3tmp\\run7\\r71-backup",
+      "manifestPath": "D:\\r3tmp\\run7\\r71-backup\\curate-backup-manifest.json",
+      "files": 833,
+      "bytes": 26718220,
+      "verified": true
+    }
+  },
+  "briefRebuild": {
+    "attempted": true,
+    "ok": true,
+    "results": [
+      {
+        "actor": "own-113f95c2-8369-436f-9744-0e3b84806b5a",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-1b9afa58-ac3f-44bb-b5bf-f7b9658c6c0b",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "ok": true,
+        "skipped": null,
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。",
+        "runId": "brief-job-57b00a45-af4b-4e22-b18e-0a534924e8df"
+      },
+      {
+        "actor": "own-2cc99ec7-6955-4c13-bdff-790e0aaa2188",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-4deb6b96-428d-4f61-8982-794145b1ffb3",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-4ee94ec2-ed7d-40db-bddc-7bb7e5212c30",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-5b074a99-efa6-4552-86c6-939e1984646a",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-61ae2dda-ad30-40a0-b694-d8fbd69e7335",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-87132b33-e445-47d8-83a0-74f9f88f7680",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-a201e74f-678d-4b40-90c4-31a1d2cbcad2",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-b5a4a923-4e67-488a-8c65-e5b7750ef9a1",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-d9135155-81b8-4429-9fbc-64b4ecf28ed4",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-dab84c65-e739-4bc4-8f0d-11c6251e8626",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      },
+      {
+        "actor": "own-test-explicit",
+        "ok": true,
+        "skipped": "no_content",
+        "duplicate": false,
+        "kind": "morning",
+        "dayKey": "2026-12-15",
+        "text": "",
+        "runId": null
+      }
+    ]
+  },
+  "risks": [
+    {
+      "level": "review",
+      "code": "artifact_referenced_fact_force_kept",
+      "message": "R7.1 D3：存活 artifact（照护清单）的 sources/sectionRefs 引用的 fact 强制保留、不从 facts 归档（避免 dangling）；其中 meta_test 仍如实标注，eligibleUserFacts 读口过滤不进懂你层。**A1 facts 检查需豁免这些被存活 artifact 引用的 meta 事实**（不放进 profile/insight/proactive/ideas 输入即可）。",
+      "facts": [
+        {
+          "factId": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+          "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "kind": "meta_test",
+          "rule": "acceptance",
+          "textPreview": "验收任务a5be3a开会"
+        }
+      ]
+    },
+    {
+      "level": "review",
+      "code": "manual_exempt_candidate",
+      "message": "「演示文稿…11页」按 audit 黑名单/QA 探针归 meta_test 归档，语义上可能是真实输出偏好；可人工豁免恢复。",
+      "facts": [
+        {
+          "factId": "fact-b00a881b-b877-47d9-a4a3-1c2ba69b1bc2",
+          "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "reason": "manual_exempt_candidate",
+          "note": "「演示文稿…11页」语义上像输出偏好但 audit 黑名单明列；已按 meta_test 归档，可人工豁免恢复。"
+        }
+      ]
+    },
+    {
+      "level": "info",
+      "code": "merged_multi_fact_kept",
+      "message": "1 条多主题合并候选保留为 user_fact 并标 needs-review；建议人工拆分后重存（不自动拆/删）。",
+      "facts": [
+        {
+          "factId": "fact-330da342-f905-4559-812b-2b2072805f60",
+          "actor": "own-113f95c2-8369-436f-9744-0e3b84806b5a"
+        }
+      ]
+    },
+    {
+      "level": "info",
+      "code": "task_duplicates_resolved_d4",
+      "message": "R7.1 D4：同题重复/冲突已按 owner 处理（保留主任务，其余重复归档，不删；basis=仍待办→有明确截止→最新 createdAt），保留/归档清单见 plan.tasks.dedupe。交季度报告以最新原话（task-mxk957ci-w5p8，duePrecision=day）为准，重复 task-mxinpq7v-bqf2 归档；开会保留 plan-190fecb…，睡觉保留 task-mxkbsr15-ntqa，取快递保留 plan-d4483f…，交话费保留 task-mxdhcpms…；另 84806b5a 开会×2 同样保留 plan-c88ed…。",
+      "groups": [
+        {
+          "group": "取快递",
+          "ownerId": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "keptTaskId": "plan-d4483f08abaf8331",
+          "archived": [
+            "task-mxdhd1yx-dp9t"
+          ],
+          "conflict": true
+        },
+        {
+          "group": "开会",
+          "ownerId": "own-113f95c2-8369-436f-9744-0e3b84806b5a",
+          "keptTaskId": "plan-c88ed718c0932ec3",
+          "archived": [
+            "plan-41c12bfe5855ba34"
+          ],
+          "conflict": false
+        },
+        {
+          "group": "开会",
+          "ownerId": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "keptTaskId": "plan-190fecb48d58b1be",
+          "archived": [
+            "plan-04a82a3d7f58afd4"
+          ],
+          "conflict": true
+        },
+        {
+          "group": "交季度报告",
+          "ownerId": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "keptTaskId": "task-mxk957ci-w5p8",
+          "archived": [
+            "task-mxinpq7v-bqf2"
+          ],
+          "conflict": true
+        },
+        {
+          "group": "睡觉",
+          "ownerId": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "keptTaskId": "task-mxkbsr15-ntqa",
+          "archived": [
+            "task-mxk94tcb-7e0o",
+            "task-mxkh0l06-1yyj"
+          ],
+          "conflict": true
+        }
+      ]
+    },
+    {
+      "level": "info",
+      "code": "task_conflict_basis_recorded",
+      "message": "冲突组按 D4 保留最新明确原话的一条并把其余重复归档；basis 已记录（不静默猜）。Today/任务页冲突提示/计数一致由 A5/UI 读口接。",
+      "groups": [
+        {
+          "group": "取快递",
+          "keptTaskId": "plan-d4483f08abaf8331",
+          "keptDueAt": 1797782340000,
+          "keptDuePrecision": "week",
+          "archived": [
+            "task-mxdhd1yx-dp9t"
+          ]
+        },
+        {
+          "group": "开会",
+          "keptTaskId": "plan-190fecb48d58b1be",
+          "keptDueAt": 1796954400000,
+          "keptDuePrecision": "minute",
+          "archived": [
+            "plan-04a82a3d7f58afd4"
+          ]
+        },
+        {
+          "group": "交季度报告",
+          "keptTaskId": "task-mxk957ci-w5p8",
+          "keptDueAt": 1797415200000,
+          "keptDuePrecision": "day",
+          "archived": [
+            "task-mxinpq7v-bqf2"
+          ]
+        },
+        {
+          "group": "睡觉",
+          "keptTaskId": "task-mxkbsr15-ntqa",
+          "keptDueAt": 1797074580000,
+          "keptDuePrecision": "minute",
+          "archived": [
+            "task-mxk94tcb-7e0o",
+            "task-mxkh0l06-1yyj"
+          ]
+        }
+      ]
+    },
+    {
+      "level": "review",
+      "code": "task_duplicates_remaining",
+      "message": "D4 规则未覆盖的剩余同题组只报告，未自动合并；需 lead/用户决策。",
+      "groups": [
+        {
+          "name": "上课",
+          "taskIds": [
+            "task-mxn5e1yk-ojjk",
+            "task-mxn5e72w-5e68",
+            "task-mxn5e73d-la8s",
+            "task-mxn5e73y-1jlx",
+            "task-mxn5e74f-xzwq",
+            "task-mxn5e74x-igoi",
+            "task-mxn5e75f-jpgw",
+            "task-mxn5e75w-9gm6"
+          ]
+        }
+      ]
+    },
+    {
+      "level": "info",
+      "code": "sourceless_open_tasks_archived",
+      "message": "R7.1 D1：仍 open 但无 result 来源/无 conversation/project 的旧任务归档（含 P0 列出的 8 条 queued）；如需保留请补真实来源后恢复。",
+      "count": 8,
+      "ids": [
+        "task-mx7kwvoz-5hxa",
+        "task-mx7m9qec-x77m",
+        "task-mx7ok1w9-8maa",
+        "task-mx7rsdju-71g1",
+        "task-mx7rsr3f-bgeo",
+        "task-mx7y575d-48gu",
+        "task-mxa5rqr9-62y5",
+        "task-mxa7jjbe-xeiw"
+      ]
+    },
+    {
+      "level": "info",
+      "code": "ownerless_tasks_archived",
+      "message": "R7.1 D1：owner=NULL 旧后台任务 8 条归档（不进内测基线，不伪造归属）；原行在 curate_archive 可恢复。"
+    },
+    {
+      "level": "info",
+      "code": "sourceless_routines_archived",
+      "message": "R7.1 D1：无来源字段旧例程归档（routines 空）；写侧补来源后新建。",
+      "ids": [
+        "routine-f54611ab-a1f6-4696-be24-05dd8ffe05e1"
+      ]
+    },
+    {
+      "level": "info",
+      "code": "acceptance_notifications_archived",
+      "message": "R7.1 B2：验收通知（验收提醒-通知中心 / 验收例程-到点提醒）归档；通知中心空态由 A5/UI 显示；真实到点提醒保留。",
+      "ids": [
+        "ntf-95u6n8",
+        "ntf-ib8wm5"
+      ]
+    },
+    {
+      "level": "info",
+      "code": "old_materials_archived_d3",
+      "message": "R7.1 D3：旧客户提案 HIroE9… 与旧周报 k3j2… 归档（默认材料列表不展示；undo/备份可恢复）；仅照护清单存活。新周报/提案如需演示请由新管线重新生成（新 hash/版本）。",
+      "archived": [
+        {
+          "title": "客户提案",
+          "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV"
+        },
+        {
+          "title": "带豆包去洗澡 · 周报",
+          "hash": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl"
+        }
+      ]
+    },
+    {
+      "level": "info",
+      "code": "long_overdue_kept",
+      "message": "长期逾期/挂起任务未自动归档（只报告），需 lead/用户决定。",
+      "count": 2,
+      "taskIds": [
+        "plan-43d325a76bc3532f",
+        "plan-3336ff32698ce714"
+      ]
+    },
+    {
+      "level": "info",
+      "code": "events_not_curated",
+      "message": "tomorrow_events 事件流未清理（A5/P0 范围）；照见候选已清缓存，重建时需 A5 过滤测试/元问题事件。",
+      "note": "见 notDone"
+    }
+  ],
+  "changedFiles": [
+    {
+      "path": "memory.json",
+      "before": "f4207e974d967d60a31665af7819db190af865e78d79ace5fdaed9bf420a05ca",
+      "after": "d74c9ba7ea4ad0ee3a99d20bc47a2aa0e071a2a4d691d8daf8228e89f2fc5616"
+    },
+    {
+      "path": "work-artifacts.json",
+      "before": "a6cfb38fdb585cdf391903dd1e263b30c859bc2c0359d56877bbd1991a077bcc",
+      "after": "a4c6adb70e58e35890ffcdf42fedab568f3436a91a730b6e881299ec96abfd2d"
+    },
+    {
+      "path": "calendar.json",
+      "before": "8b20edef4a3fc1bc7d2705c044bd55833c730225c6ee02f73eb6b224f9b669b0",
+      "after": "316f69c51e4be463d60d773130bc1cd1343345ee23a168677e4c8a985debc346"
+    },
+    {
+      "path": "proactive-queue.json",
+      "before": "473b879bc944a08e91da73b2213524b316611008e5e852b752645b63a69675a9",
+      "after": "74370323f207aa8eeca2b74e7127450bd78837286ad7c464d89b3b6849d68ad2"
+    },
+    {
+      "path": "brief-schedule.json",
+      "before": "d2539b322b7e8b8d31c1933cf9610c89913eb78efeef2fbd6a769f9934ac8eed",
+      "after": "3adc789b6e0c4b1a78f7003b7be0d024f69e4c95571df63060fa0d1605671a15"
+    },
+    {
+      "path": "work-notifications.json",
+      "before": "b9edeb677137499fa7736e130067eb146b2f6d4d85f8a2ea818e58c532e16502",
+      "after": "7bd5fe59771a4b7fd24206103fef80d1944deb07cf6e8c0165c5108411aa29e1"
+    },
+    {
+      "path": "routines.json",
+      "before": "efce8f2746fd717fe4a2a160261e0a90c4143fe6b17fd94cc0ab70f867f8d1de",
+      "after": "64c2b847d572fa75445948d3859d3f912347e88f43efc634abb795c1876f34d9"
+    },
+    {
+      "path": "app.sqlite",
+      "before": "36752e087576097d4e6fb6edea71b24a77d5f775545f9c52320c81bec0370989",
+      "after": "544aad3a60591250fec10e397f0be81b62813051f4ee51bfe93404cd5361dda6"
+    }
+  ]
+}

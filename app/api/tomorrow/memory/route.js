@@ -20,10 +20,29 @@ export async function GET(r){
   const res=await normalize(await memoryRequest(r,'GET'));
   // B1a #47：禁忌区读口——?type=taboo 过滤（默认仍返回全部，含 taboo，不破坏既有语义）。
   const type=q.get('type');
-  if(res.ok && (type==='fact'||type==='taboo'||type==='goal')){
-    const json=await res.json();
-    const items=(json.items||[]).filter(f=>(f.type||'fact')===type);
-    return NextResponse.json({ok:true,items,counts:{total:items.length},type},{status:200});
+  if(res.ok){
+    const json=await res.clone().json().catch(()=>null);
+    if(json && Array.isArray(json.items)){
+      if(type==='fact'||type==='taboo'||type==='goal'){
+        const items=json.items.filter(f=>(f.type||'fact')===type);
+        return NextResponse.json({ok:true,items,counts:{total:items.length},type},{status:200});
+      }
+      // 第七轮 R7.1 B2/D3：记忆页「记着的事」默认隐藏 meta_test/system_outcome/成就记录。
+      // 被存活 artifact 引用的 meta 来源 fact（如 fact-9046）仍保留在 raw store，anchors/trace 可解析；
+      // 仅默认列表不展示（?includeHidden=1 可查，便于审计/追溯），不进画像/照见/重要发现/灵感（eligible 已过滤）。
+      const includeHidden=q.get('includeHidden')==='1';
+      if(!includeHidden){
+        const visible=json.items.filter(f=>{
+          const k=f&&f.factKind;
+          if(k==='meta_test'||k==='system_outcome') return false;
+          if(f&&f.provenance==='agent_accomplishment') return false;
+          return true;
+        });
+        if(visible.length!==json.items.length){
+          return NextResponse.json({...json,items:visible,counts:{...(json.counts||{}),total:visible.length}},{status:200});
+        }
+      }
+    }
   }
   return res;
 }

@@ -38,6 +38,9 @@ export function collectDueDeliveries(actor, { nowMs = Date.now(), lookbackMs = n
       const lead = Number(rem.minutesBefore) > 0 ? '提前 ' + rem.minutesBefore + ' 分钟' : '到点';
       entries.push({
         owner: actor, kind: 'reminder', refId: rem.eventId, fireAt: rem.fireAt,
+        // P0-1 写侧来源（R7.1，additive）：通知去重键不变；只增来源类型/对象（真实日程 + 同一 owner）。
+        sourceKind: 'event_reminder', sourceBasis: 'derived_from_event_reminder',
+        sourceObject: { type: 'scheduleEvent', id: String(rem.eventId) },
         title: rem.title || '日程提醒',
         text: (lead + '提醒：' + (rem.title || '日程')),
         meta: { eventId: rem.eventId, occurrenceStart: rem.occurrenceStart, minutesBefore: rem.minutesBefore },
@@ -56,6 +59,9 @@ export function collectDueDeliveries(actor, { nowMs = Date.now(), lookbackMs = n
       const isMessage = row.action && row.action.type === 'message';
       entries.push({
         owner: actor, kind: 'routine', refId: row.id, fireAt: run.at,
+        // P0-1 写侧来源（R7.1，additive）：通知来源 = 真实例程执行记录（lastRun.ok）。
+        sourceKind: 'routine_run', sourceBasis: 'derived_from_routine_lastRun',
+        sourceObject: { type: 'routine', id: String(row.id) },
         title: row.title || '定时任务',
         text: isMessage ? String((row.action && row.action.text) || (row.title + '提醒')) : ('定时任务已执行：' + row.title),
         meta: { routineId: row.id, actionType: row.action && row.action.type, targetId: run.targetId || null, scheduleText: row.scheduleText || '' },

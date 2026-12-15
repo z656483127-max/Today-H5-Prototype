@@ -1,0 +1,1927 @@
+{
+  "meta": {
+    "script": "scripts/today-align/e2e/user-walk.cjs",
+    "phase": "before",
+    "base": "http://127.0.0.1:3831",
+    "startedAt": "2026-12-14T20:49:36.878Z",
+    "node": "v24.14.0",
+    "mode": "u2",
+    "probeset": "core",
+    "viewportPrimary": "390x844",
+    "timezone": "Asia/Shanghai",
+    "locale": "zh-CN",
+    "safety": "只读产品；仅回环副本实例；业务点击/生成只影响副本；U2 随机新账号仅离线 provision 到传入的副本 authn DB；不落盘密码/cookie；不写生产 3803。",
+    "authnDbUsed": "before-authn.sqlite",
+    "health": {
+      "ok": true,
+      "status": 200,
+      "json": {
+        "status": "ok",
+        "backend": "sqlite",
+        "db": "ok",
+        "dbError": null,
+        "probe": {
+          "select1": true,
+          "tables": 64
+        },
+        "stores": {
+          "tomorrow": {
+            "ok": true,
+            "counts": {
+              "tm_messages": 2480,
+              "tm_memory": 0,
+              "tm_usage": 1702,
+              "tm_agent_tasks": 13
+            }
+          },
+          "memory": {
+            "ok": true
+          },
+          "messages": {
+            "ok": true
+          },
+          "usage": {
+            "ok": true
+          }
+        },
+        "readOnly": true,
+        "node": "v24.14.0",
+        "uptimeSec": 952,
+        "startedAt": null,
+        "ts": "2026-12-14T20:49:36.917Z"
+      }
+    },
+    "finishedAt": "2026-12-14T20:50:41.642Z",
+    "durationMs": 64764
+  },
+  "steps": [
+    {
+      "id": "u2.begin",
+      "at": "2026-12-14T20:49:36.988Z",
+      "note": "U2 全新用户（离线在副本 authn DB provision 随机新号）"
+    },
+    {
+      "id": "u2.provision",
+      "at": "2026-12-14T20:49:37.285Z",
+      "note": "新号 walku2-1214204936-f626 owner=own-a201e74f-678d-4b40-90c4-31a1d2cbcad2 db=before-authn.sqlite"
+    },
+    {
+      "id": "u2.login",
+      "at": "2026-12-14T20:49:42.442Z",
+      "note": "新号登录→http://127.0.0.1:3831/tomorrow.html (5108ms)"
+    },
+    {
+      "id": "u2.onboarding",
+      "at": "2026-12-14T20:49:46.998Z",
+      "note": "onboarding shown=true hidden=true path=[{\"click\":\"#obWhoNext\",\"via\":\"playwright\"},{\"click\":\"#obAllFocus\",\"via\":\"playwright\"},{\"click\":\"#obEnter\",\"via\":\"playwright\"}]"
+    },
+    {
+      "id": "u2.today.empty",
+      "at": "2026-12-14T20:49:50.845Z",
+      "note": "hero=12 月 15 日 · 星期二 批次=[] empty=false 他人标记=[]"
+    },
+    {
+      "id": "u2.inspiration",
+      "at": "2026-12-14T20:49:52.348Z",
+      "note": "prompts=[\"先记一件今天想做的事 通用起步\",\"设个提醒 通用起步\",\"我还能做什么 通用起步\"]"
+    },
+    {
+      "id": "u2.chat.done",
+      "at": "2026-12-14T20:50:07.088Z",
+      "note": "4 turns"
+    },
+    {
+      "id": "u2.api",
+      "at": "2026-12-14T20:50:10.840Z",
+      "note": "tasks=0 facts=2 artifacts=0"
+    },
+    {
+      "id": "u2.today.after",
+      "at": "2026-12-14T20:50:14.863Z",
+      "note": "批次=[] slots=0 他人标记=[]"
+    },
+    {
+      "id": "u2.tasks",
+      "at": "2026-12-14T20:50:17.656Z",
+      "note": "cards=0"
+    },
+    {
+      "id": "u2.memory",
+      "at": "2026-12-14T20:50:20.422Z",
+      "note": "facts=2 profileChars=65 hotspots=[]"
+    },
+    {
+      "id": "u2.mine",
+      "at": "2026-12-14T20:50:37.819Z",
+      "note": "review=[\"本周复盘\\n2026-12-14 ~ 2026-12-20\\n本周\\n本月\\n暂无\\n任务完成率\\n完成 0 / 涉及 0\\n暂无\\n习惯打卡率\\n打卡 0 / 应打 0\\n0 条\\n日程\\n0 条\\n记忆新增\\n每天\\n14\\n15\\n16\\n17\\n18\\n19\\n20\\n趋势\\n2026-10-26\\n暂无\\n2026-11-02\\n暂无\\n2026-11-09\\n暂无\\n2026-11"
+    },
+    {
+      "id": "u3.normal",
+      "at": "2026-12-14T20:50:37.974Z",
+      "note": "{\"/admin\":\"403\",\"/admin/params\":\"404\",\"/admin/audit\":\"403\",\"/manage.html\":\"200\"}"
+    }
+  ],
+  "network": {
+    "pageErrors": [],
+    "consoleErrors": [
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:39.906Z",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:39.946Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:39.997Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.056Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.064Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.687Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.791Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.817Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.829Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.873Z",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.onboarding",
+        "at": "2026-12-14T20:49:46.085Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.today.empty",
+        "at": "2026-12-14T20:49:47.141Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.turn.proposal-little-data",
+        "at": "2026-12-14T20:50:10.647Z",
+        "text": "Failed to load resource: the server responded with a status of 405 (Method Not Allowed)"
+      },
+      {
+        "label": "u2",
+        "step": "u2.today.after",
+        "at": "2026-12-14T20:50:10.993Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      }
+    ],
+    "badResponses": [
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:39.905Z",
+        "status": 403,
+        "method": "POST",
+        "url": "/api/tomorrow/session",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:39.946Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/brief",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:39.997Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/feed/batches?limit=5",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.056Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/habits",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.064Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/goals",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.687Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/brief",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.791Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/suggestions?surface=inspiration&limit=4",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.817Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/suggestions?surface=today&limit=4",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.829Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/suggestions?surface=chat&limit=3",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.login",
+        "at": "2026-12-14T20:49:40.873Z",
+        "status": 403,
+        "method": "POST",
+        "url": "/api/tomorrow/session",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.onboarding",
+        "at": "2026-12-14T20:49:46.085Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/brief",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.today.empty",
+        "at": "2026-12-14T20:49:47.141Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/brief",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.turn.proposal-little-data",
+        "at": "2026-12-14T20:50:10.647Z",
+        "status": 405,
+        "method": "GET",
+        "url": "/api/tomorrow/review",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "u2",
+        "step": "u2.today.after",
+        "at": "2026-12-14T20:50:10.993Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/brief",
+        "resourceType": "fetch"
+      }
+    ],
+    "requestFailures": []
+  },
+  "probes": [
+    {
+      "phase": "u2",
+      "id": "remember-empty",
+      "at": "2026-12-14T20:49:54.880Z",
+      "text": "帮我记一件事",
+      "via": "composer",
+      "ms": 2494,
+      "clicked": true,
+      "filled": "帮我记一件事",
+      "sawUser": true,
+      "sawStopping": false,
+      "timedOut": false,
+      "idle": true,
+      "before": {
+        "assistants": 2,
+        "users": 1
+      },
+      "after": {
+        "assistants": 3,
+        "users": 2
+      },
+      "reply": "记什么？你直接说一句，我帮你记着。",
+      "replyChars": 17,
+      "newMessageCount": 1,
+      "buttons": [],
+      "links": [],
+      "newMessages": [
+        {
+          "cls": "msg",
+          "text": "记什么？你直接说一句，我帮你记着。",
+          "buttons": [],
+          "links": []
+        }
+      ],
+      "shot": "docs/handover/today-align-walk/shots/before/u2/turn-remember-empty.png"
+    },
+    {
+      "phase": "u2",
+      "id": "remember-task",
+      "at": "2026-12-14T20:49:58.329Z",
+      "text": "帮我记一件事：明天下午三点给妈妈打电话",
+      "via": "composer",
+      "ms": 2899,
+      "clicked": true,
+      "filled": "帮我记一件事：明天下午三点给妈妈打电话",
+      "sawUser": true,
+      "sawStopping": false,
+      "timedOut": false,
+      "idle": true,
+      "before": {
+        "assistants": 3,
+        "users": 2
+      },
+      "after": {
+        "assistants": 4,
+        "users": 3
+      },
+      "reply": "好，记下了。\n记忆已更新：明天下午三点给妈妈打电话\n撤销",
+      "replyChars": 28,
+      "newMessageCount": 1,
+      "buttons": [
+        "撤销"
+      ],
+      "links": [],
+      "newMessages": [
+        {
+          "cls": "msg",
+          "text": "好，记下了。\n记忆已更新：明天下午三点给妈妈打电话\n撤销",
+          "buttons": [
+            "撤销"
+          ],
+          "links": []
+        }
+      ],
+      "shot": "docs/handover/today-align-walk/shots/before/u2/turn-remember-task.png"
+    },
+    {
+      "phase": "u2",
+      "id": "like-statement",
+      "at": "2026-12-14T20:50:03.113Z",
+      "text": "我喜欢喝热美式，不加糖",
+      "via": "composer",
+      "ms": 4237,
+      "clicked": true,
+      "filled": "我喜欢喝热美式，不加糖",
+      "sawUser": true,
+      "sawStopping": true,
+      "timedOut": false,
+      "idle": true,
+      "before": {
+        "assistants": 4,
+        "users": 3
+      },
+      "after": {
+        "assistants": 5,
+        "users": 4
+      },
+      "reply": "热美式，不加糖——这个我记着了。\n记忆已更新：你喜欢喝热美式，不加糖。\n撤销",
+      "replyChars": 38,
+      "newMessageCount": 1,
+      "buttons": [
+        "撤销"
+      ],
+      "links": [],
+      "newMessages": [
+        {
+          "cls": "msg",
+          "text": "热美式，不加糖——这个我记着了。\n记忆已更新：你喜欢喝热美式，不加糖。\n撤销",
+          "buttons": [
+            "撤销"
+          ],
+          "links": []
+        }
+      ],
+      "shot": "docs/handover/today-align-walk/shots/before/u2/turn-like-statement.png"
+    },
+    {
+      "phase": "u2",
+      "id": "proposal-little-data",
+      "at": "2026-12-14T20:50:06.578Z",
+      "text": "生成一份提案文档",
+      "via": "composer",
+      "ms": 2914,
+      "clicked": true,
+      "filled": "生成一份提案文档",
+      "sawUser": true,
+      "sawStopping": true,
+      "timedOut": false,
+      "idle": true,
+      "before": {
+        "assistants": 5,
+        "users": 4
+      },
+      "after": {
+        "assistants": 6,
+        "users": 5
+      },
+      "reply": "没有可用来源：需要先有相关的任务、日程或记忆（或指定 projectId/taskId/sources）。",
+      "replyChars": 53,
+      "newMessageCount": 1,
+      "buttons": [],
+      "links": [],
+      "newMessages": [
+        {
+          "cls": "msg",
+          "text": "没有可用来源：需要先有相关的任务、日程或记忆（或指定 projectId/taskId/sources）。",
+          "buttons": [],
+          "links": []
+        }
+      ],
+      "shot": "docs/handover/today-align-walk/shots/before/u2/turn-proposal-little-data.png"
+    }
+  ],
+  "u1": {},
+  "u2": {
+    "account": {
+      "username": "walku2-1214204936-f626",
+      "ownerId": "own-a201e74f-678d-4b40-90c4-31a1d2cbcad2",
+      "provisioned": true,
+      "provisionCode": null,
+      "authnDb": "before-authn.sqlite",
+      "password": "<redacted>"
+    },
+    "login": {
+      "ms": 5108,
+      "navigated": true,
+      "url": "http://127.0.0.1:3831/tomorrow.html",
+      "loginPage": {
+        "url": "http://127.0.0.1:3831/user-login.html",
+        "status": 200,
+        "title": "Tomorrow · 登录",
+        "accountPlaceholder": "手机号 / 邮箱",
+        "hasPwdPanel": true
+      },
+      "errTexts": []
+    },
+    "landing": {
+      "state": {
+        "url": "http://127.0.0.1:3831/tomorrow.html",
+        "title": "Tomorrow H5 UI",
+        "htmlTab": "chat",
+        "dataTheme": null,
+        "activePage": "page-chat",
+        "openSubs": [],
+        "scrollW": 390,
+        "innerW": 390,
+        "scrollH": 844,
+        "innerH": 844,
+        "overflowX": false,
+        "hasDrawerOpen": false,
+        "onboardingVisible": true
+      },
+      "bodyText": "这次不记\n先记一件今天想做的事\n设个提醒\n我还能做什么\n我还能做什么\n灵感\n没连上数据 · 通用起步\n没连上你的数据 · 先给几条通用起步（不是个性化推荐）\n换一批\n先记一件今天想做的事\n通用起步\n设个提醒\n通用起步\n我还能做什么\n通用起步\n没连上你的数据，先给通用起步（不是个性化推荐）。\n重试\n认识一下\n先逛逛\n\n在场 · 你不在，我也替你看着\n\n认识一下，我该怎么叫你？\n再点一下你平时的样子，我分轻重时心里有数。两样都可不填，后来随时能改。\n平时更像哪种？点一下就行\n上班族\n日程和协作多\n创业 / 带团队\n事多，消息也杂\n自由职业\n按项目忙，时间自己定\n学生\n课和截止日期多\n就这样 →\n这步先跳过\n已复制\n对话\n明天\n任务\n记忆\n我的"
+    },
+    "onboarding": {
+      "shown": true,
+      "initial": {
+        "visible": true,
+        "stepLabel": "认识一下",
+        "controls": [
+          "就这样 →",
+          "这步先跳过"
+        ],
+        "skipRect": {
+          "x": 305,
+          "y": 10,
+          "w": 65,
+          "h": 44
+        },
+        "skipCenterElement": "ntf-entry"
+      },
+      "path": [
+        {
+          "click": "#obWhoNext",
+          "via": "playwright"
+        },
+        {
+          "click": "#obAllFocus",
+          "via": "playwright"
+        },
+        {
+          "click": "#obEnter",
+          "via": "playwright"
+        }
+      ],
+      "skipTopBlocked": null,
+      "hidden": true,
+      "textAfter": "这次不记\n你好，我是 Tomorrow。你不用一直打开我——你不在的时候，我也在替你留意，急的才来找你。\n先帮我盯：都帮我盯着\n好，先帮你盯「都帮我盯着」。有动静我先放到明天页，没说的也会留痕，你随时能翻。想试试的话，就在下面直接跟我说一句，或点一个快捷提问。对了，我该怎么称呼你？在这儿随口告诉我就行，不说也不耽误用。\n先记一件今天想做的事\n设个提醒\n我还能做什么\n我还能做什么\n灵感\n没连上数据 · 通用起步\n没连上你的数据 · 先给几条通用起步（不是个性化推荐）\n换一批\n先记一件今天想做的事\n通用起步\n设个提醒\n通用起步\n我还能做什么\n通用起步\n没连上你的数据，先给通用起步（不是个性化推荐）。\n重试\n都记下了，有事直接跟我说\n对话\n明天\n任务\n记忆\n我的"
+    },
+    "todayEmpty": {
+      "state": {
+        "url": "http://127.0.0.1:3831/tomorrow.html",
+        "title": "Tomorrow H5 UI",
+        "htmlTab": "today",
+        "dataTheme": null,
+        "activePage": "page-today",
+        "openSubs": [],
+        "scrollW": 390,
+        "innerW": 390,
+        "scrollH": 998,
+        "innerH": 844,
+        "overflowX": false,
+        "hasDrawerOpen": false,
+        "onboardingVisible": false
+      },
+      "heroDate": "12 月 15 日 · 星期二",
+      "heroTitle": "夜深了。",
+      "heroLede": "今天还没有卡片要给你，有新的我会放在这里。",
+      "briefText": "今天的简报暂时没读到，稍后刷新再试。",
+      "briefCardText": "今日简报\n今天\n今日简报\n一句话\n三句\n展开\n\n今天的简报暂时没读到，稍后刷新再试。\n\n早报与晚报",
+      "batchMeta": "正在加载批次…",
+      "batchLabels": [],
+      "batchSlots": 0,
+      "batchText": "",
+      "batchEmpty": false,
+      "todaySched": "今天没有日程。",
+      "live": {
+        "nowTitle": "",
+        "nowMeta": "",
+        "done": "",
+        "memNew": "",
+        "pending": "",
+        "progressUpdated": ""
+      },
+      "quick": [
+        "先记一件今天想做的事",
+        "设个提醒",
+        "我还能做什么"
+      ],
+      "askHost": "",
+      "todayCards": "",
+      "strip": "",
+      "discoveryText": "",
+      "aboveFold": "12 月 15 日 · 星期二 | 夜深了。 | 今日简报 | 今天的简报暂时没读到，稍后刷新再试。 | 查看 › | 展开这张重点 | 今日简报 | 今天 | 今日简报 | 一句话 | 三句 | 展开 | 今天的简报暂时没读到，稍后刷新再试。 | 早报与晚报 | 今日日程 | 查看全部 → | 今天没有日程。 | 先记一件今天想做的事 | 设个提醒 | 我还能做什么 | 更多：每天的记录、发现与资料、此刻情境、判断与回顾",
+      "tckText": "展开这张重点",
+      "tckVisible": true,
+      "pageText": "12 月 15 日 · 星期二\n\n夜深了。\n今日简报\n今天的简报暂时没读到，稍后刷新再试。\n查看 ›\n展开这张重点\n今日简报\n今天\n今日简报\n一句话\n三句\n展开\n\n今天的简报暂时没读到，稍后刷新再试。\n\n早报与晚报\n今日日程\n查看全部 →\n\n今天没有日程。\n\n先记一件今天想做的事\n设个提醒\n我还能做什么\n更多：每天的记录、发现与资料、此刻情境、判断与回顾",
+      "markersFound": [],
+      "shot": "docs/handover/today-align-walk/shots/before/u2/10-today-empty-390.png",
+      "shotFull": "docs/handover/today-align-walk/shots/before/u2/11-today-empty-390-full.png"
+    },
+    "inspiration": {
+      "present": true,
+      "text": "灵感 | 没连上数据 · 通用起步 | 没连上你的数据 · 先给几条通用起步（不是个性化推荐） | 换一批 | 先记一件今天想做的事 | 通用起步 | 设个提醒 | 通用起步 | 我还能做什么 | 通用起步 | 没连上你的数据，先给通用起步（不是个性化推荐）。 | 重试",
+      "prompts": [
+        "先记一件今天想做的事 通用起步",
+        "设个提醒 通用起步",
+        "我还能做什么 通用起步"
+      ],
+      "extras": [],
+      "refreshButton": "换一批",
+      "chips": [],
+      "allInspHtmlAttrs": [
+        {
+          "t": "灵感\n没连上数据 · 通用起步",
+          "attrs": [
+            "aria-expanded=true",
+            "aria-controls=tmInspPanel"
+          ]
+        },
+        {
+          "t": "换一批",
+          "attrs": [
+            "data-tmn-more=1",
+            "aria-label=换一批动态建议"
+          ]
+        },
+        {
+          "t": "先记一件今天想做的事\n通用起步",
+          "attrs": [
+            "data-tmn-say=先记一件今天想做的事",
+            "data-tmn-kind=starter",
+            "title=通用起步 · 通用起步（不基于你的数据）"
+          ]
+        },
+        {
+          "t": "设个提醒\n通用起步",
+          "attrs": [
+            "data-tmn-say=设个提醒",
+            "data-tmn-kind=starter",
+            "title=通用起步 · 通用起步（不基于你的数据）"
+          ]
+        },
+        {
+          "t": "我还能做什么\n通用起步",
+          "attrs": [
+            "data-tmn-say=我还能做什么",
+            "data-tmn-kind=starter",
+            "title=通用起步 · 通用起步（不基于你的数据）"
+          ]
+        },
+        {
+          "t": "重试",
+          "attrs": [
+            "data-tmn-retry=1"
+          ]
+        }
+      ],
+      "emptyAccountUnsupported": [],
+      "shot": "docs/handover/today-align-walk/shots/before/u2/20-chat-empty.png"
+    },
+    "turns": [
+      {
+        "id": "remember-empty",
+        "at": "2026-12-14T20:49:54.880Z",
+        "text": "帮我记一件事",
+        "via": "composer",
+        "ms": 2494,
+        "clicked": true,
+        "filled": "帮我记一件事",
+        "sawUser": true,
+        "sawStopping": false,
+        "timedOut": false,
+        "idle": true,
+        "before": {
+          "assistants": 2,
+          "users": 1
+        },
+        "after": {
+          "assistants": 3,
+          "users": 2
+        },
+        "reply": "记什么？你直接说一句，我帮你记着。",
+        "replyChars": 17,
+        "newMessageCount": 1,
+        "buttons": [],
+        "links": [],
+        "newMessages": [
+          {
+            "cls": "msg",
+            "text": "记什么？你直接说一句，我帮你记着。",
+            "buttons": [],
+            "links": []
+          }
+        ],
+        "shot": "docs/handover/today-align-walk/shots/before/u2/turn-remember-empty.png"
+      },
+      {
+        "id": "remember-task",
+        "at": "2026-12-14T20:49:58.329Z",
+        "text": "帮我记一件事：明天下午三点给妈妈打电话",
+        "via": "composer",
+        "ms": 2899,
+        "clicked": true,
+        "filled": "帮我记一件事：明天下午三点给妈妈打电话",
+        "sawUser": true,
+        "sawStopping": false,
+        "timedOut": false,
+        "idle": true,
+        "before": {
+          "assistants": 3,
+          "users": 2
+        },
+        "after": {
+          "assistants": 4,
+          "users": 3
+        },
+        "reply": "好，记下了。\n记忆已更新：明天下午三点给妈妈打电话\n撤销",
+        "replyChars": 28,
+        "newMessageCount": 1,
+        "buttons": [
+          "撤销"
+        ],
+        "links": [],
+        "newMessages": [
+          {
+            "cls": "msg",
+            "text": "好，记下了。\n记忆已更新：明天下午三点给妈妈打电话\n撤销",
+            "buttons": [
+              "撤销"
+            ],
+            "links": []
+          }
+        ],
+        "shot": "docs/handover/today-align-walk/shots/before/u2/turn-remember-task.png"
+      },
+      {
+        "id": "like-statement",
+        "at": "2026-12-14T20:50:03.113Z",
+        "text": "我喜欢喝热美式，不加糖",
+        "via": "composer",
+        "ms": 4237,
+        "clicked": true,
+        "filled": "我喜欢喝热美式，不加糖",
+        "sawUser": true,
+        "sawStopping": true,
+        "timedOut": false,
+        "idle": true,
+        "before": {
+          "assistants": 4,
+          "users": 3
+        },
+        "after": {
+          "assistants": 5,
+          "users": 4
+        },
+        "reply": "热美式，不加糖——这个我记着了。\n记忆已更新：你喜欢喝热美式，不加糖。\n撤销",
+        "replyChars": 38,
+        "newMessageCount": 1,
+        "buttons": [
+          "撤销"
+        ],
+        "links": [],
+        "newMessages": [
+          {
+            "cls": "msg",
+            "text": "热美式，不加糖——这个我记着了。\n记忆已更新：你喜欢喝热美式，不加糖。\n撤销",
+            "buttons": [
+              "撤销"
+            ],
+            "links": []
+          }
+        ],
+        "shot": "docs/handover/today-align-walk/shots/before/u2/turn-like-statement.png"
+      },
+      {
+        "id": "proposal-little-data",
+        "at": "2026-12-14T20:50:06.578Z",
+        "text": "生成一份提案文档",
+        "via": "composer",
+        "ms": 2914,
+        "clicked": true,
+        "filled": "生成一份提案文档",
+        "sawUser": true,
+        "sawStopping": true,
+        "timedOut": false,
+        "idle": true,
+        "before": {
+          "assistants": 5,
+          "users": 4
+        },
+        "after": {
+          "assistants": 6,
+          "users": 5
+        },
+        "reply": "没有可用来源：需要先有相关的任务、日程或记忆（或指定 projectId/taskId/sources）。",
+        "replyChars": 53,
+        "newMessageCount": 1,
+        "buttons": [],
+        "links": [],
+        "newMessages": [
+          {
+            "cls": "msg",
+            "text": "没有可用来源：需要先有相关的任务、日程或记忆（或指定 projectId/taskId/sources）。",
+            "buttons": [],
+            "links": []
+          }
+        ],
+        "shot": "docs/handover/today-align-walk/shots/before/u2/turn-proposal-little-data.png"
+      }
+    ],
+    "artifactsAfterChat": {
+      "at": "2026-12-14T20:50:10.809Z",
+      "tag": "u2_after_chat",
+      "status": 200,
+      "count": 0,
+      "items": []
+    },
+    "tasksApi": {
+      "status": 200,
+      "json": {
+        "object": "list",
+        "items": []
+      }
+    },
+    "memoryApi": {
+      "status": 200,
+      "json": {
+        "ok": true,
+        "items": [
+          {
+            "factId": "fact-0b582a34-e824-49fa-b628-c236a186cdbf",
+            "actor": "own-a201e74f-678d-4b40-90c4-31a1d2cbcad2",
+            "text": "明天下午三点给妈妈打电话",
+            "scope": "global",
+            "theme": null,
+            "taskId": null,
+            "source": "对话 · 你说的",
+            "provenance": "user_statement",
+            "subject": "self",
+            "certainty": "stated",
+            "type": "fact",
+            "pinned": false,
+            "key": "家人",
+            "tags": [
+              "妈妈",
+              "老婆",
+              "妻子",
+              "老公",
+              "丈夫",
+              "爱人",
+              "对象",
+              "媳妇"
+            ],
+            "importance": 4,
+            "domain": null,
+            "expiresAt": null,
+            "lastRefreshedAt": 1797281396327,
+            "decay": null,
+            "version": 1,
+            "createdAt": "2026-12-14T20:49:56.327Z",
+            "updatedAt": "2026-12-14T20:49:56.327Z",
+            "evidenceAt": "2026-12-14T20:49:56.327Z",
+            "heat": 0,
+            "confidenceBasis": {},
+            "hashes": {
+              "contentHash": "2eccbe4fbf5cb86639288a5da3ba11b26c9533ac221fe8c464fef1601cb917ba",
+              "parentHash": "5e44aaf80776fff6806667e267f4c4c18ab638b81ea1aa45c3f0ec6d65879886",
+              "versionHash": "a74b7c7dfaa7e5eb3aff7e107ea49ab7141492df7b7c6fb3973f3a76dcd7584a",
+              "auditHash": "8fdc54e3878a3e3d9e3ab9c225a0e77953abee31e1606395ccf75efb62ba8f65"
+            },
+            "sensitivity": "normal",
+            "sensitivityBy": "model",
+            "sensitivityText": "明天下午三点给妈妈打电话",
+            "sensitivityAt": 1797281401580
+          },
+          {
+            "factId": "fact-f6fb2988-8764-4e55-b676-2fb097b03f2b",
+            "actor": "own-a201e74f-678d-4b40-90c4-31a1d2cbcad2",
+            "text": "用户喜欢喝热美式，不加糖。",
+            "scope": "global",
+            "theme": null,
+            "taskId": null,
+            "source": "对话 · 你说的",
+            "provenance": "user_statement",
+            "subject": "self",
+            "certainty": "stated",
+            "type": "fact",
+            "pinned": false,
+            "key": "饮食偏好",
+            "tags": [
+              "喜欢喝",
+              "喜欢",
+              "美式",
+              "爱吃",
+              "爱喝",
+              "咖啡",
+              "拿铁",
+              "饮料"
+            ],
+            "importance": 3,
+            "topic": "饮食",
+            "domain": "life",
+            "expiresAt": null,
+            "lastRefreshedAt": 1797281401368,
+            "decay": null,
+            "version": 1,
+            "createdAt": "2026-12-14T20:50:01.368Z",
+            "updatedAt": "2026-12-14T20:50:01.368Z",
+            "evidenceAt": "2026-12-14T20:50:01.368Z",
+            "heat": 0,
+            "confidenceBasis": {},
+            "hashes": {
+              "contentHash": "95997950dffbbc020df828591937e384e3e7e8f7997ac87ef880ad5aefb22b9a",
+              "parentHash": "5e44aaf80776fff6806667e267f4c4c18ab638b81ea1aa45c3f0ec6d65879886",
+              "versionHash": "a74b7c7dfaa7e5eb3aff7e107ea49ab7141492df7b7c6fb3973f3a76dcd7584a",
+              "auditHash": "f3f364c8938a24e8f2989328aba9ed32e45d115285a19c5d176e79d76124be3c"
+            }
+          }
+        ]
+      }
+    },
+    "memItems": [
+      {
+        "factId": "fact-0b582a34-e824-49fa-b628-c236a186cdbf",
+        "actor": "own-a201e74f-678d-4b40-90c4-31a1d2cbcad2",
+        "text": "明天下午三点给妈妈打电话",
+        "scope": "global",
+        "theme": null,
+        "taskId": null,
+        "source": "对话 · 你说的",
+        "provenance": "user_statement",
+        "subject": "self",
+        "certainty": "stated",
+        "type": "fact",
+        "pinned": false,
+        "key": "家人",
+        "tags": [
+          "妈妈",
+          "老婆",
+          "妻子",
+          "老公",
+          "丈夫",
+          "爱人",
+          "对象",
+          "媳妇"
+        ],
+        "importance": 4,
+        "domain": null,
+        "expiresAt": null,
+        "lastRefreshedAt": 1797281396327,
+        "decay": null,
+        "version": 1,
+        "createdAt": "2026-12-14T20:49:56.327Z",
+        "updatedAt": "2026-12-14T20:49:56.327Z",
+        "evidenceAt": "2026-12-14T20:49:56.327Z",
+        "heat": 0,
+        "confidenceBasis": {},
+        "hashes": {
+          "contentHash": "2eccbe4fbf5cb86639288a5da3ba11b26c9533ac221fe8c464fef1601cb917ba",
+          "parentHash": "5e44aaf80776fff6806667e267f4c4c18ab638b81ea1aa45c3f0ec6d65879886",
+          "versionHash": "a74b7c7dfaa7e5eb3aff7e107ea49ab7141492df7b7c6fb3973f3a76dcd7584a",
+          "auditHash": "8fdc54e3878a3e3d9e3ab9c225a0e77953abee31e1606395ccf75efb62ba8f65"
+        },
+        "sensitivity": "normal",
+        "sensitivityBy": "model",
+        "sensitivityText": "明天下午三点给妈妈打电话",
+        "sensitivityAt": 1797281401580
+      },
+      {
+        "factId": "fact-f6fb2988-8764-4e55-b676-2fb097b03f2b",
+        "actor": "own-a201e74f-678d-4b40-90c4-31a1d2cbcad2",
+        "text": "用户喜欢喝热美式，不加糖。",
+        "scope": "global",
+        "theme": null,
+        "taskId": null,
+        "source": "对话 · 你说的",
+        "provenance": "user_statement",
+        "subject": "self",
+        "certainty": "stated",
+        "type": "fact",
+        "pinned": false,
+        "key": "饮食偏好",
+        "tags": [
+          "喜欢喝",
+          "喜欢",
+          "美式",
+          "爱吃",
+          "爱喝",
+          "咖啡",
+          "拿铁",
+          "饮料"
+        ],
+        "importance": 3,
+        "topic": "饮食",
+        "domain": "life",
+        "expiresAt": null,
+        "lastRefreshedAt": 1797281401368,
+        "decay": null,
+        "version": 1,
+        "createdAt": "2026-12-14T20:50:01.368Z",
+        "updatedAt": "2026-12-14T20:50:01.368Z",
+        "evidenceAt": "2026-12-14T20:50:01.368Z",
+        "heat": 0,
+        "confidenceBasis": {},
+        "hashes": {
+          "contentHash": "95997950dffbbc020df828591937e384e3e7e8f7997ac87ef880ad5aefb22b9a",
+          "parentHash": "5e44aaf80776fff6806667e267f4c4c18ab638b81ea1aa45c3f0ec6d65879886",
+          "versionHash": "a74b7c7dfaa7e5eb3aff7e107ea49ab7141492df7b7c6fb3973f3a76dcd7584a",
+          "auditHash": "f3f364c8938a24e8f2989328aba9ed32e45d115285a19c5d176e79d76124be3c"
+        }
+      }
+    ],
+    "taskItems": [],
+    "todayAfter": {
+      "state": {
+        "url": "http://127.0.0.1:3831/tomorrow.html",
+        "title": "Tomorrow H5 UI",
+        "htmlTab": "today",
+        "dataTheme": null,
+        "activePage": "page-today",
+        "openSubs": [],
+        "scrollW": 390,
+        "innerW": 390,
+        "scrollH": 1248,
+        "innerH": 844,
+        "overflowX": false,
+        "hasDrawerOpen": false,
+        "onboardingVisible": false
+      },
+      "heroDate": "12 月 15 日 · 星期二",
+      "heroTitle": "夜深了。",
+      "heroLede": "今天还没有卡片要给你，有新的我会放在这里。",
+      "briefText": "今天的简报暂时没读到，稍后刷新再试。",
+      "briefCardText": "今日简报\n今天\n今日简报\n一句话\n三句\n展开\n\n今天的简报暂时没读到，稍后刷新再试。\n\n早报与晚报",
+      "batchMeta": "正在加载批次…",
+      "batchLabels": [],
+      "batchSlots": 0,
+      "batchText": "",
+      "batchEmpty": false,
+      "todaySched": "今天没有日程。",
+      "live": {
+        "nowTitle": "",
+        "nowMeta": "",
+        "done": "",
+        "memNew": "",
+        "pending": "",
+        "progressUpdated": ""
+      },
+      "quick": [
+        "先记一件今天想做的事",
+        "设个提醒",
+        "我还能做什么"
+      ],
+      "askHost": "",
+      "todayCards": "",
+      "strip": "",
+      "discoveryText": "",
+      "aboveFold": "12 月 15 日 · 星期二 | 夜深了。 | 今日简报 | 今天的简报暂时没读到，稍后刷新再试。 | 查看 › | 展开这张重点 | 我注意到 | × | 你刚记下一条重要发现：你喜欢喝热美式，不加糖。，要不要展开看看？ | 展开看看 | 现在不用 | 这个时候提醒你，合适吗？ | 合适 | 不合适 | 今日简报 | 今天 | 今日简报 | 一句话 | 三句 | 展开 | 今天的简报暂时没读到，稍后刷新再试。 | 早报与晚报",
+      "tckText": "展开这张重点",
+      "tckVisible": true,
+      "pageText": "12 月 15 日 · 星期二\n\n夜深了。\n今日简报\n今天的简报暂时没读到，稍后刷新再试。\n查看 ›\n展开这张重点\n我注意到\n×\n\n你刚记下一条重要发现：你喜欢喝热美式，不加糖。，要不要展开看看？\n\n展开看看\n现在不用\n这个时候提醒你，合适吗？\n合适\n不合适\n今日简报\n今天\n今日简报\n一句话\n三句\n展开\n\n今天的简报暂时没读到，稍后刷新再试。\n\n早报与晚报\n今日日程\n查看全部 →\n\n今天没有日程。\n\n先记一件今天想做的事\n设个提醒\n我还能做什么\n更多：每天的记录、发现与资料、此刻情境、判断与回顾",
+      "markersFound": [],
+      "shot": "docs/handover/today-align-walk/shots/before/u2/30-today-after-390.png",
+      "shotFull": "docs/handover/today-align-walk/shots/before/u2/31-today-after-390-full.png"
+    },
+    "tasks": {
+      "cards": [],
+      "groups": [],
+      "listText": "现在没有待处理的任务。在对话里交代一件事，我会建成任务留在这里。",
+      "empty": true,
+      "emptyText": "现在没有待处理的任务。在对话里交代一件事，我会建成任务留在这里。",
+      "shot": "docs/handover/today-align-walk/shots/before/u2/40-tasks-390.png"
+    },
+    "memory": {
+      "state": {
+        "url": "http://127.0.0.1:3831/tomorrow.html",
+        "title": "Tomorrow H5 UI",
+        "htmlTab": "memory",
+        "dataTheme": null,
+        "activePage": "page-memory",
+        "openSubs": [],
+        "scrollW": 390,
+        "innerW": 390,
+        "scrollH": 1419,
+        "innerH": 844,
+        "overflowX": false,
+        "hasDrawerOpen": false,
+        "onboardingVisible": false
+      },
+      "profileText": "我对你的了解\n更新于 刚刚\n\n近期安排　你明天下午三点要给妈妈打电话。\n\n只根据下面的记忆写，你删改记忆后我会重写。\n\n哪里不对？",
+      "topicsText": "按主题看\n\n饮食\n1\n未归类\n1",
+      "countText": "2 条",
+      "factCount": 2,
+      "factItems": [
+        {
+          "id": "fact-f6fb2988-8764-4e55-b676-2fb097b03f2b",
+          "text": "饮食 你喜欢喝热美式，不加糖。 分享"
+        },
+        {
+          "id": "fact-0b582a34-e824-49fa-b628-c236a186cdbf",
+          "text": "明天下午三点给妈妈打电话 分享"
+        }
+      ],
+      "factsText": "记着的事\n2 条\n全部\n对话\n语音\n文档\n\n饮食 · 1 条\n\n饮食\n\n你喜欢喝热美式，不加糖。\n\n分享\n\n未归类 · 1 条\n\n明天下午三点给妈妈打电话\n\n分享",
+      "fullText": "记忆\n分享我的记忆摘要\n记忆自测\n\n我对你的了解\n更新于 刚刚\n\n近期安排　你明天下午三点要给妈妈打电话。\n\n只根据下面的记忆写，你删改记忆后我会重写。\n\n哪里不对？\n\n按主题看\n\n饮食\n1\n未归类\n1\n记着的事\n2 条\n全部\n对话\n语音\n文档\n\n饮食 · 1 条\n\n饮食\n\n你喜欢喝热美式，不加糖。\n\n分享\n\n未归类 · 1 条\n\n明天下午三点给妈妈打电话\n\n分享\n记忆质量\n从文件里记\n选一个文件\n\n传一份 PDF、Word、图片或纯文本（简历、笔记、计划、截图…），我读完把和你有关的事记下来；拿不准的先给你确认。\n\n更多：最近变了、已过时、不再提、关于我\n变更记录（每条记忆什么时候、因为什么变的）",
+      "sensitiveHits": [],
+      "cleanupEntries": [
+        "删除",
+        "确定删除"
+      ],
+      "shot": "docs/handover/today-align-walk/shots/before/u2/50-memory-390.png",
+      "markersFound": []
+    },
+    "subpages": {
+      "insight": {
+        "drawerOpened": true,
+        "name": "insight",
+        "opened": true,
+        "text": "照见\n\n发现不是编出来的：它从你的任务、记忆和日常记录里慢慢攒，同一类事出现得够多，才会浮现一条。\n\n先去对话里多聊聊、记几件事，这里会慢慢有内容。\n\n刚看见的（认不认你说了算）\n延续你\n新发现\n\n好久没听你提「life」了\n\n这是我从你的记录里推的，不一定对——认不认你说了算。\n\n认\n不认\n毕业\n最近常被提到\n最近 7 天出现 1 次\n最近 7 天出现 1 次\n最近 7 天出现 1 次\n最近 7 天出现 1 次\n最近 7 天出现 1 次\n最近 7 天出现 1 次\n最近 7 天出现 1 次\n最近 7 天出现 1 次\n最近 7 天出现 1 次\n最近 7 天出现 1 次\n成长\n\n还没有成长的记录。照见攒出发现、你走过最小一步、某一类毕业之后，这里会写你长成了什么样；不记分数、不排进度。",
+        "state": {
+          "url": "http://127.0.0.1:3831/tomorrow.html",
+          "title": "Tomorrow H5 UI",
+          "htmlTab": "chat",
+          "dataTheme": null,
+          "activePage": "page-chat",
+          "openSubs": [
+            "page-insight"
+          ],
+          "scrollW": 390,
+          "innerW": 390,
+          "scrollH": 844,
+          "innerH": 844,
+          "overflowX": false,
+          "hasDrawerOpen": false,
+          "onboardingVisible": false
+        },
+        "shot": "docs/handover/today-align-walk/shots/before/u2/sub-insight.png"
+      },
+      "ideas": {
+        "drawerOpened": true,
+        "name": "ideas",
+        "opened": true,
+        "text": "点子\n更多点子\n💡\n设置凌晨时段的提醒静默\n\n我可以帮你把凌晨时段的提醒调成静默，只保留真正重要的事项，不打断你。\n\n💡\n记下此刻想做的事，白天再处理\n\n我可以帮你把凌晨想到的事情先记进清单，等白天再统一查看和处理。",
+        "state": {
+          "url": "http://127.0.0.1:3831/tomorrow.html",
+          "title": "Tomorrow H5 UI",
+          "htmlTab": "chat",
+          "dataTheme": null,
+          "activePage": "page-chat",
+          "openSubs": [
+            "page-ideas"
+          ],
+          "scrollW": 390,
+          "innerW": 390,
+          "scrollH": 844,
+          "innerH": 844,
+          "overflowX": false,
+          "hasDrawerOpen": false,
+          "onboardingVisible": false
+        },
+        "shot": "docs/handover/today-align-walk/shots/before/u2/sub-ideas.png"
+      }
+    },
+    "mine": {
+      "text": "本周复盘\n2026-12-14 ~ 2026-12-20\n本周\n本月\n暂无\n任务完成率\n完成 0 / 涉及 0\n暂无\n习惯打卡率\n打卡 0 / 应打 0\n0 条\n日程\n0 条\n记忆新增\n每天\n14\n15\n16\n17\n18\n19\n20\n趋势\n2026-10-26\n暂无\n2026-11-02\n暂无\n2026-11-09\n暂无\n2026-11-16\n暂无\n2026-11-23\n暂无\n2026-11-30\n暂无\n2026-12-07\n暂无\n2026-12-14\n暂无\n复盘正文\n重新生成本周复盘\n本周数据\n• 任务完成率：完成 0 / 涉及 0（完成率暂无）\n• 习惯打卡率：打卡 0 / 应打 0（打卡率暂无）\n• 日程：0 条\n• 记忆新增：0 条\n本周完成\n• 这周记录不多，没有可列出的完成项。\n• 任务、习惯、日程、记忆四项均为 0。\n卡在哪\n• 本周几乎没有记录，无法判断卡点。\n• 与上一期无法对比（完成率暂无，日程与记忆均为 0 → 0）。\n下周计划\n• 待定。\n• 建议先把任务和习惯的记录补上，否则复盘没有依据。\n模型生成 · 2026-12-14 20:49\n数据只来自你自己的记录；周报没生成出来会显示规则版，不编数字。\n写月报\n展开本周复盘\n账号与资料\n形象与外观\n我的资料\n我的画像与偏好\n我的画像\n记忆偏好\n让我更懂你\n6 项，都可以不填\n偏好\n晚上 10 点后不推新卡\n急事除外。打开后，夜间新卡一律延后到1 小时后。\n明天的事，明天 9 点再推\n延后类卡片与任务的默认再给时间；关掉则延后 1 小时。\n简报不超过 3 句\n简报与回复的篇幅上限；关掉后可展开更多依据。\n没把握的事先问我再发\n代拟消息会先弹确认卡，你点了才发。\n不再提醒\n\n暂时没有。你在卡片上点“不再提醒”、或在对话里说“别再提”的，会出现在这里。\n\n去记忆页看全部\n订阅与用量\n用量与节奏\n导出我的数据\n连接与数据源\n数据源与采集\n健康（演示）\n连接器与技能\n通知与提醒\n到点提醒 · 通知中心\n提醒时机\n允许推送\n关掉后，判断、简报和提醒都不会再推给你；已经压下的事还在明天页留着。\n判断结果到了就推\n现在给、改形态的卡片有新消息就推给你。\n早报按时推\n每天的早报到了时间就推给你，不用打开才看到。\n任务到期提醒\n待处置的任务快到期、或有新结果时推你一下。\n订阅推送\n浏览器已拒绝通知权限——去浏览器设置里允许通知后重试。\n订阅\n\n夜间推不推还没定——在偏好里打开「晚上 10 点后不推新卡」，这里会跟着显示。\n\n推送现在是关着的，什么都不会推；打开上面的总开关后，这里会告诉你正在推什么。\n\n今天的日程\n从聊天里整理日程\n\n今天还没有记下的日程。你把安排告诉我，或者说「记住：……」，我记下来，这里就会有。\n\n去对话里记一件事\n日历\n日\n周\n月\n‹\n今天\n›\n\n12月15日 周二\n\n这一天没有日程。点「新建日程」加一条。\n\n新建日程\n通用与更多\n导出我的数据\n我能帮你做\n提醒时机\n更多设置\n语音与形象\n开始语音对话\n语音回复时朗读出来\n在语音对话里用声音回答你。\n语音时显示字幕\n边说边出文字，挂断后记录回到对话里。\n打字回复时也朗读\n默认关：打字聊天不发声，免得打扰。\n退出登录\nTomorrow · 内测版",
+      "rows": [
+        "形象与外观",
+        "我的资料",
+        "我的画像",
+        "记忆偏好",
+        "用量与节奏",
+        "导出我的数据",
+        "数据源与采集",
+        "健康（演示）",
+        "连接器与技能",
+        "到点提醒 · 通知中心",
+        "提醒时机",
+        "导出我的数据",
+        "我能帮你做",
+        "提醒时机",
+        "更多设置",
+        "生成早报 · 手动入口早报每天自动生成；想马上看，点这里生成一份",
+        "今天压下的没推给你的也留了痕，在明天页下面能唤醒",
+        "全景 · 图谱 / 模式 / 风险 / 布局判断背后的认识层都在这",
+        "云端守护 · 24 小时电脑你不在时它在做什么：运行状态、守护范围、后台记录",
+        "重新看一遍引导第一次打开时的分步介绍，随时能重看",
+        "退出登录"
+      ],
+      "cards": [
+        "",
+        "本周复盘 2026-12-14 ~ 2026-12-20 本周 本月 暂无 任务完成率 完成 0 / 涉及 0 暂无 习惯打卡率 打卡 0 / 应打 0 0 条 日程 0 条 记忆新增 每天 14 15 16 17 18 19 20 趋势 2026-10-26 暂无 2026-11-02 暂无 2026-11-09 暂无 2026-11-16 暂无 2026-11-23 暂无 2026-11-30 暂无 2026-12-07 暂无 2026-12-14 暂无 复盘正文 重新生成本周复盘 本周数据 • 任务完成率：完成 0 / 涉及 0（完成率暂无） • 习惯打卡率：打卡 0 / 应打 0（打卡率暂无） • 日程：0 条 • 记忆新增：0 条 本周完成 • 这周记录不多，没有可列出的完成项。 • 任务、习惯、日程、记忆四项均为 0。 卡在哪 • 本周几乎没有记录，无法判断卡点。 • 与上一期无法对比（完成率暂无，日程与记忆均为 0 → 0）。 下周计划 • 待定。 • 建议先把任务和习惯的记录补上，否则复盘没有依据。 模型生成 · 2026-12-14 20:49 数据只来自你自己的记录；周报没生成出来会显示规则版，不编数字。 写月报 展开本周复盘",
+        "暂无 任务完成率 完成 0 / 涉及 0",
+        "暂无 习惯打卡率 打卡 0 / 应打 0",
+        "0 条 日程",
+        "0 条 记忆新增",
+        "形象与外观 我的资料",
+        "我的资料 怎么称呼你 你的身份 先帮你盯什么 保存",
+        "我的画像 记忆偏好",
+        "让我更懂你 6 项，都可以不填",
+        "",
+        "晚上 10 点后不推新卡 急事除外。打开后，夜间新卡一律延后到1 小时后。 明天的事，明天 9 点再推 延后类卡片与任务的默认再给时间；关掉则延后 1 小时。 简报不超过 3 句 简报与回复的篇幅上限；关掉后可展开更多依据。 没把握的事先问我再发 代拟消息会先弹确认卡，你点了才发。",
+        "暂时没有。你在卡片上点“不再提醒”、或在对话里说“别再提”的，会出现在这里。 去记忆页看全部",
+        "没有屏蔽",
+        "用量与节奏 导出我的数据",
+        "数据源与采集 健康（演示） 连接器与技能",
+        "到点提醒 · 通知中心 提醒时机 允许推送 关掉后，判断、简报和提醒都不会再推给你；已经压下的事还在明天页留着。 判断结果到了就推 现在给、改形态的卡片有新消息就推给你。 早报按时推 每天的早报到了时间就推给你，不用打开才看到。 任务到期提醒 待处置的任务快到期、或有新结果时推你一下。 订阅推送 浏览器已拒绝通知权限——去浏览器设置里允许通知后重试。 订阅 夜间推不推还没定——在偏好里打开「晚上 10 点后不推新卡」，这里会跟着显示。 推送现在是关着的，什么都不会推；打开上面的总开关后，这里会告诉你正在推什么。",
+        "从聊天里整理日程 今天还没有记下的日程。你把安排告诉我，或者说「记住：……」，我记下来，这里就会有。 去对话里记一件事",
+        "日 周 月 ‹ 今天 › 12月15日 周二 这一天没有日程。点「新建日程」加一条。 新建日程",
+        "导出我的数据 我能帮你做 提醒时机 更多设置",
+        "开始语音对话 语音回复时朗读出来 在语音对话里用声音回答你。 语音时显示字幕 边说边出文字，挂断后记录回到对话里。 打字回复时也朗读 默认关：打字聊天不发声，免得打扰。",
+        "退出登录"
+      ],
+      "suspicious": [],
+      "reviewCard": [
+        "本周复盘\n2026-12-14 ~ 2026-12-20\n本周\n本月\n暂无\n任务完成率\n完成 0 / 涉及 0\n暂无\n习惯打卡率\n打卡 0 / 应打 0\n0 条\n日程\n0 条\n记忆新增\n每天\n14\n15\n16\n17\n18\n19\n20\n趋势\n2026-10-26\n暂无\n2026-11-02\n暂无\n2026-11-09\n暂无\n2026-11-16\n暂无\n2026-11-23\n暂无\n2026-11-30\n暂无\n2026-12-07\n暂无\n2026-12-14\n暂无\n复盘正文\n重新生成本周复盘\n本周数据\n• 任务完成率：完成 0 / 涉及 0（完成率暂无）\n• 习惯打卡率：打卡 0 / 应打 0（打卡率暂无）\n• 日程：0 条\n• 记忆新增：0 条\n本周完成\n• 这周记录不多，没有可列出的完成项。\n• 任务、习惯、日程、记忆四项均为 0。\n卡在哪\n• 本周几乎没有记录，无法判断卡点。\n• 与上一期无法对比（完成率暂无，日程与记忆均为 0 → 0）。\n下周计划\n• 待定。\n• 建议先把任务和习惯的记录补上，否则复盘没有依据。\n模型生成 · 2026-12-14 20:49\n数据只来自你自己的记录；周报没生成出来会显示规则版，不编数字。\n写月报\n展开本周复盘"
+      ],
+      "shot": "docs/handover/today-align-walk/shots/before/u2/60-mine-390.png",
+      "shotFull": "docs/handover/today-align-walk/shots/before/u2/61-mine-390-full.png"
+    },
+    "isolation": {
+      "otherTaskId": null,
+      "exportStatus": 200,
+      "exportHasOtherMarkers": [
+        "生成一份提案文档"
+      ],
+      "exportTaskCount": 0
+    },
+    "logout": {
+      "urlAfter": "http://127.0.0.1:3831/user-login.html",
+      "ok": true
+    }
+  },
+  "u3": {
+    "normal": {
+      "/admin": {
+        "status": 403,
+        "location": null,
+        "bytes": 6633,
+        "title": "没有权限 · 管理后台"
+      },
+      "/admin/params": {
+        "status": 404,
+        "location": null,
+        "bytes": 6038,
+        "title": "404: This page could not be found."
+      },
+      "/admin/audit": {
+        "status": 403,
+        "location": null,
+        "bytes": 6633,
+        "title": "没有权限 · 管理后台"
+      },
+      "/manage.html": {
+        "status": 200,
+        "location": null,
+        "bytes": 66638,
+        "title": "管理"
+      },
+      "adminUIEntries": []
+    }
+  },
+  "responsive": {},
+  "apiSnapshots": {
+    "u2_after_chat": {
+      "/api/tomorrow/tasks?limit=100": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "object",
+            "items"
+          ],
+          "items": 0
+        },
+        "json": {
+          "object": "list",
+          "items": []
+        }
+      },
+      "/api/tomorrow/briefs": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "object",
+            "morning",
+            "evening",
+            "health",
+            "generatedAt"
+          ]
+        },
+        "json": {
+          "object": "briefs",
+          "morning": "",
+          "evening": "",
+          "health": "",
+          "generatedAt": "2026-12-14T20:50:10.626Z"
+        }
+      },
+      "/api/tomorrow/review": {
+        "status": 405,
+        "summary": null,
+        "json": null,
+        "text": ""
+      },
+      "/api/tomorrow/insights": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "object",
+            "items",
+            "guards",
+            "rule"
+          ],
+          "items": 0
+        },
+        "json": {
+          "object": "list",
+          "items": [],
+          "guards": {
+            "version": 1,
+            "enabled": true,
+            "checked": 0,
+            "kept": 0,
+            "dropped": 0,
+            "sourcesRemoved": 0,
+            "guards": {
+              "G5": 0
+            }
+          },
+          "rule": "事实回溯（规则版）· 仅事实与出处，不做预测"
+        }
+      },
+      "/api/tomorrow/insight-board": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "object",
+            "mode",
+            "gridTypes",
+            "gridLayers",
+            "stageZones",
+            "outcomes",
+            "grid",
+            "muse",
+            "counts",
+            "ignored"
+          ]
+        },
+        "json": {
+          "object": "insight-board",
+          "mode": "rule",
+          "gridTypes": [
+            "盲区",
+            "惯性",
+            "拉扯",
+            "苗头"
+          ],
+          "gridLayers": [
+            "思考层",
+            "行为层",
+            "规划层"
+          ],
+          "stageZones": [
+            "懂你",
+            "助你",
+            "成就你",
+            "延续你"
+          ],
+          "outcomes": [
+            "对",
+            "不是",
+            "先放着",
+            "没反应"
+          ],
+          "grid": [
+            {
+              "key": "盲区·思考层",
+              "type": "盲区",
+              "layer": "思考层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "盲区·行为层",
+              "type": "盲区",
+              "layer": "行为层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "盲区·规划层",
+              "type": "盲区",
+              "layer": "规划层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "惯性·思考层",
+              "type": "惯性",
+              "layer": "思考层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "惯性·行为层",
+              "type": "惯性",
+              "layer": "行为层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "惯性·规划层",
+              "type": "惯性",
+              "layer": "规划层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "拉扯·思考层",
+              "type": "拉扯",
+              "layer": "思考层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "拉扯·行为层",
+              "type": "拉扯",
+              "layer": "行为层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "拉扯·规划层",
+              "type": "拉扯",
+              "layer": "规划层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "苗头·思考层",
+              "type": "苗头",
+              "layer": "思考层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "苗头·行为层",
+              "type": "苗头",
+              "layer": "行为层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            },
+            {
+              "key": "苗头·规划层",
+              "type": "苗头",
+              "layer": "规划层",
+              "empty": true,
+              "note": "暂无记录（不编造）",
+              "records": []
+            }
+          ],
+          "muse": [],
+          "counts": {
+            "cells": 12,
+            "filled": 0,
+            "ignored": 0
+          },
+          "ignored": []
+        }
+      },
+      "/api/tomorrow/memory?scope=global": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "ok",
+            "items"
+          ],
+          "items": 2
+        },
+        "json": {
+          "ok": true,
+          "items": [
+            {
+              "factId": "fact-0b582a34-e824-49fa-b628-c236a186cdbf",
+              "actor": "own-a201e74f-678d-4b40-90c4-31a1d2cbcad2",
+              "text": "明天下午三点给妈妈打电话",
+              "scope": "global",
+              "theme": null,
+              "taskId": null,
+              "source": "对话 · 你说的",
+              "provenance": "user_statement",
+              "subject": "self",
+              "certainty": "stated",
+              "type": "fact",
+              "pinned": false,
+              "key": "家人",
+              "tags": [
+                "妈妈",
+                "老婆",
+                "妻子",
+                "老公",
+                "丈夫",
+                "爱人",
+                "对象",
+                "媳妇"
+              ],
+              "importance": 4,
+              "domain": null,
+              "expiresAt": null,
+              "lastRefreshedAt": 1797281396327,
+              "decay": null,
+              "version": 1,
+              "createdAt": "2026-12-14T20:49:56.327Z",
+              "updatedAt": "2026-12-14T20:49:56.327Z",
+              "evidenceAt": "2026-12-14T20:49:56.327Z",
+              "heat": 0,
+              "confidenceBasis": {},
+              "hashes": {
+                "contentHash": "2eccbe4fbf5cb86639288a5da3ba11b26c9533ac221fe8c464fef1601cb917ba",
+                "parentHash": "5e44aaf80776fff6806667e267f4c4c18ab638b81ea1aa45c3f0ec6d65879886",
+                "versionHash": "a74b7c7dfaa7e5eb3aff7e107ea49ab7141492df7b7c6fb3973f3a76dcd7584a",
+                "auditHash": "8fdc54e3878a3e3d9e3ab9c225a0e77953abee31e1606395ccf75efb62ba8f65"
+              },
+              "sensitivity": "normal",
+              "sensitivityBy": "model",
+              "sensitivityText": "明天下午三点给妈妈打电话",
+              "sensitivityAt": 1797281401580
+            },
+            {
+              "factId": "fact-f6fb2988-8764-4e55-b676-2fb097b03f2b",
+              "actor": "own-a201e74f-678d-4b40-90c4-31a1d2cbcad2",
+              "text": "用户喜欢喝热美式，不加糖。",
+              "scope": "global",
+              "theme": null,
+              "taskId": null,
+              "source": "对话 · 你说的",
+              "provenance": "user_statement",
+              "subject": "self",
+              "certainty": "stated",
+              "type": "fact",
+              "pinned": false,
+              "key": "饮食偏好",
+              "tags": [
+                "喜欢喝",
+                "喜欢",
+                "美式",
+                "爱吃",
+                "爱喝",
+                "咖啡",
+                "拿铁",
+                "饮料"
+              ],
+              "importance": 3,
+              "topic": "饮食",
+              "domain": "life",
+              "expiresAt": null,
+              "lastRefreshedAt": 1797281401368,
+              "decay": null,
+              "version": 1,
+              "createdAt": "2026-12-14T20:50:01.368Z",
+              "updatedAt": "2026-12-14T20:50:01.368Z",
+              "evidenceAt": "2026-12-14T20:50:01.368Z",
+              "heat": 0,
+              "confidenceBasis": {},
+              "hashes": {
+                "contentHash": "95997950dffbbc020df828591937e384e3e7e8f7997ac87ef880ad5aefb22b9a",
+                "parentHash": "5e44aaf80776fff6806667e267f4c4c18ab638b81ea1aa45c3f0ec6d65879886",
+                "versionHash": "a74b7c7dfaa7e5eb3aff7e107ea49ab7141492df7b7c6fb3973f3a76dcd7584a",
+                "auditHash": "f3f364c8938a24e8f2989328aba9ed32e45d115285a19c5d176e79d76124be3c"
+              }
+            }
+          ]
+        }
+      },
+      "/api/tomorrow/memory/summary": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "ok",
+            "state",
+            "text",
+            "sections",
+            "updatedAt",
+            "version",
+            "behind"
+          ]
+        },
+        "json": {
+          "ok": true,
+          "state": "fresh",
+          "text": "近期安排：你明天下午三点要给妈妈打电话。",
+          "sections": [
+            {
+              "title": "近期安排",
+              "text": "你明天下午三点要给妈妈打电话。",
+              "basis": [
+                "fact-0b582a34-e824-49fa-b628-c236a186cdbf"
+              ]
+            }
+          ],
+          "updatedAt": "2026-12-14T20:49:56.594Z",
+          "version": 1,
+          "behind": 1
+        }
+      },
+      "/api/tomorrow/artifacts?limit=50": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "ok",
+            "object",
+            "items",
+            "count"
+          ],
+          "items": 0
+        },
+        "json": {
+          "ok": true,
+          "object": "list",
+          "items": [],
+          "count": 0
+        }
+      },
+      "/api/tomorrow/extract": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "object",
+            "items",
+            "pendingGovernance",
+            "llmImplemented",
+            "rule"
+          ],
+          "items": 0
+        },
+        "json": {
+          "object": "extract",
+          "items": [],
+          "pendingGovernance": {
+            "ttlDays": 7,
+            "maxHeld": 50,
+            "heldCount": 0,
+            "expiredNonStatement": 0,
+            "droppedNonStatement": 0
+          },
+          "llmImplemented": true,
+          "rule": "模型抽取（DeepSeek）；候选待确认，不自动落库"
+        }
+      },
+      "/api/tomorrow/relations": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "object",
+            "rule",
+            "groups",
+            "muse",
+            "persons",
+            "counts",
+            "total"
+          ]
+        },
+        "json": {
+          "object": "list",
+          "rule": "关系规则版（事实/意图/动态 × 核心/周边/陌生）· 仅事实计数，不做预测",
+          "groups": {
+            "core": [],
+            "peripheral": [],
+            "stranger": []
+          },
+          "muse": [],
+          "persons": [],
+          "counts": {
+            "core": 0,
+            "peripheral": 0,
+            "stranger": 0
+          },
+          "total": 0
+        }
+      },
+      "/api/tomorrow/feed?limit=5": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "object",
+            "recipe",
+            "recipeStatus",
+            "brakes",
+            "cardFeedbackReasons",
+            "items",
+            "guards",
+            "judgment",
+            "mode",
+            "modeLabel",
+            "suppressions",
+            "matchedSubscriptions",
+            "dayStateApplied",
+            "note"
+          ],
+          "items": 0
+        },
+        "json": {
+          "object": "feed",
+          "recipe": null,
+          "recipeStatus": {
+            "ok": false,
+            "code": "recipe.invalid_scene",
+            "message": "呈现配方需要已选定的工作、通勤、居家或休息场景"
+          },
+          "brakes": [],
+          "cardFeedbackReasons": {
+            "incorrect": "内容有误",
+            "poor_wording": "表述不清",
+            "irrelevant": "与我无关",
+            "incoherent": "前后不连贯",
+            "unsupported_fact": "缺少事实依据",
+            "over_selected": "选得过多",
+            "under_selected": "遗漏重要内容",
+            "wrong_urgency_expression": "紧急程度表达不当",
+            "bug": "功能异常",
+            "effect": "效果不佳",
+            "unresolved": "问题未解决",
+            "non_actionable": "无法据此行动"
+          },
+          "items": [],
+          "guards": {
+            "version": 1,
+            "enabled": true,
+            "checked": 0,
+            "kept": 0,
+            "dropped": 0,
+            "filtered": 0,
+            "filteredIds": [],
+            "guards": {
+              "G1": 0,
+              "G2": 0,
+              "G3": 0,
+              "G4": 0,
+              "G5": 0,
+              "G6": 0
+            }
+          },
+          "judgment": {
+            "engine": "judge4",
+            "version": "v1",
+            "params": {
+              "context": null,
+              "capacity": "ok",
+              "relation": null,
+              "timing": "yes"
+            },
+            "source": {
+              "context": "default",
+              "capacity": "inferred",
+              "relation": "default",
+              "timing": "default"
+            },
+            "samples": {
+              "capacity": 0
+            },
+            "labels": {
+              "capacity": {
+                "ok": "够",
+                "tight": "紧",
+                "full": "满了"
+              },
+              "context": {
+                "work": "工作",
+                "commute": "通勤",
+                "home": "居家",
+                "rest": "休息"
+              },
+              "relation": {
+                "core": "核心",
+                "mid": "周边",
+                "low": "外围"
+              },
+              "timing": {
+                "yes": "合适",
+                "later": "可延后",
+                "no": "不行"
+              },
+              "level": {
+                "low": "低",
+                "mid": "中",
+                "high": "高"
+              }
+            },
+            "day": {
+              "dayLoad": {
+                "count": 0,
+                "next": null,
+                "conflicts": 0
+              },
+              "quiet": {
+                "pref": false,
+                "active": false
+              },
+              "bodyState": null,
+              "activeEvents": null
+            },
+            "counts": {
+              "keep": 0,
+              "reform": 0,
+              "defer": 0,
+              "drop": 0
+            },
+            "silent": []
+          },
+          "mode": "rule",
+          "modeLabel": "规则版判断（judge4 v1 · 标签为规则拟合）",
+          "suppressions": {
+            "active": 0,
+            "matched": 0,
+            "storeOk": true
+          },
+          "matchedSubscriptions": [],
+          "dayStateApplied": {
+            "relationPersons": [
+              "妈妈"
+            ]
+          },
+          "note": "订阅匹配以事件流为准，feed 卡片未逐条标注时为空"
+        }
+      },
+      "/api/tomorrow/notifications?limit=50": {
+        "status": 200,
+        "summary": {
+          "keys": [
+            "object",
+            "items",
+            "total",
+            "unread",
+            "serverNow",
+            "added"
+          ],
+          "items": 0
+        },
+        "json": {
+          "object": "list",
+          "items": [],
+          "total": 0,
+          "unread": 0,
+          "serverNow": "2026-12-14T20:50:10.791Z",
+          "added": 0
+        }
+      }
+    }
+  },
+  "notes": [],
+  "_cur": "u2.logout",
+  "summary": {
+    "phase": "before",
+    "durationMs": 64764,
+    "steps": 13,
+    "pageErrors": 0,
+    "badResponses": 14,
+    "requestFailures": 0,
+    "probes": [
+      {
+        "id": "remember-empty",
+        "ms": 2494,
+        "replyChars": 17,
+        "timedOut": false
+      },
+      {
+        "id": "remember-task",
+        "ms": 2899,
+        "replyChars": 28,
+        "timedOut": false
+      },
+      {
+        "id": "like-statement",
+        "ms": 4237,
+        "replyChars": 38,
+        "timedOut": false
+      },
+      {
+        "id": "proposal-little-data",
+        "ms": 2914,
+        "replyChars": 53,
+        "timedOut": false
+      }
+    ],
+    "u1": {},
+    "u2": {
+      "account": "walku2-1214204936-f626",
+      "ownerId": "own-a201e74f-678d-4b40-90c4-31a1d2cbcad2",
+      "todayMarkers": [],
+      "taskCount": 0,
+      "factCount": 2
+    }
+  }
+}

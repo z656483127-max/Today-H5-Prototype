@@ -1,0 +1,132 @@
+{
+  "generatedAt": "2026-12-14T21:25:33.496Z",
+  "d5_client_version": {
+    "before": {
+      "gapMarkers": 30,
+      "quality": {
+        "sections": 6,
+        "emptySections": 0,
+        "duplicateLines": 1,
+        "gapLines": 20,
+        "gaps": 0,
+        "chars": 435,
+        "numbers": 2,
+        "unverifiedNumbers": [
+          "12",
+          "15"
+        ]
+      }
+    },
+    "after": {
+      "gapMarkers": 0,
+      "quality": {
+        "sections": 2,
+        "emptySections": 0,
+        "duplicateLines": 0,
+        "gapLines": 3,
+        "gaps": 3,
+        "chars": 127,
+        "numbers": 2,
+        "unverifiedNumbers": [
+          "12",
+          "15"
+        ]
+      },
+      "gapCount": 3,
+      "confirmBullets": 3,
+      "gaps": [
+        {
+          "sectionId": "needs-confirm",
+          "need": "问题：需你确认（来源里没有可核对的内容）"
+        },
+        {
+          "sectionId": "needs-confirm",
+          "need": "方案与结果：需你确认（来源里没有可核对的内容）"
+        },
+        {
+          "sectionId": "needs-confirm",
+          "need": "方案要点：需你确认（来源里没有可核对的内容）"
+        }
+      ]
+    },
+    "hasOneConfirmSection": true,
+    "noTableInMain": true,
+    "gapsMatchBullets": true,
+    "cleanIdentity": true
+  },
+  "weekday_shanghai": {
+    "t": "2026-12-14T16:30:00.000Z",
+    "cases": [
+      {
+        "input": "今日安排 · 12月15日（周一）",
+        "got": "今日安排 · 12月15日（周二）",
+        "want": "今日安排 · 12月15日（周二）",
+        "ok": true
+      },
+      {
+        "input": "今天的安排 · 12月15日 周一",
+        "got": "今天的安排 · 12月15日 周二",
+        "want": "今天的安排 · 12月15日 周二",
+        "ok": true
+      },
+      {
+        "input": "周报 2026年12月15日（星期一）",
+        "got": "周报 2026年12月15日（星期二）",
+        "want": "周报 2026年12月15日（星期二）",
+        "ok": true
+      },
+      {
+        "input": "2026-12-15 周一",
+        "got": "2026-12-15 周二",
+        "want": "2026-12-15 周二",
+        "ok": true
+      }
+    ],
+    "pstChild": {
+      "tz": "America/Los_Angeles",
+      "localDay": 14,
+      "fixed": "12月15日（周二）",
+      "when": "12月15日（周二） 9:00",
+      "now": "2026-12-15 00:30 周二（Asia/Shanghai, UTC+08:00）"
+    }
+  },
+  "material_cues": [
+    {
+      "text": "把客户提案改成给客户看的版本",
+      "intent": "chat",
+      "formatHint": null,
+      "material": {
+        "material": true,
+        "format": "docx",
+        "visual": false,
+        "explicitTemplate": null,
+        "update": true
+      }
+    },
+    {
+      "text": "给带豆包去洗澡写本周周报",
+      "intent": "document",
+      "formatHint": "docx",
+      "material": {
+        "material": true,
+        "format": "docx",
+        "visual": false,
+        "explicitTemplate": null,
+        "update": false
+      }
+    },
+    {
+      "text": "帮我写一份周报模板",
+      "intent": "document",
+      "formatHint": "docx",
+      "material": {
+        "material": true,
+        "format": "docx",
+        "visual": false,
+        "explicitTemplate": null,
+        "update": false
+      }
+    }
+  ],
+  "note": "真实 /api/chat + 脚本化模型全链路（客户版 gaps/回复对账/星期/新版本登记）见 server/tomorrow/active-materials.test.mjs ⑥⑦⑧⑫；定向测试日志见同目录 targeted-tests.log。"
+}

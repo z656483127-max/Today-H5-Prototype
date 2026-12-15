@@ -1,0 +1,66 @@
+{
+  "note": "A4 动态灵感（P1-B）合并需 lead 登记的条目；本分支按 ownership 未改 fiveLayers/layer-review/package.json/p5-manifest。已在临时基线 worktree 按下列内容验证：archtest fiveLayers+layerReview+dependencies = 13/13 pass。",
+  "branch": "dsh/ta-a4-suggestions",
+  "newRuntimeFiles": [
+    {
+      "file": "server/tomorrow/application/suggestions.js",
+      "layer": 4,
+      "fiveLayersAddition": "additions.set('server/tomorrow/application/suggestions.js',4);",
+      "layerReview": {
+        "file": "server/tomorrow/application/suggestions.js",
+        "layer": 4,
+        "responsibility": "P1-B A4 动态灵感「此刻可做」应用服务（L4，只读）：按 owner 当前任务/日程/记忆/待确认/材料/项目/最近对话 + Asia/Shanghai 业务日生成 3–5 条可解释建议；逐条实跑 composerRoute/routeIntent 校验；确定性 id/version + 同数据稳定；exclude/refresh/seed 冷却换一批；空数据诚实起步。",
+        "evidenceLine": 39,
+        "evidence": "export const SUGGESTIONS_OBJECT = 'suggestions';"
+      }
+    },
+    {
+      "file": "app/api/tomorrow/suggestions/route.js",
+      "layer": 5,
+      "fiveLayersAddition": "additions.set('app/api/tomorrow/suggestions/route.js',5);",
+      "layerReview": {
+        "file": "app/api/tomorrow/suggestions/route.js",
+        "layer": 5,
+        "responsibility": "P1-B A4 动态灵感只读 API（L5）：GET /api/tomorrow/suggestions → readForOwner(ownerSession) + parseSuggestionQuery + buildSuggestions；owner 隔离、private,no-store；不改数据不调模型。",
+        "evidenceLine": 22,
+        "evidence": "export function GET(request) {"
+      }
+    }
+  ],
+  "fiveLayersPlacement": "插入到 server/tomorrow/archtest/fiveLayers.mjs 中 `for(const registry of [additions,completeMap])...` 这一行之前（可带一行注释）。",
+  "p5": {
+    "packageJsonP5TestFilesAdd": "server/tomorrow/suggestions-live.test.mjs",
+    "newTestCases": 17,
+    "p5Manifest": "加完 p5TestFiles 后运行 node scripts/update-p5-manifest.cjs 刷新 scripts/p5-manifest.json（lead 负责；本分支未改 package.json / scripts/p5-manifest.json）。",
+    "note": "p5 现有用例总数 +17。相关既有回归：intent-unified 6/6、lite-ui 4/4、qa-ask-intent、frontend-wiring-p0/p1 合计 25/25 通过（docs/evidence/today-align-r7-20261214/a4/regression-targeted.txt）。S6 TIPS 动态化后 A1 staticScan 实测 violations 0（static-scan-after.json）。"
+  },
+  "middleware": {
+    "file": "middleware.js",
+    "change": "SCOPED_APIS 增加 'suggestions'（1 行，附注释）",
+    "reason": "账号模式下 /api/tomorrow/* 未登记 SCOPED_APIS 会被 middleware 404 authn.route_unavailable；新增 /api/tomorrow/suggestions 必须登记才能在账号模式访问。",
+    "scopeNote": "此文件不在 agent-ownership §1 A4 文件表内；为让新路由在账号模式可用所做的唯一越界 1 行改动，请 lead review 后合并（或由 lead 在合并时补同一行）。"
+  },
+  "env": "无新增 env 键（复用 TOMORROW_BUSINESS_TZ 缺省 Asia/Shanghai 与既有存储 env；无新开关）。",
+  "a1Allowlist": "public/tomorrow-inspiration.js 的旧 PROMPTS 保留作旧句路由回归 allowlist（仅声明 + window.__TMN_INSPIRATION_LEGACY_PROMPTS 只读暴露）；渲染/请求路径不读 PROMPTS，源码无 PROMPTS.forEach/map、也无 data-tmn-prompt（动态 chip 属性已改名 data-tmn-say），应满足 route-regression-old-prompts 的 requiresNotLive；allowlist 不应再豁免渲染。旧静态 chips 已从 tomorrow.html（主聊/Today）与 tomorrow-chat.js 的 sideStarterHtml() 移除；v4Quick 三件套与主输入框「发消息给 Tomorrow」也已移除；S4 技能入口/S6 TIPS/S7 onboarding+补时间示例未做（见设计说明 §10）。",
+  "changedFrontendFiles": [
+    "public/tomorrow-inspiration.js（S1/S2/S3/S5 helper/S7 主输入框 placeholder；核心新增）",
+    "public/tomorrow.html（仅 #todayQuick / 主聊 .chips / #composerInput placeholder 三片段）",
+    "public/js/tomorrow-chat.js（仅 sideStarterHtml 旁聊 starter + 3 处语音后 placeholder 重置）",
+    "public/tomorrow-v4.js（v4Quick 空态三件套动态化 + S6 静态 TIPS 数组移除、改由 suggestions API tips 驱动）"
+  ],
+  "notDone": [
+    "S4 技能弹层排序/置顶/starter 动态（需 skillsCatalog + v4 skills 片段）",
+    "（S6 已补：静态 TIPS 数组移除；tips 由 suggestions API 下发，pending/材料缺口状态型 + attach/nomem 情境型；A1 staticScan 0 违规）",
+    "S7 onboarding 试说示例 placeholder / 计划卡补时间示例（主输入框 placeholder 已动态化）",
+    "S2 按会话主题排序（当前 surface=chat|side 共用同一候选池并回显 surface）"
+  ],
+  "evidenceFiles": [
+    "docs/evidence/today-align-r7-20261214/a4/api-proof.json",
+    "docs/evidence/today-align-r7-20261214/a4/summary.md",
+    "docs/evidence/today-align-r7-20261214/a4/test-suggestions-live.txt",
+    "docs/evidence/today-align-r7-20261214/a4/static-scan-after.json",
+    "docs/evidence/today-align-r7-20261214/a4/regression-targeted.txt",
+    "docs/evidence/today-align-r7-20261214/a4/lead-registration.json",
+    "docs/plan/动态灵感与活内容-设计说明.md"
+  ]
+}

@@ -1,0 +1,30 @@
+(node:16580) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/r3tmp/wt-ta-a4-suggestions/server/tomorrow/application/suggestions.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\r3tmp\wt-ta-a4-suggestions\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:16580) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+✔ 空账号：3–5 条诚实起步，appropriate，无来源、不假装个性化、不推无依据句、不用旧 6 句 (13.3813ms)
+✔ 有真实数据但今天无到期任务/日程：不出「今天的安排做成可视化页」，也不说「今天有…」 (3.8069ms)
+✔ 有真实任务/日程/记忆/待确认/材料/项目/对话：每条被选中的建议带真实 sourceRefs + reason 且路由合法 (4.3007ms)
+✔ 所有候选（换完所有批次）：覆盖任务时间线/过期任务/拆步骤/日程准备/记忆/材料/项目/对话，且无任何非法路由 (6.0213ms)
+✔ 路由底线：旧 6 句只作回归仍合法；真任务/提醒仍走 plan；草案体/错 action 被校验拒绝 (1.0367ms)
+✔ 事实过滤：question/greeting/meta/test/system/敏感/禁忌/非 normal 敏感度/agent 全部丢弃 (1.3893ms)
+✔ 同数据稳定：两次调用 items/version 完全一致；候选 id 同一业务日稳定、随业务日变化 (4.7566ms)
+✔ 数据变→建议变：注入新到期任务 → version 变、新任务进入建议；删除 pending/材料/事实 → 对应建议消失 (5.3068ms)
+✔ 换一批/冷却：exclude 后不重复；refresh=1 窗口后移；候选不足回卷仍 3–5 条；nextExclude 累计；seed 确定性 (13.5948ms)
+✔ 前端灵感不再默认展示写死 6 句：PROMPTS 仅留作 allowlist/回归；默认走 /api/tomorrow/suggestions；失败兜底是通用起步 (0.7916ms)
+✔ S2/S3 快捷入口动态化：主聊/旁聊/Today 不再写死 4 句；容器走同一 API（surface=chat|side|today），点击只填输入框不自动发 (2.6446ms)
+✔ S5 空态起步动态化：v4Quick 不再写死三件套，改走 __tmnQuickFetch(surface=today)；空数据/失败诚实通用起步、点击只填输入框 (1.3827ms)
+✔ S7 输入框 placeholder 动态化：主输入框不再写死「发消息给 Tomorrow」，改为当前 top 动态建议/通用占位；语音状态不被覆盖 (3.8917ms)
+✔ S6 情境 TIPS 动态化：public 不再硬编码 TIPS 数组（staticScan 口径 0）；tips 由 suggestions API 按 owner 状态下发（pending 优先/材料缺口），attach/nomem 情境提示仍保留 (3.8331ms)
+✔ GET /api/tomorrow/suggestions：未登录 401；登录 200 + 形状/实时头/真实来源/路由合法/过滤/owner 隔离 (160.4981ms)
+✔ GET 集成：同数据稳定；exclude/refresh 换一批不重复；注入新数据→version/建议变；删 pending→建议消失 (38.8265ms)
+✔ 空 owner（各读口注入空集）：走生产入口也诚实起步、appropriate，不引用他人/旧数据 (1.3606ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 524.0604

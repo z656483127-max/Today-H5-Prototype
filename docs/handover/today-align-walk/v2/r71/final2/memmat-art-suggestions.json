@@ -1,0 +1,159 @@
+{
+ "object": "suggestions",
+ "ownerScoped": true,
+ "surface": "inspiration",
+ "businessDate": "2026-12-15",
+ "timezone": "Asia/Shanghai",
+ "asOf": "2026-12-14T23:40:44.629Z",
+ "version": "2cbf35bf82547202bc01472a",
+ "count": 3,
+ "items": [
+  {
+   "id": "sg-b7460746c0c7951e",
+   "text": "帮我整理今天的 2 件事",
+   "kind": "today",
+   "action": "organize",
+   "reason": "今天到期 2 件事 · 今天 0 个日程",
+   "sourceRefs": [
+    {
+     "type": "task",
+     "id": "task-mxnx1dov-7pbc",
+     "label": "任务·把V2走查清单发给王总"
+    },
+    {
+     "type": "task",
+     "id": "task-mxnx1ehg-08q0",
+     "label": "任务·交季度报告"
+    }
+   ],
+   "grounded": true,
+   "starter": false,
+   "appropriate": true,
+   "personalized": true,
+   "route": {
+    "composer": "chat",
+    "composerReasonCode": "composer-organize",
+    "intent": "chat",
+    "target": "chat.plain",
+    "formatHint": null
+   }
+  },
+  {
+   "id": "sg-fea9f0085c389597",
+   "text": "把今天的 2 项安排做成可视化页",
+   "kind": "today",
+   "action": "visual",
+   "reason": "来自今天的 2 件到期任务和 0 个日程",
+   "sourceRefs": [
+    {
+     "type": "task",
+     "id": "task-mxnx1dov-7pbc",
+     "label": "任务·把V2走查清单发给王总"
+    },
+    {
+     "type": "task",
+     "id": "task-mxnx1ehg-08q0",
+     "label": "任务·交季度报告"
+    }
+   ],
+   "grounded": true,
+   "starter": false,
+   "appropriate": true,
+   "personalized": true,
+   "route": {
+    "composer": "chat",
+    "composerReasonCode": "composer-visual",
+    "intent": "document",
+    "target": "documents.generate",
+    "formatHint": "page"
+   }
+  },
+  {
+   "id": "sg-f5b39669f9867c76",
+   "text": "离「交季度报告」还有 1 天，做一条准备时间线",
+   "kind": "task",
+   "action": "visual",
+   "reason": "任务「交季度报告」将在 1 天后到期",
+   "sourceRefs": [
+    {
+     "type": "task",
+     "id": "task-mxnx1es6-udpi",
+     "label": "任务·交季度报告"
+    }
+   ],
+   "grounded": true,
+   "starter": false,
+   "appropriate": true,
+   "personalized": true,
+   "route": {
+    "composer": "chat",
+    "composerReasonCode": "composer-visual",
+    "intent": "document",
+    "target": "documents.generate",
+    "formatHint": "page"
+   }
+  }
+ ],
+ "mode": "live",
+ "personalized": true,
+ "appropriate": true,
+ "starter": false,
+ "batch": {
+  "requested": 3,
+  "returned": 3,
+  "totalCandidates": 11,
+  "liveCandidates": 7,
+  "availableFresh": 11,
+  "cooledCount": 0,
+  "excludedCount": 0,
+  "rotatedBy": 0,
+  "refreshed": false,
+  "seedUsed": false,
+  "hasMore": true,
+  "nextExclude": [
+   "sg-b7460746c0c7951e",
+   "sg-fea9f0085c389597",
+   "sg-f5b39669f9867c76"
+  ]
+ },
+ "cooldown": {
+  "mode": "exclude",
+  "ttlHours": 24,
+  "scope": "business-date",
+  "excluded": 0,
+  "note": "已展示/点击过的 id 由客户端以 exclude 回传即降温；候选不足时按顺序回卷补齐，跨业务日 id 自然失效"
+ },
+ "signals": {
+  "tasks": 3,
+  "dueToday": 2,
+  "todayEvents": 0,
+  "upcomingEvents": 0,
+  "eligibleFacts": 4,
+  "pending": 0,
+  "artifacts": 0,
+  "projects": 0,
+  "conversations": 3
+ },
+ "dropped": {
+  "byRoute": 0,
+  "byFilter": 0,
+  "droppedTemplates": []
+ },
+ "tips": [
+  {
+   "id": "attach",
+   "trigger": "attach",
+   "kind": "help",
+   "text": "可以直接把 PDF、Word 或图片发给我：点左边「＋」→ 附件。"
+  },
+  {
+   "id": "nomem",
+   "trigger": "nomem",
+   "kind": "help",
+   "text": "想说点不想被记住的：点「＋」→「这次聊天不记」，这段不进记忆和日记。"
+  }
+ ],
+ "tipsPolicy": "state tips only from owner signals (pending/artifact gaps); help tips (attach/nomem) are contextual and shown by composer keyword; no hardcoded TIPS in public",
+ "routePolicy": "all suggestions: composerRoute=chat (never plan); organize/chat→intent chat, document→intent document, visual→intent document+formatHint page; legacy static prompts kept only for regression allowlist",
+ "readErrors": []
+}

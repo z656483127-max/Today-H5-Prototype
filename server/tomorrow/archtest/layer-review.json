@@ -609,15 +609,15 @@
     "file": "server/tomorrow/application/insightCandidates.js",
     "layer": 4,
     "responsibility": "// 照见候选应用服务（L4）：候选发现/落库/决策与毕业闭环；入口只调本服务。 // Authorization precedes candidate mutation as well as the memory write.",
-    "evidenceLine": 2,
+    "evidenceLine": 5,
     "evidence": "export {"
   },
   {
     "file": "server/tomorrow/application/insights.js",
     "layer": 4,
     "responsibility": "// 照见应用服务（L4）：事实回溯 + 风险护栏；入口只调本服务。",
-    "evidenceLine": 2,
-    "evidence": "export { buildFactRetrospective, applyInsightGuards } from '../readModels/insights.js';"
+    "evidenceLine": 13,
+    "evidence": "export function buildFactRetrospective({ tasks = [], memories = [], now = Date.now, ...rest } = {}) {"
   },
   {
     "file": "server/tomorrow/application/layoutProfile.js",
@@ -756,7 +756,7 @@
     "file": "server/tomorrow/application/proactiveGateway.js",
     "layer": 4,
     "responsibility": "// L4 owner-scoped proactive application ports: evaluation, queue delivery and state providers.",
-    "evidenceLine": 2,
+    "evidenceLine": 7,
     "evidence": "export {evaluateProactive} from '../readModels/proactiveEvaluation.js';"
   },
   {
@@ -1577,7 +1577,7 @@
     "file": "server/tomorrow/memory/accomplishments.js",
     "layer": 4,
     "responsibility": "U9 它替你办成的事：任务完成/文件生成/提醒送达 → 写一条 subject=agent 记忆（写入方 steward），并给记忆页【关于我自己】只读列表。",
-    "evidenceLine": 98,
+    "evidenceLine": 108,
     "evidence": "export function recordAccomplishment(actor, kind, detail = {}, { store = null, now = Date.now } = {}) {"
   },
   {
@@ -1794,7 +1794,7 @@
     "file": "server/tomorrow/memory/summary.js",
     "layer": "shared-contract",
     "responsibility": "M3 画像纯函数：挑进画像的事实、拼提示词、只认清单内编号且每段要有依据",
-    "evidenceLine": 11,
+    "evidenceLine": 12,
     "evidence": "export const SUMMARY_PROFILE_ID = 'memory-summary';"
   },
   {
@@ -2565,7 +2565,7 @@
     "file": "server/tomorrow/generate/workPipeline.js",
     "layer": 4,
     "responsibility": "工作域生成管线（2026-12-14，L4，六步不跳）：Resolve 真实来源→模板模型（sourceRefs/gaps）→校验（数字必须可回溯来源）→渲染（docx / 模板驱动自包含 HTML）→落盘+entity 版本+登记（requestKey 幂等）→回执；不编造数字。",
-    "evidenceLine": 454,
+    "evidenceLine": 532,
     "evidence": "export async function generateWorkArtifact({ actor, request, env = process.env, nowMs = Date.now() } = {}) {"
   },
   {
@@ -2691,7 +2691,49 @@
     "file": "server/tomorrow/application/chatArtifactRegistry.js",
     "layer": 4,
     "responsibility": "第六轮 P0-1 R3：聊天文档/可视化 → work-artifacts 登记 helper（L4）：resolveWorkLink 关联、hash/docId/requestKey 幂等、有界脱敏 sources、复用既有登记表/读口；只增登记、fail-open。",
-    "evidenceLine": 65,
+    "evidenceLine": 67,
     "evidence": "export function registerChatArtifact(input = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/workOverview.js",
+    "layer": 4,
+    "responsibility": "第七轮 P0 全来源关联：全量对象/来源/必达边 coverage 扫描与 owner 级 work overview 只读聚合（L4）；owner 隔离、脱敏不返原文；被 app/api/tomorrow/work/overview/route.js 调用；只读不写 store。",
+    "evidenceLine": 123,
+    "evidence": "export function scanWorkCoverage(opts = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/briefLive.js",
+    "layer": 4,
+    "responsibility": "briefLive：A5 G1/G8 brief 同源快照/业务日实时读取辅助（L4）",
+    "evidenceLine": 16,
+    "evidence": "export const LIVE_BRIEF_TIMEZONE = 'Asia/Shanghai';"
+  },
+  {
+    "file": "server/tomorrow/insightQuality.js",
+    "layer": "shared-contract",
+    "responsibility": "insightQuality：A5 G3/G4 照见/重要发现/洞察候选质量闸（纯规则 shared-contract；被 L2 proactiveSpeak 与 L4 读口共用）。",
+    "evidenceLine": 8,
+    "evidence": "export const INSIGHT_QUALITY_VERSION = 2;"
+  },
+  {
+    "file": "server/tomorrow/taskQuality.js",
+    "layer": 4,
+    "responsibility": "taskQuality：A5 G5 任务重复/冲突/测试/逾期检测报告（L4 纯规则，不自动合并）",
+    "evidenceLine": 11,
+    "evidence": "export const TASK_QUALITY_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/application/suggestions.js",
+    "layer": 4,
+    "responsibility": "P1-B A4 动态灵感「此刻可做」应用服务（L4，只读）：按 owner 当前任务/日程/记忆/待确认/材料/项目 + Asia/Shanghai 业务日生成 3–5 条可解释建议；逐条过 composerRoute/routeIntent 校验；确定性 id/version；exclude/refresh；只读不写、owner 隔离。",
+    "evidenceLine": 39,
+    "evidence": "export const SUGGESTIONS_OBJECT = 'suggestions';"
+  },
+  {
+    "file": "server/tomorrow/memory/factKind.js",
+    "layer": "shared-contract",
+    "responsibility": "第七轮 A2 事实分型/过滤（零依赖纯函数 shared-contract）：FACT_KINDS/classifyFactKind/classifyFactKindDetailed/explainFactEligibility/eligibleUserFacts；system_outcome/meta_test 不进懂你层；供 memory/autoCommit/profile/summary/chatContext 与读口共用。",
+    "evidenceLine": 165,
+    "evidence": "export function classifyFactKind(text, meta = {}) {"
   }
 ]

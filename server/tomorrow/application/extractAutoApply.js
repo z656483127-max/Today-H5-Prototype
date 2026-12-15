@@ -69,6 +69,11 @@ export function applyPendingCandidate(store, actor, candidate) {
     ...(candidate.topic ? { topic: candidate.topic } : {}),
     ...(candidate.goalReason ? { goalReason: candidate.goalReason } : {}),
     ...(candidate.timeContext ? { timeContext: candidate.timeContext } : {}),
+    // P0-1 写侧来源（R7.1，additive）：抽取来源 = 真实 origin 类型；候选带真实会话/消息/轮次上下文才落对应字段。
+    origin: 'extract', sourceKind: 'extract',
+    ...(typeof candidate.conversationId === 'string' && candidate.conversationId.trim() ? { conversationId: candidate.conversationId.trim().slice(0, 100) } : {}),
+    ...(typeof candidate.messageId === 'string' && candidate.messageId.trim() ? { messageId: candidate.messageId.trim().slice(0, 120) } : {}),
+    ...(typeof candidate.turnId === 'string' && candidate.turnId.trim() ? { turnId: candidate.turnId.trim().slice(0, 100) } : {}),
   };
   const saved = saveSubmittedFact(store, actor, body, { project: true });
   if (!saved || !saved.ok) return { applied: false, reason: (saved && (saved.code || saved.error)) || 'save_failed' };

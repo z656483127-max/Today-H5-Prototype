@@ -1,0 +1,58 @@
+{
+ "object": "proactive-inbox",
+ "items": [
+  {
+   "id": "pq-mxnpq1ln-5vmm3",
+   "key": "proactive|nudge|fact-46ca2559-dfaf-4265-beeb-a39cd5cf4cd2|1797279354779",
+   "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-46ca2559-dfaf-4265-beeb-a39cd5cf4cd2）：我替你办成了：生成了文件《客户提案.docx》，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797279354779,
+   "read": true
+  },
+  {
+   "id": "pq-mxnpq1ln-6pw7c",
+   "key": "proactive|nudge|fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0|1797279354779",
+   "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-2da7c5aa-f0fe-4212-a7be-1e8630743af0）：用户下周要进行产品评审，需要把准备工作拆成待办步骤，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797279354779,
+   "read": true
+  },
+  {
+   "id": "pq-mxnpq1ln-qvcuk",
+   "key": "proactive|nudge|fact-068ef597-cb24-4a5c-bbbc-96d1bcbbe131|1797279354779",
+   "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-068ef597-cb24-4a5c-bbbc-96d1bcbbe131）：用户公司年会定在2027年1月18日，地点在苏州金鸡湖，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797279354779,
+   "read": true
+  },
+  {
+   "id": "pq-mxnpq1ln-cbzka",
+   "key": "proactive|nudge|fact-c26b7975-3f9b-490b-9425-34492d77a625|1797279354779",
+   "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-c26b7975-3f9b-490b-9425-34492d77a625）：客户提案包含报价、案例、交付周期三块内容，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797279354779,
+   "read": true
+  },
+  {
+   "id": "pq-mxnppwrf-ex8yn",
+   "key": "proactive|nudge|fact-81bf2220-4c07-4813-8e56-51abb7cf3516|1797279348507",
+   "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+   "kind": "nudge",
+   "text": "你刚记下一条重要发现（fact-81bf2220-4c07-4813-8e56-51abb7cf3516）：我替你办成了：生成了文件《work-timeline.html》，要不要展开看看？",
+   "sourceRef": null,
+   "createdAt": 1797279348507,
+   "read": true
+  }
+ ],
+ "count": 5,
+ "unread": 89,
+ "rule": "主动开口（App 内）：来自心跳判断的「该说的话」，不是系统推送"
+}

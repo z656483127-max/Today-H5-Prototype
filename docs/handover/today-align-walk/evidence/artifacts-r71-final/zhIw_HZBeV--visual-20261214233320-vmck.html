@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>交方案 · 待办计划</title>
+<style>
+  :root{
+    --ink-1:#16181d; --ink-2:#4a4f5a; --ink-3:#8a909c; --line:rgba(20,24,32,.08);
+    --card:#fff; --bg:#f2f3f7; --brand:#0a7cff; --brand-ink:#0658c0;
+    --ok:#1aa06d; --warn:#d98a00; --bad:#d64545;
+    --radius:20px; --shadow:0 2px 6px rgba(16,20,28,.05),0 18px 40px -18px rgba(16,20,28,.18);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --ink-1:#eef1f6; --ink-2:#b6bcc8; --ink-3:#7d8595; --line:rgba(255,255,255,.09);
+      --card:#1b1e24; --bg:#0f1116; --shadow:0 2px 6px rgba(0,0,0,.3),0 20px 44px -20px rgba(0,0,0,.6); }
+  }
+  html[data-theme="dark"]{ --ink-1:#eef1f6; --ink-2:#b6bcc8; --ink-3:#7d8595; --line:rgba(255,255,255,.09);
+    --card:#1b1e24; --bg:#0f1116; --shadow:0 2px 6px rgba(0,0,0,.3),0 20px 44px -20px rgba(0,0,0,.6); }
+  html[data-theme="light"]{ --ink-1:#16181d; --ink-2:#4a4f5a; --ink-3:#8a909c; --line:rgba(20,24,32,.08);
+    --card:#fff; --bg:#f2f3f7; --shadow:0 2px 6px rgba(16,20,28,.05),0 18px 40px -18px rgba(16,20,28,.18); }
+  *{box-sizing:border-box}
+  html,body{margin:0;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{
+    background:var(--bg); color:var(--ink-1); min-height:100vh;
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    padding:26px 16px 60px;
+    background-image:radial-gradient(900px 480px at 10% -6%, rgba(10,124,255,.12), transparent 68%),
+                     radial-gradient(700px 420px at 96% 2%, rgba(255,154,61,.13), transparent 66%);
+  }
+  .wrap{max-width:860px;margin:0 auto}
+  header.top{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}
+  .orb{width:42px;height:42px;border-radius:50%;flex:none;
+    background:radial-gradient(circle at 34% 30%, #fff3d2 0%, #ffd27a 34%, #ff9a3d 68%, #e7761c 100%);
+    box-shadow:0 8px 22px -8px rgba(255,140,40,.62), inset 0 -6px 12px rgba(180,90,10,.22);}
+  h1{font-size:24px;letter-spacing:-.02em;margin:0;font-weight:750;line-height:1.25}
+  .sub{color:var(--ink-3);font-size:12.5px;margin-top:4px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin:0 0 16px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px 15px 13px;box-shadow:var(--shadow)}
+  .kpi .n{font-size:26px;font-weight:780;letter-spacing:-.03em;line-height:1.1;color:var(--brand)}
+  .kpi.k1 .n{color:var(--ok)} .kpi.k2 .n{color:var(--warn)} .kpi.k3 .n{color:var(--bad)}
+  .kpi .l{font-size:12px;color:var(--ink-3);margin-top:6px;line-height:1.45}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
+  h2{font-size:16px;margin:0 0 10px;font-weight:720;letter-spacing:-.01em}
+  h3{font-size:14.5px;margin:18px 0 8px;font-weight:680}
+  h2:first-child,h3:first-child{margin-top:0}
+  p{margin:8px 0;color:var(--ink-2)}
+  b{color:var(--ink-1);font-weight:700}
+  code{background:var(--line);padding:1px 6px;border-radius:6px;font-size:.92em}
+  a{color:var(--brand);text-decoration:none}
+  blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid var(--brand);background:rgba(10,124,255,.06);border-radius:0 12px 12px 0;color:var(--ink-2)}
+  hr{border:none;border-top:1px solid var(--line);margin:18px 0}
+  .list{margin:8px 0;padding-left:22px;color:var(--ink-2)}
+  .list li{margin:5px 0}
+  .items{display:grid;gap:8px;margin:10px 0}
+  .item{background:rgba(10,124,255,.05);border:1px solid var(--line);border-radius:12px;padding:10px 13px;display:flex;gap:10px;flex-wrap:wrap}
+  .item-k{font-weight:680;color:var(--ink-1);min-width:76px}
+  .item-v{color:var(--ink-2);flex:1;min-width:120px}
+  .tbl-wrap{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:14px}
+  .tbl{border-collapse:collapse;width:100%;font-size:13.5px;min-width:420px}
+  .tbl th{background:rgba(10,124,255,.06);color:var(--ink-1);font-weight:680;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .tbl td{padding:9px 12px;border-bottom:1px solid var(--line);color:var(--ink-2);vertical-align:top}
+  .tbl tbody tr:last-child td{border-bottom:none}
+  .tbl tbody tr:nth-child(even) td{background:rgba(120,130,150,.035)}
+  footer{margin-top:22px;text-align:center;color:var(--ink-3);font-size:11.5px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-width:420px){ h1{font-size:21px} .card{padding:16px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="orb" aria-hidden="true"></span>
+    <div>
+      <h1>交方案 · 待办计划</h1>
+      <div class="sub">12月16日 14:00 截止 · 12月15日晚排</div>
+    </div>
+  </header>
+  <div class="kpis"><div class="kpi k0"><div class="n">1 件</div><div class="l">明天 14:00 要交的方案</div></div><div class="kpi k1"><div class="n">4 件</div><div class="l">明天排着的事，都挤在一天</div></div><div class="kpi k2"><div class="n">2 件</div><div class="l">过期还能补的（报价、客户电话）</div></div></div>
+  <div class="card">
+    <h2 id="sec-0">这件事的边界</h2>
+<p>截止时间：12月16日（周三）14:00。今天 15 日晚，到点前只有今晚和明早两段能干活。</p>
+<h2 id="sec-1">今晚：把方案收到能交的程度</h2>
+<div class="items"><div class="item"><div class="item-k">定范围</div><div class="item-v">这份方案最后要谁点头、点头什么，一句话写清，其余都围着这一句。</div></div><div class="item"><div class="item-k">填主体</div><div class="item-v">现状、改成什么、要谁点头，每项一页，缺的数据标出来别空着。</div></div><div class="item"><div class="item-k">留一句开口</div><div class="item-v">方案一开头就放结论，别从背景铺。</div></div></div>
+<p>做到哪算完：今晚结束前，方案能被人从头念一遍不出错。</p>
+<h2 id="sec-2">明早：补完 + 发出去</h2>
+<ul class="list"><li>补今晚标出来的空。</li><li>提前发出去，让对方带着问题来，别在会上第一次看到。</li><li>想好被追问的三处怎么答（排期、人手、数据口径）。</li></ul>
+<h2 id="sec-3">明天 16 日的四件，按时间排</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>时间</th><th>事</th><th>备注</th></tr></thead><tbody><tr><td>14:00</td><td>交方案</td><td>已设提醒</td></tr><tr><td>全天</td><td>交房租</td><td>只说了日期，没说几点</td></tr></tbody></table></div>
+<p>提示：14:00 方案和 14:45 周会提醒基本连在一起，方案别拖到 14:00 才开始收尾。</p>
+<h2 id="sec-4">过期还能补的两件</h2>
+<div class="items"><div class="item"><div class="item-k">整理报价 | 12月9日 14</div><div class="item-v">00 截止，过期 6 天</div></div><div class="item"><div class="item-k">给客户回电话 | 12月9日 16</div><div class="item-v">00 截止，过期 6 天</div></div></div>
+<p>这两件不占明天，但客户那边的回音就卡在这儿。等方案交了，回头补。</p>
+<h2 id="sec-5">再往后</h2>
+<ol class="list"><li>12月18日 周五 | 客户提案，三块（报价 / 案例 / 交付周期），只有报价有底稿</li><li>12月19日 10:00 | 带豆包去洗澡（时间是估的，他没说）</li></ol>
+<h2 id="sec-6">需要你确认</h2>
+<div class="items"><div class="item"><div class="item-k">这份方案是给谁看？决定写法是详是简。</div><div class="item-v">需你确认（来源里没有可核对的内容）</div></div><div class="item"><div class="item-k">现在写到哪一步了？没写我按排。</div><div class="item-v">需你确认（来源里没有可核对的内容）</div></div><div class="item"><div class="item-k">明天那四件要不要一起排进时间？现在只有1400和</div><div class="item-v">需你确认（来源里没有可核对的内容）</div></div></div>
+  </div>
+  <footer>由 Tomorrow 生成 · 数据来自你给的对话内容</footer>
+</div>
+<script>
+  // 入场：给卡片一个轻微浮入（无依赖、尊重 reduced-motion）
+  (function(){
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var c = document.querySelector('.card'); if(!c) return;
+    c.style.opacity = '0'; c.style.transform = 'translateY(6px)';
+    requestAnimationFrame(function(){ c.style.transition = 'opacity .45s ease, transform .45s ease'; c.style.opacity='1'; c.style.transform='none'; });
+  })();
+</script>
+</body>
+</html>

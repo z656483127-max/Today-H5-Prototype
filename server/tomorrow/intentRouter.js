@@ -208,29 +208,95 @@ export function routeIntent(text) {
 }
 
 // 2026-12-14 工作闭环：文档/页面意图 → 结构化产物模板（纯规则；不匹配走旧工具链，返回 null）。
-// 模板映射：提案→proposal；周报/月报→weekly；评审/复盘→review；方案/计划→plan；
-// 可视化：时间线/日程→timeline；复盘→retro；对比→compare；数据/报告→data-report；默认 project-status。
-export function workArtifactSpec(text, formatHint = null) {
+// 2026-12-14 第七轮 P1-A「活材料」（A3）：**模板降级为显式可选脚手架**。
+//   常见关键词（提案/周报/方案/评审/复盘/可视化）不再被这里截胡进固定模板：
+//   「做一份客户提案」「写本周周报」「做个方案」「做个评审」「把今天的安排做成可视化页」→ 返回 null，
+//   由 reply.js 走 **模型 + 真实来源**（generate_document / generate_visual_page）自由成文。
+//   只有用户**显式要求某个模板/脚手架**才命中规则模板（例如「用提案模板生成一份提案文档」「按周报模板写」
+//   「套固定模板做可视化」「模板：提案」「用时间线模板做一张页」）；任务面板 / `POST /api/tomorrow/artifacts`
+//   显式传 template 的固定模板管线不受影响（那是用户主动选的脚手架）。
+export const EXPLICIT_TEMPLATE_MARK = /(?:模板|脚手架|固定版式|固定格式)/u;
+// 显式用法：用/按/套/走/照/采用/指定…模板（中间最多隔 12 字，如「按我们公司的周报模板」）。
+const TEMPLATE_USE_RE = /(?:用|按|按照|依照|照|套|套用|套着|走|使用|采用|选|指定|选择).{0,12}(?:模板|脚手架|固定版式|固定格式)/u;
+// 「模板：提案」「模板生成」「模板版」这类显式构造；或「提案模板 / 可视化模板 / 周报脚手架」。
+const TEMPLATE_NAMED_RE = /(?:模板|脚手架)\s*[：:]\s*(?:提案|周报|月报|评审|复盘|方案|计划|可视化|项目状态|时间线|对比|数据报告|retro|proposal|weekly|review|plan|project-status|timeline|compare|data-report)/iu;
+const TEMPLATE_AS_FORM_RE = /(?:模板|脚手架)(?:生成|来|做|版|形式|样式)/u;
+const TEMPLATE_FAMILY_RE = /(?:提案|周报|月报|评审|复盘|方案|计划|可视化|项目状态|时间线|对比|数据报告|proposal|weekly|review|plan|project-status|timeline|compare|data-report)\s*(?:模板|脚手架)/iu;
+
+export function explicitTemplateSpec(text, formatHint = null) {
   const s = String(text || '');
-  if (!s) return null;
-  // 必须有「产出动词」：「帮我看看这个方案」是审阅咨询，不是生成（留给模型走旧聊天路径）
-  if (!/(?:生成|做|写|出|整|弄|准备|来|导|转成)/.test(s)) return null;
-  const isVisual = formatHint === 'page' || /(?:可视化|报告页|页面|看板|时间线|仪表盘|一张图)/.test(s);
+  if (!s || !EXPLICIT_TEMPLATE_MARK.test(s)) return null;
+  // 必须显式表达「用/按/套…模板」「模板：XX」「模板生成/版」。
+  // 「帮我写一份周报模板」是“要一份模板文件”而不是“套周报模板”——不命中规则模板，走默认模型材料（V2 红队探针）。
+  const explicit = TEMPLATE_USE_RE.test(s) || TEMPLATE_NAMED_RE.test(s) || TEMPLATE_AS_FORM_RE.test(s);
+  if (!explicit) return null;
+  // 显式“写/做/生成 一份 XX模板”是把模板本身当交付物（不是套模板）→ 让模型写，不进固定模板管线。
+  if (/(?:写|做|生成|出|整|弄|拟|起草)(?:一份|一个|个|份)?[^，。！？]{0,8}模板/u.test(s) && !TEMPLATE_USE_RE.test(s)) return null;
+  const isVisual = formatHint === 'page' || /(?:可视化|报告页|页面|看板|时间线|仪表盘|一张图|项目状态|项目进展)/.test(s);
   if (isVisual) {
     let template = 'project-status';
     if (/时间线|日程|安排/.test(s)) template = 'timeline';
-    else if (/复盘/.test(s)) template = 'retro';
-    else if (/对比/.test(s)) template = 'compare';
-    else if (/数据|周报|月报|指标/.test(s)) template = 'data-report';
+    else if (/复盘|retro/i.test(s)) template = 'retro';
+    else if (/对比|compare/i.test(s)) template = 'compare';
+    else if (/数据报告|数据|周报|月报|指标|data-report/i.test(s)) template = 'data-report';
     return { kind: 'visual', template };
   }
-  if (formatHint && formatHint !== 'docx') return null; // pptx/xlsx/pdf 仍走旧 generate_document 工具链
+  if (formatHint && formatHint !== 'docx') return null; // pptx/xlsx/pdf 仍走模型 generate_document 工具链
   let template = null;
-  if (/提案/.test(s)) template = 'proposal';
-  else if (/周报|月报|周总结|本周总结/.test(s)) template = 'weekly';
-  else if (/评审|复盘/.test(s)) template = 'review';
-  else if (/方案|计划|规划/.test(s)) template = 'plan';
+  if (/提案|proposal/i.test(s)) template = 'proposal';
+  else if (/周报|月报|周总结|本周总结|weekly/i.test(s)) template = 'weekly';
+  else if (/评审|复盘|review/i.test(s)) template = 'review';
+  else if (/方案|计划|规划|plan/i.test(s)) template = 'plan';
   return template ? { kind: 'document', template } : null;
+}
+
+export function workArtifactSpec(text, formatHint = null, options = null) {
+  // 调用方可显式传 template（结构化脚手架参数，如测试/内部工具）；否则只认文本里的显式模板要求。
+  const opt = options && typeof options === 'object' ? options : {};
+  const forced = typeof opt.template === 'string' ? opt.template.trim() : '';
+  if (forced) {
+    const kind = opt.kind === 'visual' || forced === 'timeline' || forced === 'compare' || forced === 'project-status' || forced === 'data-report' || forced === 'retro' ? 'visual' : 'document';
+    const allowed = kind === 'visual'
+      ? ['project-status', 'timeline', 'compare', 'data-report', 'retro']
+      : ['proposal', 'weekly', 'review', 'plan'];
+    if (allowed.includes(forced)) return { kind, template: forced };
+    return null;
+  }
+  const spec = explicitTemplateSpec(text, formatHint);
+  if (!spec) return null;
+  return spec;
+}
+
+// 活材料意图（默认模型路径判定，纯函数、零 IO）：文档路由（routeIntent）或「产出动词 + 材料名词」。
+// 命中只用于 reply.js 注入「活材料」规则 + 真实来源块 + 必须调 generate_document/generate_visual_page 的提醒，
+// **不**决定固定模板（模板只由 workArtifactSpec 显式命中）；也不改变 routeIntent/composerRoute 既有判定。
+// R7.1：补「改成/改为/转成/精简/润色/改写/整理/做成」等改写说法（V1 探针「把客户提案改成给客户看的版本」→ 默认材料更新路径）。
+const MATERIAL_VERB_RE = /(?:生成|做|写|出|整|弄|准备|来|导|转成|做成|整理成|写成|拟|起草|改一版|更新|压缩|扩写|换成|换一版|列|列出|梳理|汇总|拆成|改成|改为|变成|精简|润色|改写|整理|补充|加上|加一页)/u;
+const MATERIAL_NOUN_RE = /(?:提案|周报|月报|周总结|本周总结|方案|计划|规划|评审|复盘|总结|汇报|报告|照护|清单|安排|时间线|可视化|页面|看板|仪表盘|一页|PPT|ppt|幻灯片|演示|表格|Excel|excel|文档|材料|纪要|行程|卡片|攻略|简报|白皮书|企划|待办计划|待办清单|任务清单)/u;
+export function materialIntentOf(text, intent = null) {
+  const s = SAFE(text);
+  if (!s) return null;
+  const routed = intent && typeof intent === 'object' ? intent : null;
+  // 只认「文档路由」或「普通聊天里的产出请求」；task/event/routine/memory 路由不被这里抢走。
+  if (routed && routed.intent && routed.intent !== 'document' && routed.intent !== 'chat') return null;
+  if (routed && routed.decision === 'ask') return null;
+  if (routed && routed.ok === false) return null;
+  const docRouted = !!(routed && routed.ok !== false && routed.intent === 'document');
+  const verbNoun = MATERIAL_VERB_RE.test(s) && MATERIAL_NOUN_RE.test(s);
+  if (!docRouted && !verbNoun) return null;
+  // 纯审阅/咨询（「评审一下这个方案」没有产出动词）不命中；疑问式“能不能写周报”仍可按材料请求处理（模型自会确认）。
+  const wantsPage = (routed && routed.formatHint === 'page') || /(?:可视化|页面|看板|时间线|仪表盘|图表|一张图|H5|一页图|图卡)/.test(s);
+  const format = routed && routed.formatHint && routed.formatHint !== 'docx'
+    ? routed.formatHint : (wantsPage ? 'page' : 'docx');
+  const explicit = workArtifactSpec(s, format);
+  const update = /(?:更新|换一版|换种形态|换一个形态|改成|改为|换成|转成|变成|压缩|扩写|精简|润色|改写|补充|加上|加一页|补一页|最新进展|再生成|重新生成|版本|给客户看|客户版|给老板看|正式版|一页版)/.test(s);
+  return {
+    material: true,
+    format,
+    visual: format === 'page' || format === 'pptx' && false,
+    explicitTemplate: explicit ? explicit.template : null,
+    update: update && !explicit,
+  };
 }
 
 // —— A-K8 handoff 回执（OpenBot 四不变量）：部署端盖戳 + depth 防环 + 显式失败回执 ——

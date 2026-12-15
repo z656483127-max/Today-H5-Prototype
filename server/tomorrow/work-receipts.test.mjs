@@ -181,14 +181,15 @@ test('④ 规则回执·禁忌：别再提年会的事了 → receipts=[taboo]�
   assert.ok(facts.some((f) => f.type === 'taboo' && f.text === '年会'), 'taboo 事实真落库');
 });
 
-test('⑤ 规则回执·产物：给客户提案生成一份提案文档 → receipts=[artifact]（hash/kind2/template/链接/gaps）', async () => {
+test('⑤ 规则回执·产物（显式模板脚手架）：用提案模板给客户提案生成一份提案文档 → receipts=[artifact]（hash/kind2/template/链接/gaps）', async () => {
   // 种子：一条真实来源记忆（产物管线不编数字；没有来源会 artifact.no_source 不落库）
   const seeded = memory.createMemoryStore().saveAs('chat', OWNER, {
     text: '客户提案三块：报价沿用 12 月 9 日底稿，交付周期按标准档排；案例还没定。',
     scope: 'global', certainty: 'stated', type: 'fact', source: '对话 · 你说的',
   });
   assert.equal(seeded.ok, true, 'seed memory: ' + JSON.stringify(seeded));
-  const { events, assistant } = await runTurn(OWNER, '给客户提案生成一份提案文档', { turnId: 'rcpt-artifact-1' });
+  // R7 P1-A：常见关键词默认走模型 + 真实来源；显式模板/脚手架请求仍走规则模板管线（本条验证规则回执契约本身）。
+  const { events, assistant } = await runTurn(OWNER, '用提案模板给客户提案生成一份提案文档', { turnId: 'rcpt-artifact-1' });
   assert.deepEqual(assistant.receipts.map((r) => r.kind), ['artifact'], '实际回执: ' + JSON.stringify(assistant.receipts));
   const r = assistant.receipts[0];
   assert.match(r.hash, /^[A-Za-z0-9_-]{64}$/);

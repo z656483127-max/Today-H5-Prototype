@@ -89,7 +89,10 @@ export async function performDeterministicChatTask({ actor, text, nowMs = Date.n
   }
   let made;
   try {
-    made = await createTask({ title: draft.title, ...(draft.dueAt !== null ? { dueAt: new Date(draft.dueAt).toISOString() } : {}) });
+    // P0-1 写侧来源（R7.1，additive）：确定性规则建任务带真实上下文；无 turnId 就不写该字段（由入口补 messageId/会话）。
+    made = await createTask({ title: draft.title, ...(draft.dueAt !== null ? { dueAt: new Date(draft.dueAt).toISOString() } : {}),
+      source: { sourceKind: 'rule', sourceBasis: 'deterministic_user_statement',
+        ...(conversationId ? { sourceConversationId: conversationId } : {}), ...(turnId ? { sourceTurnId: turnId } : {}) } });
   } catch (e) {
     made = { ok: false, code: 'task.create_failed', message: String((e && e.message) || e).slice(0, 120) };
   }

@@ -9,6 +9,7 @@ import { dueOf } from '../dueTime.js';
 import { businessDayKey } from '../businessDay.js';
 import { resolveRelativeDays } from '../relativeDayNote.js';
 import { createMemoryStore } from '../memory.js';
+import { createMessageStore } from '../messageStore.js';
 import { taskMatchesFact } from '../memory/taskLink.js';
 import { taskMemoryLinks, taskMemoryRefIds } from './workMemoryLinks.js';
 // G4 治理（2026-12-11）：按账号灰度的统一读法（全关/白名单/全开）
@@ -174,7 +175,63 @@ export function dueProvenance(userText, dueMs, nowMs = Date.now()) {
 }
 
 // duePrecision 绑定它描述的那个 dueAt（dueFor）：之后在任务页或聊天里改了时间，出处自动失效，不会留下过期的「没说几点」。
-export async function settleChatTask(store, taskId, title, { duePrecision = null, dueFor = null, memoryRefs = [], memoryLinks = [] } = {}) {
+// P0-1 写侧来源（R7.1，additive）：把入口给出的真实来源上下文（conversation/message/turn/kind/basis）落进
+// result_json；只有非空字符串才写，缺省/空串不写、不编造；不传 source 时 result 形状与旧版逐字一致。
+export function taskSourceFields(source) {
+  const s = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
+  const out = {};
+  for (const [key, max] of [['sourceConversationId', 100], ['sourceMessageId', 120], ['sourceTurnId', 100], ['sourceKind', 40], ['sourceBasis', 80]]) {
+    const v = s[key];
+    if (typeof v === 'string' && v.trim()) out[key] = v.trim().slice(0, max);
+  }
+  if (Array.isArray(s.sourceMessageIds)) {
+    const ids = [...new Set(s.sourceMessageIds.filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim().slice(0, 120)))];
+    if (ids.length) out.sourceMessageIds = ids;
+  }
+  if (!out.sourceMessageIds && out.sourceMessageId) out.sourceMessageIds = [out.sourceMessageId];
+  return out;
+}
+
+// P0-1 写侧来源（R7.1）：从本轮真实上下文取来源（conversation/turn/最近一条同文本用户消息 id）；
+// 查不到就省略、不编造。messageId 必须真实存在于 messages.json（写侧与 coverage 同一可核验口径）。
+export function chatSourceContext(actor, { conversationId = null, turnId = null, text = '' } = {}) {
+  const cid = typeof conversationId === 'string' && conversationId.trim() ? conversationId.trim().slice(0, 100) : null;
+  const tid = typeof turnId === 'string' && turnId.trim() ? turnId.trim().slice(0, 64) : null;
+  let mid = null;
+  try {
+    const r = createMessageStore().list({ actor, conversationId: cid || 'main', limit: 20 });
+    const items = r && r.ok && Array.isArray(r.items) ? r.items : [];
+    const want = String(text || '').trim();
+    const hit = [...items].reverse().find((m) => m && m.role === 'user' && m.id && typeof m.text === 'string' && m.text.trim() === want);
+    if (hit) mid = String(hit.id).slice(0, 120);
+  } catch { mid = null; }
+  return {
+    ...(cid ? { sourceConversationId: cid } : {}),
+    ...(tid ? { sourceTurnId: tid } : {}),
+    ...(mid ? { sourceMessageId: mid, sourceMessageIds: [mid] } : {}),
+  };
+}
+
+// P0-1 写侧反向锚点投影（R7.1）：只把真实落盘的工作引用（task.result.memoryRefs / artifact.sources）投影到
+// fact.workRefs；只投影真实存在且同 owner 的 fact（memory store.addWorkRefs 内校验），找不到 no-op，绝不造引用。
+export function projectFactWorkRefs(actor, factIds, ref) {
+  try {
+    const ids = (Array.isArray(factIds) ? factIds : [])
+      .map((x) => (typeof x === 'string' ? x : (x && (x.factId || x.memoryId || x.id))) || null)
+      .filter(Boolean);
+    if (!actor || !ids.length || !ref || typeof ref !== 'object') return { ok: true, updated: 0 };
+    const type = ref.type === 'task' || ref.type === 'artifact' ? ref.type : null;
+    const id = typeof ref.id === 'string' && ref.id.trim() ? ref.id.trim() : '';
+    if (!type || !id) return { ok: true, updated: 0 };
+    const store = createMemoryStore();
+    if (typeof store.addWorkRefs !== 'function') return { ok: true, updated: 0 };
+    return store.addWorkRefs(actor, ids, ref);
+  } catch {
+    return { ok: false, updated: 0 };
+  }
+}
+
+export async function settleChatTask(store, taskId, title, { duePrecision = null, dueFor = null, memoryRefs = [], memoryLinks = [], source = null, actor = null } = {}) {
   const name = String(title || '').trim() || '未命名任务';
   // P1-D：创建任务的收口结果里带上相关记忆 factId 列表 + 有界明细（detail 只保留白名单字段）；
   // 没有命中时保持旧 result 形状不变（不写空数组/空明细）。重跑同任务由 runOne claim 幂等保证不重复堆。
@@ -190,8 +247,16 @@ export async function settleChatTask(store, taskId, title, { duePrecision = null
   }
   const linked = taskMemoryLinks({ result: { memoryLinks: merged } }).slice(0, 10);
   const linkedIds = linked.map((x) => x.factId);
-  return runOne(store, () => ({ title: name, items: [],
+  const sourceFields = taskSourceFields(source);
+  const settled = await runOne(store, () => ({ title: name, items: [],
     uncertainties: [], mode: 'chat', modeLabel: '聊天里记下', sourceText: name, progress: 100, ...(duePrecision && Number.isFinite(dueFor) ? { duePrecision, dueFor } : {}),
+    ...sourceFields,
     ...(linkedIds.length ? { memoryRefs: linkedIds, memoryLinks: linked } : {}) }),
     { workerId: 'chat-task', taskId, operationId: 'chat-task:' + taskId, now: Date.now });
+  // P0-1：任务确实落盘后，把真实 memoryRefs 反向投影到 fact.workRefs（只投影真实引用；失败不影响任务收口）。
+  if (linkedIds.length) {
+    const owner = actor || (() => { try { return store.tasks.get(taskId)?.ownerId || null; } catch { return null; } })();
+    if (owner) projectFactWorkRefs(owner, linkedIds, { type: 'task', id: taskId, basis: 'task_memoryRefs' });
+  }
+  return settled;
 }

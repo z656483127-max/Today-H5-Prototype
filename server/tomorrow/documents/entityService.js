@@ -9,6 +9,9 @@
 import { renderDocument } from './service.js';
 import { persistChatArtifact } from '../generate/service.js';
 import { DOC_FORMATS, isDocId, isFormat, normalizeTitle } from './entityContract.js';
+import { createMessageStore } from '../messageStore.js';
+import { storeForOwner } from '../authn/ownerStore.js';
+import { getProject } from '../projects/projectStore.js';
 import { appendVersion, createDocWithFirstVersion, getDoc, getVersion, listDocs, renameDoc, setStatus } from './entityStore.js';
 
 export const ENTITY_SOURCE = 'chat.document';
@@ -31,7 +34,7 @@ const pick = (body, keys) => keys.reduce((acc, k) => { if (body && Object.hasOwn
  */
 export async function createDocument({ owner, body } = {}) {
   if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
-  const bad = unknownKeys(body, ['format', 'title', 'markdown', 'note']);
+  const bad = unknownKeys(body, ['format', 'title', 'markdown', 'note', 'conversationId', 'taskId', 'projectId']);
   if (bad.length) return fail('doc.invalid_input', '不认识的字段：' + bad.join(','));
   if (typeof body?.format !== 'string' || !isFormat(body.format)) return fail('doc.invalid_format', '格式不支持（支持 ' + DOC_FORMATS.join('/') + '）');
   const title = normalizeTitle(body?.title);
@@ -52,7 +55,53 @@ export async function createDocument({ owner, body } = {}) {
   const hash = stored.meta?.hash || stored.artifact?.hash;
   const saved = createDocWithFirstVersion({ owner, title, format: body.format, artifactHash: hash, filename: rendered.filename, note: body?.note });
   if (!saved.ok) return { ...saved, status: saved.code === 'doc.title_conflict' ? 409 : 500 };
-  return { ok: true, doc: saved.doc, version: saved.version, artifactHash: hash, filename: rendered.filename };
+  // P0-1 写侧归属（R7.1，additive）：新文档实体登记进 work-artifacts（docId 外键），让「新建文档 → coverage」的
+  // document.registration 达标；同时把调用方给出的真实归属锚点（conversationId/taskId/projectId）带给登记，
+  // 让 artifact.anchor 也可解析——不猜、不硬挂：会话须同 owner 真实有消息，task/project 须同 owner 真实存在。
+  // p0-coverage D1 口径：artifact.anchor 为必达边，**没有真实锚点时不登记 work-artifacts**（只建 doc），
+  // 绝不静默产出 anchor gap 的 artifact；无锚点手动文档属 known residual（不进最终 curated 基线）。
+  let anchorConversationId = null;
+  if (typeof body.conversationId === 'string' && body.conversationId.trim()) {
+    try {
+      const cid = body.conversationId.trim().slice(0, 100);
+      const listed = createMessageStore().list({ actor: owner, conversationId: cid, limit: 1 });
+      if (listed && listed.ok && Array.isArray(listed.items) && listed.items.length > 0) anchorConversationId = cid;
+    } catch { anchorConversationId = null; }
+  }
+  let anchorTaskId = null;
+  if (typeof body.taskId === 'string' && body.taskId.trim()) {
+    try {
+      const t = storeForOwner(owner).tasks.get(body.taskId.trim().slice(0, 160));
+      if (t && t.id) anchorTaskId = String(t.id);
+    } catch { anchorTaskId = null; }
+  }
+  let anchorProjectId = null;
+  if (typeof body.projectId === 'string' && body.projectId.trim()) {
+    try {
+      const p = getProject(owner, body.projectId.trim().slice(0, 160));
+      if (p && p.id) anchorProjectId = String(p.id);
+    } catch { anchorProjectId = null; }
+  }
+  const hasAnchor = !!(anchorConversationId || anchorTaskId || anchorProjectId);
+  let workArtifactRegistered = false;
+  if (hasAnchor) {
+    try {
+      const { registerChatArtifact } = await import('../application/chatArtifactRegistry.js');
+      const reg = registerChatArtifact({
+        actor: owner, kind: 'document', source: ENTITY_SOURCE, hash, title,
+        filename: rendered.filename, downloadUrl: stored.artifact && stored.artifact.downloadUrl,
+        docId: saved.doc.docId, docVersion: saved.version, nowMs: Date.now(),
+        conversationId: anchorConversationId || undefined,
+        taskId: anchorTaskId || undefined,
+        projectId: anchorProjectId || undefined,
+      });
+      workArtifactRegistered = !!(reg && reg.ok === true);
+      if (!workArtifactRegistered) console.warn('[documents] entity.register_failed:', JSON.stringify({ code: reg && reg.code }));
+    } catch { /* 登记失败不影响文档创建 */ }
+  }
+  // additive 回执：告诉调用方是否完成 work-artifacts 登记；无真实锚点 → 只建 doc、不登记（registrationSkipped:'no_anchor'）。
+  return { ok: true, doc: saved.doc, version: saved.version, artifactHash: hash, filename: rendered.filename,
+    workArtifactRegistered, ...(workArtifactRegistered ? {} : { registrationSkipped: hasAnchor ? 'register_failed' : 'no_anchor' }) };
 }
 
 /**

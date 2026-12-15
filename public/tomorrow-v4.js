@@ -329,10 +329,11 @@
     var slots = tb ? tb.querySelectorAll('#todayBatchesList .tb-slot').length : 0;
     if (tb && tck && tb.parentNode === page && tck.parentNode === page) {
       var be = $('briefEntry');
-      /* 用户 10:44 决策「按最吸引用户的做」：今日最值得看（TCK 首卡精简钩子）上首屏，顺序
-         hero → briefEntry → tckToday(精简一张) → todayBatches → …；旧的 briefEntry→批次→TCK 把重点卡挤到第 3 屏多。 */
-      if (be && be.parentNode === page && be.nextSibling !== tck) page.insertBefore(be, tck);
-      if (tck.nextSibling !== tb) page.insertBefore(tck, tb);
+      /* R7.1/B1（V1 E1 复验）：视觉首卡必须是「今日批次首卡=带豆包去洗澡」，不能是 TCK 的
+         「待办·报销单」冒充首卡。顺序：hero → briefEntry → todayBatches（今日批次流，首卡带豆包）
+         → tckToday(精简重点，降位) → …。brief/hero 的「最上面是「X」」= 今日批次首卡。 */
+      if (tb.nextSibling !== tck) page.insertBefore(tb, tck);
+      if (be && be.parentNode === page && be.nextSibling !== tb) page.insertBefore(be, tb);
     }
     if (tb) {
       /* 批次不再收成「还有 N 件事」：首卡直接可见；旧 bar 元素保留但隐藏（兼容旧引用） */
@@ -398,23 +399,47 @@
     if (empty && !qs) {
       qs = document.createElement('div');
       qs.id = 'v4Quick'; qs.className = 'v4-quick';
-      qs.innerHTML = '<p class="v4-q-t">可以先从这几件开始</p>' +
-        '<button type="button" class="v4-q" data-q="note"><b>记一件事</b><span>说一句，我帮你记着、到点提醒</span></button>' +
-        '<button type="button" class="v4-q" data-q="routine"><b>设个定时提醒</b><span>每天 / 工作日固定时间提醒你</span></button>' +
-        '<button type="button" class="v4-q" data-v4-skills="1"><b>我还能做什么</b><span>纪要、周报、拆待办、写消息…</span></button>';
-      qs.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-q]'); if (!b) return;
-        if (b.dataset.q === 'note') {
-          var c = document.querySelector('[data-tab="chat"]'); if (c) c.click();
-          var i = $('composerInput'); if (i) { i.value = '帮我记一下：'; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
-        } else {
-          var t = document.querySelector('[data-tab="tasks"]'); if (t) t.click();
-          var r = $('v4Routines'); if (r) r.dataset.open = '1';
-          setTimeout(function () { var d = document.querySelector('#v4Routines details'); if (d) { d.open = true; var f = d.querySelector('input[name=title]'); if (f) f.focus(); } }, 300);
+      qs.innerHTML = '<p class="v4-q-t">正在读取你现在的安排…</p>';
+      /* S5（A4）：空态起步不再写死三件套——复用同一动态建议服务（surface=today，limit=3）：
+         空账号 → 诚实通用起步；有记忆/材料/项目但今天无安排 → 与此刻相关的真实建议。点一下只填输入框、不自动发。 */
+      var paintQuick = function (items, mode, error) {
+        if (!qs) { return; }
+        while (qs.firstChild) { qs.removeChild(qs.firstChild); }
+        var head = document.createElement('p'); head.className = 'v4-q-t';
+        head.textContent = error ? '可以先从这几件开始 · 通用起步（不是个性化推荐）'
+          : (mode === 'starter' ? '还没有足够的你的数据 · 可以先从这几件开始'
+            : (mode === 'mixed' ? '可以先从这几件开始（部分来自你现在的安排）' : '根据你现在的安排，可以先做这几件'));
+        qs.appendChild(head);
+        (items || []).slice(0, 3).forEach(function (it) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'v4-q';
+          b.setAttribute('data-tmn-v4q-text', it.text || '');
+          if (it.id) { b.setAttribute('data-tmn-v4q-id', it.id); }
+          b.title = it.starter ? '通用起步（不基于你的数据）' : (it.reason || '来自你的真实数据');
+          var bt = document.createElement('b'); bt.textContent = it.text || '';
+          var sp = document.createElement('span'); sp.textContent = it.starter ? '通用起步 · 点一下填进输入框' : (it.reason || '点一下填进输入框，改完再发');
+          b.appendChild(bt); b.appendChild(sp);
+          qs.appendChild(b);
+        });
+      };
+      var loadQuick = function (tries) {
+        if (typeof window.__tmnQuickFetch !== 'function') {
+          if (tries < 16) { setTimeout(function () { loadQuick(tries + 1); }, 250); }
+          return;
         }
+        window.__tmnQuickFetch('today', 3).then(function (res) {
+          paintQuick((res && res.items) || [], (res && res.mode) || 'live', !!(res && res.error));
+        });
+      };
+      qs.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-tmn-v4q-text]'); if (!b) return;
+        var id = b.getAttribute('data-tmn-v4q-id') || '';
+        if (id && typeof window.__tmnCoolAdd === 'function') { try { window.__tmnCoolAdd(id); } catch (e2) {} }
+        var c = document.querySelector('[data-tab="chat"]'); if (c) c.click();
+        var i = $('composerInput'); if (i) { i.value = b.getAttribute('data-tmn-v4q-text') || ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
       });
       var anchor = $('todayBatches') || $('v4Diary');
       if (anchor) anchor.parentNode.insertBefore(qs, anchor);
+      loadQuick(0);
     }
     if (qs) qs.hidden = !empty;
     page.classList.toggle('v4-quick-on', !!qs && !qs.hidden); // 起步项在时，批次自带的空状态卡不再重复
@@ -1150,12 +1175,27 @@
     });
   }
 
-  /* ---------- 情境引导（12-10，对齐 Today「这个可以试试」）：他打字提到相关的事时，输入框上方提示一次能用的功能；每条一辈子只出一次 ---------- */
+  /* ---------- 情境引导（S6 A4 动态化）：文案由 /api/tomorrow/suggestions 的 tips 下发，public 不再硬编码 TIPS 数组 ----------
+     - trigger:'state'（有 pending / 材料缺口时由服务端按 owner 真实计数生成）：用户聚焦或开始输入时一次性提示；
+     - trigger:'attach' | 'nomem'：输入命中本地关键词时提示（保留「附件 / 这次不记」两条能力引导）；
+     每条一辈子只出一次（tm-tips-seen）、可关闭、12s 自动收起；失败/无数据不出假提示，不打断输入。 */
   var TIP_KEY = 'tm-tips-seen';
-  var TIPS = [
-    { id: 'attach', re: /pdf|PDF|word|Word|文档|文件|简历|合同|截图|照片里|图片里/, text: '可以直接把 PDF、Word 或图片发给我：点左边「＋」→ 附件。' },
-    { id: 'nomem', re: /别记|不要记|不用记|保密|隐私|别存|不想被记住/, text: '想说点不想被记住的：点「＋」→「这次聊天不记」，这段不进记忆和日记。' },
-  ];
+  var tipItems = [];
+  var tipLoadTries = 0;
+  var TIP_TRIGGERS = {
+    attach: /pdf|PDF|word|Word|文档|文件|简历|合同|截图|照片里|图片里/,
+    nomem: /别记|不要记|不用记|保密|隐私|别存|不想被记住/
+  };
+  function loadTipItems() {
+    if (typeof window.__tmnTipsFetch === 'function') {
+      window.__tmnTipsFetch().then(function (list) {
+        if (!Array.isArray(list)) return;
+        tipItems = list.filter(function (t) { return t && typeof t.id === 'string' && t.id && typeof t.text === 'string' && t.text; });
+      });
+      return;
+    }
+    if (tipLoadTries++ < 20) setTimeout(loadTipItems, 250); /* inspiration 脚本 defer 在后，等它暴露 helper */
+  }
   function tipsSeen() { try { return JSON.parse(localStorage.getItem(TIP_KEY) || '[]') || []; } catch (e) { return []; } }
   function tipShow(t) {
     var form = $('composer'), pill = form && form.querySelector('.composer-pill'); if (!pill || $('v4TipBar')) return;
@@ -1167,19 +1207,35 @@
     try { var seen = tipsSeen(); seen.push(t.id); localStorage.setItem(TIP_KEY, JSON.stringify(seen)); } catch (e) {}
     setTimeout(function () { if (bar.parentNode) bar.remove(); }, 12000);
   }
+  function showTipFor(t) {
+    if (!t || !t.id || !t.text || tipsSeen().indexOf(t.id) >= 0) return false;
+    tipShow(t); return true;
+  }
+  function showStateTip() {
+    for (var i = 0; i < tipItems.length; i += 1) {
+      var t = tipItems[i];
+      if (t.trigger !== 'state' || tipsSeen().indexOf(t.id) >= 0) continue;
+      if (showTipFor(t)) return true;
+    }
+    return false;
+  }
   function tipsStart() {
     var ci = $('composerInput'); if (!ci || ci.dataset.v4Tips) return; ci.dataset.v4Tips = '1';
+    loadTipItems();
     ci.addEventListener('input', function () {
       var v = ci.value || ''; if (v.length < 2) return;
-      var seen = tipsSeen();
-      for (var i = 0; i < TIPS.length; i++) {
-        var t = TIPS[i];
-        if (seen.indexOf(t.id) >= 0 || !t.re.test(v)) continue;
-        if (t.id === 'attach' && ATT.length) continue; // 已经在带附件了
-        if (t.id === 'nomem' && nmOn()) continue; // 已经开着了
-        tipShow(t); break;
+      if (showStateTip()) return; /* 状态型优先：待确认记忆 / 材料缺口（只出一次） */
+      for (var i = 0; i < tipItems.length; i += 1) {
+        var t = tipItems[i];
+        var re = TIP_TRIGGERS[t.trigger];
+        if (!re || tipsSeen().indexOf(t.id) >= 0 || !re.test(v)) continue;
+        if (t.trigger === 'attach' && ATT.length) continue; // 已经在带附件了
+        if (t.trigger === 'nomem' && nmOn()) continue; // 已经开着了
+        if (showTipFor(t)) break;
       }
     });
+    /* 状态型提示不依赖关键词：用户聚焦输入框、准备说话时给一次（不抢焦点、不打断输入；无数据/未加载则不出） */
+    ci.addEventListener('focus', function () { setTimeout(function () { if (!$('v4TipBar')) showStateTip(); }, 180); });
   }
   window.__v4TipsSeen = tipsSeen;
   // 其它页面的一次性引导：往期简报第一次出现时提示怎么翻（每条一辈子一次）

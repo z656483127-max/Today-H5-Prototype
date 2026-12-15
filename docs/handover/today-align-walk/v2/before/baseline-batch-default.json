@@ -1,0 +1,1184 @@
+{
+ "object": "brief-batch",
+ "schemaVersion": 1,
+ "mode": "rule",
+ "readOnly": true,
+ "scope": "current_feed",
+ "timeZone": "Asia/Shanghai",
+ "dayKey": "2026-12-15",
+ "generatedAt": "2026-12-14T20:37:05.977Z",
+ "batch": {
+  "id": "brief-batch-8ff12e11e6dac1f8e24dc9ca4a449f194cf19f0eb0b24b65134cc9905371058e",
+  "count": 28,
+  "memberTaskIds": [
+   "plan-dc71e0b9ec6c11cb",
+   "plan-88915812d3b2bee5",
+   "plan-190fecb48d58b1be-1",
+   "plan-190fecb48d58b1be",
+   "plan-b4fd64f3f31b793a",
+   "plan-04a82a3d7f58afd4",
+   "plan-d4483f08abaf8331",
+   "task-mxiucn89-qkbl",
+   "task-mxhf6as1-0cto",
+   "task-mxfxndgr-0ejn",
+   "task-mxni1e6k-bjt1",
+   "task-mxkh0l06-1yyj",
+   "task-mxkbsr15-ntqa",
+   "task-mxkb1806-fybh",
+   "task-mxk94tcb-7e0o",
+   "plan-c53f50353790f8ac",
+   "plan-40f317378d4f938f",
+   "plan-71041ea80271771e",
+   "plan-7b60115962334d82",
+   "task-mxhf82vj-9pkt",
+   "plan-94a2d307c64d922f",
+   "task-mxfoyyfp-4hki",
+   "task-mxdhd8fy-jei1",
+   "task-mxdhd1yx-dp9t",
+   "task-mxdhcva8-jwm4",
+   "task-mxdhcpms-yfkj",
+   "task-mxdhcdq9-2tnm",
+   "plan-f72bf20bc6f783fc"
+  ],
+  "summary": "本次可查看 28 项：买牛奶、给客户回电话、会议主题是GA26界面测试等。",
+  "summaryTruncated": true,
+  "members": [
+   {
+    "taskId": "plan-dc71e0b9ec6c11cb",
+    "title": "买牛奶",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "买牛奶",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "买牛奶",
+     "evidence": [
+      "提醒我明天买牛奶"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间"
+     ],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-dc71e0b9ec6c11cb",
+      "runId": "run-00a8c355a59cb243",
+      "type": "user_input",
+      "text": "提醒我明天买牛奶",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-06T18:34:47.274Z",
+      "freshUntil": "2026-12-07T18:34:47.274Z"
+     }
+    },
+    "internal": {
+     "reason": "已完成 —— 只留一句结果",
+     "reasons": [
+      {
+       "code": "DONE",
+       "role": "main",
+       "text": "已完成 —— 只留一句结果",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-88915812d3b2bee5",
+    "title": "给客户回电话",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "给客户回电话",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "给客户回电话",
+     "evidence": [
+      "提醒我明天下午四点给客户回电话"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-88915812d3b2bee5",
+      "runId": "run-26c02932fa18fb06",
+      "type": "user_input",
+      "text": "提醒我明天下午四点给客户回电话",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-07T18:17:13.805Z",
+      "freshUntil": "2026-12-08T18:17:13.805Z"
+     }
+    },
+    "internal": {
+     "reason": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+     "reasons": [
+      {
+       "code": "ALL_FIT",
+       "role": "main",
+       "text": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+       "revocable": false
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-190fecb48d58b1be-1",
+    "title": "会议主题是GA26界面测试",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "会议主题是GA26界面测试",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "会议主题是GA26界面测试",
+     "evidence": [
+      "明天10点提醒我开会，会议主题是GA26界面测试"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-190fecb48d58b1be-1",
+      "runId": "run-f55583da4b1e1ded",
+      "type": "user_input",
+      "text": "明天10点提醒我开会，会议主题是GA26界面测试",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-10T10:34:31.199Z",
+      "freshUntil": "2026-12-11T10:34:31.199Z"
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-190fecb48d58b1be",
+    "title": "开会",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "开会",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "开会",
+     "evidence": [
+      "明天10点提醒我开会，会议主题是GA26界面测试"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-190fecb48d58b1be",
+      "runId": "run-f55583da4b1e1ded",
+      "type": "user_input",
+      "text": "明天10点提醒我开会，会议主题是GA26界面测试",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-10T10:34:31.195Z",
+      "freshUntil": "2026-12-11T10:34:31.195Z"
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-b4fd64f3f31b793a",
+    "title": "GR2任务成功mxgvl3pi交材料",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "GR2任务成功mxgvl3pi交材料",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "GR2任务成功mxgvl3pi交材料",
+     "evidence": [
+      "明天上午十点提醒我GR2任务成功mxgvl3pi交材料"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-b4fd64f3f31b793a",
+      "runId": "run-a9dde96ff8303ec9",
+      "type": "user_input",
+      "text": "明天上午十点提醒我GR2任务成功mxgvl3pi交材料",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-10T01:26:25.841Z",
+      "freshUntil": "2026-12-11T01:26:25.841Z"
+     }
+    },
+    "internal": {
+     "reason": "已完成 —— 只留一句结果",
+     "reasons": [
+      {
+       "code": "DONE",
+       "role": "main",
+       "text": "已完成 —— 只留一句结果",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-04a82a3d7f58afd4",
+    "title": "开会",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "开会",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "开会",
+     "evidence": [
+      "明天10点提醒我开会"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-04a82a3d7f58afd4",
+      "runId": "run-4da616be1617bb26",
+      "type": "user_input",
+      "text": "明天10点提醒我开会",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-10T01:18:12.782Z",
+      "freshUntil": "2026-12-11T01:18:12.782Z"
+     }
+    },
+    "internal": {
+     "reason": "已完成 —— 只留一句结果",
+     "reasons": [
+      {
+       "code": "DONE",
+       "role": "main",
+       "text": "已完成 —— 只留一句结果",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-d4483f08abaf8331",
+    "title": "去取快递",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "去取快递",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "去取快递",
+     "evidence": [
+      "提醒我下周去取快递"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间"
+     ],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-d4483f08abaf8331",
+      "runId": "run-ec279c607c96da6e",
+      "type": "user_input",
+      "text": "提醒我下周去取快递",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-07T16:26:38.873Z",
+      "freshUntil": "2026-12-08T16:26:38.873Z"
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxiucn89-qkbl",
+    "title": "产品评审会",
+    "decision": "give_now",
+    "form": "full",
+    "text": "产品评审会",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "产品评审会",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxiucn89-qkbl",
+      "runId": null,
+      "type": "user_input",
+      "text": "产品评审会",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+     "reasons": [
+      {
+       "code": "ALL_FIT",
+       "role": "main",
+       "text": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+       "revocable": false
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxhf6as1-0cto",
+    "title": "开会（GA26评审）",
+    "decision": "give_now",
+    "form": "full",
+    "text": "开会（GA26评审）",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "开会（GA26评审）",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxhf6as1-0cto",
+      "runId": null,
+      "type": "user_input",
+      "text": "开会（GA26评审）",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+     "reasons": [
+      {
+       "code": "ALL_FIT",
+       "role": "main",
+       "text": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+       "revocable": false
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxfxndgr-0ejn",
+    "title": "去协和医院复查",
+    "decision": "give_now",
+    "form": "full",
+    "text": "去协和医院复查",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "去协和医院复查",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxfxndgr-0ejn",
+      "runId": null,
+      "type": "user_input",
+      "text": "去协和医院复查",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+     "reasons": [
+      {
+       "code": "ALL_FIT",
+       "role": "main",
+       "text": "信息、人、时刻都合适 —— 现在给。适合「工作」，此刻就在工作",
+       "revocable": false
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxni1e6k-bjt1",
+    "title": "带豆包去洗澡",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "带豆包去洗澡",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "带豆包去洗澡",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxni1e6k-bjt1",
+      "runId": null,
+      "type": "user_input",
+      "text": "带豆包去洗澡",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxkh0l06-1yyj",
+    "title": "睡觉",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "睡觉",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "睡觉",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxkh0l06-1yyj",
+      "runId": null,
+      "type": "user_input",
+      "text": "睡觉",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxkbsr15-ntqa",
+    "title": "睡觉",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "睡觉",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "睡觉",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxkbsr15-ntqa",
+      "runId": null,
+      "type": "user_input",
+      "text": "睡觉",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxkb1806-fybh",
+    "title": "公司年会（苏州金鸡湖）",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "公司年会（苏州金鸡湖）",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "公司年会（苏州金鸡湖）",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxkb1806-fybh",
+      "runId": null,
+      "type": "user_input",
+      "text": "公司年会（苏州金鸡湖）",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxk94tcb-7e0o",
+    "title": "睡觉提醒",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "睡觉提醒",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "睡觉提醒",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxk94tcb-7e0o",
+      "runId": null,
+      "type": "user_input",
+      "text": "睡觉提醒",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-c53f50353790f8ac",
+    "title": "一分钟后提醒我",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "一分钟后提醒我",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "一分钟后提醒我",
+     "evidence": [
+      "一分钟后提醒我"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间",
+      "部分事项未给出时间，已标为待确认"
+     ],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-c53f50353790f8ac",
+      "runId": "run-1fb7ad214f25ec98",
+      "type": "user_input",
+      "text": "一分钟后提醒我",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-11T13:06:58.255Z",
+      "freshUntil": "2026-12-12T13:06:58.255Z"
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-40f317378d4f938f",
+    "title": "一分钟后提醒我",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "一分钟后提醒我",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "一分钟后提醒我",
+     "evidence": [
+      "一分钟后提醒我"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间",
+      "部分事项未给出时间，已标为待确认"
+     ],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-40f317378d4f938f",
+      "runId": "run-3b08a45ab439077b",
+      "type": "user_input",
+      "text": "一分钟后提醒我",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-11T12:56:01.229Z",
+      "freshUntil": "2026-12-12T12:56:01.229Z"
+     }
+    },
+    "internal": {
+     "reason": "已完成 —— 只留一句结果",
+     "reasons": [
+      {
+       "code": "DONE",
+       "role": "main",
+       "text": "已完成 —— 只留一句结果",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-71041ea80271771e",
+    "title": "一分钟后提醒我睡觉",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "一分钟后提醒我睡觉",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "一分钟后提醒我睡觉",
+     "evidence": [
+      "一分钟后提醒我睡觉"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间",
+      "部分事项未给出时间，已标为待确认"
+     ],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-71041ea80271771e",
+      "runId": "run-dc36646994214cc3",
+      "type": "user_input",
+      "text": "一分钟后提醒我睡觉",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-11T12:53:32.252Z",
+      "freshUntil": "2026-12-12T12:53:32.252Z"
+     }
+    },
+    "internal": {
+     "reason": "已完成 —— 只留一句结果",
+     "reasons": [
+      {
+       "code": "DONE",
+       "role": "main",
+       "text": "已完成 —— 只留一句结果",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-7b60115962334d82",
+    "title": "行动清单（2 项）",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "行动清单（2 项）",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "行动清单（2 项）",
+     "evidence": [
+      "给我记一个定时任务，十分钟后提醒我上厕所"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间",
+      "部分事项未给出时间，已标为待确认"
+     ],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-7b60115962334d82",
+      "runId": "run-dc46f5551441102b",
+      "type": "user_input",
+      "text": "给我记一个定时任务，十分钟后提醒我上厕所。",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-11T12:28:39.856Z",
+      "freshUntil": "2026-12-12T12:28:39.856Z"
+     }
+    },
+    "internal": {
+     "reason": "已完成 —— 只留一句结果",
+     "reasons": [
+      {
+       "code": "DONE",
+       "role": "main",
+       "text": "已完成 —— 只留一句结果",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxhf82vj-9pkt",
+    "title": "打球",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "打球",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "打球",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxhf82vj-9pkt",
+      "runId": null,
+      "type": "user_input",
+      "text": "打球",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-94a2d307c64d922f",
+    "title": "行动清单（4 项）",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "行动清单（4 项）",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "行动清单（4 项）",
+     "evidence": [
+      "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间",
+      "部分事项未给出时间，已标为待确认"
+     ],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-94a2d307c64d922f",
+      "runId": "run-46c33f1c2e0ad531",
+      "type": "user_input",
+      "text": "你可以帮我，一分钟提醒我，一分钟后提醒我，去睡觉吗？",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-09T13:17:39.097Z",
+      "freshUntil": "2026-12-10T13:17:39.097Z"
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxfoyyfp-4hki",
+    "title": "跟客户吃饭",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "跟客户吃饭",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "跟客户吃饭",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxfoyyfp-4hki",
+      "runId": null,
+      "type": "user_input",
+      "text": "跟客户吃饭",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "已完成 —— 只留一句结果",
+     "reasons": [
+      {
+       "code": "DONE",
+       "role": "main",
+       "text": "已完成 —— 只留一句结果",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxdhd8fy-jei1",
+    "title": "交水电费",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "交水电费",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "交水电费",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxdhd8fy-jei1",
+      "runId": null,
+      "type": "user_input",
+      "text": "交水电费",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxdhd1yx-dp9t",
+    "title": "取快递",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "取快递",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "取快递",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxdhd1yx-dp9t",
+      "runId": null,
+      "type": "user_input",
+      "text": "取快递",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxdhcva8-jwm4",
+    "title": "整理报价",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "整理报价",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "整理报价",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxdhcva8-jwm4",
+      "runId": null,
+      "type": "user_input",
+      "text": "整理报价",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "超出此刻容量，但内容重要 —— 改成一句话",
+     "reasons": [
+      {
+       "code": "CAP_OVER_IMPORTANT",
+       "role": "main",
+       "text": "超出此刻容量，但内容重要 —— 改成一句话",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxdhcpms-yfkj",
+    "title": "交话费",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "交话费",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "交话费",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxdhcpms-yfkj",
+      "runId": null,
+      "type": "user_input",
+      "text": "交话费",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "task-mxdhcdq9-2tnm",
+    "title": "交房租",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "交房租",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "交房租",
+     "evidence": [],
+     "evidenceRefs": [],
+     "proposal": false,
+     "uncertainties": [],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "task-mxdhcdq9-2tnm",
+      "runId": null,
+      "type": "user_input",
+      "text": "交房租",
+      "refs": [],
+      "url": null,
+      "occurredAt": null,
+      "freshUntil": null
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   },
+   {
+    "taskId": "plan-f72bf20bc6f783fc",
+    "title": "A3 verify link material",
+    "decision": "give_brief",
+    "form": "one",
+    "text": "A3 verify link material",
+    "textBasis": "template",
+    "brief": {
+     "conclusion": "A3 verify link material",
+     "evidence": [
+      "A3 verify link material"
+     ],
+     "evidenceRefs": [
+      "item:0"
+     ],
+     "proposal": false,
+     "uncertainties": [
+      "未提供具体时间点（仅到时段），未自动补出精确时间",
+      "部分事项未给出时间，已标为待确认"
+     ],
+     "uncertaintyRecorded": true,
+     "source": {
+      "taskId": "plan-f72bf20bc6f783fc",
+      "runId": "run-87c9a4c00a6c8b42",
+      "type": "user_input",
+      "text": "A3 verify link material",
+      "refs": [
+       "item:0"
+      ],
+      "url": null,
+      "occurredAt": "2026-12-05T18:49:41.884Z",
+      "freshUntil": "2026-12-06T18:49:41.884Z"
+     }
+    },
+    "internal": {
+     "reason": "容量已满 —— 只留要点，细节收进入口",
+     "reasons": [
+      {
+       "code": "CAP_TIGHT",
+       "role": "main",
+       "text": "容量已满 —— 只留要点，细节收进入口",
+       "revocable": true
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -91,7 +91,9 @@ test('R1 prepareReply：显式待办句（长历史）走 rule/task 确定性分
   const mem2 = mk('帮我记一下，我喜欢猫'); assert.equal(mem2.intent.intent, 'memory', '显式存储意图（喜欢猫）仍是 memory，不被待办接管'); assert.equal(mem2.workAction, undefined);
   const ev = mk('明天8点半提醒我上课'); assert.equal(ev.intent.intent, 'event'); assert.equal(ev.workAction && ev.workAction.kind, 'event');
   const rt = mk('以后每天9点提醒我上课'); assert.equal(rt.intent.intent, 'routine'); assert.equal(rt.workAction && rt.workAction.kind, 'routine');
-  const doc = mk('帮我写一份周报模板'); assert.equal(doc.intent.intent, 'document'); assert.equal(doc.workAction && doc.workAction.kind, 'artifact');
+  // R7 P1-A：显式「按周报模板」才走规则模板脚手架；「帮我写一份周报模板」默认模型材料（不再被固定模板截胡）。
+  const doc = mk('帮我按周报模板写一份周报'); assert.equal(doc.intent.intent, 'document'); assert.equal(doc.workAction && doc.workAction.kind, 'artifact');
+  assert.equal(deterministicTaskEligible('给这件事列个待办计划'), false, '待办计划=材料请求，不抢建任务（V2 before 探针）');
   const ch = mk('我上次让你提醒我什么来着？'); assert.equal(ch.intent.intent, 'chat'); assert.equal(ch.workAction, undefined);
 });
 

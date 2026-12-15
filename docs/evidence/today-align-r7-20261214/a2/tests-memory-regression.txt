@@ -1,0 +1,29 @@
+﻿# A2 memory 相关回归批次（node --test，65 个 test 文件，含新 factKind/curate 测试）
+# 命令：node --test <server/tomorrow/*memory*.test.mjs + server/tomorrow/memory/*.test.mjs + 关联 memory* / relation-profile / memory-steward>
+# 结果：479 tests / 461 pass / 18 fail。
+# 18 fail 全部为既有 Next route/HTTP 测试在纯 node 环境 NextResponse 不可用（memoryHttp.js:39 Cannot read properties of undefined (reading json)），
+# 已在未改动的同级 worktree D:\r3tmp\wt-ta-a5-quality 复现同一 memoryDecay.test.mjs 失败 → 非 A2 回归；其余 461 全过。
+
+
+      at POST (file:///D:/r3tmp/wt-ta-a2-data/app/api/tomorrow/memory/route.js:43:37)
+      at async TestContext.<anonymous> (file:///D:/r3tmp/wt-ta-a2-data/server/tomorrow/memory/authority.test.mjs:137:17)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at server\tomorrow\memory\authority.test.mjs:159:1
+✖ 09 同一文本在不同 taskId 或 theme 独立保存，每个绑定内重复提交幂等 (83.3663ms)
+  TypeError: Cannot read properties of undefined (reading 'json')
+      at memoryRequest (file:///D:/r3tmp/wt-ta-a2-data/server/tomorrow/memoryHttp.js:39:23)
+      at POST (file:///D:/r3tmp/wt-ta-a2-data/app/api/tomorrow/memory/route.js:43:37)
+      at async TestContext.<anonymous> (file:///D:/r3tmp/wt-ta-a2-data/server/tomorrow/memory/authority.test.mjs:163:13)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at server\tomorrow\memory\write-permission.test.mjs:153:1
+✖ U8-08 网页写入不能声明写入方或来源性质：请求体里的 writer/provenance 一律剥掉 (45.6845ms)
+  TypeError: Cannot read properties of undefined (reading 'json')
+      at memoryRequest (file:///D:/r3tmp/wt-ta-a2-data/server/tomorrow/memoryHttp.js:39:23)
+      at POST (file:///D:/r3tmp/wt-ta-a2-data/app/api/tomorrow/memory/route.js:43:37)
+      at async TestContext.<anonymous> (file:///D:/r3tmp/wt-ta-a2-data/server/tomorrow/memory/write-permission.test.mjs:154:15)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)

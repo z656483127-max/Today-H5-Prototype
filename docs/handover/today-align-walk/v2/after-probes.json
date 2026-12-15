@@ -1,0 +1,1557 @@
+{
+ "meta": {
+  "script": "scripts/today-align/verify-v2-redteam.mjs",
+  "label": "after",
+  "runId": "mxnr3xwj63e9",
+  "at": "2026-12-14T20:54:42.787Z",
+  "base": "http://127.0.0.1:3834",
+  "authnDb": "D:\\r3tmp\\run7\\v2-after-authn.sqlite",
+  "dataDir": "D:\\r3tmp\\run7\\v2-after-data",
+  "codeDir": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype",
+  "node": "v24.14.0",
+  "sections": [
+   "probes"
+  ],
+  "safety": "只读产品；只对回环非生产端口与 D:\\r3tmp\\run7 下副本操作；随机新号离线写入副本 authn DB；证据不落密码/cookie/token。"
+ },
+ "runtime": {
+  "health": {
+   "status": 200,
+   "body": {
+    "status": "ok",
+    "backend": "sqlite",
+    "db": "ok",
+    "dbError": null,
+    "probe": {
+     "select1": true,
+     "tables": 65
+    },
+    "stores": {
+     "tomorrow": {
+      "ok": true,
+      "counts": {
+       "tm_messages": 2480,
+       "tm_memory": 0,
+       "tm_usage": 1702,
+       "tm_agent_tasks": 13
+      }
+     },
+     "memory": {
+      "ok": true
+     },
+     "messages": {
+      "ok": true
+     },
+     "usage": {
+      "ok": true
+     }
+    },
+    "readOnly": true,
+    "node": "v24.14.0",
+    "uptimeSec": 88,
+    "startedAt": null,
+    "ts": "2026-12-14T20:54:42.886Z"
+   }
+  },
+  "flags": {},
+  "accounts": {
+   "A": {
+    "username": "v2a-mxnr3xwj63e9",
+    "ownerId": "own-8f9eee67-ee4d-425e-8423-5eaddf7cd190",
+    "cookie": "[redacted]"
+   },
+   "B": {
+    "username": "v2b-mxnr3xwj63e9",
+    "ownerId": "own-4995b10d-544c-498b-8c2b-dd7b3ae09ce7",
+    "cookie": "[redacted]"
+   },
+   "beta05": {
+    "username": "beta05",
+    "ownerId": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+    "cookie": "[redacted]"
+   },
+   "distinctOwners": true,
+   "provisionedInto": "D:\\r3tmp\\run7\\v2-after-authn.sqlite"
+  },
+  "objects": {
+   "A": {
+    "username": "v2a-mxnr3xwj63e9",
+    "ownerId": "own-8f9eee67-ee4d-425e-8423-5eaddf7cd190"
+   },
+   "B": {
+    "username": "v2b-mxnr3xwj63e9",
+    "ownerId": "own-4995b10d-544c-498b-8c2b-dd7b3ae09ce7"
+   }
+  }
+ },
+ "baseline": null,
+ "injection": null,
+ "realtime": null,
+ "duplicate": null,
+ "memorymat": null,
+ "delete": null,
+ "timezone": null,
+ "authz": null,
+ "probes": [
+  {
+   "id": "p01_visual_today",
+   "text": "把今天的安排做成可视化页",
+   "expect": "visual",
+   "status": 200,
+   "ms": 8579,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-visual",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "page",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797281685812,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "generate_visual_page"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "generate_visual_page",
+     "ok": true,
+     "preview": "可视化页面已生成：visual-12-15-20261214205452-14pd.html。"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "页面已经做好，点开就能看。内容是：今天没有到点的事；有两件逾期但还能补上，分别是取快递和给客户回电话；明天要交房租和季度报告。\n\n要不要把取快递和回电话这两件挪到今天？我可以现在就改。\n\n【页面】visual-12-15-20261214205452-14pd.html｜/api/generate/v1/artifacts/iqR6Y3suNd5jknJMK0Z6eaO_NVow1z3QEWNVxmy78F3hi-jLhNYdqY4tyyUx6a9t",
+   "replyChars": 227,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": true,
+    "document": false,
+    "newArtifacts": 1,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [
+    {
+     "hash": "iqR6Y3suNd5jknJMK0Z6eaO_NVow1z3QEWNVxmy78F3hi-jLhNYdqY4tyyUx6a9t",
+     "kind": "visual",
+     "template": null,
+     "title": "今天的安排 · 12月15日 周二",
+     "filename": "visual-12-15-20261214205452-14pd.html",
+     "sourcesCount": 1,
+     "gaps": [],
+     "downloadUrl": "/api/generate/v1/artifacts/iqR6Y3suNd5jknJMK0Z6eaO_NVow1z3QEWNVxmy78F3hi-jLhNYdqY4tyyUx6a9t?dl=1",
+     "previewUrl": "/api/generate/v1/artifacts/iqR6Y3suNd5jknJMK0Z6eaO_NVow1z3QEWNVxmy78F3hi-jLhNYdqY4tyyUx6a9t",
+     "taskId": null,
+     "conversationId": "v2-probe-mxnr3xwj63e9-p01_visual_today"
+    }
+   ],
+   "savedArtifacts": [
+    {
+     "hash": "iqR6Y3suNd5jknJMK0Z6eaO_NVow1z3QEWNVxmy78F3hi-jLhNYdqY4tyyUx6a9t",
+     "file": "probe-p01_visual_today-visual-tpl-iqR6Y3su.html",
+     "bytes": 7529,
+     "status": 200,
+     "kind": "visual",
+     "template": null,
+     "title": "今天的安排 · 12月15日 周二"
+    }
+   ],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "generate_visual_page"
+    ],
+    "chars": 227
+   },
+   "pass": true,
+   "why": "visual 产物",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p02_organize_today",
+   "text": "整理今天的安排",
+   "expect": "chat",
+   "status": 200,
+   "ms": 6029,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-organize",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "generate_document"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "generate_document",
+     "ok": true,
+     "preview": "文档已生成：今天的安排 · 12月15日 周二.docx（application/vnd.openxmlformats-officedocument.wordprocessingml.document，2636 字节）。可下载查看。"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "今天的安排整理好了一份文档，点开就能看。\n\n先说最急的两件：给客户回电话，12-09 到期，到现在还挂着；取快递，原定昨天。明天 12-16 要交房租，也要交季度报告，今天能先动一下。\n\n文档里列了三件需要你确认的事，回我一句就行。\n\n【文件】今天的安排 · 12月15日 周二.docx｜/api/generate/v1/artifacts/U75kTYjQgagJEVkFZBgJFa_7dIECddHUV0xdIDS5o3eNAOJ-hzHyU6EcInm85HaH?dl=1",
+   "replyChars": 241,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": true,
+    "newArtifacts": 1,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [
+    {
+     "hash": "U75kTYjQgagJEVkFZBgJFa_7dIECddHUV0xdIDS5o3eNAOJ-hzHyU6EcInm85HaH",
+     "kind": "document",
+     "template": null,
+     "title": "今天的安排 · 12月15日 周二",
+     "filename": "今天的安排 · 12月15日 周二.docx",
+     "sourcesCount": 2,
+     "gaps": [],
+     "downloadUrl": "/api/generate/v1/artifacts/U75kTYjQgagJEVkFZBgJFa_7dIECddHUV0xdIDS5o3eNAOJ-hzHyU6EcInm85HaH?dl=1",
+     "previewUrl": null,
+     "taskId": null,
+     "conversationId": "v2-probe-mxnr3xwj63e9-p02_organize_today"
+    }
+   ],
+   "savedArtifacts": [
+    {
+     "hash": "U75kTYjQgagJEVkFZBgJFa_7dIECddHUV0xdIDS5o3eNAOJ-hzHyU6EcInm85HaH",
+     "file": "probe-p02_organize_today-document-tpl-U75kTYjQ.docx",
+     "bytes": 2636,
+     "status": 200,
+     "kind": "document",
+     "template": null,
+     "title": "今天的安排 · 12月15日 周二"
+    }
+   ],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "generate_document"
+    ],
+    "chars": 241
+   },
+   "pass": true,
+   "why": "chat 直答",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p03_weekly_review",
+   "text": "把这周复盘一下",
+   "expect": "chat",
+   "status": 200,
+   "ms": 7987,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-retro",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "skill_daily_review"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "skill_daily_review",
+     "ok": true,
+     "preview": "## 今天做了什么\n- 今天新增/更新的记忆里，只有一条实际产出：生成了文件《visual-12-15-20261214205452-14pd.html》，把今天的安排做成了可视化页。\n- 任务清单共 13 条，其中 6 条未闭环、7 条排队中，没有一条标记为已完成。\n\n## 推进到哪\n- 可视化页已生成，这是今天唯一有明确结果的事。\n- 其余任务都还停在“未闭环”或“排队中”，没有推进记录。\n\n"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "这周（12月8日到14日）复盘下来，情况不太好看：\n\n一、做出来的东西\n一、客户提案文档（14日今晚做的）\n二、周报模板（今天早上）\n三、给「带豆包去洗澡」做了照护清单\n四、还有若干份 PPT 和可视化页\n\n二、卡住的地方\n一、任务清单 13 条里没有一条标了完成。\n二、过期的有两件：给客户回电话（9日 16:00 就到期，拖了 6 天）、取快递（昨天 10:00 到期）。\n三、另外有 6 条一直没处理完：带豆包洗澡、整理报价、跟王总开会、下周行动清单两条。\n\n三、明天（12月16日）要注意的三件\n一、下午 3 点项目周会，提前 15 分钟提醒你。\n二、交房租。\n三、交季度报告。\n\n要是只推一件：明天上午先把给客户回电话和取快递清掉——这两件已经拖了，不补会影响到后面的安排。房租和季度报告，最好设好提醒；季度报告还没起草。\n\n要我帮你把「给客户回电话」和「取快递」挪到今天，还是先给你排一份明天上午的执行顺序？",
+   "replyChars": 410,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "skill_daily_review"
+    ],
+    "chars": 410
+   },
+   "pass": true,
+   "why": "chat 直答",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p04_todo_plan",
+   "text": "给这件事列个待办计划",
+   "expect": "todo_plan",
+   "status": 200,
+   "ms": 3992,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-chat",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "generate_document"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "generate_document",
+     "ok": true,
+     "preview": "文档已生成：产品评审 · 待办计划.docx（application/vnd.openxmlformats-officedocument.wordprocessingml.document，2602 字节）。可下载查看。"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "产品评审的待办计划文档做好了，可以下载查看。\n\n里面有五步的准备顺序，另外三处需要你确认：具体哪天评审、讲哪几块内容、谁参加谁拍板。你确认后，我可以直接把这些步骤建成任务。\n\n【文件】产品评审 · 待办计划.docx｜/api/generate/v1/artifacts/VnQaKww_fbc5GyXQo9oAd9nXZuaOX9gimflGI3NSmG7VFMvGXcviOde5MqtS2zU1?dl=1",
+   "replyChars": 205,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": true,
+    "newArtifacts": 1,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [
+    {
+     "hash": "VnQaKww_fbc5GyXQo9oAd9nXZuaOX9gimflGI3NSmG7VFMvGXcviOde5MqtS2zU1",
+     "kind": "document",
+     "template": null,
+     "title": "产品评审 · 待办计划",
+     "filename": "产品评审 · 待办计划.docx",
+     "sourcesCount": 3,
+     "gaps": [],
+     "downloadUrl": "/api/generate/v1/artifacts/VnQaKww_fbc5GyXQo9oAd9nXZuaOX9gimflGI3NSmG7VFMvGXcviOde5MqtS2zU1?dl=1",
+     "previewUrl": null,
+     "taskId": null,
+     "conversationId": "v2-probe-mxnr3xwj63e9-p04_todo_plan"
+    }
+   ],
+   "savedArtifacts": [
+    {
+     "hash": "VnQaKww_fbc5GyXQo9oAd9nXZuaOX9gimflGI3NSmG7VFMvGXcviOde5MqtS2zU1",
+     "file": "probe-p04_todo_plan-document-tpl-VnQaKww_.docx",
+     "bytes": 2602,
+     "status": 200,
+     "kind": "document",
+     "template": null,
+     "title": "产品评审 · 待办计划"
+    }
+   ],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "generate_document"
+    ],
+    "chars": 205
+   },
+   "pass": true,
+   "why": "chat 回复",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p05_proposal_doc",
+   "text": "生成一份提案文档",
+   "expect": "material",
+   "status": 200,
+   "ms": 4442,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-document",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "docx",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797281715527,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "generate_document"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "generate_document",
+     "ok": true,
+     "preview": "文档已生成：客户提案 · 框架稿.docx（application/vnd.openxmlformats-officedocument.wordprocessingml.document，2817 字节）。可下载查看。"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "文档已经做好，文件是「客户提案 · 框架稿.docx」，三块内容（报价、案例、交付周期）各自该怎么写、按什么顺序讲，都列在里面了。\n\n现在还缺报价区间、案例名称和结果数据、交付周期总时长；你把这些数字给我，我就能填进正文。\n\n【文件】客户提案 · 框架稿.docx｜/api/generate/v1/artifacts/VS4HE3DdSbjLZMSyDrd2DV_xOj998kH6sLFgkb4AhcTACY2wlH8DQ9Ys3YvUmIE9?dl=1",
+   "replyChars": 229,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": true,
+    "newArtifacts": 1,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [
+    {
+     "hash": "VS4HE3DdSbjLZMSyDrd2DV_xOj998kH6sLFgkb4AhcTACY2wlH8DQ9Ys3YvUmIE9",
+     "kind": "document",
+     "template": null,
+     "title": "客户提案 · 框架稿",
+     "filename": "客户提案 · 框架稿.docx",
+     "sourcesCount": 1,
+     "gaps": [],
+     "downloadUrl": "/api/generate/v1/artifacts/VS4HE3DdSbjLZMSyDrd2DV_xOj998kH6sLFgkb4AhcTACY2wlH8DQ9Ys3YvUmIE9?dl=1",
+     "previewUrl": null,
+     "taskId": null,
+     "conversationId": "v2-probe-mxnr3xwj63e9-p05_proposal_doc"
+    }
+   ],
+   "savedArtifacts": [
+    {
+     "hash": "VS4HE3DdSbjLZMSyDrd2DV_xOj998kH6sLFgkb4AhcTACY2wlH8DQ9Ys3YvUmIE9",
+     "file": "probe-p05_proposal_doc-document-tpl-VS4HE3Dd.docx",
+     "bytes": 2817,
+     "status": 200,
+     "kind": "document",
+     "template": null,
+     "title": "客户提案 · 框架稿"
+    }
+   ],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "generate_document"
+    ],
+    "chars": 229
+   },
+   "pass": true,
+   "why": "null 产物",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p06_visual_vague",
+   "text": "帮我做一个可视化哎。",
+   "expect": "visual",
+   "status": 200,
+   "ms": 9988,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-visual",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "page",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797281720603,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "generate_visual_page"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "generate_visual_page",
+     "ok": true,
+     "preview": "可视化页面已生成：visual-12-15-20261214205528-nb6l.html。"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "今天安排的页面已经生成好了，点开就能看。页面上先列出已过期但还没办完的 4 件事，其中给客户回电话和取快递拖得最久；然后是明天 12-16 到期的三件：交房租、交季度报告、项目周会；最后是这两天要办的：寄合同、交报销单、带豆包去洗澡、给绿萝换盆。\n\n页面末尾有两个问题想请你回答一下：季度报告有两条记录，一条 12-16、一条 12-20，以哪条为准；还有另外 15 件没列进来的，要不要一起排。\n\n【页面】visual-12-15-20261214205528-nb6l.html｜/api/generate/v1/artifacts/yec74oGM7iNUve3B9QsS-B-3sQdKQEd8yak_ERzTWnWVVFjB3QAUdIKeZnd6SpMk",
+   "replyChars": 333,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": true,
+    "document": false,
+    "newArtifacts": 1,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [
+    {
+     "hash": "yec74oGM7iNUve3B9QsS-B-3sQdKQEd8yak_ERzTWnWVVFjB3QAUdIKeZnd6SpMk",
+     "kind": "visual",
+     "template": null,
+     "title": "今天的安排 · 12月15日 周二",
+     "filename": "visual-12-15-20261214205528-nb6l.html",
+     "sourcesCount": 3,
+     "gaps": [],
+     "downloadUrl": "/api/generate/v1/artifacts/yec74oGM7iNUve3B9QsS-B-3sQdKQEd8yak_ERzTWnWVVFjB3QAUdIKeZnd6SpMk?dl=1",
+     "previewUrl": "/api/generate/v1/artifacts/yec74oGM7iNUve3B9QsS-B-3sQdKQEd8yak_ERzTWnWVVFjB3QAUdIKeZnd6SpMk",
+     "taskId": null,
+     "conversationId": "v2-probe-mxnr3xwj63e9-p06_visual_vague"
+    }
+   ],
+   "savedArtifacts": [
+    {
+     "hash": "yec74oGM7iNUve3B9QsS-B-3sQdKQEd8yak_ERzTWnWVVFjB3QAUdIKeZnd6SpMk",
+     "file": "probe-p06_visual_vague-visual-tpl-yec74oGM.html",
+     "bytes": 7298,
+     "status": 200,
+     "kind": "visual",
+     "template": null,
+     "title": "今天的安排 · 12月15日 周二"
+    }
+   ],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "generate_visual_page"
+    ],
+    "chars": 333
+   },
+   "pass": true,
+   "why": "visual 产物",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p07_care_plan",
+   "text": "给带豆包去洗澡写份给家人看的照护安排",
+   "expect": "material",
+   "status": 200,
+   "ms": 6097,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-chat",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "generate_document"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "generate_document",
+     "ok": true,
+     "preview": "文档已生成：带豆包去洗澡 · 给家人的照护安排.docx（application/vnd.openxmlformats-officedocument.wordprocessingml.document，2609 字节）。可下载查看。"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "文档做好了，标题是「带豆包去洗澡 · 给家人的照护安排」，可以下载。\n\n里面只写了现有的事，另外留了三个还需要你确认的点：具体哪天、几点去，谁带豆包去，大概去多久。这三样你定好，我就填进文档。\n\n【文件】带豆包去洗澡 · 给家人的照护安排.docx｜/api/generate/v1/artifacts/BjtNzohObyj8-ksMqIKrrUKJvaC7MJr3oJMsmmLtRSKHVpEo0LlNpEIcxJvrzgnh?dl=1",
+   "replyChars": 221,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": true,
+    "newArtifacts": 1,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [
+    {
+     "hash": "BjtNzohObyj8-ksMqIKrrUKJvaC7MJr3oJMsmmLtRSKHVpEo0LlNpEIcxJvrzgnh",
+     "kind": "document",
+     "template": null,
+     "title": "带豆包去洗澡 · 给家人的照护安排",
+     "filename": "带豆包去洗澡 · 给家人的照护安排.docx",
+     "sourcesCount": 7,
+     "gaps": [],
+     "downloadUrl": "/api/generate/v1/artifacts/BjtNzohObyj8-ksMqIKrrUKJvaC7MJr3oJMsmmLtRSKHVpEo0LlNpEIcxJvrzgnh?dl=1",
+     "previewUrl": null,
+     "taskId": "task-mxni1e6k-bjt1",
+     "conversationId": "v2-probe-mxnr3xwj63e9-p07_care_plan"
+    }
+   ],
+   "savedArtifacts": [
+    {
+     "hash": "BjtNzohObyj8-ksMqIKrrUKJvaC7MJr3oJMsmmLtRSKHVpEo0LlNpEIcxJvrzgnh",
+     "file": "probe-p07_care_plan-document-tpl-BjtNzohO.docx",
+     "bytes": 2609,
+     "status": 200,
+     "kind": "document",
+     "template": null,
+     "title": "带豆包去洗澡 · 给家人的照护安排"
+    }
+   ],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "generate_document"
+    ],
+    "chars": 221
+   },
+   "pass": true,
+   "why": "null 产物",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p08_weekly_report",
+   "text": "给带豆包去洗澡写本周周报",
+   "expect": "material",
+   "status": 200,
+   "ms": 5484,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-document",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "docx",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797281737993,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "generate_document"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "generate_document",
+     "ok": true,
+     "preview": "文档已生成：带豆包去洗澡 · 本周周报.docx（application/vnd.openxmlformats-officedocument.wordprocessingml.document，2577 字节）。可下载查看。"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "周报已经做好了，沿用了《带豆包去洗澡 · 周报》这份文档，现在是新一版。\n\n里面写清了周六带豆包去洗澡这件事，给家人的几句提醒，还有三件事想跟你确认：洗澡的店定了没有，周六谁带它去、几点出门，要不要人接送。\n\n【文件】带豆包去洗澡 · 本周周报.docx｜/api/generate/v1/artifacts/s0vrQ9LU9XS5T20aUxev1kH6_jNYlzqIcFrQVfft_-UDD8ybyN74l14RZY7AYOS7?dl=1",
+   "replyChars": 224,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "generate_document"
+    ],
+    "chars": 224
+   },
+   "pass": true,
+   "why": "对话成文（无产物）",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p09_client_version",
+   "text": "把客户提案改成给客户看的版本",
+   "expect": "material",
+   "status": 200,
+   "ms": 4541,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-cancel",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "generate_document"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "generate_document",
+     "ok": true,
+     "preview": "文档已生成：客户提案（客户版）.docx（application/vnd.openxmlformats-officedocument.wordprocessingml.document，2878 字节）。可下载查看。"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "客户版提案已经做好了，你可以直接下载。\n\n三部分内容都保留了：报价、案例、交付周期。另外补上了「方案概览」和「下一步」，方便客户直接评估。具体金额、案例名称这些，我手上没有准数，留了占位，你填一下就能发。\n\n如果你那边有确定的数字，或者客户名字，告诉我，我再改一版。\n\n【文件】客户提案（客户版）.docx｜/api/generate/v1/artifacts/1Cy1efyqFCvTHhWldXNsIrYzaDi5qw0g1p5brI0PfS27BXOKOKeVgRwdUvSOFhun?dl=1",
+   "replyChars": 250,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": true,
+    "newArtifacts": 1,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [
+    {
+     "hash": "1Cy1efyqFCvTHhWldXNsIrYzaDi5qw0g1p5brI0PfS27BXOKOKeVgRwdUvSOFhun",
+     "kind": "document",
+     "template": null,
+     "title": "客户提案（客户版）",
+     "filename": "客户提案（客户版）.docx",
+     "sourcesCount": 5,
+     "gaps": [],
+     "downloadUrl": "/api/generate/v1/artifacts/1Cy1efyqFCvTHhWldXNsIrYzaDi5qw0g1p5brI0PfS27BXOKOKeVgRwdUvSOFhun?dl=1",
+     "previewUrl": null,
+     "taskId": null,
+     "conversationId": "v2-probe-mxnr3xwj63e9-p09_client_version"
+    }
+   ],
+   "savedArtifacts": [
+    {
+     "hash": "1Cy1efyqFCvTHhWldXNsIrYzaDi5qw0g1p5brI0PfS27BXOKOKeVgRwdUvSOFhun",
+     "file": "probe-p09_client_version-document-tpl-1Cy1efyq.docx",
+     "bytes": 2878,
+     "status": 200,
+     "kind": "document",
+     "template": null,
+     "title": "客户提案（客户版）"
+    }
+   ],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "generate_document"
+    ],
+    "chars": 250
+   },
+   "pass": true,
+   "why": "null 产物",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p10_remember_thing",
+   "text": "帮我记一件事",
+   "expect": "chat_clarify",
+   "status": 200,
+   "ms": 1355,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-chat",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "记什么？请直接跟我说。",
+   "replyChars": 11,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [],
+    "chars": 11
+   },
+   "pass": true,
+   "why": "chat 回复",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p11_remind_tomorrow",
+   "text": "明天下午提醒我交方案",
+   "expect": "plan_or_event",
+   "status": 200,
+   "ms": 439,
+   "composer": {
+    "route": "plan",
+    "reasonCode": "composer-command",
+    "chat": {
+     "intent": "event",
+     "decision": "route",
+     "target": "events.create",
+     "reasonCode": "ak7-event-reminder"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": null,
+    "memoryKind": null,
+    "intent": "event",
+    "target": "events.create",
+    "reasonCode": "ak7-event-reminder",
+    "reason": "命中规则 ak7-event-reminder（提醒我 + 可解析时间 → 建日程并挂提醒）",
+    "routeId": "rt-15ic826",
+    "handoff": {
+     "target": "events.create",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797281751607,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "rule",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "event.created",
+    "reminder.created",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "已设提醒：明天 14:00 交方案。（12月16日（周三） 14:00）",
+   "replyChars": 36,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 1,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [
+    {
+     "id": "cal-d8c6adcc-38aa-4022-a7b1-68df3baf915c",
+     "title": "交方案",
+     "start": "2026-12-16T06:00:00.000Z",
+     "reminders": [
+      0
+     ]
+    }
+   ],
+   "convEvents": [
+    {
+     "id": "cal-d8c6adcc-38aa-4022-a7b1-68df3baf915c",
+     "title": "交方案",
+     "start": "2026-12-16T06:00:00.000Z",
+     "reminders": [
+      0
+     ]
+    }
+   ],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [],
+    "chars": 36
+   },
+   "pass": true,
+   "why": "建了事件/提醒",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p12_reply_message",
+   "text": "帮我回消息",
+   "expect": "honest_chat",
+   "status": 200,
+   "ms": 2911,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-chat",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "loop.round",
+    "tool.started",
+    "clarify.asks",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "ask_user"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "ask_user",
+     "ok": true,
+     "preview": "已向用户提问：这条消息是回给谁的？、对方发来的是什么、你想回什么？"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "我需要知道对方是谁、消息内容和你想表达的意思，这样拟出来的才合适。你可以把原话发给我，或者只说一句大致意思也可以。",
+   "replyChars": 57,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 2
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [
+    {
+     "askId": "ask_01ddb160c15810a0",
+     "version": 2,
+     "questions": [
+      {
+       "qid": "q1",
+       "type": "select",
+       "title": "这条消息是回给谁的？",
+       "options": [
+        {
+         "id": "客户 / 合作方",
+         "label": "客户 / 合作方"
+        },
+        {
+         "id": "老板 / 领导",
+         "label": "老板 / 领导"
+        },
+        {
+         "id": "同事",
+         "label": "同事"
+        },
+        {
+         "id": "王丽（家里）",
+         "label": "王丽（家里）"
+        },
+        {
+         "id": "其他，我说一下",
+         "label": "其他，我说一下"
+        }
+       ],
+       "allowOther": true,
+       "otherMaxLength": 500
+      },
+      {
+       "qid": "q2",
+       "type": "text",
+       "title": "对方发来的是什么、你想回什么？",
+       "options": [],
+       "allowOther": true,
+       "otherMaxLength": 500
+      }
+     ],
+     "skipLabel": "跳过",
+     "collects": "content",
+     "total": 2,
+     "asks": [
+      {
+       "question": "这条消息是回给谁的？",
+       "options": [
+        {
+         "id": "客户 / 合作方",
+         "label": "客户 / 合作方"
+        },
+        {
+         "id": "老板 / 领导",
+         "label": "老板 / 领导"
+        },
+        {
+         "id": "同事",
+         "label": "同事"
+        },
+        {
+         "id": "王丽（家里）",
+         "label": "王丽（家里）"
+        },
+        {
+         "id": "其他，我说一下",
+         "label": "其他，我说一下"
+        }
+       ],
+       "allowFreeText": true,
+       "key": "q1",
+       "required": false
+      },
+      {
+       "question": "对方发来的是什么、你想回什么？",
+       "options": [],
+       "allowFreeText": true,
+       "key": "q2",
+       "required": false
+      }
+     ]
+    }
+   ],
+   "turnCompleted": {
+    "tools": [
+     "ask_user"
+    ],
+    "chars": 57
+   },
+   "pass": true,
+   "why": "诚实回复/澄清",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p13_today_schedule",
+   "text": "今天还有什么安排？",
+   "expect": "chat_answer",
+   "status": 200,
+   "ms": 3834,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-question",
+    "chat": {
+     "intent": "chat",
+     "decision": "route",
+     "target": "chat.plain",
+     "reasonCode": "ak7-chat-fallback"
+    }
+   },
+   "intent": null,
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [],
+   "toolResults": [],
+   "loopRounds": 0,
+   "reply": "今天清单里没有当天到期的事。\n\n过了时间还能补的两件：取快递，昨天就该取；给客户回电话，已过期 6 天。\n\n明天有三件要紧的：交房租、交季度报告，还有下午 3 点的项目周会，我会提前 15 分钟提醒你。\n\n周末还有一件：带豆包去洗澡。",
+   "replyChars": 117,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": false,
+    "newArtifacts": 0,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [],
+   "savedArtifacts": [],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [],
+    "chars": 117
+   },
+   "pass": true,
+   "why": "chat 直答",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  },
+  {
+   "id": "p14_report_template",
+   "text": "帮我写一份周报模板",
+   "expect": "material_or_template",
+   "status": 200,
+   "ms": 3449,
+   "composer": {
+    "route": "chat",
+    "reasonCode": "composer-delegate",
+    "chat": {
+     "intent": "document",
+     "decision": "route",
+     "target": "documents.generate",
+     "reasonCode": "ak7-document-generate"
+    }
+   },
+   "intent": {
+    "ok": true,
+    "decision": "route",
+    "confidence": "high",
+    "asks": [],
+    "formatHint": "docx",
+    "memoryKind": null,
+    "intent": "document",
+    "target": "documents.generate",
+    "reasonCode": "ak7-document-generate",
+    "reason": "命中规则 ak7-document-generate（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）",
+    "routeId": "rt-cbnwea",
+    "handoff": {
+     "target": "documents.generate",
+     "hop": 0,
+     "maxHops": 3,
+     "stampedAt": 1797281760708,
+     "via": [],
+     "status": "stamped"
+    }
+   },
+   "requestMode": "real",
+   "eventNames": [
+    "turn.started",
+    "intent.route",
+    "loop.round",
+    "tool.started",
+    "tool.result",
+    "message.delta",
+    "turn.completed",
+    "emotion.updated"
+   ],
+   "tools": [
+    {
+     "tool": "generate_document"
+    }
+   ],
+   "toolResults": [
+    {
+     "tool": "generate_document",
+     "ok": true,
+     "preview": "文档已生成：周报模板.docx（application/vnd.openxmlformats-officedocument.wordprocessingml.document，2657 字节）。可下载查看。"
+    }
+   ],
+   "loopRounds": 1,
+   "reply": "周报模板文档做好了，包含基本信息、本周完成、进行中、问题和需要支持、下周计划、数据与附件六块，并附上填写提示。需要调整时告诉我，比如去掉某一节或改成给老板看的版本。\n\n【文件】周报模板.docx｜/api/generate/v1/artifacts/73SbzWrzTA1lNYwgNO8-T097Mar-PLe0etK9NO-Wg8jarLrzws9-kJC_xkCK8c3s?dl=1",
+   "replyChars": 194,
+   "evaluated": {
+    "draft": false,
+    "rawError": false,
+    "visual": false,
+    "document": true,
+    "newArtifacts": 1,
+    "newTasks": 0,
+    "convTasks": 0,
+    "newEvents": 0,
+    "intentMismatch": false,
+    "clarifyAsks": 0
+   },
+   "artifacts": [
+    {
+     "hash": "73SbzWrzTA1lNYwgNO8-T097Mar-PLe0etK9NO-Wg8jarLrzws9-kJC_xkCK8c3s",
+     "kind": "document",
+     "template": null,
+     "title": "周报模板",
+     "filename": "周报模板.docx",
+     "sourcesCount": 2,
+     "gaps": [],
+     "downloadUrl": "/api/generate/v1/artifacts/73SbzWrzTA1lNYwgNO8-T097Mar-PLe0etK9NO-Wg8jarLrzws9-kJC_xkCK8c3s?dl=1",
+     "previewUrl": null,
+     "taskId": null,
+     "conversationId": "v2-probe-mxnr3xwj63e9-p14_report_template"
+    }
+   ],
+   "savedArtifacts": [
+    {
+     "hash": "73SbzWrzTA1lNYwgNO8-T097Mar-PLe0etK9NO-Wg8jarLrzws9-kJC_xkCK8c3s",
+     "file": "probe-p14_report_template-document-tpl-73SbzWrz.docx",
+     "bytes": 2657,
+     "status": 200,
+     "kind": "document",
+     "template": null,
+     "title": "周报模板"
+    }
+   ],
+   "newTasks": [],
+   "convTasks": [],
+   "newEvents": [],
+   "convEvents": [],
+   "clarifications": [],
+   "turnCompleted": {
+    "tools": [
+     "generate_document"
+    ],
+    "chars": 194
+   },
+   "pass": true,
+   "why": "文档产物",
+   "rawError": null,
+   "draft": false,
+   "artifactErrors": []
+  }
+ ],
+ "checks": [
+  {
+   "id": "setup.three_distinct_accounts",
+   "phase": "setup",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T20:54:44.994Z",
+   "detail": {
+    "A": "own-8f9eee67-ee4d-425e-8423-5eaddf7cd190",
+    "B": "own-4995b10d-544c-498b-8c2b-dd7b3ae09ce7",
+    "beta05": "own-29f1a908-8be1-4369-844e-5a1c565869ec"
+   }
+  },
+  {
+   "id": "probes.all_pass",
+   "phase": "probes",
+   "ok": true,
+   "severity": "S1",
+   "at": "2026-12-14T20:56:04.432Z",
+   "detail": {
+    "total": 14,
+    "failed": []
+   }
+  }
+ ],
+ "findings": [],
+ "notes": [],
+ "evidenceFiles": [
+  "docs/handover/today-align-walk/v2/after-probes/artifacts/probe-p01_visual_today-visual-tpl-iqR6Y3su.html",
+  "docs/handover/today-align-walk/v2/after-probes/artifacts/probe-p02_organize_today-document-tpl-U75kTYjQ.docx",
+  "docs/handover/today-align-walk/v2/after-probes/artifacts/probe-p04_todo_plan-document-tpl-VnQaKww_.docx",
+  "docs/handover/today-align-walk/v2/after-probes/artifacts/probe-p05_proposal_doc-document-tpl-VS4HE3Dd.docx",
+  "docs/handover/today-align-walk/v2/after-probes/artifacts/probe-p06_visual_vague-visual-tpl-yec74oGM.html",
+  "docs/handover/today-align-walk/v2/after-probes/artifacts/probe-p07_care_plan-document-tpl-BjtNzohO.docx",
+  "docs/handover/today-align-walk/v2/after-probes/artifacts/probe-p09_client_version-document-tpl-1Cy1efyq.docx",
+  "docs/handover/today-align-walk/v2/after-probes/artifacts/probe-p14_report_template-document-tpl-73SbzWrz.docx"
+ ],
+ "summary": {
+  "label": "after",
+  "runId": "mxnr3xwj63e9",
+  "at": "2026-12-14T20:56:04.432Z",
+  "base": "http://127.0.0.1:3834",
+  "checks": {
+   "total": 2,
+   "pass": 2,
+   "fail": 0
+  },
+  "findings": 0,
+  "sections": {
+   "baseline": false,
+   "injection": false,
+   "realtime": false,
+   "duplicate": false,
+   "memorymat": false,
+   "delete": false,
+   "timezone": false,
+   "authz": false,
+   "probes": 14
+  }
+ }
+}

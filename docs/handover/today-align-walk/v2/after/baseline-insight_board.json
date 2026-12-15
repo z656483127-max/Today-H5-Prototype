@@ -1,0 +1,132 @@
+{
+ "object": "insight-board",
+ "mode": "rule",
+ "gridTypes": [
+  "盲区",
+  "惯性",
+  "拉扯",
+  "苗头"
+ ],
+ "gridLayers": [
+  "思考层",
+  "行为层",
+  "规划层"
+ ],
+ "stageZones": [
+  "懂你",
+  "助你",
+  "成就你",
+  "延续你"
+ ],
+ "outcomes": [
+  "对",
+  "不是",
+  "先放着",
+  "没反应"
+ ],
+ "grid": [
+  {
+   "key": "盲区·思考层",
+   "type": "盲区",
+   "layer": "思考层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "盲区·行为层",
+   "type": "盲区",
+   "layer": "行为层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "盲区·规划层",
+   "type": "盲区",
+   "layer": "规划层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "惯性·思考层",
+   "type": "惯性",
+   "layer": "思考层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "惯性·行为层",
+   "type": "惯性",
+   "layer": "行为层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "惯性·规划层",
+   "type": "惯性",
+   "layer": "规划层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "拉扯·思考层",
+   "type": "拉扯",
+   "layer": "思考层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "拉扯·行为层",
+   "type": "拉扯",
+   "layer": "行为层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "拉扯·规划层",
+   "type": "拉扯",
+   "layer": "规划层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "苗头·思考层",
+   "type": "苗头",
+   "layer": "思考层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "苗头·行为层",
+   "type": "苗头",
+   "layer": "行为层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  },
+  {
+   "key": "苗头·规划层",
+   "type": "苗头",
+   "layer": "规划层",
+   "empty": true,
+   "note": "暂无记录（不编造）",
+   "records": []
+  }
+ ],
+ "muse": [],
+ "counts": {
+  "cells": 12,
+  "filled": 0,
+  "ignored": 0
+ },
+ "ignored": []
+}

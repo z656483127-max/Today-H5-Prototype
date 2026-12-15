@@ -12,7 +12,7 @@
     { icon:"🧠", name:"记忆", desc:"事实、禁忌、画像", act:function(){ closeSubs(); goTab("memory"); } },
     { icon:"👁", name:"照见", desc:"从日常里看见的发现", act:function(){ closeSubs(); openSub("insight"); } },
     { icon:"👥", name:"关系", desc:"人分了远近三层", act:function(){ closeSubs(); openSub("relations"); } },
-    { icon:"📰", name:"动态", desc:"按你的指示筛的资讯", act:function(){ closeSubs(); openSub("activity"); } },
+    { icon:"📰", name:"动态", desc:"AI 资讯 · 可在版块说明里改主题", act:function(){ closeSubs(); openSub("activity"); } },
     { icon:"💡", name:"点子", desc:"我能为你做的事", act:function(){ closeSubs(); openSub("ideas"); } },
     { icon:"📚", name:"资源库", desc:"收藏下来的东西", act:function(){ closeSubs(); openSub("library"); } },
     { icon:"🔍", name:"搜索", desc:"全站找聊过和记过的", act:function(){ closeSubs(); openSub("search"); } },
@@ -899,7 +899,7 @@
     };
     recog.onend = function(){
       listening = false; micBtn.classList.remove("listening");
-      composerInput.placeholder = "发消息给 Tomorrow";
+      composerInput.placeholder = (typeof window.__tmnComposerPlaceholder === "function") ? window.__tmnComposerPlaceholder() : "";
       if(composerInput.value.trim()){ showToast("已转成文字，可改完再发"); }
     };
     recog.onerror = function(){ showToast("没听清，请再试一次或直接打字"); };
@@ -913,7 +913,7 @@
     ensureAudioUnlocked(); /* iOS：手势栈内解锁音频，TTS 才能出声 */
     if(!apiOn() || micUseBrowser){ browserDictate(); return; }
     if(micRec){
-      if(micPending){ var pendingRec = micRec; micRec = null; micPending = false; pendingRec.stop(); composerInput.placeholder = "发消息给 Tomorrow"; return; }
+      if(micPending){ var pendingRec = micRec; micRec = null; micPending = false; pendingRec.stop(); composerInput.placeholder = (typeof window.__tmnComposerPlaceholder === "function") ? window.__tmnComposerPlaceholder() : ""; return; }
       micStop(); return;
     }
     var rec = pcmRecorder({ silenceMs: 1500, onAuto: function(){ if(micRec === rec){ micStop(); } } });
@@ -930,7 +930,7 @@
     micBtn.classList.remove("listening");
     composerInput.placeholder = "正在识别…";
     rec.stop().then(asrSend).then(function(res){
-      composerInput.placeholder = "发消息给 Tomorrow";
+      composerInput.placeholder = (typeof window.__tmnComposerPlaceholder === "function") ? window.__tmnComposerPlaceholder() : "";
       if(res.ok){ composerInput.value = (composerInput.value ? composerInput.value + " " : "") + res.text; autoGrow(); showToast("已转成文字，可改完再发"); return; }
       if(res.status === 503){ micUseBrowser = true; showToast("后端语音识别没开启（" + res.message + "），再点麦克风将改用浏览器自带识别"); return; }
       showToast("没听清：" + res.message);
@@ -2580,12 +2580,9 @@
     }); /* 历史 innerHTML 快照里的任务草案卡：按落盘到 DOM 的 runId 重新绑定（xv6-mobile-ux ②） */ if(apiOn()){ $$(".draft-card[data-run-id]", chatBody).forEach(function(card){ if(card._planBound){ return; } var host = card.closest ? card.closest(".msg") : null; if(host){ restorePlanCard(host, card.getAttribute("data-run-id")); } }); }
   }
   function sideStarterHtml(){
+    /* P1-B A4 S2：旁聊起步不再写死 4 句；由 /tomorrow-inspiration.js 按 /api/tomorrow/suggestions?surface=side 动态填充（点一下填输入框不自动发）。 */
     return '<div class="conv-note-msg">旁聊 · 和主对话分开记，专门聊一件事；主对话那边不受影响。</div>' +
-      '<div class="chips" role="group" aria-label="快捷提问">' +
-      '<button class="chip" type="button" data-chip="今天还有什么安排？">今天还有什么安排？</button>' +
-      '<button class="chip" type="button" data-chip="帮我记一件事">帮我记一件事</button>' +
-      '<button class="chip" type="button" data-chip="帮我回一条消息">帮我回消息</button>' +
-      '<button class="chip" type="button" data-vizchip="1">生成可视化页</button></div>';
+      '<div class="chips" role="group" aria-label="快捷提问（动态建议）" data-tmn-quick="side" aria-live="polite"></div>';
   }
   function switchConv(id, focus){
     var target = convById(id); if(!target){ return; }
@@ -2933,6 +2930,26 @@
     if(d < 86400000){ return Math.floor(d / 3600000) + "小时前"; }
     var dt = new Date(ts); return (dt.getMonth() + 1) + "月" + dt.getDate() + "日";
   }
+  /* R7.1/D7：动态标签诚实 —— 默认通用 AI 资讯只写「AI 资讯 · 可改主题」；只有用户自定义主题生效时
+     才显示「按你写的主题筛的资讯 · 当前：X」，并同步全景能力列表 desc 与动态页顶部说明。 */
+  var FEED_META = null;
+  function feedIsCustom(d){ return !!(d && d.customPrompt === true && d.topic && String(d.topic).trim()); }
+  function feedTopicLabel(d){
+    if(feedIsCustom(d)) return "当前主题：" + String(d.topic).trim() + "（按你写的版块说明筛出）";
+    return "AI 资讯（默认版块）· 可在「版块说明」里改主题";
+  }
+  function applyFeedCapabilityMeta(d){
+    FEED_META = d || null;
+    var custom = feedIsCustom(d);
+    for(var i=0;i<CAPABILITIES.length;i++){
+      if(CAPABILITIES[i] && CAPABILITIES[i].name === "动态"){
+        CAPABILITIES[i].desc = custom ? ("按你写的主题筛的资讯 · 当前：" + String(d.topic).trim()) : "AI 资讯 · 可在版块说明里改主题";
+        break;
+      }
+    }
+    if(typeof renderCapabilities === "function"){ try { renderCapabilities(); } catch(e){} }
+    return feedTopicLabel(d);
+  }
   function renderActivity(){
     var box = $("#activityList"); if(!box){ return; }
     box.innerHTML = '<div class="card"><p class="empty-note">正在看今天的资讯…</p></div>';
@@ -2949,12 +2966,18 @@
         box.innerHTML = '<div class="card"><p class="empty-note">资讯暂时抓不到（' + esc((d && d.message) || "网络异常") + '）。一会儿再刷新，或者点右上角改版块说明。</p></div>';
         return;
       }
+      var feedTopicNote = applyFeedCapabilityMeta(d);
 
       var posts = Array.isArray(d.posts) ? d.posts : [];
       if(!posts.length){
         box.innerHTML = '<div class="card"><p class="empty-note">这个版块还没有帖子。点右上角「版块说明」写下你想看什么，我会按它去筛。</p></div>';
         return;
       }
+      var topicCard = document.createElement("div");
+      topicCard.className = "card";
+      topicCard.style.cssText = "margin-bottom:10px;padding:8px 12px";
+      topicCard.textContent = feedTopicNote;
+      box.appendChild(topicCard);
       posts.forEach(function(p){
         var card = document.createElement("div");
         card.className = "card";
@@ -3035,7 +3058,7 @@
           mask.remove();
           if(r && r.ok){
             feedCache = null;
-            showToast("版块说明已保存，下次按新指示筛");
+        showToast("版块说明已保存，下次按新主题筛");
             renderActivity();
           } else { showToast("没保存上，稍后再试"); }
         });

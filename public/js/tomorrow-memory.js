@@ -972,8 +972,12 @@
   }
   var briefGenBtn = $("#briefGen");
   if(briefGenBtn){ briefGenBtn.addEventListener("click", function(){
-    if(apiOn()){ TomorrowAPI.get("/api/tomorrow/briefs").then(function(d){ /* 12-10 P1：手动早报用服务端那份（与推送/简报同一口径），连不上才用本机拼、并如实说 */ var m = d && typeof d.morning === "string" ? d.morning.trim() : null; S.brief = m !== null ? (m || "今天还没有可汇总的事。有新动静我会先记下来，到时候一起告诉你。") : composeBrief(); save(); renderToday(); brief3Asked = false; brief3Fetch(); showToast(m !== null ? "早报已生成，去明天页看" : "没连上服务器，先按手机上的数据拼了一份"); goTab("today"); }); return; }
-    S.brief = composeBrief(); save(); renderToday();
+    /* A5/G1：不再把生成结果持久化到 S.brief 冒充「今天」（跨日/改任务后会旧）；
+       改为清掉旧快照，重新拉服务端同源实时快照（/api/tomorrow/brief）。离线才用本机数据现算。 */
+    S.brief = "";
+    save();
+    if(apiOn()){ renderToday(); showToast("已按当前数据重新生成今日简报"); goTab("today"); return; }
+    renderToday();
     showToast("早报已按当前数据生成，去明天页看");
     goTab("today");
   }); }

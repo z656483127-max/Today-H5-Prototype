@@ -4,6 +4,11 @@
 
 export const AUTO_COMMIT_SOURCE = '对话 · 你说的';
 
+// P0-B（2026-12-14）：事实分型。autoCommit / 文件抽取 / 待确认入口都要先过 factKind：
+// system_outcome（我替你办成了/已创建任务/用户让我生成…）与 meta_test（GA26/验收/虚构事实/开发者…）
+// 不是「关于用户」的事实 → 不直写、也不进待确认（活动/产物层已有记录；待确认里留着会被误确认进画像）。
+import { classifyFactKindDetailed } from './factKind.js';
+
 // 候选管线（TOMORROW_CANDIDATE_PIPELINE_ENABLED=1）开着时直写分支不走（那条管线先返回）——此时按没开算，
 // 人设和「没记住却说记住了」的更正都照旧（交叉验证抓到：两个开关同开时直写不生效、更正却被关了）
 export function autoCommitEnabled(env = process.env) {
@@ -74,6 +79,8 @@ export function autoCommitEligible(fact, originText = '', { allowSensitive = fal
   if (!fact || typeof fact !== 'object') return false;
   const text = String(fact.text || '').trim();
   if (!text || text.length > 300 || (text.match(/[\p{Script=Han}A-Za-z0-9]/gu) || []).length < 3) return false; // 至少要有点内容（防「了」「嗯嗯」这类）
+  // P0-B：系统动作/测试元问题不是用户事实 → 不直写（splitForCommit 会整条丢弃，不进待确认）。
+  if (!classifyFactKindDetailed(text, fact).eligible) return false;
   if (fact.certainty !== 'stated') return false;
   // 事实类含 goal（反复回来的目标也是他说的事，说明确了可直写；taboo 仍候确认）
   if (![undefined, null, 'fact', 'goal'].includes(fact.type)) return false;
@@ -157,6 +164,8 @@ export function splitForCommit(facts, originText = '') {
     if (isReminderTemplate(f)) continue;
     if (ONE_OFF_REQUEST.test(String(f && f.text || ''))) continue;
     if (isJunkFact(f && f.text)) continue;
+    // P0-B：system_outcome / meta_test 不进 facts（也不进待确认——不该被用户「确认」成关于自己的事实）。
+    if (!classifyFactKindDetailed(f && f.text, f || {}).eligible) continue;
     (autoCommitEligible(f, originText) ? commit : pending).push(f);
   }
   return { commit, pending };

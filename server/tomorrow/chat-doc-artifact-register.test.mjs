@@ -285,7 +285,7 @@ test('① 带任务上下文聊天生成文档（generate_document）：work-art
   assert.equal(entry.turnId, 'r3-turn-doc-1');
   assert.match(entry.docId, /^doc-[0-9a-f-]{36}$/, '文档实体 docId 落盘');
   assert.equal(entry.docVersion, 1);
-  assert.equal(entry.requestKey, 'chat-doc:doc:' + entry.docId, '确定性 requestKey（同 docId 幂等）');
+  assert.equal(entry.requestKey, 'chat-doc:doc:' + entry.docId + ':v1', '确定性 requestKey（docId + 版本；R7.1 D6 新版本各自登记）');
   assert.equal(entry.sourcesCount, entry.sources.length);
   assert.ok(entry.sources.length >= 3 && entry.sources.length <= artifactStore.MAX_ARTIFACT_SOURCES, 'sources 有界: ' + entry.sources.length);
   const memIds = entry.sources.filter((s) => s.type === 'memory').map((s) => s.factId);
@@ -471,19 +471,34 @@ test('③ 同轮重复调用 + 重试（新 turn 同参）不堆两条；helper 
   assert.equal(dupHash.dedupe, 'hash');
   assert.equal(dupHash.entry.hash, hash);
   assert.equal(allEntries().length, before);
+  // R7.1 D6（修订 R3 限制）：同一 docId 的**新版本**（不同 hash/docVersion）必须登记为新行（旧行保留、旧 hash 仍可下载）；
+  // 幂等仍按 hash 与 (docId+version) requestKey 保证重放不堆行。
   const docId = state.docEntry.docId;
   const fakeNewHash = 'D'.repeat(64);
-  const dupDoc = registry.registerChatArtifact({
+  const newVer = registry.registerChatArtifact({
     actor: ownerA, kind: 'document', hash: fakeNewHash, title: '豆包照护清单', filename: '豆包照护清单.docx',
     downloadUrl: urlOfHash(fakeNewHash), docId, docVersion: 2, conversationId: 'conv-r3-a', userText: '给任务『带豆包去洗澡』做一份照护清单',
   });
-  assert.equal(dupDoc.ok, true);
-  assert.equal(dupDoc.duplicate, true);
-  assert.equal(dupDoc.dedupe, 'docId', '同一 docId 新版本不新增行（同文档只登记一条）');
-  assert.equal(dupDoc.entry.hash, hash, '返回既有条目（不覆盖）');
-  assert.equal(allEntries().length, before, 'docId 幂等不新增');
-  assert.equal(entryOf(fakeNewHash), null, '未登记的假 hash 不存在');
-  assert.equal(JSON.stringify(entryOf(hash)), state.docEntrySnapshot, '既有条目未被改写');
+  assert.equal(newVer.ok, true);
+  assert.equal(newVer.duplicate, false, '同 docId 新版本不再按 docId 丢弃');
+  assert.equal(newVer.registered, true);
+  assert.equal(newVer.entry.hash, fakeNewHash);
+  assert.equal(newVer.entry.docId, docId);
+  assert.equal(newVer.entry.docVersion, 2);
+  assert.equal(newVer.entry.requestKey, 'chat-doc:doc:' + docId + ':v2', '新版本 requestKey 带版本号');
+  assert.equal(allEntries().length, before + 1, '新版本新增 1 行');
+  assert.equal(entryOf(fakeNewHash).hash, fakeNewHash, '新版本 hash 可查');
+  assert.equal(JSON.stringify(entryOf(hash)), state.docEntrySnapshot, '旧版本条目未被改写');
+  // 同 docId+version 重放（不同 hash 也命中 requestKey）→ duplicate，不堆行
+  const replayVer = registry.registerChatArtifact({
+    actor: ownerA, kind: 'document', hash: 'E'.repeat(64), title: '豆包照护清单', filename: '豆包照护清单.docx',
+    downloadUrl: urlOfHash('E'.repeat(64)), docId, docVersion: 2, conversationId: 'conv-r3-a', userText: '给任务『带豆包去洗澡』做一份照护清单',
+  });
+  assert.equal(replayVer.ok, true);
+  assert.equal(replayVer.duplicate, true);
+  assert.equal(replayVer.dedupe, 'requestKey');
+  assert.equal(replayVer.entry.hash, fakeNewHash);
+  assert.equal(allEntries().length, before + 1, '同 docId+version 重放不新增');
 });
 
 // ============================================================================
@@ -516,7 +531,7 @@ test('④ 独立对话生成文档：也登记为 artifact（无 task/project，
   assert.equal(entry.sources, undefined, '无来源不写空 sources 明细');
   assert.deepEqual(entry.sections[0].sourceRefs, [], 'sourceRefs 为空');
   assert.match(entry.docId, /^doc-[0-9a-f-]{36}$/);
-  assert.equal(entry.requestKey, 'chat-doc:doc:' + entry.docId);
+  assert.equal(entry.requestKey, 'chat-doc:doc:' + entry.docId + ':v1');
   assert.equal(entry.conversationId, 'conv-r3-ind');
   assert.ok((await download(hash, cookieA)).status === 200, '独立产物可下载');
   // 不在任务/项目读口；在 owner 产物列表
@@ -630,7 +645,7 @@ test('⑤ visual 任务上下文登记：预览/下载/页面卡不变；重试 
 // ============================================================================
 // ⑥ 任务面板材料 / 规则 artifact 分支不双写；同 docId 的聊天新版本不新增行
 // ============================================================================
-test('⑥ 任务面板 POST /artifacts 与规则 artifact 分支回归；同 docId 聊天新版本不双写（只留 1 条）', async () => {
+test('⑥ 任务面板 POST /artifacts 与规则 artifact 分支回归；R7.1 D6：同 docId 聊天新版本进列表/任务材料/trace（保留旧版本）', async () => {
   // 任务面板生成材料（走 workPipeline，既有链）
   const body = { kind: 'document', template: 'weekly', title: '面板专项周报', taskId: TASK_ID, projectId: projA.id, requestKey: 'task:' + TASK_ID + ':weekly:r3-test' };
   const before = allEntries().length;
@@ -658,7 +673,7 @@ test('⑥ 任务面板 POST /artifacts 与规则 artifact 分支回归；同 doc
   assert.equal(allEntries().length, before + 1, '面板重复不新增材料');
   assert.deepEqual(entryOf(panelHash), panelEntry, '面板重复不改写既有条目');
 
-  // 聊天 generate_document 同标题（= 面板文档实体同 docId）新版本 → 实体加版本但登记表按 docId 只留 1 条（不双写）
+  // 聊天 generate_document 同标题（= 面板文档实体同 docId）新版本 → R7.1 D6：实体版本前进 + 新版本登记进列表（旧版本行保留）
   const beforeChatSame = allEntries().length;
   const r = await chat('给任务『带豆包去洗澡』做一份照护清单', {
     conversationId: 'conv-r3-a', turnId: 'r3-turn-doc-panel-same-doc',
@@ -672,19 +687,40 @@ test('⑥ 任务面板 POST /artifacts 与规则 artifact 分支回归；同 doc
   assert.ok(newHash && HASH_RE.test(newHash), '聊天新版本回执含新 hash');
   assert.notEqual(newHash, panelHash, '新版本内容不同 → 新 hash');
   assert.ok(r.text.includes('【文件】面板专项周报.docx｜' + urlOfHash(newHash)), '聊天回执/下载卡不变（返回新 hash）');
-  assert.equal(allEntries().length, beforeChatSame, '同 docId 新版本不新增 artifact 行（任务面板/聊天不双写）');
+  assert.equal(allEntries().length, beforeChatSame + 1, 'D6：同 docId 新版本新增 1 行登记（不再只留首次版本）');
   assert.equal(entryOf(panelHash).hash, panelHash, '面板既有条目保留原 hash（不被覆盖）');
-  assert.equal(entryOf(newHash), null, '新版本 hash 未另登记（文档实体 currentVersion 可查）');
+  const newEntry = entryOf(newHash);
+  assert.ok(newEntry, '新版本 hash 已登记可查');
+  assert.equal(newEntry.docId, panelDocId, '新版本同 docId');
+  assert.ok(Number(newEntry.docVersion) >= 2, '新版本 docVersion 前进: ' + newEntry.docVersion);
+  assert.equal(newEntry.origin, 'chat.document');
   assert.deepEqual(entryOf(panelHash), panelEntry, '面板既有条目内容不变');
   assert.equal((await download(newHash, cookieA)).status, 200, '聊天新版本文件仍可下载');
+  assert.equal((await download(panelHash, cookieA)).status, 200, '旧 hash 仍可下载（版本历史可回溯）');
+  // 新版本进 /api/tomorrow/artifacts?taskId（任务材料列表，最新在前）；旧版本保留
+  const listAfterVer = await artifactList({ taskId: TASK_ID });
+  const listedVerHashes = listAfterVer.json.items.map((x) => x.hash);
+  assert.ok(listedVerHashes.includes(newHash), '新版本进入 /api/tomorrow/artifacts?taskId');
+  assert.ok(listedVerHashes.includes(panelHash), '旧版本仍在任务材料列表（历史可查）');
+  assert.equal(listAfterVer.json.items[0].hash, newHash, '任务材料最新一项=新版本（最新 artifactHash）');
+  assert.equal(Number(listAfterVer.json.items[0].docVersion), Number(newEntry.docVersion), '最新 docVersion 与登记一致');
+  // 新版本进 taskWork/W6（最新在前）+ trace 版本历史
+  const twVer = await taskWork(TASK_ID);
+  assert.ok(twVer.json.artifacts.some((x) => x.hash === newHash), 'taskWork.artifacts 含新版本');
+  assert.equal(twVer.json.artifacts[0].hash, newHash, 'taskWork.artifacts 最新一项=新版本');
   const tr = await trace({ taskId: TASK_ID });
   const docTr = tr.json.documents.find((d) => d.docId === panelDocId);
   assert.ok(docTr && docTr.available === true, 'trace.documents 可查该文档实体');
   assert.ok(docTr.currentVersion >= 2, '文档实体版本前进（既有 entity 行为不变）: ' + docTr.currentVersion);
+  assert.ok(Array.isArray(docTr.versions) && docTr.versions.length >= 2, 'trace 保留版本历史（>=2 版）');
+  const trArtifacts = tr.json.artifacts.map((a) => a.hash);
+  assert.ok(trArtifacts.includes(newHash) && trArtifacts.includes(panelHash), 'trace.artifacts 同时含新旧版本');
+  assert.equal(tr.json.artifacts[0].hash, newHash, 'trace.artifacts 最新一项=新版本（最新 artifactHash）');
 
   // 规则 artifact 分支（周报 → workPipeline）：仍走原 auto requestKey 登记 1 条，不被聊天 helper 二次登记
   const beforeRule = allEntries().length;
-  const rule = await chat('给任务带豆包去洗澡做一份周报', {
+  // R7 P1-A：常见关键词默认走模型；规则 artifact 分支只由显式模板/脚手架触发（此处显式「用周报模板」）。
+  const rule = await chat('用周报模板给任务带豆包去洗澡做一份周报', {
     conversationId: 'conv-r3-a', turnId: 'r3-turn-rule-1',
     handler: () => finalText('不应调用模型'),
   });
@@ -705,10 +741,10 @@ test('⑥ 任务面板 POST /artifacts 与规则 artifact 分支回归；同 doc
   assert.equal(ruleEntry.projectId, projA.id);
   // 任务面板/规则/聊天文档/visual 都在任务材料里，独立文档不在
   const taskHashes = (await artifactList({ taskId: TASK_ID })).json.items.map((x) => x.hash);
-  for (const h of [state.docHash, state.visHash, panelHash, ev.data.hash]) assert.ok(taskHashes.includes(h), '任务材料含 ' + h);
+  for (const h of [state.docHash, state.visHash, panelHash, newHash, ev.data.hash]) assert.ok(taskHashes.includes(h), '任务材料含 ' + h);
   assert.ok(!taskHashes.includes(state.indHash), '任务材料不含独立文档');
   const tw = await taskWork(TASK_ID);
-  for (const h of [state.docHash, state.visHash, panelHash, ev.data.hash]) assert.ok(tw.json.artifacts.some((x) => x.hash === h), 'taskWork.artifacts 含 ' + h);
+  for (const h of [state.docHash, state.visHash, panelHash, newHash, ev.data.hash]) assert.ok(tw.json.artifacts.some((x) => x.hash === h), 'taskWork.artifacts 含 ' + h);
   assert.ok(!tw.json.artifacts.some((x) => x.hash === state.indHash));
   state.panelHash = panelHash;
   state.panelDocId = panelDocId;

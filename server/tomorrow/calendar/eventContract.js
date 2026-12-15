@@ -9,7 +9,9 @@ export const EVENT_TITLE_MAX = 200;
 export const EVENT_LOCATION_MAX = 120;
 export const EVENT_LIST_LIMIT = 500;
 export const EVENT_CONFLICT_LIMIT = 20;
-export const EVENT_INPUT_KEYS = Object.freeze(['title', 'start', 'startAt', 'end', 'endAt', 'allDay', 'location', 'repeat', 'reminders']);
+// R7.1 P0-1：允许调用方/工具写入真实来源锚点（可空；无则 null；coverage 只验证同 owner 可解析引用，裸标签不算来源）。
+export const EVENT_INPUT_KEYS = Object.freeze(['title', 'start', 'startAt', 'end', 'endAt', 'allDay', 'location', 'repeat', 'reminders',
+  'sourceKind', 'sourceBasis', 'sourceConversationId', 'sourceMessageId', 'sourceTurnId', 'taskId', 'projectId', 'eventId']);
 export const EVENT_PATCH_KEYS = Object.freeze(['title', 'start', 'startAt', 'end', 'endAt', 'allDay', 'location', 'repeat', 'reminders']);
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -104,6 +106,14 @@ export function normalizeEventInput(body) {
       location: location.value === undefined ? null : location.value,
       repeat: repeat.rule ? repeat.rule.canonical : null,
       reminders: reminders.reminders,
+      sourceKind: typeof body.sourceKind === 'string' ? body.sourceKind.trim().slice(0, 40) || null : null,
+      sourceBasis: typeof body.sourceBasis === 'string' ? body.sourceBasis.trim().slice(0, 60) || null : null,
+      sourceConversationId: typeof body.sourceConversationId === 'string' ? body.sourceConversationId.trim().slice(0, 200) || null : null,
+      sourceMessageId: typeof body.sourceMessageId === 'string' ? body.sourceMessageId.trim().slice(0, 200) || null : null,
+      sourceTurnId: typeof body.sourceTurnId === 'string' ? body.sourceTurnId.trim().slice(0, 200) || null : null,
+      taskId: typeof body.taskId === 'string' ? body.taskId.trim().slice(0, 200) || null : null,
+      projectId: typeof body.projectId === 'string' ? body.projectId.trim().slice(0, 200) || null : null,
+      eventId: typeof body.eventId === 'string' ? body.eventId.trim().slice(0, 200) || null : null,
     },
   };
 }
@@ -179,6 +189,14 @@ export function eventView(row) {
     recurring: !!row.repeat_rule,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    sourceKind: row.source_kind || null,
+    sourceBasis: row.source_basis || null,
+    sourceConversationId: row.source_conversation_id || null,
+    sourceMessageId: row.source_message_id || null,
+    sourceTurnId: row.source_turn_id || null,
+    taskId: row.task_id || null,
+    projectId: row.project_id || null,
+    eventId: row.event_id || null,
   };
 }
 

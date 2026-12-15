@@ -1,0 +1,361 @@
+{
+ "at": "2026-12-14T23:31:31.902Z",
+ "pass": true,
+ "checks": [
+  {
+   "id": "e1.feed_batches_200_today_bag",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "todayBatchKey": "2026-12-15",
+    "count": 1,
+    "first": {
+     "id": "task-mxni1e6k-bjt1",
+     "title": "带豆包去洗澡",
+     "disposition": "pending"
+    }
+   }
+  },
+  {
+   "id": "e1.key_flags_observed",
+   "ok": true,
+   "detail": {
+    "flags": {
+     "TOMORROW_CHAT_RULE_CLARIFICATIONS": false,
+     "TOMORROW_CHAT_LONG_TASK_CONTEXT": false,
+     "TOMORROW_CHAT_NATIVE_STREAM": false,
+     "FEED_BATCHES": true,
+     "CARD_SCHEMA_V2": true,
+     "MANAGE_BYPASS": false,
+     "JUDGE_IMPORTANCE_V2": false
+    },
+    "observed": {
+     "FEED_BATCHES": "1",
+     "CARD_SCHEMA_V2": "1"
+    },
+    "missing": [
+     "TOMORROW_EXTRACT_AUTO_APPLY",
+     "TOMORROW_SIDE_MEMORY",
+     "TOMORROW_CHAT_TASK_RULE"
+    ],
+    "matched": 9
+   }
+  },
+  {
+   "id": "d7.default_ai_label_honest",
+   "ok": true,
+   "detail": {
+    "defaultAi": true,
+    "x9personalized": true,
+    "respClaim": [
+     0,
+     0
+    ],
+    "publicClaimOccurrences": 0,
+    "defaultClaimOcc": 0,
+    "sample": []
+   }
+  },
+  {
+   "id": "d8.no_internal_fields_in_atlas",
+   "ok": true,
+   "detail": {
+    "leaks": [],
+    "eps": {
+     "/api/tomorrow/atlas": 0,
+     "/api/tomorrow/patterns": 0,
+     "/api/tomorrow/risk-watch": 0,
+     "/api/tomorrow/layout": 0,
+     "/api/tomorrow/four-self": 0
+    }
+   }
+  },
+  {
+   "id": "d8.insight_hot_topic_names_no_meta",
+   "ok": true,
+   "detail": {
+    "hotHasTopic": true,
+    "hotRows": [
+     {
+      "key": "提醒我交方案",
+      "topic": "提醒我交方案",
+      "text": "最近 7 天出现 1 次",
+      "count": 1
+     },
+     {
+      "key": "给带豆包去洗澡写周报",
+      "topic": "给带豆包去洗澡写周报",
+      "text": "最近 7 天出现 1 次",
+      "count": 1
+     },
+     {
+      "key": "给带豆包去洗澡写份给家人看的照护安排",
+      "topic": "给带豆包去洗澡写份给家人看的照护安排",
+      "text": "最近 7 天出现 1 次",
+      "count": 1
+     },
+     {
+      "key": "把复盘一下",
+      "topic": "把复盘一下",
+      "text": "最近 7 天出现 1 次",
+      "count": 1
+     }
+    ],
+    "hotMeta": [],
+    "bunKeys": [],
+    "bunMeta": [],
+    "hotSug": []
+   }
+  },
+  {
+   "id": "d9.preference_not_in_important",
+   "ok": true,
+   "detail": {
+    "prefInInbox": false,
+    "inbox": [
+     "你刚记下一条重要发现（fact-b58dd267-2102-4b63-8c0a-1265f040bed8）：我下周三要带豆包去宠物医院复查。要不要展开看看？",
+     "你刚记下一条重要发现（fact-85a66dc0-43cf-4657-9fad-5c5b635f095f）：明天下午要交季度方案给王总。要不要展开看看？"
+    ],
+    "planInInbox": true
+   }
+  },
+  {
+   "id": "d9.review_memory_added_matches_memory",
+   "ok": true,
+   "detail": {
+    "addedCount": 3,
+    "memoryCount": 3,
+    "memoryAdded": {
+     "path": "scorecard.memoryAdded",
+     "value": {
+      "count": 3
+     }
+    }
+   }
+  },
+  {
+   "id": "d9.no_double_punctuation",
+   "ok": true,
+   "detail": {
+    "count": 0,
+    "sample": []
+   }
+  },
+  {
+   "id": "d1.coverage_gate_pass_zero_orphans_100pct",
+   "ok": true,
+   "detail": {
+    "gate": true,
+    "failing": [],
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "crossOwner": 0,
+    "requiredEdgeCoverage": 1,
+    "requiredEdges": 13,
+    "failedEdges": []
+   }
+  },
+  {
+   "id": "d1.conditional_not_a_loophole",
+   "ok": true,
+   "detail": {
+    "edgeTotal": 7,
+    "retainedFacts": 97,
+    "referencedRetained": 5,
+    "notAll": true,
+    "coversRef": true,
+    "noFabrication": true,
+    "legacyListed": true,
+    "workRefFacts": 7,
+    "notReferencedWithWorkRef": 2,
+    "referencedNoWorkRefCount": 0,
+    "workRefMismatchCount": 0,
+    "matchedReferenced": 5,
+    "referencedAllHaveWorkRef": true,
+    "noMismatch": true
+   }
+  }
+ ],
+ "e1": {
+  "ok": true,
+  "feedBatches": {
+   "status": 200,
+   "dayKeys": [
+    "2026-12-15",
+    "2026-12-12",
+    "2026-12-11"
+   ],
+   "todayBatchKey": "2026-12-15",
+   "todayBatchLabel": "今天",
+   "count": 1,
+   "first": {
+    "id": "task-mxni1e6k-bjt1",
+    "title": "带豆包去洗澡",
+    "disposition": "pending"
+   },
+   "matchesBag": true,
+   "firstTextHead": "{\"id\":\"task-mxni1e6k-bjt1\",\"behavior\":\"\",\"behaviorLabel\":\"\",\"behaviorBasis\":\"没有明显的行为特征（不硬猜）\",\"behaviorSource\":null,\"deliveryAction\":\"present\",\"calendarRelation\":\"unknown\",\"calendarDayOffset\":null,\"calendarLabel\":\"\",\"deci",
+   "todaySH": "2026-12-15"
+  },
+  "observed": {
+   "FEED_BATCHES": "1",
+   "CARD_SCHEMA_V2": "1",
+   "REAL_MODEL_ENABLED": "1",
+   "TOMORROW_MEMORY_AUTO_COMMIT": "1",
+   "TOMORROW_QUALITY_V1": "1",
+   "TOMORROW_CHAT_TOOL_LOOP": "1",
+   "TOMORROW_STORE_MESSAGES": "dual",
+   "TOMORROW_STORE_USAGE": "dual",
+   "TOMORROW_DELIVERY_OUTCOME_JOURNAL": "1",
+   "TOMORROW_EXTRACT_AUTO_APPLY": null,
+   "TOMORROW_SIDE_MEMORY": null,
+   "TOMORROW_CHAT_TASK_RULE": null
+  }
+ },
+ "d7": {
+  "ok": true,
+  "x9": {
+   "topic": "AI",
+   "mode": "ai",
+   "personalized": true
+  },
+  "publicOcc": 0
+ },
+ "d8": {
+  "ok": true,
+  "leaks": [],
+  "hotRows": [
+   {
+    "key": "提醒我交方案",
+    "topic": "提醒我交方案",
+    "text": "最近 7 天出现 1 次",
+    "count": 1
+   },
+   {
+    "key": "给带豆包去洗澡写周报",
+    "topic": "给带豆包去洗澡写周报",
+    "text": "最近 7 天出现 1 次",
+    "count": 1
+   },
+   {
+    "key": "给带豆包去洗澡写份给家人看的照护安排",
+    "topic": "给带豆包去洗澡写份给家人看的照护安排",
+    "text": "最近 7 天出现 1 次",
+    "count": 1
+   },
+   {
+    "key": "把复盘一下",
+    "topic": "把复盘一下",
+    "text": "最近 7 天出现 1 次",
+    "count": 1
+   },
+   {
+    "key": "整理的安排",
+    "topic": "整理的安排",
+    "text": "最近 7 天出现 1 次",
+    "count": 1
+   }
+  ]
+ },
+ "d9": {
+  "prefInInbox": false,
+  "addedCount": 3,
+  "memoryCount": 3,
+  "badPunc": []
+ },
+ "d1": {
+  "gate": {
+   "pass": true,
+   "failing": []
+  },
+  "coverage": {
+   "requiredNodes": 152,
+   "ownerOk": 152,
+   "ownerOrphan": 0,
+   "sourceOrphan": 0,
+   "orphan": 0,
+   "explicit": 42,
+   "derived": 84,
+   "legacy": 26,
+   "none": 0,
+   "legacyShare": 0.1711,
+   "crossOwner": 0,
+   "requiredEdges": 13,
+   "requiredEdgeCoverage": 1,
+   "domains": 10,
+   "informational": {
+    "legacyEvents": 21,
+    "judgments": 39,
+    "relations": 36,
+    "messages": 2506,
+    "followups": 0
+   },
+   "excluded": {
+    "tasks": 0,
+    "facts": 0,
+    "factsArchived": 0,
+    "retainedTestKindFacts": 1,
+    "artifacts": 0,
+    "calendar": 0,
+    "scheduleEvents": 11,
+    "routines": 0,
+    "projects": 1,
+    "documents": 137,
+    "notifications": 0
+   },
+   "requiredEdgeTotal": 199,
+   "requiredEdgeCovered": 199
+  },
+  "factWorkEdge": {
+   "edge": "fact.workRefs",
+   "total": 7,
+   "covered": 7,
+   "gateRequired": true,
+   "note": "D1 conditional：total=工作引用事实数（task.memoryRefs/memoryLinks、artifact.sources/sections.sourceRefs、fact.taskId 或已有 workRefs）；其余 fact informational 不要求、不造 workRef；反向 workRefs 须指向同 owner 保留工作对象（invalid=0）"
+  },
+  "independent": {
+   "factsTotal": 97,
+   "archivedFacts": 59,
+   "retainedFacts": 97,
+   "tasks": 39,
+   "taskWithRefs": 1,
+   "taskRefFacts": 3,
+   "artRefFacts": 4,
+   "taskIdFacts": 0,
+   "referencedAll": 5,
+   "referencedRetained": 5,
+   "workRefFacts": 7,
+   "notReferencedWithWorkRef": [
+    {
+     "factId": "fact-7544c875-2b21-456c-932e-78420ac0c73c",
+     "text": "用户会派发后台任务，要求查询特定技术的最新版本信息，并附官方发布说明原文链接和发"
+    },
+    {
+     "factId": "fact-c873771f-c228-4549-a22e-00c7b2afea00",
+     "text": "这周任务堆了 8 个，排不下"
+    }
+   ],
+   "referencedNoWorkRefCount": 0,
+   "referencedNoWorkRefSample": [],
+   "workRefMismatchCount": 0,
+   "workRefMismatchSample": [],
+   "matchedReferenced": 5
+  },
+  "nonLoophole": {
+   "edgeTotal": 7,
+   "retainedFacts": 97,
+   "referencedRetained": 5,
+   "notAll": true,
+   "coversRef": true,
+   "noFabrication": true,
+   "legacyListed": true,
+   "workRefFacts": 7,
+   "notReferencedWithWorkRef": 2,
+   "referencedNoWorkRefCount": 0,
+   "workRefMismatchCount": 0,
+   "matchedReferenced": 5,
+   "referencedAllHaveWorkRef": true,
+   "noMismatch": true
+  }
+ }
+}

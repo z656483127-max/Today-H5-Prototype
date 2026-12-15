@@ -1,0 +1,21 @@
+{
+ "object": "brief-ladder",
+ "mode": "rule",
+ "capacity": {
+  "capacity": "enough",
+  "label": "够",
+  "reason": "待处理 0 项、今日已处置 0 项，未触及规则阈值：按「够」处理"
+ },
+ "items": [],
+ "muse": {
+  "grade": "m",
+  "label": "三句",
+  "text": "",
+  "grades": {
+   "s": "",
+   "m": "",
+   "l": ""
+  }
+ },
+ "note": "长度阶梯（规则版）"
+}
