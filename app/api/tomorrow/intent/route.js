@@ -6,7 +6,7 @@
 import { NextResponse } from 'next/server';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
-import { composerRoute, routeIntent, isDirectReminderRequest } from '@/server/tomorrow/intentRouter';
+import { composerRoute, routeIntent, isDirectReminderRequest, isDirectTaskRequest } from '@/server/tomorrow/intentRouter';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,7 @@ export async function POST(request) {
   const route = composerRoute(text);
   const intent = routeIntent(text);
   return NextResponse.json({
-    object: 'composer-route', ...route, direct: isDirectReminderRequest(text),
+    object: 'composer-route', ...route, direct: isDirectReminderRequest(text) || isDirectTaskRequest(text),
     chat: { intent: intent.intent, decision: intent.decision, target: intent.target, reasonCode: intent.reasonCode },
   }, { headers: session.headers });
 }

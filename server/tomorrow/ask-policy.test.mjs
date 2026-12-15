@@ -9,7 +9,7 @@ import path from 'node:path';
 import { tidyMaterialMarkdownWithGaps } from './generate/workPipeline.js';
 import { screenGaps, trackTaskGaps } from './application/gapDetect.js';
 import { purposeForFile } from './memory/dsFiles.js';
-import { isDirectReminderRequest, routeIntent } from './intentRouter.js';
+import { isDirectReminderRequest, isDirectTaskRequest, routeIntent } from './intentRouter.js';
 import { parseWorkTime } from './workTime.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -96,4 +96,18 @@ test('R8.8b 相对时长提醒：一分钟后/十分钟后/过一分钟/一小�
     assert.equal(r.intent, 'event', t + ' 应路由为 event（聊天规则直建）');
   }
   assert.equal(parseWorkTime('提醒我睡觉', { nowMs }).ok, false, '没时间不冒充');
+});
+
+test('R8.9 任务直建：明确建任务/单条带时间的待办直走聊天执行（不出草案卡）；多条目/无时间仍留给清单确认', () => {
+  for (const t of ['帮我建个任务：周五前把方案定稿', '帮我加个待办：明天交报告', '周五前把方案定稿', '明天要交报告', '后天上午交报销单', '明天下午两点给客户打电话']) {
+    assert.equal(isDirectTaskRequest(t), true, '应直建: ' + t);
+  }
+  for (const t of ['明天上午买菜，下午取快递', '提醒我睡觉', '提醒我明天下午三点开会', '这个项目推进一下', '下周要交东西，还有开会', '今天有什么安排？']) {
+    assert.equal(isDirectTaskRequest(t), false, '不该走任务直建: ' + t);
+  }
+  const wd = fs.readFileSync('server/tomorrow/application/workDelivery.js', 'utf8');
+  assert.match(wd, /it\.kind !== 'routine'/);
+  assert.match(wd, /routine-run\|/);
+  const route = fs.readFileSync('app/api/tomorrow/intent/route.js', 'utf8');
+  assert.match(route, /isDirectReminderRequest\(text\) \|\| isDirectTaskRequest\(text\)/);
 });

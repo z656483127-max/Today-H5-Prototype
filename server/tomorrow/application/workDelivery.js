@@ -115,17 +115,19 @@ export async function pushDueReminders({ now = Date.now(), env = process.env, ac
     let listed; try { listed = notificationsForActor(actor, { limit: 80 }); } catch { errors += 1; continue; }
     const items = listed && Array.isArray(listed.items) ? listed.items : [];
     for (const it of items) {
-      if (!it || it.kind !== 'reminder') continue;
+      // 2026-12-15（R8.9）：到点提醒 + 例程（每天九点提醒我吃药等）都发系统推送；站内通知之外的「定时任务」也到点真正通知。
+      if (!it || (it.kind !== 'reminder' && it.kind !== 'routine')) continue;
+      const isRoutine = it.kind === 'routine';
       const fireMs = Date.parse(it.fireAt || '');
       if (!Number.isFinite(fireMs) || fireMs > now) continue;
       if (now - fireMs > 24 * 3600e3) continue; // 只补推 24h 内到点的（更早的站内通知仍在）
-      const dedupKey = 'event-reminder|' + actor + '|' + String(it.refId || '') + '|' + String(it.fireAt || '');
+      const dedupKey = (isRoutine ? 'routine-run|' : 'event-reminder|') + actor + '|' + String(it.refId || '') + '|' + String(it.fireAt || '');
       try { if (svc.hasSent(dedupKey)) continue; } catch { /* 交给 deliver 去重 */ }
       attempted += 1;
       try {
         const r = await svc.deliver({
           actor,
-          payload: { title: '日程提醒 · ' + String(it.title || '日程'), body: String(it.text || ('到点提醒：' + (it.title || '日程'))).slice(0, 180), tag: 'tomorrow-reminder-' + String(it.id || '') },
+          payload: { title: (isRoutine ? '定时提醒 · ' : '日程提醒 · ') + String(it.title || (isRoutine ? '定时任务' : '日程')), body: String(it.text || ((isRoutine ? '定时任务到点：' : '到点提醒：') + (it.title || ''))).slice(0, 180), tag: 'tomorrow-' + (isRoutine ? 'routine-' : 'reminder-') + String(it.id || '') },
           target: '/tomorrow.html?notif=' + encodeURIComponent(String(it.id || '')),
           dedupKey,
           vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },

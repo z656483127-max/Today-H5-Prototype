@@ -542,3 +542,20 @@ export function isDirectReminderRequest(text) {
   if (/\d{1,2}\s*[:：]\s*\d{2}/.test(s)) return true;
   return false;
 }
+
+// 2026-12-15（R8.9）：明确任务指令 / 单条带时间的待办 → 不做任务草案卡，直走聊天层规则落库。
+// 「帮我建个任务：周五前把方案定稿」「周五前把方案定稿」「明天要交报告」说完就建；多条清单/模糊句仍走草案卡确认。
+export function isDirectTaskRequest(text) {
+  const s = SAFE(text);
+  if (!s) return false;
+  if (/(?:提醒我|叫我|喊我)/.test(s)) return false; // 提醒走 isDirectReminderRequest（有明确时间才直建；无时间仍让用户补时间）
+  if (/(?:帮我)?(?:建|创建|新建|加|添加|记|登记|记一下|加一下)\s*(?:个|一个|一条|件|条)?\s*(?:任务|待办|todo)/i.test(s)) return true;
+  // 单条待办（没有多项分隔）：带截止/时间表达 + 动作。多条用，/、/； 分开 → 留给草案卡逐项核对。
+  const parts = s.split(/[，,；;。\n]+/).map(x => x.trim()).filter(Boolean);
+  if (parts.length !== 1) return false;
+  if (/[？?]|(?:什么|怎么|如何|哪些|哪个|吗|呢)/.test(s)) return false; // 问句/咨询不是派活
+  const timeOrDue = /(?:要|得|需要|必须|前|之前|截止|以前)/.test(s) || /(?:今天|明天|后天|今晚|明早|明晚|周[一二三四五六日天]|下周|上午|下午|中午|晚上|早上)/.test(s);
+  if (!timeOrDue) return false;
+  if (!/(?:交|写|做|发|提交|完成|处理|准备|买|去|打|联系|回复|整理|确认|续费|缴费|报销|定稿|安排|跟进|开会|面试|复诊|寄|送|签|付|还)/.test(s)) return false;
+  return true;
+}
