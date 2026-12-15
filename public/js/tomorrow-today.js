@@ -161,6 +161,17 @@
       if(hadFocus && !keepFocus){ var h = document.querySelector("#page-today .hero-t"); if(h){ h.setAttribute("tabindex", "-1"); try { h.focus(); } catch(e) {} } }
     }, 190);
   }
+  // R7.2 QA：首屏授权拿到的本地天气（仅本机 S.context.weather，2 位小数坐标）在 Today 真正用起来。
+  // 只展示 12 小时内的结果；过期就不冒充此刻天气（重看引导/重新授权会刷新）。
+  function localWeatherForToday(){
+    try {
+      var w = S && S.context && S.context.weather;
+      if (!w || w.ok !== true || typeof w.temp !== "number" || !Number.isFinite(w.temp)) return null;
+      var at = Date.parse(w.at || "");
+      if (!Number.isFinite(at) || Date.now() - at > 12 * 3600 * 1000) return null;
+      return w;
+    } catch (e) { return null; }
+  }
   function renderToday(){
     loadProactiveInbox();
     relationPersonsFetch(); renderRelationLine();
@@ -168,15 +179,18 @@
     /* 头部日期与今日批次/简报同用 Asia/Shanghai 业务日（原用设备本地日，PST 下会差一天） */
     var d = bizNow();
     var wk = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][d.getUTCDay()];
+    var localWeather = localWeatherForToday();
+    var weatherLabel = localWeather ? (Math.round(localWeather.temp) + "°C " + (localWeather.text || "未知天气")) : (S.ref.weather.text || "");
     var hd = $("#heroDate");
-    if(hd){ hd.textContent = (d.getUTCMonth() + 1) + " 月 " + d.getUTCDate() + " 日 · " + wk + (S.ref.weather.text ? " · " + S.ref.weather.text : ""); }
+    if(hd){ hd.textContent = (d.getUTCMonth() + 1) + " 月 " + d.getUTCDate() + " 日 · " + wk + (weatherLabel ? " · " + weatherLabel : ""); }
     var ht = $(".hero-t");
     if(ht){ ht.textContent = greetingWord() + (S.name ? "，" + S.name : "") + "。"; }
     var shown = givenCards().length;
     var lede = $("#heroLede");
     if(lede){
       var ledeParts = [];
-      if(S.ref.weather.note){ ledeParts.push(esc(S.ref.weather.note)); }
+      if(localWeather){ ledeParts.push("本地天气 " + esc(Math.round(localWeather.temp) + "°C " + (localWeather.text || "未知天气")) + "。"); }
+      else if(S.ref.weather.note){ ledeParts.push(esc(S.ref.weather.note)); }
       if(shown){ ledeParts.push('今天有 <span class="n">' + shown + ' 张卡片</span>需要你知道，压下的在下面留痕。'); }
       else { ledeParts.push("今天还没有卡片要给你，有新的我会放在这里。"); }
       lede.innerHTML = ledeParts.join("");

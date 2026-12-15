@@ -1,6 +1,6 @@
 import { deriveEmotion } from '../emotion.js';
 import { uid } from '../../../lib/store.js';
-import { createMessageStore, MAIN_CONVERSATION, MESSAGE_PAGE_LIMIT, validMessageKey, isRedacted } from '../messageStore.js';
+import { createMessageStore, MAIN_CONVERSATION, MESSAGE_PAGE_LIMIT, validMessageKey, isRedacted, isQaTraceText } from '../messageStore.js';
 import { recordUsage } from '../usageLedger.js';
 import { generateReply, historyCharCap, modelCopyOfReply } from './reply.js';
 import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
@@ -93,7 +93,8 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     collected += more.items.reduce((n, it) => n + String(it.text || '').length, 0);
     tail = more;
   }
-  const usable = items.filter((item) => item.seq < seq && item.mode !== 'mock' && !isRedacted(item)); // 新→旧（删掉的原话墓碑不进模型副本）
+  // R7.2 QA：旧 QA 测试会话（GA26/验收任务等）原话仍存史，但不进模型上下文/前情，避免周复盘把测试会当成用户上周做过的事。
+  const usable = items.filter((item) => item.seq < seq && item.mode !== 'mock' && !isRedacted(item) && !isQaTraceText(item.text)); // 新→旧（删掉的原话墓碑不进模型副本）
   const kept = [];
   const overflow = [];
   let used = String(text || '').length;

@@ -185,6 +185,22 @@ test('③ batches: current grouping reads view=today so today-created tasks (lat
   assert.ok(!histIds.includes('app-today-deferred'), 'historical read keeps its original presented/controlled gate');
 });
 
+// ---------------- ③b 批次翻页：真实 feed（不 stub、不用固定时钟）+ cursor 第二页必须 200 ----------------
+test('③b batches cursor: second page succeeds with real feed at a later wall-clock (regression: snapshot_changed 409)', async () => {
+  const env = { FEED_BATCHES: '1', FEED_BATCHES_CURSOR_SECRET: 'fixture-secret-at-least-thirty-two-characters' };
+  const first = await readFeedBatches(APP_ACTOR, HEADER, { env, nowMs: NOW, timeZone: TZ, limit: 1 });
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(first.body.hasMore, true, 'fixture must have a next page');
+  assert.ok(first.body.nextCursor);
+  await new Promise((resolve) => setTimeout(resolve, 15)); // 真实墙钟前进，旧实现会因 deliveryId/pushedAt 变化 409
+  const second = await readFeedBatches(APP_ACTOR, HEADER, { env, nowMs: NOW + 5000, timeZone: TZ, limit: 1, cursor: first.body.nextCursor });
+  assert.equal(second.status, 200, JSON.stringify(second.body));
+  assert.ok(Array.isArray(second.body.batches) && second.body.batches.length > 0, 'second page has batches');
+  const firstIds = first.body.batches.flatMap((b) => b.items.map((i) => i.id));
+  const secondIds = second.body.batches.flatMap((b) => b.items.map((i) => i.id));
+  assert.equal(new Set([...firstIds, ...secondIds]).size, firstIds.length + secondIds.length, 'no duplicates across pages');
+});
+
 // ---------------- ④ 卡片 API：今天相关（含 later/skip）也可出卡 ----------------
 test('④ card API: today-relevant later/skip tasks can generate cards with a not-yet-time note', async () => {
   const laterItem = presentTask({

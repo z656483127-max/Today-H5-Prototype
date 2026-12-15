@@ -42,7 +42,10 @@ export async function readFeedBatches(actor,stateHeader,{env=process.env,cursor,
  // 当前分组 = 用户主动看今日页（浏览语义）：取「今日浏览视图」数据源，今天相关的全部任务都进批次
  // （判定为 later/skip 的也进，decision 照常保留），不再只取「此刻该给」的推送候选；
  // 指定历史日 = 历史读取语义不变：仍走默认 Feed（撤回/禁提复用 suppressed 标记，不新增可见性）。
- const result=await feed(actor,stateHeader,historical?{history:true}:{history:true,view:'today',timeZone,now:nowMs});if(result.status!==200)return result;
+ // R7.2 QA hotfix（feed cursor 409）：同一轮翻页复用 cursor.at 作为 feed 的 now，保证 deliveryId / plannedRelay.pushedAt
+ // 在后续页（稍后时刻重新请求）仍一致；否则 fingerprint 对整组 items 做 hash 必判 snapshot_changed。真实内容变化仍由 fingerprint/version 拦。
+ const feedNow=position?.at??nowMs;
+ const result=await feed(actor,stateHeader,historical?{history:true}:{history:true,view:'today',timeZone,now:feedNow});if(result.status!==200)return result;
  const store=ownerStore(actor),groups=new Map();
  for(const item of result.body.items){
   const presented=['give_now','give_brief'].includes(item.decision)&&item.suppressed!==true;

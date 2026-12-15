@@ -29,7 +29,9 @@ const hook=registerHooks({resolve(specifier,context,next){
  return next(specifier,context);
 }});
 const wall=Date.now,network=globalThis.fetch;
-const date=new Date();date.setHours(10,0,0,0);const NOW=+date;
+// 固定业务日 10:00（Asia/Shanghai）为 NOW；不依赖宿主本地时区（p5 environment() 会过滤 TZ，PST 下会跨日假红）。
+const shToday=new Date(Date.now()+8*3600e3);
+const NOW=Date.UTC(shToday.getUTCFullYear(),shToday.getUTCMonth(),shToday.getUTCDate(),2,0,0);
 let clock=NOW,externalCalls=0,serial=0;
 Date.now=()=>clock;
 globalThis.fetch=async()=>{externalCalls++;throw Error('unexpected external request');};

@@ -13,6 +13,18 @@ function finite(n) {
   return typeof n === 'number' && Number.isFinite(n);
 }
 
+// 纯校验（R7.2 QA）：缺参/空串不能走 Number(null)=0 变成 (0,0)；只接受可解析的有限数值与经纬度范围。
+export function parseWeatherCoords(latRaw, lonRaw) {
+  if (latRaw === null || latRaw === undefined || lonRaw === null || lonRaw === undefined) return { ok: false, code: 'weather.invalid_coords' };
+  const latText = String(latRaw).trim();
+  const lonText = String(lonRaw).trim();
+  if (!latText || !lonText) return { ok: false, code: 'weather.invalid_coords' };
+  const lat = Number(latText);
+  const lon = Number(lonText);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return { ok: false, code: 'weather.invalid_coords' };
+  return { ok: true, lat, lon };
+}
+
 export async function getWeatherAt(lat, lon) {
   const observation = observationGate();
   if (!observation.ok) {
@@ -35,7 +47,8 @@ export async function getWeatherAt(lat, lon) {
       ok: true,
       temp: Math.round(cur.temperature_2m * 10) / 10,
       code,
-      text: WEATHER_CODE[code] || '多云',
+      // 未知/缺失 code 不能伪装成「多云」；如实显示未知天气（R7.2 QA 修正）。
+      text: Object.prototype.hasOwnProperty.call(WEATHER_CODE, code) ? WEATHER_CODE[code] : '未知天气',
       timezone: typeof j.timezone === 'string' ? j.timezone : null,
       fetchedAt: new Date().toISOString(),
     };

@@ -15,6 +15,12 @@ export const SUMMARY_PROFILE_ID = 'memory-summary';
 export const PROFILE_SENSITIVE_RE = /(医生|看病|药|处方|诊断|确诊|治疗|手术|住院|出院|怀孕|孕期|抑郁|焦虑症|癌|病史|心理咨询|精神科|身份证|护照|社保|公积金|银行卡|密码|房贷|车贷|欠款|借钱|负债|工资|收入|存款|股票|基金)/u;
 const MAX_FACTS = 120;
 const MAX_SECTIONS = 6;
+// R7.2 QA hotfix：模型有时把依据编号（m16 / m1、m16）写进正文；内部编号不进用户可见的画像文本。
+const INLINE_CITATION_RE = /[（(]\s*m\d{1,3}(?:\s*[、,，]\s*m\d{1,3})*\s*[）)]/g;
+export function stripSummaryCitations(text) {
+  return String(text == null ? '' : text).replace(INLINE_CITATION_RE, '')
+    .replace(/\s+([。，；：！？])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+}
 
 // 进画像的事实：本人的、生效的、已说明或已确认的普通事实（禁忌、否认、夜间推断、助手承诺都不进）
 export function summarySources(facts, now = Date.now()) {
@@ -37,12 +43,12 @@ export function parseSummary(value, facts) {
       return f ? f.factId : null;
     }).filter(Boolean))];
     if (!basis.length) continue;
-    out.push({ title: typeof r.title === 'string' ? r.title.trim().slice(0, 20) : '', text: r.text.replace(/\s+/g, ' ').trim().slice(0, 400), basis });
+    out.push({ title: typeof r.title === 'string' ? r.title.trim().slice(0, 20) : '', text: stripSummaryCitations(r.text.replace(/\s+/g, ' ')).slice(0, 400), basis });
     if (out.length >= MAX_SECTIONS) break;
   }
   return out;
 }
 
 export function summaryText(sections) {
-  return sections.map((s) => (s.title ? s.title + '：' : '') + s.text).join('\n');
+  return sections.map((s) => (s.title ? s.title + '：' : '') + stripSummaryCitations(s.text)).join('\n');
 }

@@ -10,7 +10,7 @@ process.env.STORE_DATA_DIR = dir;
 process.env.TOMORROW_MEMORY_PATH = path.join(dir, 'memory.json');
 process.env.TOMORROW_MESSAGES_PATH = path.join(dir, 'messages.json');
 
-const { summarySources, summaryPrompt, parseSummary } = await import('./memory/summary.js');
+const { summarySources, summaryPrompt, parseSummary, summaryText, stripSummaryCitations } = await import('./memory/summary.js');
 const { createMemoryStore } = await import('./memory.js');
 const { readSummary, refreshSummary, ensureSummary, summaryJob } = await import('./memory/summaryService.js');
 
@@ -87,4 +87,18 @@ test('重写失败后 10 分钟内不再试、也不标 updating（页面不会�
   await summaryJob(actor);
   const r = ensureSummary(actor, { env: {}, transport });
   assert.equal(r.updating, undefined); assert.equal(r.state, 'none'); assert.equal(calls, 1);
+});
+
+test('R7.2 QA：画像正文不得泄露内部记忆编号（单个/多个 m 引用都要剔除；basis 仍保留）', () => {
+  const facts = [{ factId: 'fa' }, { factId: 'fb' }, { factId: 'fc' }];
+  const sections = parseSummary({ sections: [
+    { title: '生活', text: '你叫周远，做产品经理（m16）。你养了豆包和豆丁（m1、m3，m2）。', basis: ['m16', 'm1'] },
+  ] }, facts);
+  assert.equal(sections[0].text, '你叫周远，做产品经理。你养了豆包和豆丁。');
+  assert.deepEqual(sections[0].basis, ['fa']);
+  assert.ok(!/（m\d|\(m\d/.test(summaryText(sections)));
+  // 历史已存摘要里的旧编号也可能被读出：summaryText 在出口再兜底一次。
+  assert.equal(summaryText([{ title: '工作', text: '你在准备评审（m14、m15）。' }]), '工作：你在准备评审。');
+  // 正常的括号内容不误删
+  assert.equal(stripSummaryCitations('你说周五（12月18日）要交。'), '你说周五（12月18日）要交。');
 });

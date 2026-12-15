@@ -2000,7 +2000,7 @@
       out.push(w && w.ok === true && typeof w.temp === "number" ? "位置已备好（" + Math.round(w.temp) + "°C " + (w.text || "") + "）"
         : (w && w.disabled ? "位置已记下（本地天气暂未开放）" : "位置已记下（只用于本地天气）"));
     }
-    if(p.notify === "granted" && S.notify && S.notify.enabled && S.notify.pushNow){ out.push("通知已开（有新结果会推到你手机）"); }
+    if(p.notify === "granted" && S.notify && S.notify.enabled && S.notify.pushNow && ("Notification" in window) && Notification.permission === "granted"){ out.push("通知已开（有新结果会推到你手机）"); }
     if(p.mic === "granted"){ out.push("麦克风已备好（用语音输入时不用再问）"); }
     return out;
   }

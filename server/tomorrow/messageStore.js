@@ -17,6 +17,10 @@ const MAX_TEXT = 64_000;
 
 export const validMessageKey = (value) => typeof value === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(value);
 const validActor = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
+// R7.2 QA：旧 QA 测试会话（GA26 界面测试会 / 验收任务…）仍留在历史消息里；原话存储不删，
+// 但不让它们进入模型上下文（周复盘曾把「GA26 界面测试会」当作用户上周做过的事讲出来）。
+export const QA_TRACE_RE = /GA26|验收任务|界面测试会|验收测试会/u;
+export const isQaTraceText = (text) => QA_TRACE_RE.test(String(text || ''));
 const fail = (code, message) => ({ ok: false, code, message });
 // 「删除记忆时同时删除原话」（cc 2026-12-08，用户拍板：默认保留聊天记录，勾选才删）：
 // 原话不从数组里拿掉——序号就是数组下标，拿掉会让所有客户端的增量水位/分页游标错位；
@@ -204,7 +208,7 @@ function createMessageSqliteStore({ dbPath, now = () => new Date().toISOString()
         const convs = db.prepare('SELECT conversation_id, MIN(rowid) AS r FROM tm_messages WHERE actor = ? GROUP BY conversation_id ORDER BY r').all(actor);
         for (const c of convs) {
           if (c.conversation_id === excludeConversationId) continue;
-          for (const item of itemsOf(actor, c.conversation_id)) if (item.role === 'user' && !isRedacted(item) && item.private !== true) out.push({ conversationId: c.conversation_id, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
+          for (const item of itemsOf(actor, c.conversation_id)) if (item.role === 'user' && !isRedacted(item) && item.private !== true && !isQaTraceText(item.text)) out.push({ conversationId: c.conversation_id, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
         }
         return out.sort(episodeOrder).slice(0, limit);
       } catch { return []; }
@@ -455,7 +459,7 @@ function createMessageJsonStore({ filePath = fileOf(), now = () => new Date().to
       const out = [];
       for (const row of current.state.conversations) {
         if (row.actor !== actor || row.conversationId === excludeConversationId) continue;
-        for (const item of row.items) if (item.role === 'user' && !isRedacted(item) && item.private !== true) out.push({ conversationId: row.conversationId, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
+        for (const item of row.items) if (item.role === 'user' && !isRedacted(item) && item.private !== true && !isQaTraceText(item.text)) out.push({ conversationId: row.conversationId, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
       }
       return out.sort(episodeOrder).slice(0, limit);
     },

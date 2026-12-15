@@ -2740,7 +2740,7 @@
     "file": "server/tomorrow/localWeather.js",
     "layer": 4,
     "responsibility": "R7.2 首屏授权 · 按用户当场同意的取整坐标查一次本地天气（L4 只读应用服务）：open-meteo 8s 超时、REAL_OBSERVATION 同口径门禁、失败明确 ok:false；不写库、不保存坐标、不追踪；仅由 L5 /api/tomorrow/weather 路由调用。",
-    "evidenceLine": 16,
+    "evidenceLine": 28,
     "evidence": "export async function getWeatherAt(lat, lon) {"
   }
 ]

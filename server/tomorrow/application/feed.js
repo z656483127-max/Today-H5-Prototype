@@ -101,7 +101,10 @@ function readFeedBaseline(actor, stateHeader, options) {
   if (!input.ok) return { status: 503, body: input.body };
   const { tasks, fbSnapshot, suppressionRules, scene } = input;
   const brakeReviews = new Map();
-  const brakeNow = Date.now();
+  // R7.2 QA hotfix（feed cursor 409）：读取可注入 now（feedBatches 翻页时用 cursor.at 固定同一轮 now），
+  // 否则 deliveryId/plannedRelay.pushedAt 每次 Date.now() 都变，批次 cursor 的 fingerprint 必判 snapshot_changed。
+  const injectedNow = Number(options && (options.now !== undefined ? options.now : options.nowMs));
+  const brakeNow = Number.isFinite(injectedNow) ? injectedNow : Date.now();
   const store = createBrakeStore({ now: () => brakeNow });
   try {
     for (const task of tasks) {
