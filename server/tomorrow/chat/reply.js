@@ -1270,7 +1270,7 @@ const replyShanghai = (nowMs) => {
   const d = new Date((Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()) + 8 * 3600e3);
   return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay() };
 };
-export function guardTemporalLogic(text, nowMs = Date.now()) {
+export function guardTemporalLogic(text, nowMs = Date.now(), options = {}) {
   const original = typeof text === 'string' ? text : String(text == null ? '' : text);
   if (!original) return original;
   const today = replyShanghai(nowMs);
@@ -1288,12 +1288,16 @@ export function guardTemporalLogic(text, nowMs = Date.now()) {
     return whole.replace(/([（(]?(?:周|星期|礼拜))[一二三四五六日天]([)）]?)$/u, '$1' + REPLY_CN_WD[dt.getUTCDay()] + '$2');
   };
   let out = original;
-  // ① 绝对日期 + 星期
-  out = out
-    .replace(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fixAbs(w, y, m, d))
-    .replace(/(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fixAbs(w, null, m, d))
-    .replace(/(\d{4})-(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fixAbs(w, y, m, d))
-    .replace(/(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fixAbs(w, null, m, d));
+  // ① 绝对日期 + 星期（材料回复沿用既有 weekdayClaimCorrection 追加「更正：…」；聊天正文传 absolute:false 不静默改写）
+  if (options && options.absolute === false) {
+    // skip absolute correction
+  } else {
+    out = out
+      .replace(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fixAbs(w, y, m, d))
+      .replace(/(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fixAbs(w, null, m, d))
+      .replace(/(\d{4})-(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fixAbs(w, y, m, d))
+      .replace(/(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fixAbs(w, null, m, d));
+  }
   // ② 相对日 + 星期（今天/今日/今晚 0，明天/明日 1，后天 2）
   out = out.replace(/(今天|今日|今晚|明天|明日|后天)([\s（(]*(?:是|为)?[\s（(]*)(周|星期|礼拜)[一二三四五六日天]([\s)）]*)/g, (whole, word, gap, style, tail) => {
     const off = (word === '今天' || word === '今日' || word === '今晚') ? 0 : ((word === '明天' || word === '明日') ? 1 : 2);
@@ -1373,11 +1377,22 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
      干净回复事件序列与返回形状零变化（不加事件、不加字段）。 */
   let finalText = '';
   const chatGuard = createChatOutputGuard();
-  // 流式暂留 48 字再跑时间兜底，避免「周三拳击是今晚」被拆在两个 delta 之间漏校；语义不变，只影响分片边界。
+  // 流式只暂留「可能含未完成时间声明」的当前句片段（无时间触发器时 0 延迟直接发，保 streaming 首字）；
+  // 句末（。！？；换行）即放行已完整句子，避免「周三拳击是今晚」跨 delta 漏校。
   let temporalPending = '';
-  const TEMPORAL_HOLD = 48;
+  let temporalClosed = false;
+  const TEMPORAL_TRIGGER_RE = /[0-9０-９]|今天|今日|今晚|明天|明日|后天|周|星期|礼拜/;
+  const temporalSafeCut = (text) => {
+    let lastBoundary = 0;
+    for (let i = 0; i < text.length; i++) if ('。！？；\n'.includes(text[i])) lastBoundary = i + 1;
+    const frag = text.slice(lastBoundary);
+    if (!TEMPORAL_TRIGGER_RE.test(frag)) return text.length; // 当前片段无时间词 → 全部可发（首字零延迟）
+    if (frag.length > 80) return Math.max(lastBoundary, text.length - 32); // 超长无句号片段：兜底放行，留 32 字防跨片
+    return lastBoundary; // 暂留当前句片段，等句末/收尾后整体过 guardTemporalLogic
+  };
   const emitGuarded = (part) => {
-    const clean = part ? guardTemporalLogic(part) : part;
+    // 聊天正文只静默校正相对时间；绝对日期+星期若错仍由收尾 weekdayClaimCorrection 追加显式更正（避免吞掉更正记录）。
+    const clean = part ? guardTemporalLogic(part, Date.now(), { absolute: false }) : part;
     if (!clean) return;
     finalText += clean;
     emit('message.delta', { delta: clean });
@@ -1385,9 +1400,10 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   const deliver = (delta) => {
     const rawClean = chatGuard.push(delta);
     if (!rawClean) return;
+    if (temporalClosed) { emitGuarded(rawClean); return; }
     temporalPending += rawClean;
-    if (temporalPending.length > TEMPORAL_HOLD) {
-      const cut = temporalPending.length - TEMPORAL_HOLD;
+    const cut = temporalSafeCut(temporalPending);
+    if (cut > 0) {
       const part = temporalPending.slice(0, cut);
       temporalPending = temporalPending.slice(cut);
       emitGuarded(part);
@@ -1398,6 +1414,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     if (rawTail) temporalPending += rawTail;
     const tail = temporalPending; temporalPending = '';
     emitGuarded(tail);
+    temporalClosed = true;
     const summary = chatGuard.summary();
     if (!summary.filtered) return {};
     try {
