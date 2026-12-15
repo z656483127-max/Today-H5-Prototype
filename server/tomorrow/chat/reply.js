@@ -1733,7 +1733,8 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       const researchLastUser = Array.isArray(messages) ? [...messages].reverse().find((m) => m && m.role === 'user') : null;
       const researchText = messageText(researchLastUser && researchLastUser.content).replace(/〔附件：[^〔〕\n]{1,160}〕/g, ' ').replace(/\s+/g, ' ').trim();
       const researchMaterial = materialIntentOf(researchText, reply.intent);
-      const researchPlan = researchMaterial && researchMaterial.material && !researchMaterial.explicitTemplate
+      // R9.3：修订轮不重新联网研究——旧版底稿 + 旧来源已由 materialContext 注入；否则「把可视化标题改成…」会重复 65s 搜索并可能换掉旧内容。
+      const researchPlan = researchMaterial && researchMaterial.material && !researchMaterial.explicitTemplate && !isMaterialRevisionText(researchText)
         ? materialResearchPlanFor(researchText, { nowMs: Date.now(), formatHint: researchMaterial.format })
         : null;
       if (researchPlan) {
