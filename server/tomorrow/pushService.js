@@ -516,3 +516,19 @@ export function resolvePushProvider({ env = process.env } = {}) {
   return { kind, provider: injected, send: injected ? injected.send : null };
 }
 
+// 2026-12-15（R8.7）：引导选完的第一条信息推送 —— 首推钩子。
+// 每个 actor 只发一次（firstPushDedupKey）；文案带称呼/先盯什么，并以「明天第一眼先看什么？点开就知道」作钩子，
+// 点击落到 Today 页（/tomorrow.html?from=first-push）。纯函数，便于单测；实际发送复用 deliver 的 consent/dedup 语义。
+export function firstPushDedupKey(actor) {
+  return 'first-push|' + String(actor || '');
+}
+export function firstPushPayload({ name, focus, identity } = {}) {
+  const clip = (v, n) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
+  const nm = clip(name, 12);
+  const fc = clip(focus, 18);
+  const id = clip(identity, 12);
+  const title = (nm ? nm + '，' : '') + '你不在的时候，我替你盯着';
+  const who = fc ? '你选的「' + fc + '」我先盯住了；' : (id ? '按你「' + id + '」的日子，我先替你排着；' : '你在引导里选的，我都记下了；');
+  const body = who + '明天第一眼先看什么？点开就知道——有新的判断结果，我第一个推给你。';
+  return { title, body, tag: 'tomorrow-first-push' };
+}

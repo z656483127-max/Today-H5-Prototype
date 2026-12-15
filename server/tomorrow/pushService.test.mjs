@@ -228,3 +228,28 @@ test('批次筛选后并发标记已发或账本损坏时，发送前复读，�
   assert.equal((await svc.deliver(request)).code, 'push.storage_error');
   assert.equal(calls, 0);
 });
+
+test('R8.7 首推钩子：文案带称呼/先盯什么/钩子 CTA；dedup 每人一次；引导/启用通知处已挂 hook', () => {
+  assert.equal(typeof ps.firstPushPayload, 'function');
+  assert.equal(typeof ps.firstPushDedupKey, 'function');
+  const p1 = ps.firstPushPayload({ name: '林岚', focus: '交季度报告', identity: '上班族' });
+  assert.match(p1.title, /林岚/);
+  assert.match(p1.title, /我替你盯着/);
+  assert.match(p1.body, /交季度报告/);
+  assert.match(p1.body, /第一眼先看什么/);
+  assert.match(p1.body, /点开/);
+  assert.equal(p1.tag, 'tomorrow-first-push');
+  const p2 = ps.firstPushPayload({});
+  assert.match(p2.title, /我替你盯着/);
+  assert.doesNotMatch(p2.title, /undefined/);
+  assert.equal(ps.firstPushDedupKey('actor-a'), ps.firstPushDedupKey('actor-a'));
+  assert.notEqual(ps.firstPushDedupKey('actor-a'), ps.firstPushDedupKey('actor-b'));
+  assert.match(ps.firstPushDedupKey('actor-a'), /^first-push\|/);
+  const route = fs.readFileSync(path.join(process.cwd(), 'app/api/tomorrow/push/route.js'), 'utf8');
+  assert.match(route, /body\.action === 'first'/);
+  const chat = fs.readFileSync(path.join(process.cwd(), 'public/js/tomorrow-chat.js'), 'utf8');
+  assert.match(chat, /__tmFirstPushHook\(\{ name: obName/);
+  const memory = fs.readFileSync(path.join(process.cwd(), 'public/js/tomorrow-memory.js'), 'utf8');
+  assert.match(memory, /window\.__tmFirstPushHook = function/);
+  assert.match(memory, /S\.onboarded && typeof window\.__tmFirstPushHook/);
+});

@@ -2344,6 +2344,8 @@
     goTab("chat");
     openReturnTab();
     scrollDrawer();
+    /* 2026-12-15（R8.7）：引导选完 → 若通知已开，挂首推钩子发第一条信息推送（带称呼/先盯什么+钩子文案；每账号一次，失败静默）。 */
+    try { if(typeof window.__tmFirstPushHook === "function"){ window.__tmFirstPushHook({ name: obName || S.name || "", focus: obFocus || S.focus || "", identity: obIdentity || S.identity || "" }); } } catch(e){}
     showToast(obName ? "记下了，" + obName + "——有事直接跟我说" : (obIdentity || obFocus) ? "都记下了，有事直接跟我说" : "好，有事随时找我"); /* 「先逛逛」什么都没填时不说「都记下了」 */
   }
   $("#obSkipAll").addEventListener("click", function(){

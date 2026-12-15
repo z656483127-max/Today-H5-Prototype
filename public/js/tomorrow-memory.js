@@ -1018,6 +1018,30 @@
   /* 首屏授权 · 共用的「开启通知」：只在用户点首屏通知行时调用，绝不自动调用。
      复用既有 VAPID / sw.js / /api/tomorrow/push 订阅与 consent；成功后才显示「已开启」。
      返回 Promise<{ok, reason, message}>；失败/不支持/拒绝都是如实结果，不抛给首屏。 */
+  /* 2026-12-15（R8.7）首推钩子：引导选完 / 已导引用户开启通知后，触发第一条信息推送（带钩子文案；每账号只发一次，服务端 dedup 兜底）。
+     仅当通知真的已开（enabled+pushNow+浏览器 granted）才调用；失败静默不打扰（不弹错、不阻塞引导）。 */
+  window.__tmFirstPushHook = function(opts){
+    opts = opts || {};
+    function done(o){ return Promise.resolve(o); }
+    try {
+      var owner = ""; try { owner = localStorage.getItem("tm-owner") || ""; } catch(e){}
+      var localKey = "tm-first-push." + (owner || "_");
+      try { if(localStorage.getItem(localKey) === "1"){ return done({ ok:true, skipped:"local_done" }); } } catch(e){}
+      if(!(S.notify && S.notify.enabled && S.notify.pushNow && ("Notification" in window) && Notification.permission === "granted")){
+        return done({ ok:false, reason:"notify_not_enabled" });
+      }
+      if(typeof TomorrowAPI === "undefined" || TomorrowAPI.base() === null){ return done({ ok:false, reason:"local" }); }
+      var payload = { action:"first", name: opts.name || S.name || "", focus: opts.focus || S.focus || "", identity: opts.identity || S.identity || "" };
+      return TomorrowAPI.post(TomorrowAPI.endpoints.pushSubscribe, payload).then(function(r){
+        if(r && r.ok === true){
+          try { localStorage.setItem(localKey, "1"); } catch(e){}
+          return r;
+        }
+        return r || { ok:false, reason:"failed" };
+      }).catch(function(){ return { ok:false, reason:"failed" }; });
+    } catch(e){ return done({ ok:false, reason:"failed" }); }
+  };
+
   window.__tmEnablePush = function(){
     function done(o){ return Promise.resolve(o); }
     if(typeof TomorrowAPI === "undefined" || TomorrowAPI.base() === null){
@@ -1060,6 +1084,7 @@
                 && result.pushNow === true);
               if(!confirmed) return { fail:"通知设置没确认，请到「我的 → 通知与提醒」再试一次。" };
               S.notify = next; save(); notifySub.status = "subscribed"; renderNotify();
+              try { if(S.onboarded && typeof window.__tmFirstPushHook === "function"){ window.__tmFirstPushHook({}); } } catch(e){}
               return { ok:true, reason:"granted", message:"有新判断结果时会推到你手机。" };
             });
           });

@@ -1,7 +1,7 @@
 import { judgeSpeakForSend } from '@/server/tomorrow/brakePolicy';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { createDefaultPushService, taskNotificationUrl } from '@/server/tomorrow/pushService';
+import { createDefaultPushService, taskNotificationUrl, firstPushPayload, firstPushDedupKey } from '@/server/tomorrow/pushService';
 import { readPushCandidates, recheckPushCandidate } from '@/server/tomorrow/pushCandidates';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { recordPushBatchOutcomes } from '@/server/tomorrow/application/deliveryRecording';
@@ -46,6 +46,29 @@ export async function POST(request) {
       status: result.code === 'invalid_input' ? 400 : 503, headers: session.headers,
     });
     return Response.json({ object: 'push-consent', ownerId: session.actor, ...result }, { headers: session.headers });
+  }
+  // 2026-12-15（R8.7）：引导完成的第一条信息推送钩子（首推，每人只发一次，带钩子文案）。
+  if (body.action === 'first') {
+    const actor = session.actor;
+    const deliveryState = pushService.deliverySnapshot(actor);
+    if (!deliveryState.ok) return Response.json({ ok: false, ...errorBody(deliveryState.code, deliveryState.message) }, { status: 503, headers: session.headers });
+    if (!deliveryState.consent.enabled || !deliveryState.consent.pushNow) {
+      return Response.json({ object: 'push-first', ok: false, sent: 0, reason: 'consent_blocked' }, { headers: session.headers });
+    }
+    const vapid = pushService.ensureConfigured();
+    if (!vapid.ok) return Response.json(errorBody(vapid.code, vapid.message), { status: 503, headers: session.headers });
+    const nowMs = Date.now();
+    const r = await pushService.deliver({
+      actor,
+      payload: firstPushPayload({ name: body.name, focus: body.focus, identity: body.identity }),
+      target: '/tomorrow.html?from=first-push',
+      dedupKey: firstPushDedupKey(actor),
+      vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
+      category: 'pushNow',
+      nowMs,
+    });
+    if (!r.ok) return Response.json({ ok: false, ...errorBody(r.code || 'push.first_failed', r.message || '首推没发出去') }, { status: 503, headers: session.headers });
+    return Response.json({ object: 'push-first', ok: true, sent: r.sent || 0, reason: r.reason || null, removedSubscriptions: r.removed || 0 }, { headers: session.headers });
   }
   if (body.endpoint || body.action === 'send') {
     if (body.endpoint) {
