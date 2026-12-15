@@ -451,7 +451,11 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     base, timeoutMs, requireSession: opts.requireSession, env,
   });
   if (opts.json) {
-    process.stdout.write(JSON.stringify(report) + '\n');
+    // P0-2 部署集成实测（Windows PowerShell 5.1）：隐藏部署进程按 OEM 代码页解码子进程 stdout，
+    // 非 ASCII 的中文 notes/detail 会被解成乱码并破坏 JSON 解析。--json 输出必须纯 ASCII
+    // （非 ASCII 字符统一 \uXXXX 转义；JSON.parse 后仍是原文），人读输出保持中文。
+    const asciiJson = JSON.stringify(report).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+    process.stdout.write(asciiJson + '\n');
   } else {
     for (const line of formatHumanReport(report)) console.log(line);
     if (report.error) console.error('[deploy-smoke] ' + report.error);

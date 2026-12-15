@@ -153,6 +153,7 @@ test('② 失败判定：health 非 200、ui-manifest 404、views 无鉴权 200�
   const cli = await spawnSmokeAsync(['--json', '--base', base]);
   assert.equal(cli.status, 1, cli.stdout + cli.stderr);
   const parsed = JSON.parse(cli.stdout.trim());
+  assert.ok(/^[\x00-\x7F]*$/.test(cli.stdout), '--json 输出必须纯 ASCII（Windows PowerShell 5.1 部署集成不因中文乱码解析失败）');
   assert.equal(parsed.ok, false);
   assert.equal(parsed.summary.fail, 4);
 });
