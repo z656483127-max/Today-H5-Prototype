@@ -17,6 +17,7 @@ import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
 import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement, workArtifactSpec, materialIntentOf, isMaterialRevisionText } from '../intentRouter.js';
 import { parseFollowupReply } from '../workTime.js';
+import { resolveContextualReminder } from '../contextReminder.js';
 import { getPendingFollowup, clearPendingFollowup } from '../workFollowupStore.js';
 import { autoLookupPlan } from './lookupDispatch.js';
 import { suiteIntentFor, suiteGuidanceText, isStrongWebQuery } from './suiteIntent.js';
@@ -926,8 +927,19 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
      A-K8 handoff 四不变量：部署端盖戳（routeId/handoff：目标+时间戳+hop 计数）随判定附上；
      hop 超上限/回环时 routeIntentStamped 返回显式失败回执，这里绝不静默——转规则模式说出口。 */
   const lastUser = history && history.length ? [...history].reverse().find((m) => m && m.role === 'user') : null;
+  const lastUserText = messageText(lastUser && lastUser.content);
   const stampedMeta = normalizeRouteMeta(routeMeta);
-  let intent = routeIntentStamped(lastUser && lastUser.content, stampedMeta);
+  /* R10.0：上下文提醒指代（「那你记得到时候提醒我」）——当前句没日期，从本会话最近原始消息（入口注入 toolContext.recentMessages，含 ts）
+     解析「到时候」指向的日期/事件/建议提前量，合成明确提醒指令后按既有 event 规则直建；无把握/已有明确日期时不接管。 */
+  let contextReminder = null;
+  if (!replay && workMeta && workMeta.actor && toolContext && Array.isArray(toolContext.recentMessages)) {
+    try { contextReminder = resolveContextualReminder({ text: lastUserText, history: toolContext.recentMessages, nowMs: Date.now() }); } catch { contextReminder = null; }
+  }
+  let intent = routeIntentStamped(contextReminder ? contextReminder.resolvedText : lastUserText, stampedMeta);
+  if (contextReminder && !(intent && intent.ok !== false && intent.intent === 'event')) {
+    contextReminder = null;
+    intent = routeIntentStamped(lastUserText, stampedMeta);
+  }
   /* 第五轮 P0-R1：显式待办句有时被 composerRoute 判成 chat（如「帮我记一件待办：下周一给阳台的绿萝换盆」
      「…把借同事的充电宝还回去」）→ routeIntent 落到 chat fallback；对这类**明确写了待办/任务/记一下**的句子，
      聊天层按显式任务意图路由（确定性建任务），不再交模型自由裁量。只接管 chat fallback（不抢 memory/document/
@@ -1058,7 +1070,8 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       thinking,
       workAction: {
         kind: waKind,
-        text: messageText(lastUser && lastUser.content) || String((lastUser && lastUser.content) || ''),
+        text: contextReminder ? contextReminder.resolvedText : (messageText(lastUser && lastUser.content) || String((lastUser && lastUser.content) || '')),
+        ...(contextReminder ? { replyText: contextReminder.replyText, contextReminder: { title: contextReminder.title, eventDate: contextReminder.eventDate, start: contextReminder.start, leadDays: contextReminder.leadDays, leadBasis: contextReminder.leadBasis, trigger: contextReminder.trigger, sourceQuote: contextReminder.sourceQuote } } : {}),
         ...((intent.intent === 'document' || explicitSpec) ? { formatHint: explicitSpec ? (explicitSpec.kind === 'visual' ? 'page' : 'docx') : (intent.formatHint || null) } : {}),
         ...(intent.reasonCode === 'ak7-ask-date' ? { question: Array.isArray(intent.asks) && intent.asks[0] ? intent.asks[0] : '没说是哪天——比如「明天9点提醒我」。' } : {}),
         turnId: workMeta && workMeta.turnId ? String(workMeta.turnId) : null,
@@ -1665,7 +1678,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       } catch { /* 观察事件失败不阻断回执 */ }
     }
     const text = ok
-      ? String(worked.receiptText || '好了。')
+      ? String(wa.replyText || worked.receiptText || '好了。')
       : String((worked && worked.message) || '没办成，稍后再试。');
     deliver(text);
     // 第五轮 P0-R1：确定性建任务的回执=落库；新建成带 tools:['task_create']（与模型工具路径同形），

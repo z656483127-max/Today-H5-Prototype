@@ -7,6 +7,8 @@ import { NextResponse } from 'next/server';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { composerRoute, routeIntent, isDirectReminderRequest, isDirectTaskRequest } from '@/server/tomorrow/intentRouter';
+import { resolveContextualReminder } from '@/server/tomorrow/contextReminder';
+import { createMessageStore } from '@/server/tomorrow/messageStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +18,25 @@ export async function POST(request) {
   const parsed = await parseJsonObject(request);
   if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
   const text = typeof parsed.body.text === 'string' ? parsed.body.text : '';
+  // R10.0：上下文提醒指代（「那你记得到时候提醒我」）→ 不再进 plan 草案；解析出明确提醒后按 chat(event) 直建。
+  try {
+    const convId = typeof parsed.body.conversationId === 'string' && parsed.body.conversationId ? parsed.body.conversationId : '';
+    if (convId) {
+      const histRead = createMessageStore().list({ actor: session.actor, conversationId: convId, limit: 12 });
+      const ctxRem = histRead && histRead.ok && Array.isArray(histRead.items)
+        ? resolveContextualReminder({ text, history: histRead.items, nowMs: Date.now() }) : null;
+      if (ctxRem) {
+        const ci = routeIntent(ctxRem.resolvedText);
+        if (ci && ci.intent === 'event') {
+          return NextResponse.json({
+            object: 'composer-route', route: 'chat', reasonCode: 'composer-context-reminder', direct: true, contextual: true,
+            resolved: { title: ctxRem.title, eventDate: ctxRem.eventDate, start: ctxRem.start, leadDays: ctxRem.leadDays },
+            chat: { intent: ci.intent, decision: ci.decision, target: ci.target, reasonCode: ci.reasonCode },
+          }, { headers: session.headers });
+        }
+      }
+    }
+  } catch { /* 上下文解析失败不阻断分流，按原 composerRoute */ }
   const route = composerRoute(text);
   const intent = routeIntent(text);
   return NextResponse.json({

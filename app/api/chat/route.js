@@ -485,6 +485,12 @@ export async function POST(req) {
       }
     },
   };
+  // R10.0：上下文提醒指代（「那你记得到时候提醒我」）要用本会话最近原始消息（含 ts）；beginChat 前读，不含本轮。
+  try {
+    const { createMessageStore } = await import('@/server/tomorrow/messageStore');
+    const recentRead = createMessageStore().list({ actor: session.actor, conversationId: conversationId || 'main', limit: 12 });
+    toolContext.recentMessages = recentRead && recentRead.ok && Array.isArray(recentRead.items) ? recentRead.items : [];
+  } catch { toolContext.recentMessages = []; }
   const turn = beginChat({ actor: session.actor, text: said.trim() + (attached.markers ? '\n' + attached.markers : ''), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined, inputChannel: sourceChannel, noMemory: parsed.body.noMemory === true }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
   // 12 SSE 心跳：流存活期间每 15s 发一帧 heartbeat 保活（运输层帧，不进入对话事件序列）。
