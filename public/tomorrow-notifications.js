@@ -128,7 +128,7 @@
     if (item.kind === 'task_due') {
       /* R8.10：任务到期提醒点开 → 任务页（到点提醒和任务放在同一个铃铛里） */
       var tt = document.querySelector('.tab[data-tab="tasks"]'); if (tt) tt.click();
-      setTimeout(function () { var box = document.getElementById('v4Tasks') || document.querySelector('[data-tasks-list]') || document.querySelector('.tasks-list'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'start' }); }, 350);
+      setTimeout(function () { var box = document.getElementById('taskListView') || document.getElementById('taskList') || document.querySelector('[data-tasks-list]') || document.querySelector('.tasks-list'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'start' }); }, 350);
       return;
     }
     if (item.kind === 'routine') {
