@@ -579,6 +579,7 @@
     "server/tomorrow/tck-quality.test.mjs",
     "server/tomorrow/tck-spec-v2.test.mjs",
     "server/tomorrow/tck-spec-v3.test.mjs",
+    "server/tomorrow/temporal-guard.test.mjs",
     "server/tomorrow/textTruncate.test.mjs",
     "server/tomorrow/threshold-tune.test.mjs",
     "server/tomorrow/timing-feedback.test.mjs",
@@ -1179,6 +1180,7 @@
     "server/tomorrow/tck-quality.test.mjs": "020f602e26b92a7caa4578619e009d7b0b0790c7c7f664f0cf4168259ec3ff73",
     "server/tomorrow/tck-spec-v2.test.mjs": "f637edf71ba5b841f30c06669074a1ad13fd5fe970172ea31b730f154a796544",
     "server/tomorrow/tck-spec-v3.test.mjs": "77b1362cee9224426a98509c11cd2d8c271652e4dd84fbec565218564c6579bd",
+    "server/tomorrow/temporal-guard.test.mjs": "4bb6609ca060291553fa47dfe233b1a76b37f7c82efd1af499613c17b0279d8e",
     "server/tomorrow/textTruncate.test.mjs": "10ca336d9b6e2804f80d02ebc2ca5d99a298cce8c3e7488cad16b03045e4a706",
     "server/tomorrow/threshold-tune.test.mjs": "d8887873098eb1a8c1b30cdd288d83f91ce19565dcd8a0562ce35bc9641217d8",
     "server/tomorrow/timing-feedback.test.mjs": "ee7a326ecd6cf67ce06c7083a7bf20bedc98bf80aa9ccfe4e8757ddefb2e1fd7",
@@ -1205,7 +1207,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4820,
+  "cases": 4824,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

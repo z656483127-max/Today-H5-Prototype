@@ -612,6 +612,7 @@
     "server/tomorrow/tck-quality.test.mjs",
     "server/tomorrow/tck-spec-v2.test.mjs",
     "server/tomorrow/tck-spec-v3.test.mjs",
+    "server/tomorrow/temporal-guard.test.mjs",
     "server/tomorrow/textTruncate.test.mjs",
     "server/tomorrow/threshold-tune.test.mjs",
     "server/tomorrow/timing-feedback.test.mjs",

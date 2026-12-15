@@ -1259,19 +1259,68 @@ function chatProviderFailure(result, dispatch) {
   };
 }
 
-// R7.2 QA：自由文本里的相对星期（今天/明天/后天 + 周X）按 Asia/Shanghai 校正（如 12-15 周二 说「明天周二」→「明天周三」）。
-// 放在 L2 chat 本地纯函数，避免 chat→L4 generate 的跨层 import；只改星期，不改日期/事项。
+// R7.2 QA 兜底：聊天自由文本的日期/星期/相对日必须与 Asia/Shanghai 真实日历一致（不信任模型心算）。
+// 放在 L2 chat 本地纯函数，避免 chat→L4 generate 的跨层 import；只校正星期/相对日，不改日期、事项、金额等。
+// 覆盖：①「2026-12-15 周一 / 12月15日（周一）/ 12-15 周一」绝对日期+星期；
+//       ②「明天周二 / 今天（周二）/ 后天星期三 / 今晚周三」相对日+星期；
+//       ③「周三拳击是今晚 / 周三…就是今天 / 周五…明天」周X+相对日声明（按最近一次该周X 修正相对日，远于后天改为具体日期）。
+// 这样 V1 复验里的「今天周二却写周三拳击是今晚」会确定性改成「…是明天」，不依赖模型这次是否算对。
 const REPLY_CN_WD = ['日', '一', '二', '三', '四', '五', '六'];
-export function fixRelativeWeekdays(text, nowMs = Date.now()) {
-  const src = typeof text === 'string' ? text : String(text == null ? '' : text);
-  if (!src || !/(今天|今日|明天|明日|后天)/.test(src)) return src;
+const replyShanghai = (nowMs) => {
   const d = new Date((Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()) + 8 * 3600e3);
-  const base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  return src.replace(/(今天|今日|明天|明日|后天)(\s*[（(]?\s*)(周|星期|礼拜)[一二三四五六日天](\s*[)）]?)/g, (whole, word, gap, style, tail) => {
-    const off = (word === '今天' || word === '今日') ? 0 : ((word === '明天' || word === '明日') ? 1 : 2);
-    const wd = REPLY_CN_WD[new Date(base + off * 86400e3).getUTCDay()];
-    return word + gap + style + wd + tail;
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay() };
+};
+export function guardTemporalLogic(text, nowMs = Date.now()) {
+  const original = typeof text === 'string' ? text : String(text == null ? '' : text);
+  if (!original) return original;
+  const today = replyShanghai(nowMs);
+  const base = Date.UTC(today.y, today.m - 1, today.d);
+  const fixAbs = (whole, yRaw, mRaw, dRaw) => {
+    const m = Number(mRaw), d = Number(dRaw);
+    if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return whole;
+    let y = yRaw ? Number(yRaw) : today.y;
+    if (!yRaw) {
+      const cands = [today.y - 1, today.y, today.y + 1].map((yy) => ({ yy, dist: Math.abs(Date.UTC(yy, m - 1, d) - base) })).sort((a, b) => a.dist - b.dist);
+      y = cands[0].yy;
+    }
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return whole;
+    return whole.replace(/([（(]?(?:周|星期|礼拜))[一二三四五六日天]([)）]?)$/u, '$1' + REPLY_CN_WD[dt.getUTCDay()] + '$2');
+  };
+  let out = original;
+  // ① 绝对日期 + 星期
+  out = out
+    .replace(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fixAbs(w, y, m, d))
+    .replace(/(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fixAbs(w, null, m, d))
+    .replace(/(\d{4})-(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, y, m, d) => fixAbs(w, y, m, d))
+    .replace(/(\d{1,2})-(\d{1,2})\s*[（(]?\s*(?:周|星期|礼拜)[一二三四五六日天]\s*[)）]?/gu, (w, m, d) => fixAbs(w, null, m, d));
+  // ② 相对日 + 星期（今天/今日/今晚 0，明天/明日 1，后天 2）
+  out = out.replace(/(今天|今日|今晚|明天|明日|后天)([\s（(]*(?:是|为)?[\s（(]*)(周|星期|礼拜)[一二三四五六日天]([\s)）]*)/g, (whole, word, gap, style, tail) => {
+    const off = (word === '今天' || word === '今日' || word === '今晚') ? 0 : ((word === '明天' || word === '明日') ? 1 : 2);
+    return word + gap + style + REPLY_CN_WD[new Date(base + off * 86400e3).getUTCDay()] + tail;
   });
+  // ③ 周X … 是/在/就是 今晚/今天/明天/明日/后天：按最近一次该周X（含今天）修正相对日
+  out = out.replace(/(周|星期|礼拜)([一二三四五六日天])([^，。；！？\n]{0,14}?)(是|在)?(今晚|今天|明天|明日|后天)(?=[，。；！？\s]|$)/g, (whole, style, wdChar, middle, verb, rel) => {
+    const target = REPLY_CN_WD.indexOf(wdChar);
+    if (target < 0) return whole;
+    const delta = (target - today.wd + 7) % 7;
+    const wants = (rel === '今晚' || rel === '今天') ? 0 : ((rel === '明天' || rel === '明日') ? 1 : 2);
+    if (delta === wants) return whole;
+    let next;
+    if (delta === 0) next = (rel === '今晚' || rel === '今天') ? rel : '今晚';
+    else if (delta === 1) next = (rel === '明天' || rel === '明日') ? rel : '明天';
+    else if (delta === 2) next = '后天';
+    else {
+      const dt = new Date(base + delta * 86400e3);
+      next = (dt.getUTCMonth() + 1) + '月' + dt.getUTCDate() + '日（' + style + REPLY_CN_WD[dt.getUTCDay()] + '）';
+    }
+    return style + wdChar + middle + (verb || '') + next;
+  });
+  return out;
+}
+// 兼容旧调用名（V1/hotfix 1 引用）；相对星期是 guardTemporalLogic 的子集。
+export function fixRelativeWeekdays(text, nowMs = Date.now()) {
+  return guardTemporalLogic(text, nowMs);
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
@@ -1324,18 +1373,31 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
      干净回复事件序列与返回形状零变化（不加事件、不加字段）。 */
   let finalText = '';
   const chatGuard = createChatOutputGuard();
-  const deliver = (delta) => {
-    // R7.2 QA：聊天正文的相对星期同样校正（流式分片按片校正；短句通常在同一片）。
-    const rawClean = chatGuard.push(delta);
-    const clean = rawClean ? fixRelativeWeekdays(rawClean) : rawClean;
+  // 流式暂留 48 字再跑时间兜底，避免「周三拳击是今晚」被拆在两个 delta 之间漏校；语义不变，只影响分片边界。
+  let temporalPending = '';
+  const TEMPORAL_HOLD = 48;
+  const emitGuarded = (part) => {
+    const clean = part ? guardTemporalLogic(part) : part;
     if (!clean) return;
     finalText += clean;
     emit('message.delta', { delta: clean });
   };
+  const deliver = (delta) => {
+    const rawClean = chatGuard.push(delta);
+    if (!rawClean) return;
+    temporalPending += rawClean;
+    if (temporalPending.length > TEMPORAL_HOLD) {
+      const cut = temporalPending.length - TEMPORAL_HOLD;
+      const part = temporalPending.slice(0, cut);
+      temporalPending = temporalPending.slice(cut);
+      emitGuarded(part);
+    }
+  };
   const deliverClose = () => {
     const rawTail = chatGuard.flush();
-    const tail = rawTail ? fixRelativeWeekdays(rawTail) : rawTail;
-    if (tail) { finalText += tail; emit('message.delta', { delta: tail }); }
+    if (rawTail) temporalPending += rawTail;
+    const tail = temporalPending; temporalPending = '';
+    emitGuarded(tail);
     const summary = chatGuard.summary();
     if (!summary.filtered) return {};
     try {
