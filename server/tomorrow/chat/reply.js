@@ -1019,6 +1019,11 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
         const oldVisual = /（可视化页，/.test(materialBlock.slice(0, 1200)) || /上一版内容（修订底稿）[^\n]{0,80}可视化页/.test(materialBlock);
         materialHint = Object.assign({ material: true, format: oldVisual ? 'page' : 'docx', visual: oldVisual, explicitTemplate: null }, materialHint || {}, { material: true, update: true, revision: true, format: oldVisual ? 'page' : ((materialHint && materialHint.format) || 'docx') });
         if (oldVisual) { materialHint.format = 'page'; materialHint.visual = true; }
+        // 关键：修订指令直接贴在「上一版内容」后面（judgmentGuidance 里的 material 是本轮老的 materialIntentOf，拿不到修订升级）。
+        const revFmt = ['pptx', 'xlsx', 'pdf'].includes(materialHint.format) ? materialHint.format : 'docx';
+        materialBlock = materialBlock + '\n\n' + MATERIAL_REVISION_GUIDE + (materialHint.format === 'page'
+          ? '\n【本轮交付】调用 generate_visual_page：title 用原标题（只有用户要求改标题才换）、markdown 输出完整新版正文（保留上一版所有未被要求改动的内容、范围说明与参考来源）；旧来源/页脚系统会按上一版来源保留。'
+          : '\n【本轮交付】调用 generate_document：format=' + revFmt + '、docId 用上一版 block 里给出的 docId（同一文档出新版本，旧版保留）、title 只在用户要求改标题时才改（否则用原标题）、markdown 输出完整新版正文（保留上一版所有未被要求改动的内容与参考来源）。');
       }
     }
   }

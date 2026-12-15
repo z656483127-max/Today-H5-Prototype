@@ -887,7 +887,12 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
     if (revision && listedItems.length) {
       const withMd = listedItems.filter((a) => a && a.hash && typeof a.revisionMarkdown === 'string' && a.revisionMarkdown.trim());
       const same = conversationId ? withMd.filter((a) => a.conversationId === conversationId) : [];
-      const pool = [...same, ...withMd.filter((a) => !same.includes(a))];
+      let pool = [...same, ...withMd.filter((a) => !same.includes(a))];
+      // 用户说「这份可视化材料/这个页面」→ 只在可视化里挑；说「文档/Word」→ 只在文档里挑；否则按标题主题命中，再退回最新带底稿的。
+      const wantVisual = /(?:可视化|页面|看板|H5|网页)/.test(raw) && !/(?:文档|word|Word|docx?|PDF|pdf|PPT|ppt)/.test(raw);
+      const wantDoc = /(?:文档|word|Word|docx?|PDF|pdf|PPT|ppt)/.test(raw) && !/(?:可视化|页面|看板|H5|网页)/.test(raw);
+      if (wantVisual) pool = pool.filter((a) => a.kind === 'visual');
+      else if (wantDoc) pool = pool.filter((a) => a.kind === 'document');
       primary = pool.find((a) => a.title && terms.length && termHit(a.title)) || pool[0] || null;
     }
     const ordered = primary ? [primary, ...listedItems.filter((a) => a !== primary)] : listedItems;
