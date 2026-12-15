@@ -9,7 +9,8 @@ import path from 'node:path';
 import { tidyMaterialMarkdownWithGaps } from './generate/workPipeline.js';
 import { screenGaps, trackTaskGaps } from './application/gapDetect.js';
 import { purposeForFile } from './memory/dsFiles.js';
-import { isDirectReminderRequest } from './intentRouter.js';
+import { isDirectReminderRequest, routeIntent } from './intentRouter.js';
+import { parseWorkTime } from './workTime.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -79,4 +80,20 @@ test('R8.8 提醒直建：显式提醒+明确时间（一分钟后/1分钟后/�
   assert.match(wd, /event-reminder\|/);
   const ls = fs.readFileSync('server/tomorrow/loopScheduler.cjs', 'utf8');
   assert.match(ls, /mod\.pushDueReminders/);
+});
+
+test('R8.8b 相对时长提醒：一分钟后/十分钟后/过一分钟/一小时后 → 解析成事件+准点提醒（走规则直建，不出草案）', () => {
+  const nowMs = Date.parse('2026-12-15T06:30:00.000Z');
+  for (const [t, mins, title] of [['一分钟后提醒我睡觉', 1, '睡觉'], ['1分钟后提醒我喝水', 1, '喝水'], ['十分钟后提醒我开会', 10, '开会'], ['过一分钟提醒我交报告', 1, '交报告'], ['一小时后提醒我吃药', 60, '吃药']]) {
+    const p = parseWorkTime(t, { nowMs });
+    assert.equal(p.ok, true, t + ' 应解析成功');
+    assert.equal(p.kind, 'event', t);
+    assert.equal(p.title, title, t + ' title');
+    assert.equal(Date.parse(p.start), nowMs + mins * 60000, t + ' start=now+min');
+    assert.deepEqual(p.reminders, [{ minutesBefore: 0 }], t + ' 准点提醒');
+    assert.equal(p.hasReminderWord, true);
+    const r = routeIntent(t);
+    assert.equal(r.intent, 'event', t + ' 应路由为 event（聊天规则直建）');
+  }
+  assert.equal(parseWorkTime('提醒我睡觉', { nowMs }).ok, false, '没时间不冒充');
 });

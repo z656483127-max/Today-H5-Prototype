@@ -280,6 +280,28 @@ export function parseWorkTime(text, { nowMs = Date.now() } = {}) {
     return { ok: false, reason: 'unsupported_recurrence', label: unsupported[0] };
   }
 
+  // 2026-12-15（R8.8）：相对时长提醒——「一分钟后提醒我睡觉」「1分钟后提醒我喝水」「十分钟后提醒我…」「过一分钟…」「一小时后…」。
+  // 之前只认日期+钟点 → 这类话 parseWorkTime 失败，被当 task 进模型/草案卡（时间待确认）。这里直接换算成事件时刻（now + N 分钟/小时），
+  // 带提醒词 → routeIntent=event → 聊天层规则分支 workActions.performEvent 确定性落库+挂准点提醒，30s 内到点推送。
+  {
+    const rel = /(\d+|[零一二两三四五六七八九十百两]+)\s*(?:个)?\s*(秒钟?|分钟|分|小时|钟头)\s*(?:后|之后|以后|过后)/.exec(s)
+      || /过\s*(\d+|[零一二两三四五六七八九十百两]+)\s*(?:个)?\s*(秒钟?|分钟|分|小时|钟头)/.exec(s);
+    if (rel) {
+      const n = cnToNum(rel[1]);
+      if (n !== null && n > 0) {
+        const unit = rel[2];
+        const mins = (unit === '秒钟' || unit === '秒') ? Math.max(1, Math.ceil(n / 60)) : ((unit === '小时' || unit === '钟头') ? n * 60 : n);
+        if (mins >= 1 && mins <= 7 * 24 * 60) {
+          const hasRem = REMIND_WORD_RE.test(s.replace(NEG_REMIND_RE, ' '));
+          const startMs = now + mins * 60000;
+          const start = new Date(startMs).toISOString();
+          const title = stripTitle(s.replace(rel[0], ' '), { period: null }) || (hasRem ? '提醒' : '日程');
+          return { ok: true, kind: 'event', title, start, end: new Date(startMs + 60000).toISOString(), allDay: false, hasReminderWord: hasRem, reminders: hasRem ? [{ minutesBefore: 0 }] : [], relativeMinutes: mins };
+        }
+      }
+    }
+  }
+
   // ---- 重复（Routine）----
   let repeat = null;
   let m;
