@@ -456,6 +456,7 @@
     "server/tomorrow/nightly-inference-confirm.test.mjs",
     "server/tomorrow/nightlyRebuild.test.mjs",
     "server/tomorrow/o14-notify-hold.test.mjs",
+    "server/tomorrow/opening-hook.test.mjs",
     "server/tomorrow/owner-slots.test.mjs",
     "server/tomorrow/ownerRead.test.mjs",
     "server/tomorrow/p0-write-source.test.mjs",
@@ -1059,6 +1060,7 @@
     "server/tomorrow/nightly-inference-confirm.test.mjs": "0fccf2af1e9c0f108f3dce2a242cc9684ce8fead9d42f47c0ab18a7e13b27939",
     "server/tomorrow/nightlyRebuild.test.mjs": "bd9337bd613b743df3bd6b94ef1bf852f9723d0294c3831f03014af58ba5a282",
     "server/tomorrow/o14-notify-hold.test.mjs": "86c66e16981ae8039dec73fe3df9f129522b3902cec15da80c7d9dd358812d31",
+    "server/tomorrow/opening-hook.test.mjs": "689b673cb9e3a8a7409218802237de9a338a1e2748ccf884e38a939fd84eaa76",
     "server/tomorrow/owner-slots.test.mjs": "ab5fc77fd182577b7a27c9edaedaaa7b32aa648f673ac13c00aa8eabe612863a",
     "server/tomorrow/ownerRead.test.mjs": "93f83c8112288f373734a5682403248c24e0ef4e2b11f973e38ee817d377d387",
     "server/tomorrow/p0-write-source.test.mjs": "ebc607b14bfd547b097ee5de1ed5b13a2a8caebbe4e1134d9e9ada060fe21dd8",
@@ -1211,7 +1213,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4848,
+  "cases": 4864,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

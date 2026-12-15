@@ -489,6 +489,7 @@
     "server/tomorrow/nightly-inference-confirm.test.mjs",
     "server/tomorrow/nightlyRebuild.test.mjs",
     "server/tomorrow/o14-notify-hold.test.mjs",
+    "server/tomorrow/opening-hook.test.mjs",
     "server/tomorrow/owner-slots.test.mjs",
     "server/tomorrow/ownerRead.test.mjs",
     "server/tomorrow/p0-write-source.test.mjs",

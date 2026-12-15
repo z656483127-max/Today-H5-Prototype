@@ -1958,11 +1958,13 @@
     var ctx = obPermCtx(), p = ctx.permissions;
     if(kind === "geo"){
       if(p.geo === "granted" && ctx.location){
-        var w = ctx.weather;
-        if(w && w.ok === true && typeof w.temp === "number"){
-          obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", Math.round(w.temp) + "°C " + (w.text || "") + " · 只用于天气/出行", { ok:true });
+        var w = ctx.weather, fw = obFreshWeather(w);
+        if(fw){
+          obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", fw.temp + "°C" + (fw.text ? " " + fw.text : "") + " · 只用于天气/出行", { ok:true });
         } else if(w && w.disabled){
           obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", "位置记住了 · 本地天气暂未开放", { ok:true });
+        } else if(w && w.ok === true){
+          obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", "位置记住了 · 天气是早先的，点一下重取", { ok:true });
         } else {
           obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", "位置记住了 · 只用于天气/出行", { ok:true });
         }
@@ -1994,12 +1996,19 @@
       else { obPermSetRow("#obPermMic", "#obPermMicHint", "试试麦克风", "懒得打字时，点一下说一句", {}); }
     }
   }
+  /* 本地天气新鲜度与开局钩子同口径（≤12h）：过期的不再当作「此刻」展示；模块缺席时按无天气回退。 */
+  function obFreshWeather(w){
+    if(!w){ return null; }
+    try { return window.TomorrowOpeningHook.freshLocalWeather(w, Date.now()); } catch(e){ return null; }
+  }
   function obGrantedBits(){
     var out = [], ctx = obPermCtx(), p = ctx.permissions;
     if(p.geo === "granted" && ctx.location){
-      var w = ctx.weather;
-      out.push(w && w.ok === true && typeof w.temp === "number" ? "位置已备好（" + Math.round(w.temp) + "°C " + (w.text || "") + "）"
-        : (w && w.disabled ? "位置已记下（本地天气暂未开放）" : "位置已记下（只用于本地天气）"));
+      var w = ctx.weather, fw = obFreshWeather(w);
+      if(fw){ out.push("位置已备好（" + fw.temp + "°C" + (fw.text ? " " + fw.text : "") + "）"); }
+      else if(w && w.disabled){ out.push("位置已记下（本地天气暂未开放）"); }
+      else if(w && w.ok === true){ out.push("位置已记下（天气是早先的，这次不报）"); }
+      else { out.push("位置已记下（只用于本地天气）"); }
     }
     if(p.notify === "granted" && S.notify && S.notify.enabled && S.notify.pushNow && ("Notification" in window) && Notification.permission === "granted"){ out.push("通知已开（有新结果会推到你手机）"); }
     if(p.mic === "granted"){ out.push("麦克风已备好（用语音输入时不用再问）"); }
@@ -2315,20 +2324,21 @@
       $(".bubble", wrap).textContent = text;
       chatBody.insertBefore(wrap, chips);
     }
-    botMsg("你好" + (obName ? "，" + obName : "") + "，我是 Tomorrow。你不用一直打开我——你不在的时候，我也在替你留意，急的才来找你。");
-    if(obTryText){
-      /* 第 1 步试说的话原样带进主对话，下一条就接上它的分流结果，不让用户重说一遍 */
-      userMsg(obTryText);
-      botMsg("接上了——刚才这句我先分到「" + obTryPile + "」，就按这个先办，你接着在下面说就行。" +
-        (obFocus ? "先盯的也记下了：「" + obFocus + "」" + (obIdentity ? "，按你" + obIdentity + "的日子分轻重" : "") + "，有动静先放明天页。" : "") +
-        (obName ? "" : "对了，我该怎么称呼你？在这儿随口告诉我就行，不说也不耽误用。"));
-    } else if(obFocus){
-      userMsg("先帮我盯：" + obFocus);
-      botMsg("好，先帮你盯「" + obFocus + "」" + (obIdentity ? "，按你" + obIdentity + "的日子分轻重" : "") + "。有动静我先放到明天页，没说的也会留痕，你随时能翻。想试试的话，就在下面直接跟我说一句，或点一个快捷提问。" + (obName ? "" : "对了，我该怎么称呼你？在这儿随口告诉我就行，不说也不耽误用。"));
-    } else if(obName || obIdentity){
-      botMsg("你的" + (obName && obIdentity ? "称呼和样子" : (obName ? "称呼" : "样子")) + "我都记下了。想让我先盯什么，或者想试试我干活，就在下面直接跟我说一句。");
-    } else {
-      botMsg("对了，我该怎么称呼你？在这儿随口告诉我就行，不说也没关系，咱们先聊别的也行。");
+    /* R9.7 开局钩子：时段（Asia/Shanghai）+ onboarding 刚授权的本地天气/位置 + 称呼/身份/先盯什么/试说内容，
+       统一由纯函数 TomorrowOpeningHook 生成（天气 ≤12h、无城市名、缺失/过期诚实回退）。这里只按顺序把
+       messages 渲染成气泡：bot 开场 →（user 回显）→ bot 关注/分流回执；user 回显只用于试说原句与
+       「先帮我盯：…」，不改持久化语义。模块缺席（旧缓存页）时保底只发一条无天气开场。 */
+    var ctx = obPermCtx();
+    var hookApi = window.TomorrowOpeningHook;
+    var hook = (hookApi && typeof hookApi.buildOpeningHook === "function")
+      ? hookApi.buildOpeningHook({
+        name: obName, identity: obIdentity, focus: obFocus, tryText: obTryText, tryPile: obTryPile,
+        weather: ctx.weather, location: ctx.location, nowMs: Date.now()
+      })
+      : { messages: [{ role: "bot", part: "opening", text: "你好" + (obName ? "，" + obName : "") + "，我是 Tomorrow。你不用一直打开我——你不在的时候，我也在替你留意，急的才来找你。" }] };
+    for(var hi = 0; hi < hook.messages.length; hi++){
+      var hm = hook.messages[hi];
+      if(hm.role === "user"){ userMsg(hm.text); } else { botMsg(hm.text); }
     }
     onboarding.hidden = true;
     setAvatarState("idle"); setStatus(STATUS_IDLE);
