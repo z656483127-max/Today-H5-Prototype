@@ -919,7 +919,7 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
       }
     } else {
       lines.push('【材料真实来源（本人数据）】');
-      lines.push('（没有检索到与这件事直接相关的任务/记忆/日程/材料。不要编：只依据他原话里给的信息写短材料；缺的集中列 1–3 条「需要你确认」，或先问一个最关键的问题。）');
+      lines.push('（没有检索到与这件事直接相关的任务/记忆/日程/材料。不要编：只依据他原话里给的信息写短材料。不要问偏好/下一步/未来选项；只有真正缺了会写错的关键事实，才在文末列 1 条具体问题，其余情况直接按合理默认交付、不写「需要你确认」。）');
     }
     if (docs.length) {
       lines.push('');
@@ -930,7 +930,7 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
       }
     }
     lines.push('');
-    lines.push('（只写来源和本轮原话里有的；数字/金额/日期/承诺/案例照来源，来源没有就不写。同一事实只写一次；无关来源别用；缺口集中到最后 1 节 ≤3 条，不要空节。）');
+    lines.push('（只写来源和本轮原话里有的；数字/金额/日期/承诺/案例照来源，来源没有就不写。同一事实只写一次；无关来源别用；真正影响交付的缺件集中到最后 1 节（最多 1 条关键问题；偏好/下一步/以后选项不算缺口，不要写）；没有阻断缺件就不要这一节。）');
     const block = lines.join('\n').slice(0, 3200);
     return { block, sources, docs, taskId: link.taskId || null, projectId: link.projectId || null, taskLinkBasis: link.taskLinkBasis || null, projectLinkBasis: link.projectLinkBasis || null };
   } catch {
@@ -946,6 +946,13 @@ const MATERIAL_GAP_TOKEN_RE = /(?:待补(?:充)?|待确认|待你确认|需你�
 const MATERIAL_GAP_SECTION_RE = /^(?:[一二三四五六七八九十0-9]+[、.．)）]\s*)?(?:待补充?|待确认|需要你确认|需你确认|待你确认|还需你确认|要你确认)/;
 const MATERIAL_NEEDS_TITLE = '需要你确认';
 const CN_NUM_RE = /^([一二两三四五六七八九十])(?:处|项|条|个)?$/;
+// 2026-12-15 用户要求（像 Today 一样默认直接呈现，该问才问）：
+// 「要不要以后扩大来源」「固定做成 PDF 还是照常 4:40 文字汇报」「下次要不要…」这类偏好/下一步/未来选项不是阻断交付的缺口，
+// 不允许被收进「需要你确认」；真正的缺件（报价/案例/交付周期等或影响写对的关键事实）仍保留。
+const MATERIAL_PREFERENCE_Q_RE = /(?:(?:要不要|需不需要|用不用|是否).{0,10}(?:以后|下次|之后|多找|扩大|固定|做成|改成|换种|照常|继续这样|每次都)|(?:以后|下次|之后|这类|今后).{0,20}(?:固定(?:做成|用|输出|都)?|照常|还是(?:照常|固定|做成)|多找几个|扩大来源|多汇总|继续这样|每次都|做成\s*(?:PDF|pdf|页面|PPT|ppt))|固定做成|照常.{0,8}(?:文字)?(?:汇报|推送|发给我|报告))/u;
+function isMaterialPreferenceQuestion(raw) {
+  return MATERIAL_PREFERENCE_Q_RE.test(String(raw == null ? '' : raw));
+}
 
 function shanghaiParts(ms) {
   const at = new Date((Number.isFinite(Number(ms)) ? Number(ms) : Date.now()) + 8 * 3600e3);
@@ -1021,6 +1028,7 @@ export function tidyMaterialMarkdownWithGaps(markdown, { title = '' } = {}) {
   const lines = src.split('\n');
   const topics = [];
   const addTopic = (raw) => {
+    if (isMaterialPreferenceQuestion(raw)) return;
     const t = gapTopicOf(raw);
     if (t && !topics.includes(t)) topics.push(t);
   };

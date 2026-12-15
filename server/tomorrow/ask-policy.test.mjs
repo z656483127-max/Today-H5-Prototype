@@ -1,0 +1,51 @@
+// 2026-12-15 用户口径：像 Today 一样默认直接呈现成品；该问的时候才问。
+// 偏好/下一步/未来选项（要不要以后扩来源、固定 PDF 还是 4:40 汇报、下次要不要…）不得被当成「需要你确认」的缺口。
+// 真正阻断交付的缺件（报价/案例/交付周期等）仍要如实保留。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { tidyMaterialMarkdownWithGaps } from './generate/workPipeline.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+test('偏好/下一步问题不再进入「需要你确认」；正文保留、gaps=0', () => {
+  const md = [
+    '# 今日 AI 动态 · 12月15日', '',
+    '## 今天最值得看的一条', '- 国行 Apple 智能正式发布', '',
+    '## 其余资讯（与 AI 关联不大）', '- vivo S70 系列新机', '',
+    '## 需要你确认',
+    '- 今天 AI 消息偏少，要不要以后扩大来源多汇总一些？',
+    '- 以后这类 AI 动态，固定做成 PDF，还是照常下午 4:40 文字汇报？',
+  ].join('\n');
+  const r = tidyMaterialMarkdownWithGaps(md, { title: '今日 AI 动态 · 12月15日' });
+  assert.equal(r.markdown.includes('需要你确认'), false, '不应出现需要你确认一节');
+  assert.equal(r.gapCount, 0);
+  assert.equal(r.gaps.length, 0);
+  assert.equal(/要不要以后|固定做成 PDF|4:40|扩大来源/.test(r.markdown), false, '偏好问题应被剔除');
+  assert.ok(r.markdown.includes('国行 Apple 智能正式发布'), '正文保留');
+  assert.ok(r.markdown.includes('vivo S70'), '正文保留');
+});
+
+test('真正阻断交付的缺口仍保留（报价/案例）', () => {
+  const md = ['# 客户提案', '', '## 报价', '- 报价：待补', '', '## 案例', '- 待补'].join('\n');
+  const r = tidyMaterialMarkdownWithGaps(md, { title: '客户提案' });
+  assert.equal(r.markdown.includes('需要你确认'), true);
+  assert.equal(r.gapCount >= 1 && r.gapCount <= 3, true);
+  assert.ok(r.markdown.includes('报价') || r.markdown.includes('案例'));
+});
+
+test('提示词固化：默认直接呈现、偏好问题不算缺口、可查就直接查不先问', () => {
+  const persona = read('lib/prompts.js');
+  assert.match(persona, /默认直接呈现成品，不要拿偏好问题收尾/);
+  assert.match(persona, /不要问“要不要以后扩大来源/);
+  const reply = read('server/tomorrow/chat/reply.js');
+  assert.match(reply, /默认直接呈现，不要拿问题收尾/);
+  assert.match(reply, /偏好、下一步、形式、频率、未来计划都不算缺口/);
+  assert.match(reply, /不要先问「要不要我查\/我可以派后台去查，要吗」/);
+  const wp = read('server/tomorrow/generate/workPipeline.js');
+  assert.match(wp, /MATERIAL_PREFERENCE_Q_RE/);
+  assert.match(wp, /偏好\/下一步\/以后选项不算缺口/);
+});
