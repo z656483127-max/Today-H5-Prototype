@@ -52,7 +52,7 @@ test('提示词固化：默认直接呈现、偏好问题不算缺口、可查�
 });
 
 test('普通聊天不乱问六缺件：简单写作/求建议直接答；真正的项目派活仍问', () => {
-  for (const t of ['帮我写一句请假的话，明天下午有事', '我该换工作吗？', '要不要去爬山？']) {
+  for (const t of ['帮我写一句请假的话，明天下午有事', '我该换工作吗？', '要不要去爬山？', '帮我看看这张图片里写了什么？有哪些要注意的？', '帮我分析这份合同的风险和下一步']) {
     assert.equal(screenGaps({ text: t }).triggered, false, '不该六缺件追问: ' + t);
     assert.equal(trackTaskGaps([t]).questions.length, 0, 'trackTaskGaps 不该追问: ' + t);
   }

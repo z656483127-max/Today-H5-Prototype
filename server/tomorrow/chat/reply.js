@@ -773,6 +773,9 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   const turns = history.filter(message => message.role === 'user');
   const text = turns.at(-1)?.content ?? '';
   const material = materialIntentOf(typeof text === 'string' ? text : '', intent);
+  // 2026-12-15：本轮带附件/任务材料（图片、PDF、PPT…）时，用户是让我们读材料/分析，不是派项目活；
+  // 六缺件追问必须让路（否则「帮我看看这张图片里写了什么？」只弹“什么样才算合格/谁负责/给谁用”，图片根本没进模型）。
+  const hasAttachment = /〔附件：[^〔〕\n]{1,160}〕/.test(String(text || ''));
 
   const voice = screenVoice({text}).voices[0]?.voice;
   const blocker = /应付不过来|顾不过来|事太多/u.test(text) ? 'overloaded' :
@@ -828,7 +831,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
         (wording ? '\n可核对的记录顺序：' + wording : '\n（手上还没有能串成时间链的三条记录：只说你能看到的和你的推断，不编因果。）'));
     }
   } catch (_) { /* 判断单元失败不阻断对话 */ }
-  if (gaps.questions.length) parts.push('【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。输出仅为问题原文，一行一个，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gaps.questions.join('\n'));
+  if (gaps.questions.length && !hasAttachment) parts.push('【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。输出仅为问题原文，一行一个，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gaps.questions.join('\n'));
   /* 明确任务指令（「建个任务/提醒我/待办」）→ 直接执行，不做六缺件追问。
      实测 bug：用户说「帮我建个任务：周三前把方案定稿」→ 六缺件反问「什么样才算合格？谁负责？给谁用？」
      → 什么也没建，用户以为坏了。建任务是低风险写操作，不该拦在澄清环节。
@@ -839,7 +842,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   /* 六缺件结构化提问（对齐 today 问卷式选择卡）：screenGaps 扫六字段 → buildGapAsks 出「问题+选项」，
      前端渲染选项卡。与 trackTaskGaps 并存：结构化优先、文本降级。显式任务指令不问。 */
   let asks = [];
-  if (!taskRouted && !(material && material.material)) {
+  if (!taskRouted && !(material && material.material) && !hasAttachment) {
     try {
       const g = screenGaps({ text, context: (taskTurns || []).join('\n') });
       if (g.ok && g.triggered && Array.isArray(g.gaps) && g.gaps.length) {
@@ -849,7 +852,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
     } catch (_) { asks = []; }
   }
   const askQuestions = asks.map((a) => String(a.question || '')).filter(Boolean);
-  let questions = (taskRouted || (material && material.material && !material.explicitTemplate)) ? [] : [...new Set([...askQuestions, ...gaps.questions])].slice(0, 3);
+  let questions = (taskRouted || (material && material.material && !material.explicitTemplate) || hasAttachment) ? [] : [...new Set([...askQuestions, ...gaps.questions])].slice(0, 3);
   if (taskRouted) {
     parts.push('【意图路由·任务】规则判定这轮要建任务/提醒：直接调用 task_create 建（title 用他说的事，dueAt 能推断就填），建完一句话回执。不要先反问澄清，不要拟方案。' +
       '建成功后回执只说「已经建好，在任务页能看到」；绝不说「聊天里没法建」「我收成草案了，你点确认」「得你去任务页建」——任务已经真实落库，不需要二次确认。');
