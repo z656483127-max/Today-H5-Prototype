@@ -11,6 +11,8 @@
 // 但频控是纯内存，不依赖账本。
 import { createActorEndpointLimiter, rateLimitRejection } from '../../lib/rateLimit.js';
 import { readUsageState } from './usageLedger.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const DAY_MS = 86_400_000;
 const SHANGHAI_OFFSET_MS = 8 * 3_600_000;
@@ -72,6 +74,37 @@ export function dailyChatTokens({ actor, now = Date.now(), env = process.env } =
   return { ok: true, tokens: inputTokens + outputTokens, inputTokens, outputTokens, events: count, dayStart };
 }
 
+// 2026-12-16（R9.5）：按 actor 配发额外额度（内测走查/管理员发放）。文件默认 STORE_DATA_DIR/chat-quota-grants.json
+// （或 TOMORROW_CHAT_QUOTA_GRANTS 指定路径）：{version:1, grants:[{actor, day:'2026-12-16'|null, extraTokens, reason, grantedAt}]}。
+// day=null/'*' 表示每天生效；只加在基础日预算上（基础预算 0=关闭时仍关闭）。读取失败按 0（fail-open，不影响聊天）。
+export function chatGrantBusinessDay(now = Date.now()) {
+  return new Date(chatDayStart(now) + SHANGHAI_OFFSET_MS).toISOString().slice(0, 10);
+}
+export function chatDailyTokenGrant({ actor, now = Date.now(), env = process.env } = {}) {
+  const result = { ok: true, extraTokens: 0, grants: [] };
+  try {
+    if (!actor) return result;
+    const file = String((env && env.TOMORROW_CHAT_QUOTA_GRANTS) || '').trim()
+      || path.join(String((env && env.STORE_DATA_DIR) || process.env.STORE_DATA_DIR || ''), 'chat-quota-grants.json');
+    if (!file || !fs.existsSync(file)) return result;
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const list = Array.isArray(data && data.grants) ? data.grants : [];
+    const day = chatGrantBusinessDay(now);
+    let extra = 0; const hits = [];
+    for (const g of list) {
+      if (!g || g.actor !== actor) continue;
+      const gday = g.day == null || g.day === '' || g.day === '*' ? null : String(g.day);
+      if (gday !== null && gday !== day) continue;
+      const n = Number(g.extraTokens);
+      if (!Number.isFinite(n) || n <= 0) continue;
+      extra += Math.floor(n); hits.push({ extraTokens: Math.floor(n), day: gday, reason: String(g.reason || '') });
+    }
+    result.extraTokens = Math.min(extra, 100_000_000); // 单 actor 单日配发上限 1 亿 tokens，防误写
+    result.grants = hits;
+    return result;
+  } catch { return result; }
+}
+
 let limiter = null;
 let limiterMax = null;
 
@@ -109,9 +142,11 @@ export function chatAdmissionGate({ actor, env = process.env, now = Date.now(), 
       return rejection;
     }
   }
-  const budget = chatDailyTokenBudget(effectiveEnv);
-  if (budget > 0) {
+  const baseBudget = chatDailyTokenBudget(effectiveEnv);
+  if (baseBudget > 0) {
     const used = dailyChatTokens({ actor, now, env: effectiveEnv });
+    const grant = chatDailyTokenGrant({ actor, now, env: effectiveEnv });
+    const budget = baseBudget + Math.max(0, Number(grant.extraTokens) || 0);
     if (!used.ok) {
       // 账本不可读：fail-open，但把原因打到服务端日志（成本闸坏掉不应阻断主链）。
       console.warn('[chat] daily token budget skipped:', used.error);
@@ -127,6 +162,7 @@ export function chatAdmissionGate({ actor, env = process.env, now = Date.now(), 
           dimension: 'chat_tokens',
           limit: budget,
           used: used.tokens,
+          ...(grant.extraTokens ? { baseLimit: baseBudget, grantedTokens: grant.extraTokens } : {}),
           retryAfterSeconds,
         },
       };

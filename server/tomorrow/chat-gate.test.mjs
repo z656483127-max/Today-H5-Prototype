@@ -112,3 +112,37 @@ test('路由接线：ownerSession 之后、beginChat/SSE 之前调用 chatAdmiss
   assert.match(gateSource, /chat\.rate_limited/, '频控 code');
   assert.match(gateSource, /chat\.daily_token_budget_exceeded/, '预算 code');
 });
+
+test('R9.5 配发额度：chat-quota-grants.json 按 actor/day 加在基础日预算上；其他 actor 不受影响；过期不加', async () => {
+  const { chatAdmissionGate, chatDailyTokenGrant, chatGrantBusinessDay } = await import('./chatGate.js');
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-grant-'));
+  try {
+    const actor = 'own-grant-test';
+    const now = Date.parse('2026-12-16T03:00:00+08:00');
+    const day = chatGrantBusinessDay(now);
+    const usage = (actors) => fs.writeFileSync(path.join(dir2, 'usage.json'), JSON.stringify({ version: 1, actors }));
+    const ev = (n) => ({ events: [{ kind: 'chat', at: now - 1000, inputTokens: Math.floor(n * 0.6), outputTokens: n - Math.floor(n * 0.6) }] });
+    usage({ [actor]: ev(11000), 'own-b': ev(6000), 'own-c': ev(6000), 'own-d': ev(6000) });
+    fs.writeFileSync(path.join(dir2, 'chat-quota-grants.json'), JSON.stringify({ version: 1, grants: [
+      { actor, day, extraTokens: 5000, reason: 'test-today' },
+      { actor: 'own-b', day: null, extraTokens: 9999, reason: 'test-daily' },
+      { actor: 'own-d', day: '2026-12-15', extraTokens: 9999, reason: 'test-expired' },
+    ] }));
+    const env = { ...process.env, STORE_DATA_DIR: dir2, TOMORROW_CHAT_RATE_MAX: '0', TOMORROW_CHAT_DAILY_TOKEN_BUDGET: '5000' };
+    assert.equal(chatDailyTokenGrant({ actor, now, env }).extraTokens, 5000);
+    assert.equal(chatDailyTokenGrant({ actor: 'own-b', now, env }).extraTokens, 9999);
+    assert.equal(chatDailyTokenGrant({ actor: 'own-d', now, env }).extraTokens, 0, '过期配发不加');
+    assert.equal(chatDailyTokenGrant({ actor: 'nobody', now, env }).extraTokens, 0);
+    const blocked = chatAdmissionGate({ actor, env, now, limiter: null });
+    assert.equal(blocked && blocked.status, 429);
+    assert.equal(blocked.body.limit, 10000, '5000 基础 + 5000 配发');
+    assert.equal(blocked.body.baseLimit, 5000);
+    assert.equal(blocked.body.grantedTokens, 5000);
+    assert.equal(chatAdmissionGate({ actor: 'own-b', env, now, limiter: null }), null, '6000 < 5000+9999 放行');
+    const c = chatAdmissionGate({ actor: 'own-c', env, now, limiter: null });
+    assert.equal(c && c.status, 429, '无配发 6000>5000 拒绝');
+    assert.equal(c.body.limit, 5000);
+    const d = chatAdmissionGate({ actor: 'own-d', env, now, limiter: null });
+    assert.equal(d && d.status, 429, '过期配发不生效');
+  } finally { try { fs.rmSync(dir2, { recursive: true, force: true }); } catch {} }
+});
