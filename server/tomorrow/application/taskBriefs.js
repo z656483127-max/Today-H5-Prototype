@@ -59,25 +59,17 @@ export async function readBriefBatch(actor, stateHeader, { timeZone = 'Asia/Shan
       const n = typeof value === 'number' ? value : Date.parse(value);
       return Number.isFinite(n) && Math.abs(n) <= 8.64e15 ? n : null;
     };
+    /* R10.7：对齐 Today 今日批次的名单基准——未禁提 且 createdAt 属当前业务日；
+       不再额外按 dueToday 砍掉（QA 建的「今天创建、未来到期」卡会被误杀 → 简报 1 张/首卡带豆包 vs 页面 5 张/首卡把合同寄给财务）。
+       仍保留 brief 契约：members 只算 give_now/give_brief（browse 的 later/skip 只进 Today 批次，不算「等你看」）。 */
     const todayItems = feed.body.items.filter(item => {
       if (item.suppressed === true) return false;
       const task = store.tasks.get(item.id);
       const created = stamp(Object.hasOwn(item, 'createdAt') ? item.createdAt : task?.createdAt);
-      const due = stamp(task?.dueAt ?? item?.dueAt);
-      // 精度来源：sqlite store 不映射 duePrecision；chat 任务把精度记在 result.duePrecision / dueFor。
-      const duePrecision = task?.duePrecision ?? task?.result?.duePrecision ?? item?.duePrecision ?? null;
-      const resultDueFor = stamp(task?.result?.dueFor);
-      const createdToday = created !== null && calendar.format(created) === dayKey;
-      // 明确到期日（非 guessed 推断）的任务：其到期日（按同一业务日/时区）必须落在 dayKey；
-      // 否则不能算「今天的卡片」（V2 时区反例：LA/UTC 的 12-14 批次不得把 12-15 09:00Z 到期的任务算进今天）。
-      // 估出来的截止（duePrecision='guessed'，且绑定同一 dueFor）不改变归属：今天创建、截止是推断的仍属今天。
-      const precisionGuessed = duePrecision === 'guessed' && (resultDueFor === null || resultDueFor === due);
-      const explicitDue = due !== null && !precisionGuessed;
-      const dueToday = !explicitDue || calendar.format(due) === dayKey;
-      return createdToday && dueToday;
+      return created !== null && calendar.format(created) === dayKey;
     });
     const members = todayItems
-      .filter(item => ['give_now', 'give_brief'].includes(item.decision))
+      .filter(item => ['give_now', 'give_brief'].includes(item.decision)) // 保留既有 brief 契约：只算「此刻该给你看」的卡；browse 视图的 later/skip 仍只在 Today 批次里出现
       .map(item => ({
         taskId: item.id, title: item.title, decision: item.decision,
         form: item.decision === 'give_brief' ? 'one' : item.presentationForm || item.judgment?.form || 'full',

@@ -52,7 +52,11 @@ export function enqueueProactive(actor, items, { now = Date.now(), filePath } = 
       for (const it of items.slice(0, MAX_ITEMS)) {
         const key = String(it.id || it.sourceRef || '');
         if (!key) continue;
-        if (state.items.some((x) => x.actor === actor && x.key === key)) continue;
+        /* R10.7：nudge key 末尾带每轮 tick 的毫秒时间戳（proactive|nudge|fact-…|<ms>），只比完整 key 会让同一事实
+           每 tick 重复入队（QA 后 beta05 22 条 / admin 78 条同事实重复）。去掉尾部时间戳后按事实去重：
+           队列里仍有未读（含已读但未过 TTL）同事实时不再入队，避免「现在不用」后下一轮又弹同一条。 */
+        const baseKey = key.replace(/\|\d{10,}$/, '');
+        if (state.items.some((x) => x.actor === actor && (x.key === key || String(x.key || '').replace(/\|\d{10,}$/, '') === baseKey))) continue;
         state.items.push({
           id: 'pq-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 7),
           key,
