@@ -1060,7 +1060,7 @@
     "server/tomorrow/nightly-inference-confirm.test.mjs": "0fccf2af1e9c0f108f3dce2a242cc9684ce8fead9d42f47c0ab18a7e13b27939",
     "server/tomorrow/nightlyRebuild.test.mjs": "bd9337bd613b743df3bd6b94ef1bf852f9723d0294c3831f03014af58ba5a282",
     "server/tomorrow/o14-notify-hold.test.mjs": "86c66e16981ae8039dec73fe3df9f129522b3902cec15da80c7d9dd358812d31",
-    "server/tomorrow/opening-hook.test.mjs": "c09d870ca1edc56c14182abd9f4f82d0e7c0bcd37f0b1e8977c660168570b4bf",
+    "server/tomorrow/opening-hook.test.mjs": "a8d3e3dbfc9885f9aaba505935d572d492d2af2d3f5642871c99b348593f7a85",
     "server/tomorrow/owner-slots.test.mjs": "ab5fc77fd182577b7a27c9edaedaaa7b32aa648f673ac13c00aa8eabe612863a",
     "server/tomorrow/ownerRead.test.mjs": "93f83c8112288f373734a5682403248c24e0ef4e2b11f973e38ee817d377d387",
     "server/tomorrow/p0-write-source.test.mjs": "ebc607b14bfd547b097ee5de1ed5b13a2a8caebbe4e1134d9e9ada060fe21dd8",

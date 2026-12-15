@@ -8,7 +8,12 @@
    可用的本地天气必须同时满足：location 有效 + weather.ok === true + temp 是有限数字 +
    at 可解析且在 12 小时内（与 tomorrow-today.js 的 localWeatherForToday 同一新鲜度口径）。
    天气文本只认短中文天气词（未知/缺失就不说天气名，也不给天气贴士）；没有位置/天气、
-   天气失败/过期/温度非法时诚实回退到时段问候 + 称呼/身份/先盯什么，不冒充此刻天气。
+   天气失败/过期/温度非法时诚实回退到「钩子 + 原承诺 + 称呼/身份/先盯什么」，不冒充此刻天气。
+   ----------------------------------------------------------------------------
+   R9.9 文案：不再用「早上好，XX。我是 Tomorrow…」的寒暄式开场；第一句就是带反差/画面的
+   钩子——按 Asia/Shanghai 时段起势（一大早 / 天黑了 / 都这个点了…），说「你关掉这个页面，
+   我才开始上班；你盯着我，我反而干不了活」。第二句才自然落到真实天气/城市 + 克制的贴士
+   （或回退句「你不在的时候，我也在替你留意」）与承诺「急的才来找你，不急的攒到早上」。
    ----------------------------------------------------------------------------
    输出 messages 有序：bot opening →（user 回显）→ bot 回执（+ 缺称呼时原有询问）。
    最多 2 条 bot 气泡（上限 3）；时段固定按 Asia/Shanghai（UTC+8，无夏令时）。
@@ -23,15 +28,16 @@
   var WEATHER_MAX_AGE_MS = 12 * 3600 * 1000;
   var NAME_ASK = "对了，我该怎么称呼你？在这儿随口告诉我就行，不说也不耽误用。";
 
-  /* 时段：Asia/Shanghai 小时。23:00–04:59 归深夜（跨零点用 +24 处理）。 */
+  /* 时段：Asia/Shanghai 小时。23:00–04:59 归深夜（跨零点用 +24 处理）。
+     lead 是钩子第一句的时段起势词（替代寒暄式「早上好/晚上好」）。 */
   var PERIODS = [
-    { from: 5, to: 9, key: "morning", label: "早上", greet: "早上好" },
-    { from: 9, to: 12, key: "forenoon", label: "上午", greet: "上午好" },
-    { from: 12, to: 14, key: "noon", label: "中午", greet: "中午好" },
-    { from: 14, to: 17, key: "afternoon", label: "下午", greet: "下午好" },
-    { from: 17, to: 19, key: "dusk", label: "傍晚", greet: "傍晚好" },
-    { from: 19, to: 23, key: "evening", label: "晚上", greet: "晚上好" },
-    { from: 23, to: 29, key: "late", label: "深夜", greet: "夜深了" }
+    { from: 5, to: 9, key: "morning", label: "早上", greet: "早上好", lead: "一大早" },
+    { from: 9, to: 12, key: "forenoon", label: "上午", greet: "上午好", lead: "上午了" },
+    { from: 12, to: 14, key: "noon", label: "中午", greet: "中午好", lead: "大中午的" },
+    { from: 14, to: 17, key: "afternoon", label: "下午", greet: "下午好", lead: "下午了" },
+    { from: 17, to: 19, key: "dusk", label: "傍晚", greet: "傍晚好", lead: "傍晚了" },
+    { from: 19, to: 23, key: "evening", label: "晚上", greet: "晚上好", lead: "天黑了" },
+    { from: 23, to: 29, key: "late", label: "深夜", greet: "夜深了", lead: "都这个点了" }
   ];
   var WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
@@ -53,7 +59,7 @@
     return {
       hour: hour, minute: minute,
       weekday: weekday, weekdayLabel: WEEKDAYS[weekday], isWeekend: weekday === 0 || weekday === 6,
-      period: period.label, periodKey: period.key, greeting: period.greet,
+      period: period.label, periodKey: period.key, greeting: period.greet, timeLead: period.lead,
       dateKey: d.getUTCFullYear() + "-" + ("0" + (d.getUTCMonth() + 1)).slice(-2) + "-" + ("0" + d.getUTCDate()).slice(-2)
     };
   }
@@ -171,13 +177,15 @@
     }
   }
 
+  /* 第一句＝钩子（称呼可省）：时段起势 + 「你关掉这个页面，我才开始上班；你盯着我，我反而干不了活。」
+     第二句＝真实天气/城市 + 贴士（没有天气就回退到「你不在的时候，我也在替你留意」）+ 承诺。 */
   function buildOpeningText(parts, weather, name, tip) {
-    var head = parts.greeting + (name ? "，" + name : "") + "。";
-    var core = "我是 Tomorrow，你不用一直打开我；你不在的时候，我也在替你留意：急的才来找你，不急的攒到早上。";
-    if (!weather) { return head + core; }
+    var who = name ? name + "，" : "";
+    var hook = who + parts.timeLead + "，你关掉这个页面，我才开始上班；你盯着我，我反而干不了活。";
+    var promise = "急的才来找你，不急的攒到早上。";
+    if (!weather) { return hook + "你不在的时候，我也在替你留意——" + promise; }
     var place = weather.city ? weather.city + "现在 " : "你那边现在 ";
-    var clause = place + weather.temp + "°C" + (weather.text ? "、" + weather.text : "") + (tip ? "，" + tip : "");
-    return head + clause + "——" + core;
+    return hook + place + weather.temp + "°C" + (weather.text ? "、" + weather.text : "") + (tip ? "，" + tip : "") + "——" + promise;
   }
 
   function buildOpeningHook(input) {
@@ -239,7 +247,7 @@
     return {
       messages: messages,
       meta: {
-        period: parts.period, periodKey: parts.periodKey, greeting: parts.greeting,
+        period: parts.period, periodKey: parts.periodKey, greeting: parts.greeting, timeLead: parts.timeLead,
         hour: parts.hour, minute: parts.minute, dateKey: parts.dateKey,
         weekday: parts.weekday, weekdayLabel: parts.weekdayLabel, isWeekend: parts.isWeekend,
         branch: branch,

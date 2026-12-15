@@ -2335,7 +2335,7 @@
         name: obName, identity: obIdentity, focus: obFocus, tryText: obTryText, tryPile: obTryPile,
         weather: ctx.weather, location: ctx.location, nowMs: Date.now()
       })
-      : { messages: [{ role: "bot", part: "opening", text: "你好" + (obName ? "，" + obName : "") + "，我是 Tomorrow。你不用一直打开我——你不在的时候，我也在替你留意，急的才来找你。" }] };
+      : { messages: [{ role: "bot", part: "opening", text: (obName ? obName + "，" : "") + "你关掉这个页面，我才开始上班；你盯着我，我反而干不了活。你不在的时候，我也在替你留意——急的才来找你，不急的攒到早上。" }] };
     for(var hi = 0; hi < hook.messages.length; hi++){
       var hm = hook.messages[hi];
       if(hm.role === "user"){ userMsg(hm.text); } else { botMsg(hm.text); }
