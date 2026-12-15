@@ -590,6 +590,7 @@
     "server/tomorrow/timingInfer.test.mjs",
     "server/tomorrow/today-next-timezone.test.mjs",
     "server/tomorrow/tomorrowClient.test.mjs",
+    "server/tomorrow/ui-views.test.mjs",
     "server/tomorrow/usage-sqlite.test.mjs",
     "server/tomorrow/usageLedger.test.mjs",
     "server/tomorrow/videoFrames.test.mjs",
@@ -988,7 +989,7 @@
     "server/tomorrow/legacy-account-scope.test.mjs": "3349210062ec7f778ad47c885f0ae73899b36375cc0006f502f2ec20f20a1ea1",
     "server/tomorrow/legacy-global-owner-gate.test.mjs": "2b8817445d896422f6fde84320859eb2f98618f8fc9199a5283c005ba76d1134",
     "server/tomorrow/legacyReply.test.mjs": "f9235154c25df34b38ab0f4b0214771cbe1165a8114d2de056b90467ac006401",
-    "server/tomorrow/lite-ui.test.mjs": "b0f92aba541af0835c55b999082ebed243a7ecabfcead0febccc24a44e6ed495",
+    "server/tomorrow/lite-ui.test.mjs": "e051f91e4ffcb175fcce80e237bbd418f6428ef94696c31c0df1f918e60a34ac",
     "server/tomorrow/local-weather.test.mjs": "3df2c8e5fbddb6e2ee4faf5a31b79e4d43eff93895f67bf242ae8fd186127827",
     "server/tomorrow/loop-heartbeat.test.mjs": "c331d33d47337f85034576eace5777a74ab6a0f1bb768456448fc2c2fd7c989c",
     "server/tomorrow/loop-scheduler.test.mjs": "593097b26d247d6665adfb1e32024b907b890163870809897506045806be2648",
@@ -1195,6 +1196,7 @@
     "server/tomorrow/timingInfer.test.mjs": "d5492b211e083bd74cd9a0dceb22aea38f272455de27c8f1fceb74fb0e8ffe64",
     "server/tomorrow/today-next-timezone.test.mjs": "4893a82e6587e22a70c21ba33d96756a801e5741603e2528ae73678aa5088e84",
     "server/tomorrow/tomorrowClient.test.mjs": "c31301fb4c2b3eada4d759ac78e52b352bfb5e3724da233b7fdd72d08ef2acae",
+    "server/tomorrow/ui-views.test.mjs": "0deab590938d364fdf72b8cdeaa7df1646d16d7f8dde76f8bb3c307ae774366b",
     "server/tomorrow/usage-sqlite.test.mjs": "5a7060221c65a7672f35233c940dbcfa5a7393331ef7c85886a71f46ccd92579",
     "server/tomorrow/usageLedger.test.mjs": "4503dcfdfac5394c9d206b12dfc4eb78634228e1bfd7ea89727bd37db920702f",
     "server/tomorrow/videoFrames.test.mjs": "8aebc13a3e6db6a6f508b9e8b6f85fcb5e64c7097818c88addd6e3235c73aebd",
@@ -1215,7 +1217,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4874,
+  "cases": 4894,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

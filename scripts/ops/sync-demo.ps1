@@ -324,7 +324,7 @@ $rtResolvedFile = Write-RuntimeSwitchResolvedFile -Resolution $RT -Path (Join-Pa
 Say ('[runtime-switches] 解析结果: ' + $rtResolvedFile + ' (fingerprint=' + $RT.Fingerprint + ')')
 
 # 需要同步的目录（public 前端 + 后端源码）
-$dirs = @('public', 'server', 'app', 'lib', 'scripts')
+$dirs = @('public', 'server', 'app', 'lib', 'scripts', 'frontend')
 $copied = 0
 foreach ($d in $dirs) {
   $srcDir = Join-Path $SRC $d
@@ -413,6 +413,18 @@ if (-not $SkipInstall) {
 } else {
   Say '已跳过 npm install（-SkipInstall）'
 }
+
+# ---- classic lightweight build（B2：tm-core + early/main/defer bundle；失败即停，不带旧产物上线）----
+Say '构建经典版轻量前端（tm-core + legacy bundles）...'
+Push-Location $DST
+& $NODE 'scripts\build-classic.mjs'
+$classicCode = $LASTEXITCODE
+Pop-Location
+if ($classicCode -ne 0) {
+  Say '❌ classic build 失败！看上方输出；不 build、不重启'
+  exit 1
+}
+Say 'classic 轻量构建成功'
 
 # ---- build ----
 Say '开始 next build（约 75-90 秒）...'

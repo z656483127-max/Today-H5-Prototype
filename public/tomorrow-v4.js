@@ -186,6 +186,13 @@
       }).join('') : '<p class="v4-muted">还没有记录。</p>';
     });
   }
+  /* B2：ui-manifest 拉取失败/模块被禁用时，新壳 hasModule 返回 false；等壳 ready 后用旧逻辑兜底渲染一次，
+     避免首屏停在“正在读你今天的安排…”（正常路径由 today-schedule 模块接管，不会进这里）。 */
+  if (window.TM && window.TM.ready && typeof window.TM.ready.then === "function") {
+    window.TM.ready.then(function () {
+      if (window.TM && !window.TM.hasModule("today-schedule") && !todaySchedHtml) { todaySched(); }
+    });
+  }
   document.addEventListener('click', function (e) {
     if (e.target.closest('#v4DiaryAll')) { diaryAll(); return; }
     if (e.target.closest('#v4DiaryAllRetry')) {
@@ -699,6 +706,12 @@
     var p = zParts(d); return p.hour + ':' + p.minute;
   }
   function todaySched() {
+    /* B2：新壳已接管「今天的安排」时，旧合并逻辑让位给 today-schedule 模块（读 /api/tomorrow/views/today）。
+       manifest 拉取失败 → TM.hasModule 返回 false → 自动回落到下面的旧逻辑，页面不会因新接口挂掉。 */
+    if (window.TM && typeof window.TM.hasModule === "function" && window.TM.hasModule("today-schedule")) {
+      if (typeof window.TM.refresh === "function") { window.TM.refresh("today-schedule"); }
+      return;
+    }
     var body = $('todaySchedBody'); if (!body || todaySchedBusy) return;
     if (base() === null) { todaySchedPaint('<p class="today-sched-state">还没连上服务，今天的安排暂时看不到。</p>'); return; }
     todaySchedBusy = true;

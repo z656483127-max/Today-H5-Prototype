@@ -546,6 +546,16 @@ additions.set('server/tomorrow/application/memoryAnchors.js',4);
 additions.set('server/tomorrow/application/memoryQuality.js',4);
 additions.set('server/tomorrow/application/judgments.js',4);
 additions.set('server/tomorrow/judgmentLog.js',3);
+// 2026-12-15 B1（经典版 UI manifest + 4 个只读 View）：L4 只读应用服务（uiManifest/uiViews）+ L5 HTTP 适配器。
+// 依赖方向：route(L5)→application(L4)→既有 briefLive/scheduleEvents/routines/tasks/memoryTopics/memory/memoryFiles/
+// voiceNotes/workDelivery（同 L4）与 L3 存储/shared-contract/infrastructure；不新增跨级边；旧 /capabilities 与旧读口不动。
+additions.set('server/tomorrow/application/uiManifest.js', 4);
+additions.set('server/tomorrow/application/uiViews.js', 4);
+additions.set('app/api/tomorrow/ui-manifest/route.js', 5);
+additions.set('app/api/tomorrow/views/today/route.js', 5);
+additions.set('app/api/tomorrow/views/tasks/route.js', 5);
+additions.set('app/api/tomorrow/views/memory/route.js', 5);
+additions.set('app/api/tomorrow/views/inbox/route.js', 5);
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

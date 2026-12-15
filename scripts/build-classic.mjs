@@ -1,0 +1,202 @@
+#!/usr/bin/env node
+/*
+ * 经典版轻量前端构建（Sprint 1，B2）。
+ *
+ * 产物：
+ *   - public/build/classic/tm-core-<hash>.js  新 TM core（能力清单 / 请求 / 模块 / today-schedule 模块）
+ *   - public/build/classic/classic-early-<hash>.js   早段同步脚本（card-v2-renderer / relation-label-ui / reactions）
+ *   - public/build/classic/classic-main-<hash>.js    主同步脚本（/js/tomorrow-* 7 个 + acceptance/sidebar/live-widgets/qa-card）
+ *   - public/build/classic/classic-defer-<hash>.js   全部 defer 脚本（保持原相对顺序，仍是 defer 单文件）
+ *   - public/tomorrow.html 内用 TM_BUNDLE 标记引用上述 hashed 产物；原始源文件保留不删，可回退。
+ *
+ * 旧脚本只做「同序拼接 + 压缩」（esbuild.transform，不包 IIFE、不改顶层名字），保留跨文件全局共享语义；
+ * 原 script 分组与执行时机：早段 sync、主段 sync、tail sync、defer；module 脚本 /tck/today-tck.js 保持原样。
+ * 用法: node scripts/build-classic.mjs [--check]
+ */
+import { build, transform } from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const publicDir = path.join(root, 'public');
+const htmlPath = path.join(publicDir, 'tomorrow.html');
+const entryPath = path.join(root, 'frontend', 'classic', 'src', 'entry.js');
+const outDir = path.join(publicDir, 'build', 'classic');
+const checkOnly = process.argv.includes('--check');
+
+const GROUPS = {
+  early: [
+    'card-v2-renderer.js',
+    'relation-label-ui.js',
+    'tomorrow-reactions.js',
+  ],
+  main: [
+    'js/tomorrow-core.js',
+    'js/tomorrow-tasks.js',
+    'js/tomorrow-memory.js',
+    'js/tomorrow-today.js',
+    'js/tomorrow-misc.js',
+    'js/tomorrow-opening-hook.js',
+    'js/tomorrow-chat.js',
+    'tomorrow-acceptance-fold.js',
+    'tomorrow-sidebar-order.js',
+    'tomorrow-live-widgets.js',
+  ],
+  defer: [
+    'tomorrow-reflection.js',
+    'tomorrow-memory-delete.js',
+    'tomorrow-memory-anchors.js',
+    'tomorrow-notifications.js',
+    'tomorrow-export.js',
+    'tomorrow-agent-tasks.js',
+    'tomorrow-v4.js',
+    'suite-citations.js',
+    'review-card.js',
+    'tomorrow-inspiration.js',
+    'tomorrow-share.js',
+    'tomorrow-memory-quiz.js',
+  ],
+};
+
+function fail(message) {
+  console.error('[build-classic] ' + message);
+  process.exit(1);
+}
+
+function normalizeSrc(src) {
+  return String(src || '').replace(/^\.\//, '').replace(/^\/+/, '').split('?')[0];
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+if (!fs.existsSync(entryPath)) fail('missing entry: ' + entryPath);
+if (!fs.existsSync(htmlPath)) fail('missing classic html: ' + htmlPath);
+
+// ---------- 1) TM core（esbuild bundle → IIFE） ----------
+const coreResult = await build({
+  entryPoints: { 'tm-core': entryPath },
+  absWorkingDir: root,
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: ['es2020'],
+  minify: true,
+  legalComments: 'none',
+  sourcemap: 'linked',
+  outdir: outDir,
+  entryNames: '[name]-[hash]',
+  write: false,
+  logLevel: 'warning',
+});
+const jsOutputs = coreResult.outputFiles.filter((f) => f.path.endsWith('.js'));
+const mapOutputs = coreResult.outputFiles.filter((f) => f.path.endsWith('.map'));
+if (!jsOutputs.length) fail('esbuild produced no core js output');
+const coreJsOut = jsOutputs[0];
+const coreJsName = path.basename(coreJsOut.path);
+const coreMapName = mapOutputs.length ? path.basename(mapOutputs[0].path) : null;
+
+// ---------- 2) legacy 分组：同序拼接 + 仅压缩，不包 IIFE ----------
+const bundleNames = {};
+const bundleFiles = [];
+for (const [group, files] of Object.entries(GROUPS)) {
+  let source = '';
+  for (const rel of files) {
+    const file = path.join(publicDir, rel);
+    if (!fs.existsSync(file)) fail('missing legacy script for group ' + group + ': ' + rel);
+    source += fs.readFileSync(file, 'utf8') + '\n;\n';
+  }
+  const transformed = await transform(source, {
+    loader: 'js',
+    minify: true,
+    target: 'es2020',
+    legalComments: 'none',
+  });
+  const hash = crypto.createHash('sha256').update(transformed.code).digest('hex').slice(0, 8);
+  const name = 'classic-' + group + '-' + hash + '.js';
+  bundleNames[group] = name;
+  bundleFiles.push({ group, name, code: transformed.code });
+}
+
+// ---------- 3) 更新 tomorrow.html ----------
+let html = fs.readFileSync(htmlPath, 'utf8');
+const hasMarkers = /<!--\s*TM_BUNDLE:main:BEGIN\s*-->/.test(html);
+let next = html;
+
+if (hasMarkers) {
+  // 幂等重建：只更新已存在标记块里的 script src / defer 属性与 core 引用
+  for (const [group, name] of Object.entries(bundleNames)) {
+    const re = new RegExp('(<!--\\s*TM_BUNDLE:' + group + ':BEGIN\\s*-->\\r?\\n?)[\\s\\S]*?(\\r?\\n?<!--\\s*TM_BUNDLE:' + group + ':END\\s*-->)');
+    if (!re.test(next)) fail('marker block missing for group: ' + group);
+    const attrs = group === 'defer' ? 'defer ' : '';
+    const tag = '<script ' + attrs + 'data-tm-bundle="' + group + '" src="/build/classic/' + name + '"></script>';
+    next = next.replace(re, (m, open, close) => open + tag + close);
+  }
+  if (!/data-tm-core/.test(next)) fail('data-tm-core tag missing; cannot rebuild');
+  next = next.replace(/<script\b[^>]*\bdata-tm-core\b[^>]*><\/script>/, '<script data-tm-core src="/build/classic/' + coreJsName + '"></script>');
+} else {
+  // 首轮：按文件把原 script 标签替换为 TM_BUNDLE 标记块（第一处放 bundle，其余删除）
+  // 先移除之前仅插过 core 的临时标签，避免首轮生成重复 core 引用。
+  next = next.replace(/[ \t]*<script\b[^>]*\bdata-tm-core\b[^>]*><\/script>[ \t]*\r?\n?/g, '');
+  const tagRe = /[ \t]*<script\b([^>]*)\bsrc="([^"]+)"([^>]*)><\/script>[ \t]*\r?\n?/g;
+  const matches = [];
+  let m;
+  while ((m = tagRe.exec(next))) {
+    matches.push({ index: m.index, length: m[0].length, text: m[0], attrs: m[1] + ' ' + m[3], src: normalizeSrc(m[2]) });
+  }
+  const insertions = [];
+  for (const [group, files] of Object.entries(GROUPS)) {
+    const want = new Set(files);
+    const found = matches.filter((x) => want.has(x.src));
+    if (found.length !== files.length) {
+      fail('group ' + group + ' expected ' + files.length + ' script tags, found ' + found.length + ': ' + found.map((x) => x.src).join(','));
+    }
+    const first = found[0];
+    const attrs = group === 'defer' ? 'defer ' : '';
+    const block = '<!-- TM_BUNDLE:' + group + ':BEGIN -->\n'
+      + '<script ' + attrs + 'data-tm-bundle="' + group + '" src="/build/classic/' + bundleNames[group] + '"></script>\n'
+      + '<!-- TM_BUNDLE:' + group + ':END -->\n';
+    insertions.push({ start: first.index, end: first.index + first.length, replacement: block });
+    for (const extra of found.slice(1)) insertions.push({ start: extra.index, end: extra.index + extra.length, replacement: '' });
+  }
+  insertions.sort((a, b) => b.start - a.start);
+  for (const ins of insertions) next = next.slice(0, ins.start) + ins.replacement + next.slice(ins.end);
+  // core 在 main bundle 之前（必须先装好 fetch shim / 启动 manifest 读取）
+  const mainAnchor = /<!--\s*TM_BUNDLE:main:BEGIN\s*-->/;
+  if (!mainAnchor.test(next)) fail('main bundle marker missing after rewrite');
+  next = next.replace(mainAnchor, '<script data-tm-core src="/build/classic/' + coreJsName + '"></script>\n<!-- TM_BUNDLE:main:BEGIN -->');
+}
+
+// qa-card 必须保留独立同步标签且位于 module 脚本之后（qa-card-static.test 契约；不并入 bundle）。
+if (!next.includes('<script src="/qa/qa-card.js"></script>')) {
+  const moduleTag = '<script type="module" src="/tck/today-tck.js"></script>';
+  if (!next.includes(moduleTag)) fail('module script not found for qa-card placement');
+  next = next.replace(moduleTag, moduleTag + '\n<script src="/qa/qa-card.js"></script>');
+}
+
+if (checkOnly) {
+  for (const [group, name] of Object.entries(bundleNames)) {
+    if (!fs.existsSync(path.join(outDir, name))) fail('missing bundle output: ' + name);
+    if (!next.includes('/build/classic/' + name)) fail('tomorrow.html does not reference ' + group + ' bundle ' + name);
+  }
+  if (!fs.existsSync(path.join(outDir, coreJsName)) || !next.includes('/build/classic/' + coreJsName)) fail('tomorrow.html does not reference built core ' + coreJsName);
+  console.log('[build-classic] check ok: core ' + coreJsName + '; bundles ' + JSON.stringify(bundleNames));
+  process.exit(0);
+}
+
+fs.mkdirSync(outDir, { recursive: true });
+// 清理旧的 hashed 产物（tm-core-* / classic-(early|main|defer)-* / 早期 entry-*）
+for (const f of fs.readdirSync(outDir)) {
+  if (/^(tm-core|entry|classic-(early|main|defer))-.*\.(js|map)$/.test(f)) fs.rmSync(path.join(outDir, f), { force: true });
+}
+fs.writeFileSync(path.join(outDir, coreJsName), Buffer.from(coreJsOut.contents));
+if (mapOutputs.length) fs.writeFileSync(path.join(outDir, coreMapName), Buffer.from(mapOutputs[0].contents));
+for (const b of bundleFiles) fs.writeFileSync(path.join(outDir, b.name), b.code);
+fs.writeFileSync(htmlPath, next, 'utf8');
+
+console.log('[build-classic] core public/build/classic/' + coreJsName + ' (' + (Buffer.byteLength(coreJsOut.contents) / 1024).toFixed(1) + ' KB)');
+for (const b of bundleFiles) console.log('[build-classic] ' + b.group + ' public/build/classic/' + b.name + ' (' + (Buffer.byteLength(b.code) / 1024).toFixed(1) + ' KB)');
+console.log('[build-classic] updated public/tomorrow.html');

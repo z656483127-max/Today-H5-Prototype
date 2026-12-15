@@ -66,7 +66,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>document.documentElement.classList.add('lite'); try { localStorage.removeItem('tm-lite'); } catch (e) {}</script><link rel="stylesheet" href="/tomorrow-lite.css"><!-- 正式版布局（v4）：只有这一套，旧的全量排布开关已移除；见 tomorrow-lite.css -->
-<script src="./card-v2-renderer.js"></script><script src="./relation-label-ui.js"></script>
+<!-- TM_BUNDLE:early:BEGIN -->
+<script data-tm-bundle="early" src="/build/classic/classic-early-b057b676.js"></script>
+<!-- TM_BUNDLE:early:END -->
     <script>
 /* 首屏先定深浅：读已保存的模式选择（跟随系统 / 浅色 / 深色，存 tomorrow.v1 的 appearanceMode），
    跟随系统时按设备 prefers-color-scheme 先算出实际深浅写到 data-effective，避免页面先闪一下浅色再跳深色。
@@ -1614,27 +1616,20 @@
   </aside>
 </div>
 
-<script src="tomorrow-reactions.js"></script><script src="tomorrow-reflection.js" defer></script><script src="tomorrow-memory-delete.js" defer></script><script src="tomorrow-memory-anchors.js" defer></script><script src="tomorrow-notifications.js" defer></script><script src="/tomorrow-export.js" defer></script><script src="/tomorrow-agent-tasks.js" defer></script><script src="/tomorrow-v4.js" defer></script><script src="/suite-citations.js" defer></script><script src="/review-card.js" defer></script>
+<!-- TM_BUNDLE:defer:BEGIN -->
+<script defer data-tm-bundle="defer" src="/build/classic/classic-defer-c3ed8691.js"></script>
+<!-- TM_BUNDLE:defer:END -->
 <!-- 主脚本按模块拆分：core → tasks → memory → today → misc → chat（按原源码顺序加载；chat 含启动序列与 N6 画像页） -->
-<script src="/js/tomorrow-core.js"></script>
-<script src="/js/tomorrow-tasks.js"></script>
-<script src="/js/tomorrow-memory.js"></script>
-<script src="/js/tomorrow-today.js"></script>
-<script src="/js/tomorrow-misc.js"></script>
-<script src="/js/tomorrow-opening-hook.js"></script>
-<script src="/js/tomorrow-chat.js"></script>
+<script data-tm-core src="/build/classic/tm-core-5UAG4KCM.js"></script>
+<!-- TM_BUNDLE:main:BEGIN -->
+<script data-tm-bundle="main" src="/build/classic/classic-main-77c9ca93.js"></script>
+<!-- TM_BUNDLE:main:END -->
 
 
-<script src="/tomorrow-acceptance-fold.js"></script>
-
-<script src="/tomorrow-sidebar-order.js"></script>
 
 
-<script src="/tomorrow-live-widgets.js"></script>
+
 <script type="module" src="/tck/today-tck.js"></script>
 <script src="/qa/qa-card.js"></script>
-<script src="/tomorrow-inspiration.js" defer></script>
-<script src="/tomorrow-share.js" defer></script>
-<script src="/tomorrow-memory-quiz.js" defer></script>
 </body>
 </html>

@@ -3,7 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = file => readFileSync(new URL(file, root), 'utf8');
-const workspace = 'app/tomorrow/workspace/';
+// 2026-12-15 B0：工作台冻结归档到 archive/workspace-20261215/；
+// 保留同口径扫描，恢复工作台时改回 'app/tomorrow/workspace/'。
+const workspace = 'archive/workspace-20261215/';
 const allowed = new Set(['api.js', 'Chat.jsx', 'metrics.ts'].map(name => workspace + name));
 let errors = 0;
 let specs = 0;
@@ -39,8 +41,12 @@ function scan(file) {
 function visit(dir) {
   for (const item of readdirSync(new URL(dir, root), { withFileTypes: true })) {
     const path = dir + item.name;
-    if (item.isDirectory() && item.name !== 'node_modules') visit(path + '/');
-    else if (item.isFile() && /\.[cm]?[jt]sx?$/.test(path)) scan(path);
+    if (item.isDirectory()) {
+      if (item.name === 'node_modules') continue;
+      // 归档工作台的 e2e 用例已冻结，不属于产品源码或活跃 e2e 扫描范围。
+      if (path === workspace + 'e2e') continue;
+      visit(path + '/');
+    } else if (item.isFile() && /\.[cm]?[jt]sx?$/.test(path)) scan(path);
   }
 }
 

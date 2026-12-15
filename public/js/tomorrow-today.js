@@ -1878,7 +1878,24 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     });
   }
   /* 今天页：拉两组数据（任一失败/关闭 → 整卡隐藏）；空列表显示空态 + 新增口。 */
+  /* B2：能力清单（ui-manifest.features.habits）未开启时，不请求 /habits|/goals、不注入空卡；
+     清单尚未回来时先隐藏并等 TM.ready 后再决定（避免冷启动 404 噪音）。清单失败按未开启处理。 */
+  function hgGate(then){
+    if (window.TM && typeof window.TM.has === "function" && !window.TM.has("habits")) {
+      if (typeof window.TM.isReady === "function" && !window.TM.isReady()
+        && window.TM.ready && typeof window.TM.ready.then === "function") {
+        window.TM.ready.then(function(){ if (window.TM.has("habits")) { then(); } });
+      }
+      return false;
+    }
+    return true;
+  }
   function hgRenderToday(){
+    if (!hgGate(hgRenderToday)) {
+      var existingCard = document.getElementById("habitsGoalsCard");
+      if (existingCard) { existingCard.hidden = true; }
+      return;
+    }
     var card = hgEnsureCard();
     if(!card){ return; }
     if(!apiOn()){ card.hidden = true; return; }
@@ -1899,6 +1916,11 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
   }
   /* 我的页：摘要卡（profile 之下），点按钮回今天页。 */
   function hgRenderMine(){
+    if (!hgGate(hgRenderMine)) {
+      var existingHost = document.getElementById("mineHabitsGoals");
+      if (existingHost) { existingHost.hidden = true; }
+      return;
+    }
     var host = document.getElementById("mineHabitsGoals");
     if(!host){
       var profile = document.querySelector("#page-mine .profile");

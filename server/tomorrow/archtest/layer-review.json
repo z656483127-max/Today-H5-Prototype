@@ -2742,5 +2742,54 @@
     "responsibility": "R7.2 首屏授权 · 按用户当场同意的取整坐标查一次本地天气（L4 只读应用服务）：open-meteo 8s 超时、REAL_OBSERVATION 同口径门禁、失败明确 ok:false；不写库、不保存坐标、不追踪；仅由 L5 /api/tomorrow/weather 路由调用。",
     "evidenceLine": 28,
     "evidence": "export async function getWeatherAt(lat, lon) {"
+  },
+  {
+    "file": "server/tomorrow/application/uiManifest.js",
+    "layer": 4,
+    "responsibility": "B1 UI manifest 纯构造（L4 只读）：按真实开关输出 groups/modules/features 与顶层 authn；habits/goals 复用 habitsEnabled、authn 复用 authnEnabled，不新造 flag、不读库不调模型。",
+    "evidenceLine": 12,
+    "evidence": "import { authnEnabled } from '../authn/config.js';"
+  },
+  {
+    "file": "server/tomorrow/application/uiViews.js",
+    "layer": 4,
+    "responsibility": "B1 经典版 4 个只读 View 的读编排 + 纯 builder（L4 只读）：today 合并/排序/tie-break/逾期计数复用 briefLive+rangeFor+listRoutines+listTasks；tasks 复用 R10.3 五组分组与排序；memory 复用 memoryTopicsFor+ownerMemory+memoryFiles+voiceNotes；inbox 包装 collectDueDeliveries+notificationsForActor；不写库、不调模型。",
+    "evidenceLine": 20,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "app/api/tomorrow/ui-manifest/route.js",
+    "layer": 5,
+    "responsibility": "B1 UI manifest HTTP 入口（L5）：readForOwner 鉴权后调用 L4 buildUiManifest；与 /api/tomorrow/capabilities 独立。",
+    "evidenceLine": 4,
+    "evidence": "import { readForOwner } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/views/today/route.js",
+    "layer": 5,
+    "responsibility": "B1 today 只读 View HTTP 入口（L5）：readForOwner 鉴权 + date 透传，调用 L4 readTodayView。",
+    "evidenceLine": 3,
+    "evidence": "import { readForOwner } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/views/tasks/route.js",
+    "layer": 5,
+    "responsibility": "B1 tasks 只读 View HTTP 入口（L5）：readForOwner 鉴权后调用 L4 readTaskListView。",
+    "evidenceLine": 3,
+    "evidence": "import { readForOwner } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/views/memory/route.js",
+    "layer": 5,
+    "responsibility": "B1 memory 只读 View HTTP 入口（L5）：readForOwner 鉴权后调用 L4 readMemoryView。",
+    "evidenceLine": 3,
+    "evidence": "import { readForOwner } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/views/inbox/route.js",
+    "layer": 5,
+    "responsibility": "B1 inbox 只读 View HTTP 入口（L5）：readForOwner 鉴权 + limit/since 透传，调用 L4 readInboxView。",
+    "evidenceLine": 3,
+    "evidence": "import { readForOwner } from '@/server/tomorrow/ownerRead';"
   }
 ]

@@ -1,0 +1,122 @@
+{
+  "object": "classic-baseline",
+  "schemaVersion": 1,
+  "ok": true,
+  "label": "baseline",
+  "generatedAt": "2026-12-15T16:38:37.747Z",
+  "base": "http://127.0.0.1:3803",
+  "path": "/tomorrow.html",
+  "finalPath": "/tomorrow.html",
+  "title": "Tomorrow H5 UI",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "locale": "zh-CN",
+  "timezoneId": "Asia/Shanghai",
+  "settleMs": 5000,
+  "auth": "password-login",
+  "mainStatus": 200,
+  "loadWallMs": 2209,
+  "scripts": 31,
+  "jsCount": 31,
+  "jsDecodedKB": 1520.7,
+  "jsTransferKB": 490.6,
+  "totalRequests": 129,
+  "totalTransferKB": 1410.1,
+  "domNodes": 3695,
+  "dclMs": 2015,
+  "loadMs": 2197,
+  "fcpMs": 356,
+  "lcpMs": 1280,
+  "ttfbMs": 7,
+  "cls": 0.187,
+  "consoleErrorCount": 2,
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "pageErrorCount": 0,
+  "pageErrors": [],
+  "failedRequestCount": 1,
+  "failedRequestOccurrences": 2,
+  "failedRequests": [
+    {
+      "status": 403,
+      "method": "POST",
+      "path": "/api/tomorrow/session",
+      "expected": "session 403"
+    }
+  ],
+  "unexpectedFailedRequestCount": 0,
+  "unexpectedFailedRequests": [],
+  "navigation": {
+    "ttfbMs": 7,
+    "responseEndMs": 8,
+    "dclMs": 2015,
+    "loadMs": 2197,
+    "transferBytes": 44299,
+    "transferKB": 43.3
+  },
+  "resourceRequests": 128,
+  "resourceTransferKB": 1366.9,
+  "byResourceType": {
+    "link": {
+      "count": 5,
+      "transferKB": 70.1,
+      "decodedKB": 267.5
+    },
+    "script": {
+      "count": 31,
+      "transferKB": 490.6,
+      "decodedKB": 1520.7
+    },
+    "img": {
+      "count": 1,
+      "transferKB": 2.9,
+      "decodedKB": 2.6
+    },
+    "fetch": {
+      "count": 90,
+      "transferKB": 796.9,
+      "decodedKB": 770.5
+    },
+    "other": {
+      "count": 1,
+      "transferKB": 6.4,
+      "decodedKB": 6.1
+    }
+  },
+  "screenshot": "D:\\todaycap\\shots\\pretest\\r114-classic-baseline.png",
+  "definitions": {
+    "scripts": "document.scripts.length（页面 script 标签数）",
+    "jsCount": "performance resource entries 中 initiatorType=script 或 URL 以 .js 结尾的条目数",
+    "jsDecodedKB": "上述 JS 资源的 decodedBodySize 之和 / 1024（1 位小数）",
+    "jsTransferKB": "上述 JS 资源的 transferSize 之和 / 1024（1 位小数）",
+    "totalRequests": "主文档 1 + performance resource entries 总数（资源计时口径，含 fetch/XHR）",
+    "totalTransferKB": "主文档 transferSize + 全部 resource transferSize / 1024（1 位小数）",
+    "domNodes": "document.getElementsByTagName(\"*\").length",
+    "dclMs": "navigation.domContentLoadedEventEnd（performance 计时，非墙钟）",
+    "loadMs": "navigation.loadEventEnd（performance 计时，非墙钟）",
+    "fcpMs": "first-contentful-paint paint entry startTime",
+    "lcpMs": "PerformanceObserver largest-contentful-paint（可能为 null）",
+    "consoleErrors": "console type=error 的脱敏去重文本（最多 50 条）；consoleErrorCount 为总次数",
+    "failedRequests": "HTTP >=400 的去重 {status,method,path} 列表（path 不含 query）；expected 为预期标签或 null；按首次出现顺序",
+    "expectedFailures": [
+      {
+        "label": "session 403",
+        "status": 403,
+        "path": "/^\\/api\\/tomorrow\\/session(?:\\/|$)/"
+      },
+      {
+        "label": "habits 404",
+        "status": 404,
+        "path": "/^\\/api\\/tomorrow\\/habits(?:\\/|$)/"
+      },
+      {
+        "label": "goals 404",
+        "status": 404,
+        "path": "/^\\/api\\/tomorrow\\/goals(?:\\/|$)/"
+      }
+    ]
+  }
+}
