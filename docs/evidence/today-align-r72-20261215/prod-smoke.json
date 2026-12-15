@@ -1,0 +1,110 @@
+{
+  "newUser": {
+    "init": {
+      "visible": true,
+      "label": "先借我三样",
+      "next": "继续 · 认识一下 →",
+      "skipTop": true,
+      "permCalls": {
+        "geo": 0,
+        "notify": 0,
+        "mic": 0
+      },
+      "nt": "denied",
+      "text": "先借我三样 | 先逛逛 | 在场 · 你不在，我也替你看着 | 先借我三样，今天准一点。 | 都可跳过，不点也能用；系统授权只在你点的时候才弹。 | 我顺手看到的：上午 10:03 · 电脑 · 浅色 · 在线 · 上海时间 | 不用授权 · 只看设备当下的样子 · 不上传通讯录/相册 | 位置 | 知道你在哪片：天气、出行、附近 | 允许定位 | 通知 | 有新的判断结果时，推到你手机 | 开启通知 | 麦克风 | 懒得打字时，点一下说一句 | 试试麦克风 | 相册/文件不在这儿要——发材料时再选；通讯录、短信网页拿不到。位置只用于本地天气；麦克风只在你用语音输入时用，引导里不录音。 | 继续 · 认识一下 → | 先逛逛 · 都不开也能用"
+    },
+    "after": {
+      "permCalls": {
+        "geo": 1,
+        "notify": 0,
+        "mic": 0
+      },
+      "geo": "已定位",
+      "geoHint": "5°C 小雨 · 只用于天气/出行",
+      "fb": "",
+      "stored": {
+        "weather": {
+          "ok": true,
+          "temp": 4.5,
+          "text": "小雨",
+          "at": "2026-12-15T02:03:18.176Z"
+        },
+        "loc": {
+          "lat": 30.27,
+          "lon": 120.16,
+          "at": "2026-12-15T02:03:17.522Z"
+        },
+        "perms": {
+          "geo": "granted"
+        }
+      }
+    },
+    "errs": [],
+    "api": [
+      "200 /api/tomorrow/weather?lat=30.27&lon=120.16"
+    ]
+  },
+  "existingUser": {
+    "init": {
+      "visible": true,
+      "label": "先借我三样",
+      "next": "开始使用 →",
+      "msgs": 20,
+      "skipTopRect": {
+        "w": 65,
+        "h": 44,
+        "hit": true
+      },
+      "permCalls": {
+        "geo": 0,
+        "notify": 0,
+        "mic": 0
+      },
+      "keys": [
+        "tm-nomem",
+        "tm-onboarded.own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "tm-owner",
+        "tm-perm-seen.own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "tm-tips-seen"
+      ]
+    },
+    "after": {
+      "visible": false,
+      "msgs": 20,
+      "keys": [
+        "tm-nomem",
+        "tm-onboarded.own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "tm-owner",
+        "tm-perm-seen.own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "tm-tips-seen"
+      ],
+      "stored": {
+        "onboarded": true,
+        "seenAt": "2026-12-15T02:03:21.712Z"
+      }
+    },
+    "reload": {
+      "hidden": true,
+      "label": "认识一下",
+      "msgs": 20,
+      "keys": [
+        "tm-nomem",
+        "tm-onboarded.own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "tm-owner",
+        "tm-perm-seen.own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "tm-tips-seen"
+      ],
+      "permCalls": {
+        "geo": 0,
+        "notify": 0,
+        "mic": 0
+      }
+    },
+    "errs": [],
+    "api": [
+      "403 /api/tomorrow/session",
+      "403 /api/tomorrow/session",
+      "403 /api/tomorrow/session"
+    ]
+  }
+}
