@@ -9,7 +9,7 @@ import path from 'node:path';
 import { tidyMaterialMarkdownWithGaps } from './generate/workPipeline.js';
 import { screenGaps, trackTaskGaps } from './application/gapDetect.js';
 import { purposeForFile } from './memory/dsFiles.js';
-import { isDirectReminderRequest, isDirectTaskRequest, routeIntent } from './intentRouter.js';
+import { isDirectReminderRequest, isDirectTaskRequest, isMaterialRevisionText, routeIntent } from './intentRouter.js';
 import { parseWorkTime } from './workTime.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -120,4 +120,23 @@ test('R8.10 任务到期也进铃铛+30s推送：collectDueDeliveries 写 task_d
   const bell = fs.readFileSync('public/tomorrow-notifications.js', 'utf8');
   assert.match(bell, /item\.kind === 'task_due'/);
   assert.match(bell, /data-tab="tasks"/);
+});
+
+test('R9.0 按用户描述修订：能识别「把标题改成/第二段改成/删掉参考来源第2条/加一节风险/其他别动」；普通聊天与新生成不误伤', () => {
+  for (const t of ['把年度总结的标题改成《2026 年度总结：把事做成》，其他内容别动', '把这份可视化材料的标题改成《今日 AI 观察 · 12月15日》，其他内容保持不变', '删掉参考来源里第 2 条，其他不变', '把第二段改成更简洁的说法', '给这份材料加一节风险', '把最后一段删掉', '语气再正式一点，其他别动']) {
+    assert.equal(isMaterialRevisionText(t), true, '应识别为修订: ' + t);
+  }
+  for (const t of ['做一个可视化ai材料', '帮我做一个今日ai动态的可视化材料', '明天要交报告', '今天有什么安排？', '把客厅装一下吧', '帮我写一句请假的话']) {
+    assert.equal(isMaterialRevisionText(t), false, '不该识别为修订: ' + t);
+  }
+  const reply = fs.readFileSync('server/tomorrow/chat/reply.js', 'utf8');
+  assert.match(reply, /MATERIAL_REVISION_GUIDE/);
+  assert.match(reply, /上一版内容（修订底稿）/);
+  const wp = fs.readFileSync('server/tomorrow/generate/workPipeline.js', 'utf8');
+  assert.match(wp, /revisionArtifact/);
+  assert.match(wp, /revisionMarkdown/);
+  const reg = fs.readFileSync('server/tomorrow/application/chatArtifactRegistry.js', 'utf8');
+  assert.match(reg, /revisionMarkdown/);
+  const route = fs.readFileSync('app/api/chat/route.js', 'utf8');
+  assert.match(route, /revision: revision === true/);
 });

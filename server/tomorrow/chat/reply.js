@@ -15,7 +15,7 @@ import { chatBudget, estimateTextTokens, fitInputBudget } from '../../ports/cont
 export const historyCharCap = () => Math.floor(chatBudget().inputBudget / 0.6);
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
-import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement, workArtifactSpec, materialIntentOf } from '../intentRouter.js';
+import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement, workArtifactSpec, materialIntentOf, isMaterialRevisionText } from '../intentRouter.js';
 import { parseFollowupReply } from '../workTime.js';
 import { getPendingFollowup, clearPendingFollowup } from '../workFollowupStore.js';
 import { autoLookupPlan } from './lookupDispatch.js';
@@ -768,6 +768,7 @@ const MATERIAL_GUIDE_BODY = [
   '· 标题带上这件事/对象的名字（任务名或主题词，如「带豆包去洗澡 · 照护安排」），不要只写「周报」「材料」这种空标题；正文按内容自然分节。',
 ].join('\n');
 const MATERIAL_UPDATE_GUIDE = '【活材料·更新/换一版】如果他已经有同一主题的材料（见下方「已有材料/文档」），且这轮是「更新/加最新进展/压缩成一页/换成给老板看的/语气再正式点/换种形态」：优先在旧版基础上改——generate_document 传同一个 docId 生成新版本（标题保持一致）；换形态（文档↔可视化页）就重新生成对应产物；不要因为“今天生成过”拒绝或原样重复旧内容。';
+const MATERIAL_REVISION_GUIDE = '【按用户描述修订（R9.0）】本轮用户是在改上一版（见上面「上一版内容（修订底稿）」）：只改他明确指定的地方（标题/某条/某段/加一节/删一条/改数据/改语气），没有要求改的标题、段落、列表、数字、来源、顺序尽量逐字保留；不要重写全篇，不要用新搜索内容替换旧内容，也不要把旧内容删掉。必须输出完整的新版 markdown（不是只给 diff）。文档：调用 generate_document，format 用原格式（默认 docx），docId 传上一版 block 里给出的 docId（同一 docId 出新版本，旧版保留），title 只在用户要求改标题时才换，否则保持原标题；可视化页：调用 generate_visual_page，markdown 为改好的完整正文，title 用原标题（或用户要求的新标题），旧来源/参考来源原样保留。回复只说一句：改了哪里 + 新版已生成（旧版保留），不要复述全文。';
 
 function judgmentGuidance(history, taskTurns, memory, intent = null) {
   const turns = history.filter(message => message.role === 'user');
@@ -872,6 +873,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
       else if (material.format === 'pptx' || material.format === 'xlsx' || material.format === 'pdf') parts.push('【交付方式·文件】这轮要真生成文件：调用 generate_document（format=' + material.format + '；标题/正文按活材料规则现写），看到工具结果再一句话说明；不要只口头回答、不要贴整份内容。');
       else parts.push('【交付方式·文件】这轮要真生成一份可下载文档：调用 generate_document（format=docx；title/markdown 按活材料规则现写），看到工具结果再一句话说明；不要只口头回答、不要反问“要不要生成”、也不要把整份内容直接打在聊天里。确实缺关键信息才问（最多一个关键问题）。');
       if (material.update) parts.push(MATERIAL_UPDATE_GUIDE);
+      if (material.revision) parts.push(MATERIAL_REVISION_GUIDE);
     }
   }
   if (intent?.intent === 'memory') {
@@ -1003,13 +1005,21 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       .replace(/〔附件：[^〔〕\n]{1,160}〕/g, ' ')
       .replace(/\s+/g, ' ').trim();
     materialHint = materialIntentOf(mText, intent);
-    if (materialHint && materialHint.material && !materialHint.explicitTemplate) {
+    /* R9.0：修订类说法可能没有材料名词（「把第二段改成…」「删掉参考来源第 2 条」）——materialIntentOf 为 null 时也取 materialContext，
+       有「上一版内容（修订底稿）」才升级成 material 更新；没有旧材料就仍按普通聊天，不乱生成文件。 */
+    const revisionLike = isMaterialRevisionText(mText);
+    if ((materialHint && materialHint.material && !materialHint.explicitTemplate) || revisionLike) {
       try {
         const mc = toolContext && typeof toolContext.materialContext === 'function'
-          ? toolContext.materialContext({ text: mText, formatHint: materialHint.format }) : '';
+          ? toolContext.materialContext({ text: mText, formatHint: (materialHint && materialHint.format) || null, revision: revisionLike }) : '';
         materialBlock = typeof mc === 'string' ? mc : (mc && typeof mc.block === 'string' ? mc.block : '');
       } catch { materialBlock = ''; }
-      materialBlock = String(materialBlock || '').trim().slice(0, 3600);
+      materialBlock = String(materialBlock || '').trim().slice(0, revisionLike ? 18000 : 3600);
+      if (revisionLike && /【上一版内容（修订底稿）/.test(materialBlock)) {
+        const oldVisual = /（可视化页，/.test(materialBlock.slice(0, 1200)) || /上一版内容（修订底稿）[^\n]{0,80}可视化页/.test(materialBlock);
+        materialHint = Object.assign({ material: true, format: oldVisual ? 'page' : 'docx', visual: oldVisual, explicitTemplate: null }, materialHint || {}, { material: true, update: true, revision: true, format: oldVisual ? 'page' : ((materialHint && materialHint.format) || 'docx') });
+        if (oldVisual) { materialHint.format = 'page'; materialHint.visual = true; }
+      }
     }
   }
   const explicitSpec = (!replay && intent && intent.ok !== false && (intent.intent === 'document' || intent.intent === 'chat') && intent.decision !== 'ask')

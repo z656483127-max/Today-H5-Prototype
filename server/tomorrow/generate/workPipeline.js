@@ -794,8 +794,8 @@ function materialTermsOf(text) {
  * 另列可更新的旧文档（docId/docVersion），供「更新/换一版/压缩/改成…」走 docId 新版本。
  * 返回 { block, sources, docs, taskId, projectId, taskLinkBasis, projectLinkBasis }；任何读取失败都返回空 brief（fail-open）。
  */
-export function buildMaterialBrief(actor, { text = '', taskId = null, projectId = null, nowMs = Date.now(), env = process.env } = {}) {
-  const empty = { block: '', sources: [], docs: [], taskId: null, projectId: null, taskLinkBasis: null, projectLinkBasis: null };
+export function buildMaterialBrief(actor, { text = '', taskId = null, projectId = null, nowMs = Date.now(), env = process.env, conversationId = null, revision = false } = {}) {
+  const empty = { block: '', sources: [], docs: [], taskId: null, projectId: null, taskLinkBasis: null, projectLinkBasis: null, revisionArtifact: null };
   try {
     if (typeof actor !== 'string' || !actor.trim()) return empty;
     const raw = String(text || '').trim().slice(0, 2000);
@@ -875,24 +875,36 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
       }
     } catch { /* 检索失败只少记忆来源 */ }
 
-    // —— 已有材料/文档（用于「更新/换一版」给同一个 docId 出新版本；也提醒模型已有哪几版） ——
+    // —— 已有材料/文档（用于「更新/换一版」给同一个 docId 出新版本；R9.0 修订：找到上一版底稿 revisionMarkdown） ——
     const docs = [];
+    let listedItems = [];
     try {
       const listed = listWorkArtifacts(actor, { limit: 60, env });
-      if (listed && listed.ok && Array.isArray(listed.items)) {
-        for (const a of listed.items) {
-          if (!a || !a.hash || docs.length >= 6) continue;
-          const linked = (link.taskId && a.taskId === link.taskId) || (link.projectId && a.projectId === link.projectId);
-          const topicHit = a.title && terms.length && termHit(a.title);
-          if (!linked && !topicHit) continue;
-          docs.push({
-            hash: a.hash, title: a.title || a.filename || '材料', kind: a.kind || null, template: a.template || null,
-            ...(a.docId ? { docId: a.docId, docVersion: a.docVersion || null } : {}),
-            createdAt: a.createdAt || null,
-          });
-        }
-      }
+      if (listed && listed.ok && Array.isArray(listed.items)) listedItems = listed.items.slice();
     } catch { /* 已有材料读不到只是少一段版本提示 */ }
+    // R9.0：修订时挑「上一版」——同对话最近 > 标题主题命中 > 最新带底稿的；没有底稿就不冒充能改。
+    let primary = null;
+    if (revision && listedItems.length) {
+      const withMd = listedItems.filter((a) => a && a.hash && typeof a.revisionMarkdown === 'string' && a.revisionMarkdown.trim());
+      const same = conversationId ? withMd.filter((a) => a.conversationId === conversationId) : [];
+      const pool = [...same, ...withMd.filter((a) => !same.includes(a))];
+      primary = pool.find((a) => a.title && terms.length && termHit(a.title)) || pool[0] || null;
+    }
+    const ordered = primary ? [primary, ...listedItems.filter((a) => a !== primary)] : listedItems;
+    for (const a of ordered) {
+      if (!a || !a.hash || docs.length >= 6) continue;
+      const linked = (link.taskId && a.taskId === link.taskId) || (link.projectId && a.projectId === link.projectId);
+      const topicHit = a.title && terms.length && termHit(a.title);
+      if (a !== primary && !linked && !topicHit) continue;
+      docs.push({
+        hash: a.hash, title: a.title || a.filename || '材料', kind: a.kind || null, template: a.template || null,
+        ...(a.docId ? { docId: a.docId, docVersion: a.docVersion || null } : {}),
+        createdAt: a.createdAt || null,
+      });
+    }
+    let revisionArtifact = (revision && primary && typeof primary.revisionMarkdown === 'string' && primary.revisionMarkdown.trim())
+      ? { hash: primary.hash, title: primary.title || primary.filename || '上一版', kind: primary.kind || null, format: primary.kind === 'visual' ? 'page' : (String(primary.filename || '').split('.').pop() || 'docx'), ...(primary.docId ? { docId: primary.docId, docVersion: primary.docVersion || null } : {}), sources: Array.isArray(primary.sources) ? primary.sources : [] }
+      : null;
 
     // —— 有界 + 脱敏来源清单 ——
     const rawSources = [];
@@ -925,14 +937,23 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
       lines.push('');
       lines.push('【已有材料/文档（用户要“更新/换一版/压缩/改成…/加最新进展”时：给 generate_document 传同一个 docId 出新版本，不要另起一份；没有 docId 的旧模板 HTML 可重新生成一份新的）】');
       for (const d of docs) {
-        const ver = d.docId ? ('docId=' + d.docId + (d.docVersion ? '，当前第 ' + d.docVersion + ' 版' : '')) : '无 docId（旧模板产物）';
+        const ver = d.docId ? ('docId=' + d.docId + (d.docVersion ? '，当前第 ' + d.docVersion + ' 版' : '')) : (d.kind === 'visual' ? ('hash=' + d.hash) : '无 docId（旧模板产物）');
         lines.push('- 「' + String(d.title).slice(0, 60) + '」' + (d.kind === 'visual' ? '（可视化页，' : '（文档，') + ver + '）');
       }
     }
+    if (revisionArtifact) {
+      lines.push('');
+      lines.push('【上一版内容（修订底稿）—「' + String(revisionArtifact.title).slice(0, 60) + '」，' + (revisionArtifact.kind === 'visual' ? '可视化页' : '文档') + (revisionArtifact.docId ? '，docId=' + revisionArtifact.docId + '，当前第 ' + (revisionArtifact.docVersion || 1) + ' 版' : '') + '】');
+      lines.push('【本轮是修订：只改用户明确要求改的地方；没有要求改的标题/段落/列表/数字/来源/顺序尽量逐字保留，不要重写全篇，不要用新搜索内容替换；输出完整的新版 markdown。】');
+      lines.push(revisionArtifact.markdown || '');
+      lines.push('【上一版内容到此为止】');
+      // 内部底稿只给模型；对外返回时去掉 markdown 字段，避免整段旧文被重复当来源记录。
+      revisionArtifact = { ...revisionArtifact, markdown: '' };
+    }
     lines.push('');
     lines.push('（只写来源和本轮原话里有的；数字/金额/日期/承诺/案例照来源，来源没有就不写。同一事实只写一次；无关来源别用；真正影响交付的缺件集中到最后 1 节（最多 1 条关键问题；偏好/下一步/以后选项不算缺口，不要写）；没有阻断缺件就不要这一节。交付后回复最多补一句事实/范围说明，不要用「如果需要更详细的…跟我说」「想要更全的一版，我可以换个关键词再抓一次」「需要的话我再…」「再说一句『做』/『继续』」这类泛泛邀约把下一步推回用户。）');
-    const block = lines.join('\n').slice(0, 3200);
-    return { block, sources, docs, taskId: link.taskId || null, projectId: link.projectId || null, taskLinkBasis: link.taskLinkBasis || null, projectLinkBasis: link.projectLinkBasis || null };
+    const block = lines.join('\n').slice(0, revision ? 16000 : 3200);
+    return { block, sources, docs, taskId: link.taskId || null, projectId: link.projectId || null, taskLinkBasis: link.taskLinkBasis || null, projectLinkBasis: link.projectLinkBasis || null, revisionArtifact };
   } catch {
     return empty;
   }

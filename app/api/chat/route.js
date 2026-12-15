@@ -106,13 +106,30 @@ export async function POST(req) {
     // R7 P1-A 活材料：默认模型材料（提案/周报/方案/评审/复盘/可视化/照护清单…）的真实 owner 来源 brief。
     // L2 chat/reply 不直连 L4：由入口按 owner 现算并注入。只读本人 tasks/memories/events/projects/已有材料；
     // ≤12 条、写入前脱敏、只取与这件事主题相关的；另有 docId 版本清单供“更新/换一版”。读取失败返回空 brief（不编）。
-    materialContext: ({ text: mText, formatHint } = {}) => {
+    materialContext: ({ text: mText, formatHint, revision } = {}) => {
       try {
         const r = buildMaterialBrief(session.actor, {
           text: (typeof mText === 'string' && mText.trim()) ? mText : (text || said || ''),
           nowMs: Date.now(),
           formatHint: formatHint || null,
+          conversationId: conversationId || 'main',
+          revision: revision === true,
         });
+        if (r && r.revisionArtifact) {
+          toolContext.__revisionArtifact = r.revisionArtifact;
+          const oldSrc = Array.isArray(r.revisionArtifact.sources) ? r.revisionArtifact.sources : [];
+          // 旧产物来源是 artifact 形状（label/source）；研究/参考来源/registry 要 title/site/host 形状；两种键都带，兼容兜底与登记。
+          const mapped = oldSrc.map((s) => ({ ...s, title: s.title || s.label || s.source || '来源', site: s.site || s.source || '', host: s.host || '', label: s.label || s.title || s.source || '来源' }));
+          if (mapped.length) {
+            const state = { attempted: true, ok: true, gaps: [], count: mapped.length };
+            toolContext.__researchSources = mapped;
+            toolContext.__researchState = state;
+            if (toolContext.__researchShare) { toolContext.__researchShare.sources = mapped; toolContext.__researchShare.state = state; }
+            try {
+              import('@/server/tomorrow/chat/reply').then((m) => { try { m.rememberChatResearchForArtifact({ actor: session.actor, turnId: turnId || null, conversationId: conversationId || null, userText: String(mText || ''), research: { ok: true, sources: mapped, gaps: [], queries: [], rounds: 0, primaryCount: mapped.length, otherCount: 0, readCount: 0, primaryReadCount: 0, limited: false, topicKind: 'ai', topic: '', topicLabel: '', date: '', dateLabel: '' } }); } catch { /* ignore */ } }).catch(() => {});
+            } catch { /* ignore */ }
+          }
+        }
         return r && typeof r.block === 'string' ? r.block : '';
       } catch { return ''; }
     },
@@ -209,6 +226,7 @@ export async function POST(req) {
             userText: (typeof text === 'string' && text.trim() ? text : said) || '',
             taskId: (input && (input.taskId || input.linkedTaskId)) || null,
             projectId: (input && input.projectId) || null,
+            revisionMarkdown: typeof md === 'string' ? md : '',
             nowMs: Date.now(),
           });
           if (!reg || reg.ok !== true) {
@@ -385,6 +403,7 @@ export async function POST(req) {
               subtitle: (visualInput && visualInput.subtitle) || '',
               markdown: (visualInput && visualInput.markdown) || '',
             },
+            revisionMarkdown: (visualInput && typeof visualInput.markdown === 'string') ? visualInput.markdown : '',
             nowMs: Date.now(),
           });
           if (!reg || reg.ok !== true) {

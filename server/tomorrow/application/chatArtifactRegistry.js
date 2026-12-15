@@ -292,6 +292,8 @@ export function registerChatArtifact(input = {}) {
       sections: [{ id: 'body', kind: 'text', title: '正文', sourceRefs: refs }],
       ...(sources.length ? { sources } : {}),
       ...(taskLinkBasis ? { taskLinkBasis } : {}),
+      // R9.0：保存可复用底稿（Word/可视化新版；旧产物由回填脚本补），供「按用户描述修订」把上一版内容喂给模型。
+      ...(typeof i.revisionMarkdown === 'string' && i.revisionMarkdown.trim() ? { revisionMarkdown: i.revisionMarkdown.trim().slice(0, 12000) } : {}),
       ...(projectLinkBasis ? { projectLinkBasis } : {}),
       createdAt,
     };
