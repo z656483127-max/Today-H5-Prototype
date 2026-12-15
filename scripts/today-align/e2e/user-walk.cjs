@@ -43,7 +43,7 @@ function arg(name, dflt) {
 const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
 
 const PHASE = arg('phase', env('WALK_PHASE', 'before'));
-const BASE = String(arg('base', env('WALK_BASE', PHASE === 'after' ? 'http://127.0.0.1:3832' : PHASE === 'r71' ? 'http://127.0.0.1:3836' : PHASE === 'r71final' ? 'http://127.0.0.1:3844' : 'http://127.0.0.1:3831'))).replace(/\/+$/, '');
+const BASE = String(arg('base', env('WALK_BASE', PHASE === 'after' ? 'http://127.0.0.1:3832' : PHASE === 'r71' ? 'http://127.0.0.1:3836' : PHASE === 'r71final' ? 'http://127.0.0.1:3844' : PHASE === 'r72' ? 'http://127.0.0.1:3856' : 'http://127.0.0.1:3831'))).replace(/\/+$/, '');
 const AUTHN_DB = arg('authn-db', env('WALK_AUTHN_DB', ''));
 const MODE = arg('mode', env('WALK_MODE', 'all')); // all | u1 | u2 | probes | responsive
 const PROBESET = arg('probes', env('WALK_PROBES', 'core')); // core | all | extra | none
@@ -96,7 +96,7 @@ function assertSafety() {
     if (/^c:\\todaycap(\\|$)/i.test(abs) || /view-authn/i.test(path.basename(abs)) || /\\data\\|\\\.data\\/i.test(abs)) throw new Error('--authn-db 指向生产/仓库数据目录，拒绝：' + abs);
     if (!fs.existsSync(abs)) throw new Error('--authn-db 不存在：' + abs);
   }
-  if (!['before', 'after', 'dev', 'r71', 'r71final'].includes(PHASE)) throw new Error('--phase 必须是 before|after|r71|r71final（或 dev）');
+  if (!['before', 'after', 'dev', 'r71', 'r71final', 'r72'].includes(PHASE)) throw new Error('--phase 必须是 before|after|r71|r71final|r72（或 dev）');
 }
 
 // ── 证据容器 ───────────────────────────────────────────────────────────────────
@@ -235,7 +235,7 @@ async function finishOnboarding(page, { walkThrough = false } = {}) {
   if (!info.visible) return { shown: false, hidden: true };
   const out = { shown: true, initial: info, path: [], skipTopBlocked: null };
   const pickButton = async () => await page.evaluate(() => {
-    const ids = ['#obWhoNext', '#obAllFocus', '#obEnter', '#obFocusNext', '#obSkipFocus', '#obSkipWho', '#obSkipAll'];
+    const ids = ['#obPermNext', '#obWhoNext', '#obAllFocus', '#obEnter', '#obFocusNext', '#obSkipFocus', '#obWhoNext', '#obSkipWho', '#obSkipPerms', '#obSkipAll'];
     for (const s of ids) {
       const el = document.querySelector(s); if (!el) continue;
       const cs = getComputedStyle(el); const r = el.getBoundingClientRect();

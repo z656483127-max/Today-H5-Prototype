@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>今天的安排 · 12月15日 周二</title>
+<style>
+  :root{
+    --ink-1:#16181d; --ink-2:#4a4f5a; --ink-3:#8a909c; --line:rgba(20,24,32,.08);
+    --card:#fff; --bg:#f2f3f7; --brand:#0a7cff; --brand-ink:#0658c0;
+    --ok:#1aa06d; --warn:#d98a00; --bad:#d64545;
+    --radius:20px; --shadow:0 2px 6px rgba(16,20,28,.05),0 18px 40px -18px rgba(16,20,28,.18);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --ink-1:#eef1f6; --ink-2:#b6bcc8; --ink-3:#7d8595; --line:rgba(255,255,255,.09);
+      --card:#1b1e24; --bg:#0f1116; --shadow:0 2px 6px rgba(0,0,0,.3),0 20px 44px -20px rgba(0,0,0,.6); }
+  }
+  html[data-theme="dark"]{ --ink-1:#eef1f6; --ink-2:#b6bcc8; --ink-3:#7d8595; --line:rgba(255,255,255,.09);
+    --card:#1b1e24; --bg:#0f1116; --shadow:0 2px 6px rgba(0,0,0,.3),0 20px 44px -20px rgba(0,0,0,.6); }
+  html[data-theme="light"]{ --ink-1:#16181d; --ink-2:#4a4f5a; --ink-3:#8a909c; --line:rgba(20,24,32,.08);
+    --card:#fff; --bg:#f2f3f7; --shadow:0 2px 6px rgba(16,20,28,.05),0 18px 40px -18px rgba(16,20,28,.18); }
+  *{box-sizing:border-box}
+  html,body{margin:0;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{
+    background:var(--bg); color:var(--ink-1); min-height:100vh;
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    padding:26px 16px 60px;
+    background-image:radial-gradient(900px 480px at 10% -6%, rgba(10,124,255,.12), transparent 68%),
+                     radial-gradient(700px 420px at 96% 2%, rgba(255,154,61,.13), transparent 66%);
+  }
+  .wrap{max-width:860px;margin:0 auto}
+  header.top{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}
+  .orb{width:42px;height:42px;border-radius:50%;flex:none;
+    background:radial-gradient(circle at 34% 30%, #fff3d2 0%, #ffd27a 34%, #ff9a3d 68%, #e7761c 100%);
+    box-shadow:0 8px 22px -8px rgba(255,140,40,.62), inset 0 -6px 12px rgba(180,90,10,.22);}
+  h1{font-size:24px;letter-spacing:-.02em;margin:0;font-weight:750;line-height:1.25}
+  .sub{color:var(--ink-3);font-size:12.5px;margin-top:4px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin:0 0 16px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px 15px 13px;box-shadow:var(--shadow)}
+  .kpi .n{font-size:26px;font-weight:780;letter-spacing:-.03em;line-height:1.1;color:var(--brand)}
+  .kpi.k1 .n{color:var(--ok)} .kpi.k2 .n{color:var(--warn)} .kpi.k3 .n{color:var(--bad)}
+  .kpi .l{font-size:12px;color:var(--ink-3);margin-top:6px;line-height:1.45}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
+  h2{font-size:16px;margin:0 0 10px;font-weight:720;letter-spacing:-.01em}
+  h3{font-size:14.5px;margin:18px 0 8px;font-weight:680}
+  h2:first-child,h3:first-child{margin-top:0}
+  p{margin:8px 0;color:var(--ink-2)}
+  b{color:var(--ink-1);font-weight:700}
+  code{background:var(--line);padding:1px 6px;border-radius:6px;font-size:.92em}
+  a{color:var(--brand);text-decoration:none}
+  blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid var(--brand);background:rgba(10,124,255,.06);border-radius:0 12px 12px 0;color:var(--ink-2)}
+  hr{border:none;border-top:1px solid var(--line);margin:18px 0}
+  .list{margin:8px 0;padding-left:22px;color:var(--ink-2)}
+  .list li{margin:5px 0}
+  .items{display:grid;gap:8px;margin:10px 0}
+  .item{background:rgba(10,124,255,.05);border:1px solid var(--line);border-radius:12px;padding:10px 13px;display:flex;gap:10px;flex-wrap:wrap}
+  .item-k{font-weight:680;color:var(--ink-1);min-width:76px}
+  .item-v{color:var(--ink-2);flex:1;min-width:120px}
+  .tbl-wrap{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:14px}
+  .tbl{border-collapse:collapse;width:100%;font-size:13.5px;min-width:420px}
+  .tbl th{background:rgba(10,124,255,.06);color:var(--ink-1);font-weight:680;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .tbl td{padding:9px 12px;border-bottom:1px solid var(--line);color:var(--ink-2);vertical-align:top}
+  .tbl tbody tr:last-child td{border-bottom:none}
+  .tbl tbody tr:nth-child(even) td{background:rgba(120,130,150,.035)}
+  footer{margin-top:22px;text-align:center;color:var(--ink-3);font-size:11.5px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-width:420px){ h1{font-size:21px} .card{padding:16px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="orb" aria-hidden="true"></span>
+    <div>
+      <h1>今天的安排 · 12月15日 周二</h1>
+      <div class="sub">今天没有卡点到期的；最紧的是明天</div>
+    </div>
+  </header>
+  <div class="kpis"><div class="kpi k0"><div class="n">1 件</div><div class="l">今天最该动的：季度报告稿子</div></div></div>
+  <div class="card">
+    <h2 id="sec-0">今天要动的</h2>
+<ol class="list"><li>明天 | 交的最后一天</li></ol>
+<p>明天（12-16）是季度报告最后一天，稿子今天写出来。今天没有卡着点到期的其它事。</p>
+<h2 id="sec-1">还能补的过期项</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>事</th><th>原定时间</th><th>状态</th></tr></thead><tbody><tr><td>交话费</td><td>12-08 20:00</td><td>过期 7 天，没动静</td></tr></tbody></table></div>
+<p>回电话十分钟就能办完，今天顺手打掉最合适。话费和报价一直没动静，多半已经办了——回一句办了没，我就标上。</p>
+<h2 id="sec-2">明天三件</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>时间</th><th>事</th></tr></thead><tbody><tr><td>全天</td><td>交季度报告（最后一天）</td></tr></tbody></table></div>
+<h2 id="sec-3">这周剩下的</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>日期</th><th>事</th></tr></thead><tbody><tr><td>12-19</td><td>带豆包去洗澡</td></tr></tbody></table></div>
+<p>12-20 取快递和发布会（杭州西溪）撞在同一天，早点定哪个先。</p>
+<h2 id="sec-4">固定占着的</h2>
+<ul class="list"><li>周三 19:00 | 拳击</li><li>周四晚上 | 羽毛球</li><li>每天 07:00 起床 / 23:00 前睡</li></ul>
+<h2 id="sec-5">一直没动静的三件</h2>
+<p>交话费、整理报价、睡觉——过期一周上下，问一句办了没就好，不催。</p>
+  </div>
+  <footer>由 Tomorrow 生成 · 数据来自你给的对话内容</footer>
+</div>
+<script>
+  // 入场：给卡片一个轻微浮入（无依赖、尊重 reduced-motion）
+  (function(){
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var c = document.querySelector('.card'); if(!c) return;
+    c.style.opacity = '0'; c.style.transform = 'translateY(6px)';
+    requestAnimationFrame(function(){ c.style.transition = 'opacity .45s ease, transform .45s ease'; c.style.opacity='1'; c.style.transform='none'; });
+  })();
+</script>
+</body>
+</html>
