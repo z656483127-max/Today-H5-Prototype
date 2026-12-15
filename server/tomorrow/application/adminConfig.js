@@ -171,7 +171,8 @@ function describeItem({ key, tunable, meta, overrideEntry, envMap }) {
     description: tunable ? tunable.description : (meta?.description || ''),
     category,
     type: tunable ? tunable.type : inferType(meta),
-    default: tunable ? tunable.default : (meta ? meta.default : null),
+    // 敏感项连默认值也不返回（避免未来 registry 把某个 secret 的 default 写成明文）。
+    default: sensitive ? null : (tunable ? tunable.default : (meta ? meta.default : null)),
     effective,
     source,
     owner: meta?.owner ?? null,

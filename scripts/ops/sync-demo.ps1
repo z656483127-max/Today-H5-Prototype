@@ -7,6 +7,19 @@
 #   .\sync-demo.ps1 -Full         # 同步 + npm install + build + 重启 3803 + 回归
 #   .\sync-demo.ps1 -Full -SkipRegression   # 不跑回归（快）
 #   .\sync-demo.ps1 -Full -SkipInstall      # 确信 demo 依赖已齐时跳过 npm install
+#   .\sync-demo.ps1 -SmokeOnly              # 只对真实 3803 跑部署 smoke（不 build/不重启/不同步/不写业务数据）
+#
+# P0-2/P0-3/H1/H2（2026-12-15）：
+#   · -Full 在重启+健康检查+runtime-switches 校验+发布留痕校验之后自动跑真实 3803 smoke
+#     （scripts/ops/deploy-smoke.mjs：health / ui-manifest 401 / views-today 401 / workspace 登录保护与 302 相对 Location）；
+#     smoke 失败 = exit 1、不写部署清单。凭据只从环境变量 SMOKE_COOKIE 或 SMOKE_ACCOUNT+SMOKE_PASSWORD 读取（可选，不落日志）。
+#   · 同步后、build 前执行「仓库删除清单」：只删除快照/上次部署 commit 可证的 tracked 代码文件（运行数据/用户数据受保护）；
+#     首轮无基线不删；报告写 C:\todaycap\logs\deploy-prune-report.json；随后写同步快照 deploy-sync-snapshot.json。
+#     B0 的 app/tomorrow/workspace 特判保留。
+#   · H1 热改 override：若 demo .env.local 的 STORE_DATA_DIR 下存在 admin-runtime-overrides.json，
+#     预检/-CheckOnly 显示 active override 清单（key=value@revision）；重启后校验对 active override 键按
+#     「live env == override 值（hot-override）」比对（runtime-switches.ps1 + runtime-overrides.cjs），其余键仍按部署值；
+#     override 文件损坏/不可读 = fail-closed（exit 1）。无 override 时既有 66 键校验逐字不变。
 #
 # 部署安全源（2026-12-15 旧 worktree 误部署事故后加固）：
 #   · 唯一默认且允许的部署源 = 主工作树 D:\todaycap\wt-muse2（master）。其他 worktree（如
@@ -63,7 +76,11 @@ param(
   [switch]$AllowForeignSrc,
   [switch]$AllowDirty,
   # 只读预检：SRC 门禁 + helper/verifier 路径 + release 校验正反例自测；不写文件/不同步/不 build/不重启
-  [switch]$CheckOnly
+  [switch]$CheckOnly,
+  # 只跑真实 3803 smoke：不 build/不重启/不同步/不写日志与业务数据（凭据可选，登录副作用见 deploy-smoke.mjs）
+  [switch]$SmokeOnly,
+  [string]$SmokeBase = 'http://127.0.0.1:3803',
+  [int]$SmokeTimeout = 15000
 )
 
 $ErrorActionPreference = 'Continue'
@@ -71,11 +88,11 @@ $CANONICAL_SRC = 'D:\todaycap\wt-muse2'   # 唯一允许的主工作树（与 -S
 $LOGDIR = 'C:\todaycap\logs'
 $NODE = 'D:\node.exe'
 if (-not (Test-Path $NODE)) { $NODE = 'node' }
-if (-not $CheckOnly -and -not (Test-Path $LOGDIR)) { New-Item -ItemType Directory -Force -Path $LOGDIR | Out-Null }
+if (-not $CheckOnly -and -not $SmokeOnly -and -not (Test-Path $LOGDIR)) { New-Item -ItemType Directory -Force -Path $LOGDIR | Out-Null }
 
 function Say($msg) {
   $line = '[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $msg
-  if (-not $CheckOnly) { $line | Out-File (Join-Path $LOGDIR 'sync-demo.log') -Append -Encoding utf8 }
+  if (-not $CheckOnly -and -not $SmokeOnly) { $line | Out-File (Join-Path $LOGDIR 'sync-demo.log') -Append -Encoding utf8 }
   Write-Host $line
 }
 
@@ -179,6 +196,22 @@ function Set-DemoBuildSha([string]$Path, [string]$Sha) {
   return 'added'
 }
 
+# ---------- 只跑真实 3803 smoke（P0-2/H1）：不读 SRC/DST 安全门禁、不同步、不 build、不重启、不写日志/业务数据 ----------
+if ($SmokeOnly) {
+  $smokeOnlyHelper = Join-Path (Normalize-DirPath $Src) 'scripts\ops\deploy-smoke.mjs'
+  if (-not (Test-Path -LiteralPath $smokeOnlyHelper -PathType Leaf)) { $smokeOnlyHelper = Join-Path $PSScriptRoot 'deploy-smoke.mjs' }
+  if (-not (Test-Path -LiteralPath $smokeOnlyHelper -PathType Leaf)) {
+    Say '❌ 缺少 scripts/ops/deploy-smoke.mjs（-SmokeOnly 无法执行）'
+    exit 1
+  }
+  Say ('[smoke-only] base=' + $SmokeBase + ' timeout=' + $SmokeTimeout + 'ms（只读 smoke：不 build/不重启/不同步/不写日志与业务数据；凭据只从环境变量读取）')
+  & $NODE $smokeOnlyHelper --base $SmokeBase --timeout ([string]$SmokeTimeout)
+  $smokeOnlyCode = $LASTEXITCODE
+  if ($smokeOnlyCode -ne 0) { Say ('❌ 部署 smoke 失败（exit=' + $smokeOnlyCode + '）'); exit $smokeOnlyCode }
+  Say '[smoke-only] 部署 smoke 通过'
+  exit 0
+}
+
 Say '=== 同步开始 ==='
 if ($CheckOnly) { Say '模式: -CheckOnly（只读预检：不写日志/不同步/不 build/不重启/不改 .env.local）' }
 
@@ -259,12 +292,16 @@ Say ('[build-sha] runtime banner 输出 = TOMORROW_BUILD_SHA 前 7 位 = ' + $BU
 $OPS_DIR = Join-Path $SRC 'scripts\ops'
 $HELPER = Join-Path $OPS_DIR 'runtime-switches.ps1'
 $syncHelper = Join-Path $OPS_DIR 'demo-sync.cjs'
+$smokeHelper = Join-Path $OPS_DIR 'deploy-smoke.mjs'
+$overrideHelper = Join-Path $OPS_DIR 'runtime-overrides.cjs'
 # 注意：build verifier 的调用锚点必须留在 next build 之后（verify-build.test.mjs 用首个该文件名出现位置做顺序门禁），
 # 所以预检这里用拼接文件名探测存在性，真正调用仍走 build 后的原锚点（不要在 build 之前写出该文件名）。
 $verifierProbe = Join-Path $OPS_DIR ('verify-' + 'build.cjs')
 $opsProbe = @(
   @{ Name = 'runtime-switches.ps1'; Path = $HELPER },
+  @{ Name = 'runtime-overrides.cjs'; Path = $overrideHelper },
   @{ Name = 'demo-sync.cjs'; Path = $syncHelper },
+  @{ Name = 'deploy-smoke.mjs'; Path = $smokeHelper },
   @{ Name = 'build verifier'; Path = $verifierProbe }
 )
 $missingOps = @()
@@ -276,7 +313,9 @@ if ($missingOps.Count -gt 0) {
   exit 1
 }
 Say ('[ops] runtime-switches=' + $HELPER)
+Say ('[ops] runtime-overrides=' + $overrideHelper)
 Say ('[ops] demo-sync=' + $syncHelper)
+Say ('[ops] deploy-smoke=' + $smokeHelper)
 Say ('[ops] build-verifier=' + $verifierProbe)
 
 # ---------- release 校验规则正/反例自测（走实际校验器；不读线上日志、不写文件；失败 = 拒绝继续）----------
@@ -292,6 +331,19 @@ if ($CheckOnly) {
   if (-not (Test-Path -LiteralPath $envFileCheck -PathType Leaf)) {
     Say ('❌ demo 缺少 .env.local（部署配置源，-Full 必需）: ' + $envFileCheck)
     exit 1
+  }
+  # H1：-CheckOnly / 预检显示 active hot-override 清单（key=value@revision）；损坏/不可读 = fail-closed。
+  . $HELPER
+  $ovCheck = Get-RtActiveOverrides -DemoEnvPath $envFileCheck -NodeExe $NODE
+  if ($ovCheck.Ok -ne $true) {
+    Say ('❌ 热改 override 文件不可用/损坏（' + [string]$ovCheck.Error + '；文件=' + [string]$ovCheck.OverrideFile + '）；预检拒绝通过：请先修复或移走该文件（运行时容忍损坏，但部署校验要求显式 override 状态）')
+    exit 1
+  }
+  if ($ovCheck.Exists) {
+    Say ('[overrides] active hot-override: ' + (Format-RuntimeOverrideSummary -Overrides $ovCheck) + '（file=' + [string]$ovCheck.OverrideFile + '；重启后这些键按 override 值校验，不按部署值）')
+    foreach ($o in @($ovCheck.Overrides)) { Say ('  hot-override ' + [string]$o.key + '=' + [string]$o.value) }
+  } else {
+    Say ('[overrides] 无 active hot-override（' + [string]$ovCheck.OverrideFile + ' 不存在）')
   }
   $dstLog = Join-Path $DST 'view-out.log'
   if (Test-Path -LiteralPath $dstLog -PathType Leaf) {
@@ -314,9 +366,19 @@ if ($CheckOnly) {
 
 # ---------- 运行态开关固化（D-P0）：解析唯一清单（同步/重启前就打印，失败 fail-closed）----------
 . $HELPER
-$RT = Resolve-RuntimeSwitches -DemoEnvPath (Join-Path $DST '.env.local') -MainEnvPath (Join-Path $SRC '.env.local')
+$RT = Resolve-RuntimeSwitches -DemoEnvPath (Join-Path $DST '.env.local') -MainEnvPath (Join-Path $SRC '.env.local') -NodeExe $NODE
 if ($RT.Missing.Count -gt 0) { Say ('❌ 运行态开关解析缺键: ' + ($RT.Missing -join ',')); exit 1 }
 Say ('[runtime-switches] ' + (Format-RuntimeSwitchSummary -Resolution $RT))
+if ($RT.Overrides -and $RT.Overrides.Ok -ne $true) {
+  Say ('❌ 热改 override 文件不可用/损坏（' + [string]$RT.Overrides.Error + '；文件=' + [string]$RT.Overrides.OverrideFile + '）；拒绝继续部署：请先修复或移走该文件后重跑（运行时容忍损坏，但部署校验要求显式 override 状态）')
+  exit 1
+}
+if ($RT.Overrides.Exists) {
+  Say ('[overrides] active hot-override: ' + (Format-RuntimeOverrideSummary -Overrides $RT.Overrides) + '（file=' + [string]$RT.Overrides.OverrideFile + '；重启后这些键按 override 值校验，不按部署值）')
+  foreach ($o in @($RT.Overrides.Overrides)) { Say ('  hot-override ' + [string]$o.key + '=' + [string]$o.value) }
+} else {
+  Say ('[overrides] 无 active hot-override（' + [string]$RT.Overrides.OverrideFile + ' 不存在）')
+}
 foreach ($k in $RT.Switches.Keys) {
   Say ('  ' + $k.PadRight(24) + '=' + ([string]$RT.Switches[$k]).PadRight(4) + ' <- ' + $RT.Sources[$k])
 }
@@ -368,6 +430,59 @@ if ((Test-Path -LiteralPath $wsDst) -and (Test-Path -LiteralPath $wsSrc)) {
 }
 $staleWorkspaceTypes = Join-Path $DST '.next\types\app\tomorrow\workspace'
 if (Test-Path -LiteralPath $staleWorkspaceTypes) { Remove-Item -LiteralPath $staleWorkspaceTypes -Recurse -Force -ErrorAction SilentlyContinue }
+
+# ---------- P0-3/H2 部署增量清理（仓库删除清单）+ 同步快照 ----------
+# 保守策略：只删除「快照 tracked:true / 上次部署 commit tracked」且仓库已不存在的文件；首轮无基线不删；
+# 运行数据/用户数据/受保护路径（data/backups/downloads/generate-artifacts/.env*/日志/快照等）绝不删；
+# DST 被本地改过（与快照 sha256 不符）不删并写 skipped；--dry-run 只出清单。报告 UTF-8 落盘；失败 = exit 1 不 build/不重启。
+$syncDirsCsv = 'public,server,app,lib,scripts,frontend'
+$syncSnapshotPath = Join-Path $LOGDIR 'deploy-sync-snapshot.json'
+$deployManifestPath = Join-Path $LOGDIR 'deploy-manifest.json'
+$pruneReportPath = Join-Path $LOGDIR 'deploy-prune-report.json'
+$pruneDeletedFiles = @()
+Say '计算并执行部署增量清理（仓库删除清单；首轮无基线不删；运行数据受保护）...'
+$pruneOut = & $NODE $syncHelper @('prune', '--root', $SRC, '--dest', $DST, '--dirs', $syncDirsCsv, '--snapshot', $syncSnapshotPath, '--deploy-manifest', $deployManifestPath, '--report', $pruneReportPath) 2>&1
+$pruneCode = $LASTEXITCODE
+$pruneLine = Get-LastJsonLine $pruneOut
+if ($pruneCode -ne 0 -or [string]::IsNullOrWhiteSpace($pruneLine)) {
+  foreach ($l in $pruneOut) { Say ('  ' + [string]$l) }
+  Say '❌ 部署增量清理失败（fail-closed）；不 build/不重启；检查 ' + $pruneReportPath
+  exit 1
+}
+$pruneSummary = $pruneLine | ConvertFrom-Json
+if ($pruneSummary.ok -ne $true) {
+  foreach ($l in $pruneOut) { Say ('  ' + [string]$l) }
+  Say ('❌ 部署增量清理报告/删除失败（errors=' + [string]$pruneSummary.errors + '）；不 build/不重启')
+  exit 1
+}
+Say ('[prune] candidates=' + [string]$pruneSummary.candidates + ' deleted=' + [string]$pruneSummary.deleted + ' skipped=' + [string]$pruneSummary.skipped + ' missing=' + [string]$pruneSummary.missingInDest + ' snapshotOk=' + [string]$pruneSummary.snapshotOk + ' deployHead=' + [string]$pruneSummary.deployHead + ' report=' + $pruneReportPath)
+if (Test-Path -LiteralPath $pruneReportPath -PathType Leaf) {
+  try {
+    $pruneReport = Get-Content -LiteralPath $pruneReportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $pruneDeletedFiles = @($pruneReport.deleted)
+    $delShow = @($pruneDeletedFiles | Select-Object -First 40)
+    foreach ($d in $delShow) { Say ('  deleted: ' + [string]$d) }
+    if ($pruneDeletedFiles.Count -gt $delShow.Count) { Say ('  deleted: ... 还有 ' + ($pruneDeletedFiles.Count - $delShow.Count) + ' 项（完整见报告）') }
+    $skipShow = @($pruneReport.skipped | Select-Object -First 10)
+    foreach ($s in $skipShow) { Say ('  skipped: ' + [string]$s.file + '（' + [string]$s.reason + '）') }
+  } catch { Say ('⚠ 读取 prune 报告失败（不影响已完成的清理结果）：' + $_.Exception.Message) }
+}
+if ($pruneSummary.snapshotOk -ne $true) {
+  Say ('⚠ 同步快照不可用/损坏（' + [string]$pruneSummary.snapshotError + '）：本次跳过快照删除（仅 deploy-manifest/无基线）；下一轮 snapshot 会覆盖重建')
+}
+# 快照在 build 前写入：记录本次已复制到 DST 的源码文件 + tracked 标记 + 源 sha256。
+# 这样即使本次 build 失败、随后回退到父提交，下一次 sync 也能据快照删除「已复制但仓库不再有」的文件（H2）。
+$snapOut = & $NODE $syncHelper @('snapshot', '--root', $SRC, '--dirs', $syncDirsCsv, '--snapshot', $syncSnapshotPath) 2>&1
+$snapCode = $LASTEXITCODE
+$snapLine = Get-LastJsonLine $snapOut
+if ($snapCode -ne 0 -or [string]::IsNullOrWhiteSpace($snapLine)) {
+  foreach ($l in $snapOut) { Say ('  ' + [string]$l) }
+  Say '❌ 同步快照写入失败（fail-closed）；不 build/不重启'
+  exit 1
+}
+$snapSummary = $snapLine | ConvertFrom-Json
+if ($snapSummary.ok -ne $true) { Say '❌ 同步快照写入失败（ok=false）；不 build/不重启'; exit 1 }
+Say ('[snapshot] files=' + [string]$snapSummary.files + ' tracked=' + [string]$snapSummary.tracked + ' head=' + [string]$snapSummary.sourceHead + ' path=' + $syncSnapshotPath)
 
 # ---------- docs/evals 同步（tracked 清单；中文/带圈号文件名安全）----------
 # 只同步 git 跟踪的文件（不复制未跟踪垃圾）；路径解析走 demo-sync.cjs：
@@ -549,7 +664,7 @@ try {
   $conn = Get-NetTCPConnection -LocalPort 3803 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($null -ne $conn) { $rtPid = [int]$conn.OwningProcess }
 } catch { }
-$rtVerify = Test-RuntimeSwitchesEffective -Resolution $RT -ListenPort 3803 -ServerPid $rtPid -StartupLogPath (Join-Path $DST 'view-out.log') -ReportPath (Join-Path $LOGDIR 'runtime-switches.verify.log')
+$rtVerify = Test-RuntimeSwitchesEffective -Resolution $RT -ListenPort 3803 -ServerPid $rtPid -StartupLogPath (Join-Path $DST 'view-out.log') -ReportPath (Join-Path $LOGDIR 'runtime-switches.verify.log') -NodeExe $NODE
 if ($rtVerify.Ok) {
   Say ('✅ 运行态开关校验通过（全部键，pid=' + $rtPid + '）')
 } else {
@@ -577,6 +692,38 @@ if ($release.ok -ne $true) {
 $releaseMatch = 'prefix'
 if ([string]$release.version -ieq $BUILD_SHA) { $releaseMatch = 'exact' }
 Say ('✅ 发布留痕校验通过：[tomorrow-release] version=' + [string]$release.version + ' == 本次构建 ' + $BUILD_SHA + ' 的前 7 位（runtime 固定输出 7 位；' + $releaseMatch + ' 匹配）')
+
+# ---- 部署 smoke（P0-2）：真实 3803 路由/manifest/views/redirect/status 探测（不使用静态 mock/代理）----
+Say '部署 smoke（真实 3803：health / ui-manifest 401 / views/today 401 / workspace 跳转）...'
+$smokeOut = & $NODE $smokeHelper --base $SmokeBase --timeout ([string]$SmokeTimeout) --json 2>&1
+$smokeCode = $LASTEXITCODE
+$smokeLine = Get-LastJsonLine $smokeOut
+if ([string]::IsNullOrWhiteSpace($smokeLine)) {
+  foreach ($l in $smokeOut) { Say ('  ' + [string]$l) }
+  Say ('❌ 部署 smoke 无 JSON 输出（exit=' + $smokeCode + '）；不写部署清单、不报成功')
+  exit 1
+}
+$smokeReport = $null
+try { $smokeReport = $smokeLine | ConvertFrom-Json } catch { $smokeReport = $null }
+if ($null -eq $smokeReport) {
+  foreach ($l in $smokeOut) { Say ('  ' + [string]$l) }
+  Say '❌ 部署 smoke 输出无法解析；不写部署清单、不报成功'
+  exit 1
+}
+foreach ($p in @($smokeReport.probes)) {
+  $tag = 'FAIL'
+  if ($p.status -eq 'PASS') { $tag = 'PASS' } elseif ($p.status -eq 'SKIP') { $tag = 'SKIP' }
+  Say ('  [smoke ' + $tag + '] ' + [string]$p.id + ' ' + [string]$p.detail)
+}
+if ($smokeCode -ne 0 -or $smokeReport.ok -ne $true) {
+  Say ('❌ 部署 smoke 未通过（exit=' + $smokeCode + '；pass=' + [string]$smokeReport.summary.pass + ' fail=' + [string]$smokeReport.summary.fail + ' skip=' + [string]$smokeReport.summary.skip + '）；不写部署清单、不报成功')
+  Say '   → 先跑 .\sync-demo.ps1 -SmokeOnly 复现；带会话 probe 默认 SKIP，可用 SMOKE_COOKIE 或 SMOKE_ACCOUNT+SMOKE_PASSWORD 验证 302 Location=/tomorrow.html'
+  exit 1
+}
+$sessionProbe = @($smokeReport.probes | Where-Object { $_.id -eq 'workspace-session' })[0]
+$sessionState = 'SKIP（未提供会话凭据；需要时用 SMOKE_COOKIE 或 SMOKE_ACCOUNT+SMOKE_PASSWORD 重跑 -SmokeOnly 验证）'
+if ($null -ne $sessionProbe -and $sessionProbe.status -eq 'PASS') { $sessionState = 'PASS（302 Location=/tomorrow.html）' }
+Say ('✅ 部署 smoke 通过（pass=' + [string]$smokeReport.summary.pass + ' fail=0 skip=' + [string]$smokeReport.summary.skip + '；带会话 probe=' + $sessionState + '）')
 
 # ---- 部署清单（留痕）：最近一次 deploy-manifest.json + 历史 deploy-manifests.jsonl ----
 $manifest = [ordered]@{
@@ -607,10 +754,64 @@ $manifest = [ordered]@{
       nonAscii = $syncSummary.nonAscii
       verified = $syncSummary.verified
     }
+    prune = [ordered]@{
+      mode = 'repo-deletion-list'
+      candidates = [int]$pruneSummary.candidates
+      deleted = [int]$pruneSummary.deleted
+      skipped = [int]$pruneSummary.skipped
+      missingInDest = [int]$pruneSummary.missingInDest
+      errors = [int]$pruneSummary.errors
+      snapshotOk = [bool]$pruneSummary.snapshotOk
+      deployHead = [string]$pruneSummary.deployHead
+      report = $pruneReportPath
+      deletedFiles = @($pruneDeletedFiles)
+      note = '只删除快照/上次部署 commit 可证的 tracked 代码文件；运行数据/用户数据/受保护路径不删；首轮无基线不删；B0 workspace 特判保留'
+    }
+    snapshot = [ordered]@{
+      path = $syncSnapshotPath
+      files = [int]$snapSummary.files
+      tracked = [int]$snapSummary.tracked
+      sourceHead = [string]$snapSummary.sourceHead
+      note = 'build 前写入：记录本次已复制到 DST 的源码文件 + tracked + 源 sha256（build 失败后回退也能清理）'
+    }
   }
   runtimeSwitches = [ordered]@{
     fingerprint = $RT.Fingerprint
     resolvedPath = $rtResolvedFile
+    overrides = [ordered]@{
+      file = [string]$RT.Overrides.OverrideFile
+      exists = [bool]$RT.Overrides.Exists
+      ok = [bool]$RT.Overrides.Ok
+      corrupt = [bool]$RT.Overrides.Corrupt
+      revision = [int]$RT.Overrides.Revision
+      updatedAt = $RT.Overrides.UpdatedAt
+      summary = (Format-RuntimeOverrideSummary -Overrides $RT.Overrides)
+      active = @(foreach ($o in @($RT.Overrides.Overrides)) { [ordered]@{ key = [string]$o.key; value = [string]$o.value } })
+      hotKeys = @($RT.Overrides.HotKeys)
+      verify = [ordered]@{
+        ok = [bool]$rtVerify.Ok
+        failCount = [int]$rtVerify.FailCount
+        hotOverride = [bool](@($RT.Overrides.HotKeys).Count -gt 0)
+        note = 'active override 键重启后 live env == override value（hot-override）；其余键 live==部署值（deploy-env）；无 override 时既有 66 键校验不变'
+      }
+      note = 'H1：仅记录 allowlist 的 key/value/revision（不写 baselines/history/actor/reason，不含敏感值）；override 文件损坏/不可读 = fail-closed'
+    }
+  }
+  smoke = [ordered]@{
+    ok = [bool]$smokeReport.ok
+    base = [string]$smokeReport.base
+    checkedAt = [string]$smokeReport.checkedAt
+    summary = [ordered]@{
+      pass = [int]$smokeReport.summary.pass
+      fail = [int]$smokeReport.summary.fail
+      skip = [int]$smokeReport.summary.skip
+    }
+    credentialsMode = [string]$smokeReport.credentials.mode
+    sessionProbe = $sessionState
+    probes = @(foreach ($p in @($smokeReport.probes)) {
+      [ordered]@{ id = [string]$p.id; status = [string]$p.status; detail = [string]$p.detail }
+    })
+    note = '真实 3803 只读 smoke（不跟随重定向、不使用静态 mock/代理）；凭据来自环境变量、值不落日志/清单'
   }
 }
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)

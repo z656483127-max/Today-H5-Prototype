@@ -2600,7 +2600,7 @@
     "file": "server/tomorrow/application/memoryAnchors.js",
     "layer": 4,
     "responsibility": "W3 记忆锚点读口聚合（2026-12-14，L4 只读）：本人 fact/版本史/失效原因 + 对话原话事件匹配 + memory-files 反查 + 投影事件 + 关联工作（tasks/runs/work-artifacts）；owner 隔离，无外键处如实标 partial/unknown。",
-    "evidenceLine": 176,
+      "evidenceLine": 176,
     "evidence": "export function memoryAnchorsFor(actor, factId, deps = {}) {"
   },
   {
@@ -2810,7 +2810,7 @@
     "file": "server/tomorrow/application/adminConfig.js",
     "layer": 4,
     "responsibility": "配置中心应用服务（L4）：合并 env-registry 与 runtime-switches 生成只读清单（敏感值仅 configured 掩码）；getAdminConfig 同步返回清单/最近变更；updateAdminConfig 做 allowlist/值/reason/CAS 校验、set/reset/rollback、写审计并在审计失败时回滚文件与 env。",
-    "evidenceLine": 176,
+    "evidenceLine": 190,
     "evidence": "export function getAdminConfig({ env = process.env, now = Date.now } = {}) {"
   },
   {

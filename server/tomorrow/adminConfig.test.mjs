@@ -125,7 +125,8 @@ function adminTrigger(env, sql) {
 test('allowlist 元数据：6 个热改参数、bool/int 类型与边界（拒绝 NaN/小数/越界/非法开关）', () => {
   assert.deepEqual(ADMIN_TUNABLES.map((t) => t.key), ALLOWLIST_ENV);
   const byKey = new Map(ADMIN_TUNABLES.map((t) => [t.key, t]));
-  assert.deepEqual(ADMIN_TUNABLES.map((t) => t.default), ['1', '1', '1', '12', '1', '0']);
+  // 关系抽取/主动影子/检查员代码与 env-registry 默认均为关；部署的 1 由 env 注入（source=env）。
+  assert.deepEqual(ADMIN_TUNABLES.map((t) => t.default), ['0', '0', '0', '12', '1', '0']);
   assert.deepEqual(ADMIN_TUNABLES.map((t) => t.risk), ['低', '低', '低', '中', '高', '低']);
   assert.equal(byKey.get('TCK_DAILY_LIMIT').type, 'int');
   assert.equal(byKey.get('TCK_DAILY_LIMIT').min, 1);
@@ -184,7 +185,7 @@ test('GET 清单：env-registry + runtime-switches 合并；敏感键只给 mask
   // allowlist 元数据 + 当前 effective/source（页面可直接用）。
   const allowByKey = new Map(cfg.allowlist.map((a) => [a.key, a]));
   assert.deepEqual(allowByKey.get('TOMORROW_VERIFIER'), {
-    key: 'TOMORROW_VERIFIER', label: '检查员抽查', type: 'bool', risk: '低', default: '1',
+    key: 'TOMORROW_VERIFIER', label: '检查员抽查', type: 'bool', risk: '低', default: '0',
     description: ADMIN_TUNABLES.find((x) => x.key === 'TOMORROW_VERIFIER').description,
     effective: '1', source: 'env',
   });
@@ -366,7 +367,7 @@ test('reset：恢复 env 基线（baseline=null 时回落默认值并删 env 键
   assert.equal(readState(file).revision, 2);
   assert.equal(readAudit(env).length, 2);
 
-  // baseline=null（env 原本未设）：set 后 reset → 删 env 键并回落 allowlist 默认值 '1'。
+  // baseline=null（env 原本未设）：set 后 reset → 删 env 键并回落代码/registry 默认值 '0'。
   assert.equal(setConfig('TOMORROW_RELATION_EXTRACT', '0', 2).ok, true);
   assert.equal(process.env.TOMORROW_RELATION_EXTRACT, '0');
   assert.equal(readState(file).values.TOMORROW_RELATION_EXTRACT.baseline, null);
@@ -375,16 +376,16 @@ test('reset：恢复 env 基线（baseline=null 时回落默认值并删 env 键
     reason: '回到代码默认值', expectedRevision: 3, now: NOW,
   });
   assert.deepEqual(resetDefault, {
-    ok: true, object: 'admin-config-result', key: 'TOMORROW_RELATION_EXTRACT', effective: '1', source: 'default', revision: 4, changedAt: NOW_ISO,
+    ok: true, object: 'admin-config-result', key: 'TOMORROW_RELATION_EXTRACT', effective: '0', source: 'default', revision: 4, changedAt: NOW_ISO,
   });
   assert.equal(Object.hasOwn(process.env, 'TOMORROW_RELATION_EXTRACT'), false, 'baseline=null 时应删除 env 键');
   const after = getAdminConfig({ now: NOW });
   const item = after.items.find((i) => i.key === 'TOMORROW_RELATION_EXTRACT');
-  assert.equal(item.effective, '1');
+  assert.equal(item.effective, '0');
   assert.equal(item.source, 'default');
   assert.equal(after.recentChanges[0].action, 'reset');
   assert.equal(after.recentChanges[0].beforeValue, '0');
-  assert.equal(after.recentChanges[0].afterValue, '1');
+  assert.equal(after.recentChanges[0].afterValue, '0');
   assert.equal(readState(file).history.at(-1).afterSource, 'default');
 });
 

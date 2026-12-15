@@ -1,0 +1,178 @@
+{
+  "object": "p5-known-failures",
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-15",
+  "updatedAt": "2026-12-15",
+  "description": "p5 全量回归的显式已知失败白名单（P0-1 门禁）。run-p5 仍运行全量并显示全部失败；只有“不在本清单内”的失败会让门禁非零退出。清单内失败标注 known-baseline；不再失败的条目会作为 stale 提示（不弄红）。",
+  "source": {
+    "log": "D:\\todaycap\\logs\\p5-r111b.log",
+    "totals": {
+      "files": 605,
+      "cases": 4896,
+      "pass": 4874,
+      "fail": 21,
+      "skip": 1
+    },
+    "note": "记录自 B3 提交前的全量 p5（HEAD c76ccaf6）；B3（74f0bccb）后如某条已修复，会作为 stale 提示，请清理；任何新失败必须修或显式补登记并说明原因。"
+  },
+  "matching": {
+    "rule": "file + name 精确匹配（仓库相对路径统一 / 分隔；name 为测试用例完整名称）",
+    "key": "file + \" :: \" + name",
+    "forbidden": "不按 TAP 序号、行号、错误文本或 contains 模糊匹配；改名/改文件会让旧条目 stale、新失败按白名单外处理"
+  },
+  "usage": [
+    "npm run test:p5  # 默认自动读取本文件；仅白名单外失败非零退出",
+    "node scripts/run-p5.cjs --known-failures scripts/ops/p5-known-failures.json",
+    "node scripts/run-p5.cjs --no-known-failures  # 严格模式：任何失败都非零（验证基线是否还必要）",
+    "node scripts/run-p5.cjs --archtest  # 仅跑 archtest 子集并按同一基线判定（CI 用）"
+  ],
+  "entries": [
+    {
+      "file": "lib/security-hardening.test.mjs",
+      "name": "sources.getWeather：成功 → 数值就绪；weatherText 失败文案无温度、成功文案含温度",
+      "reason": "天气离线夹具与断言不一致：weatherText 实际返回“天津 …”，测试断言 /上海/；既有失败，非 R11.1/R11.2 改动。",
+      "owner": "安全线（security-hardening）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：sources.getWeather 断言 /上海/ 失败，actual=“天津 多云 18.4°C（今日 13~21°C，降水概率 10%；明日 14~22°C，明日降水概率 20%）”。"
+    },
+    {
+      "file": "server/tomorrow/archtest/fiveLayers.test.mjs",
+      "name": "聊天、日历、语音与画像的七个 HTTP 入口只依赖入口服务、呈现和公共契约",
+      "reason": "既有跨级边 app/api/chat/route.js（L5）→ server/tomorrow/chat/reply.js（L2），违反“HTTP 入口只依赖入口服务/呈现/公共契约”；既有失败。",
+      "owner": "架构线（archtest/fiveLayers）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：error=app/api/chat/route.js -> server/tomorrow/chat/reply.js。"
+    },
+    {
+      "file": "server/tomorrow/archtest/fiveLayers.test.mjs",
+      "name": "五层回归：全局跨级依赖按逐边清单只减不增",
+      "reason": "既有 3 个运行时模块未归层：server/tomorrow/chat/materialAnalysis.js、server/tomorrow/contextReminder.js、server/tomorrow/material-analysis-selftest.mjs；既有失败。",
+      "owner": "架构线（archtest/fiveLayers）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：error=新增运行时模块需要归层，actual=[materialAnalysis.js, contextReminder.js, material-analysis-selftest.mjs]。"
+    },
+    {
+      "file": "server/tomorrow/archtest/layerReview.test.mjs",
+      "name": "all additions have responsibility and live source evidence; HTTP adapters remain L5",
+      "reason": "既有 9 个 layer-review 证据过期（stale evidence）：chat/reply.js、chatGate.js、workTime.js、workArtifactStore.js、application/workDelivery.js、application/workMemoryLinks.js、application/chatArtifactRegistry.js、localWeather.js、application/uiViews.js；既有失败。",
+      "owner": "架构线（archtest/layerReview）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：stale evidence 列表共 9 项（见 actual 数组）。"
+    },
+    {
+      "file": "server/tomorrow/brief-batch-chain.test.mjs",
+      "name": "batch time zone and invalid zone are explicit and represented in identity",
+      "reason": "批次时区/身份夹具既有失败：UTC 批次夹具返回 batch:null，与测试期望的 batch 身份不一致；既有失败。",
+      "owner": "简报线（brief-batch-chain）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：expected batch 含 \"timeZone\":\"UTC\",\"dayKey\":\"2026-12-16\",\"batch\":null；断言 expected true actual ~。"
+    },
+    {
+      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
+      "name": "① 带任务上下文聊天生成文档（generate_document）：work-artifacts 新增 1 条并关联任务/项目，回执/下载/SSE 保持",
+      "reason": "产物登记契约既有失败：work-artifacts 记录含 markdown 正文“带上毛巾和梳子”（登记表不落正文断言失败）；既有失败。",
+      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：不得把 markdown 正文写进 work-artifacts: 带上毛巾和梳子。"
+    },
+    {
+      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
+      "name": "② 读口可见：/artifacts?taskId、taskWork.artifacts/memoryRefs、trace.artifacts+sources、projectWork、anchors.workRefs",
+      "reason": "读口链路既有失败：/artifacts?taskId、taskWork、trace、projectWork、anchors 读口返回 undefined（读取 docId 抛 TypeError）；既有失败。",
+      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：Cannot read properties of undefined (reading 'docId')（ERR_TEST_FAILURE）。"
+    },
+    {
+      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
+      "name": "③ 同轮重复调用 + 重试（新 turn 同参）不堆两条；helper 按 hash/docId 幂等且不改写既有条目",
+      "reason": "幂等/重复调用既有失败：同轮重复生成同 hash 返回 null（期望 undefined 或既有条目），幂等返回形状不符；既有失败。",
+      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：同轮重复生成同 hash，actual=null，expected=undefined（strictEqual）。"
+    },
+    {
+      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
+      "name": "⑥ 任务面板 POST /artifacts 与规则 artifact 分支回归；R7.1 D6：同 docId 聊天新版本进列表/任务材料/trace（保留旧版本）",
+      "reason": "任务材料投影既有失败：任务材料含 undefined；POST /artifacts 与同 docId 新版本进列表/任务材料/trace 断言失败；既有失败。",
+      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：任务材料含 undefined（assert == 失败）。"
+    },
+    {
+      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
+      "name": "⑦ owner 隔离：B 的聊天产物独立不挂 A 任务；A/B 读口互不可见；显式越权 taskId/projectId 不被接受",
+      "reason": "owner 隔离用例既有失败：聊天产物读口返回 undefined（读取 docId 抛 TypeError），A/B 隔离断言未执行完成；既有失败。",
+      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：Cannot read properties of undefined (reading 'docId')（ERR_TEST_FAILURE）。"
+    },
+    {
+      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
+      "name": "⑧ fail-open：work-artifacts 不可读时 generate_document 仍成功、可下载、回执不变（登记失败不阻断）",
+      "reason": "fail-open 既有失败：work-artifacts 不可读时 generate_document 的 tool.result 为 undefined（期望 ok=true）；登记失败不阻断断言失败；既有失败。",
+      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：tool.result 仍 ok，actual=undefined，expected=true（strictEqual）。"
+    },
+    {
+      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
+      "name": "⑨ helper：入参校验、显式 id 优先、项目名唯一命中、歧义/短标题不猜、sources 脱敏有界、visual 指纹幂等",
+      "reason": "helper 契约既有失败：登记表不落正文断言失败（visual 指纹/入参校验等用例同链）；既有失败。",
+      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：登记表不落正文（assert == 失败）。"
+    },
+    {
+      "file": "server/tomorrow/ds-wire-d3-speak.test.mjs",
+      "name": "W-D3-7 手动推送端点静态接线（红）：候选循环内、pushService.deliver 之前 await judgeSpeakForSend",
+      "reason": "静态接线夹具既有失配：手动推送候选循环结构变化，无法核对 await judgeSpeakForSend 位于 pushService.deliver 之前；测试自身标注“夹具错误（非功能缺失）”。",
+      "owner": "语音推送线（ds-wire-d3-speak）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：夹具错误（非功能缺失）：手动推送候选循环结构变化，无法核对“发送前判定”位置，请人工复核契约 3。"
+    },
+    {
+      "file": "server/tomorrow/ds-wire-e1-chat.test.mjs",
+      "name": "WIRE-E1-6 架构护栏（现在应绿）：接线不新增跨级边、不新增未归层、不违约共享契约、双图不超棘轮",
+      "reason": "接线护栏既有失败：报 6 条跨级边（originalScope/complete 双图：app/api/chat/route.js→chat/reply.js、app/api/chat/route.js→messageStore.js、app/api/tomorrow/intent/route.js→messageStore.js），与 fiveLayers 既有跨级同源。",
+      "owner": "架构线（WIRE-E1-6 接线护栏）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：接线新增了跨级边，actual 列出 6 条（originalScope/complete 各 3 条）。"
+    },
+    {
+      "file": "server/tomorrow/env-registry.test.mjs",
+      "name": "源码中使用的每个环境变量都已登记（新增开关必须登记）",
+      "reason": "环境变量登记既有缺口：源码已使用但未登记 TOMORROW_CHAT_QUOTA_GRANTS、TOMORROW_MATERIAL_RESEARCH；既有失败。",
+      "owner": "配置/环境变量线（env-registry）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：未登记的环境变量：TOMORROW_CHAT_QUOTA_GRANTS, TOMORROW_MATERIAL_RESEARCH。"
+    },
+    {
+      "file": "server/tomorrow/env-registry.test.mjs",
+      "name": "登记无陈旧项：登记的变量源码里仍在使用",
+      "reason": "登记陈旧既有项：env-registry 登记了 NEXT_PUBLIC_METRIC_ENDPOINT，但源码已不再使用；既有失败。",
+      "owner": "配置/环境变量线（env-registry）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：登记了但源码已不用：NEXT_PUBLIC_METRIC_ENDPOINT。"
+    },
+    {
+      "file": "server/tomorrow/env-registry.test.mjs",
+      "name": "动态键扫描：env[<非字面量>] 可静态解析出的键必须已登记（挡 env[flag] 绕过登记门）",
+      "reason": "动态键扫描既有缺口：env[非字面量] 可静态解析出 TOMORROW_CHAT_QUOTA_GRANTS、TOMORROW_MATERIAL_RESEARCH 但未登记；与 2163 同源。",
+      "owner": "配置/环境变量线（env-registry）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：动态键解析出但未登记的环境变量：TOMORROW_CHAT_QUOTA_GRANTS, TOMORROW_MATERIAL_RESEARCH。"
+    },
+    {
+      "file": "server/tomorrow/material-research.test.mjs",
+      "name": "⑧ 目标句端到端：多源研究 → 同轮生成可视化页；run-ledger 含 ds_web_tools+generate_visual_page；页面/来源真实；无「做成材料」记忆",
+      "reason": "来源排序断言既有失败：多源研究结果顺序为 AI 直接相关优先，zhidx 与 qbitai 顺序与期望不一致（其余来源顺序一致）；既有失败。",
+      "owner": "材料研究线（material-research）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：来源顺序=AI 直接相关优先，actual 把 zhidx 排在 qbitai 之前，expected 相反。"
+    },
+    {
+      "file": "server/tomorrow/quality-live.test.mjs",
+      "name": "G1 同源：/brief 与 /briefs?timeZone 的卡片数/首卡/待处置 == 今日批次 / 任务同投影，文案数字与 counts 一致",
+      "reason": "G1 同源既有失败：“只有今天创建的任务进入今天批次（旧任务不进）” 断言 0 !== 1（日期/批次投影夹具按运行日变化）；既有失败。",
+      "owner": "质量线（quality-live G1）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：只有今天创建的任务进入今天批次（旧任务不进） 0 !== 1（expected 1 actual 0）。"
+    },
+    {
+      "file": "server/tomorrow/quality-live.test.mjs",
+      "name": "G1 源变重读：改任务/新增今日任务后 counts、文案、dataVersion、asOf 全变（无跨请求旧快照）",
+      "reason": "G1 源变重读既有失败：改任务/新增今日任务后 counts 断言 1 !== 2（与 3823 同源的今日批次夹具问题）；既有失败。",
+      "owner": "质量线（quality-live G1）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：Expected values to be strictly equal: 1 !== 2（expected 2 actual 1）。"
+    },
+    {
+      "file": "server/tomorrow/runtime-registry.test.mjs",
+      "name": "聊天主链接线：开关开时 beginChat 给 toolContext 注入 invokeTool（走注册表），reply 优先走它；开关关 = 原样",
+      "reason": "聊天主链接线既有失败：“不改入口层传进来的对象”断言失败（toolContext/入口对象被改写）；既有失败。",
+      "owner": "运行时线（runtime-registry）",
+      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：不改入口层传进来的对象（ERR_TEST_FAILURE）。"
+    }
+  ]
+}

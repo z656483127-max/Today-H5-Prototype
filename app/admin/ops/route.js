@@ -90,7 +90,7 @@ const OPS_SCRIPT = `
     var s = String(isBlank(status) ? '' : status).toLowerCase();
     if (s === 'ok' || s === 'succeeded' || s === 'success' || s === 'active' || s === 'confirmed' || s === 'started' || s === 'running') return 'ok';
     if (s === 'stale' || s === 'warn' || s === 'warning' || s === 'unknown' || s === 'pending' || s === 'dispatching' || s === 'degraded') return 'warn';
-    if (s === 'error' || s === 'fail' || s === 'failed' || s === 'stopped' || s === 'down' || s === 'never') return 'bad';
+    if (s === 'error' || s === 'fail' || s === 'failed' || s === 'failing' || s === 'stopped' || s === 'down' || s === 'never') return 'bad';
     return 'neutral';
   }
   function badge(text, kind) {

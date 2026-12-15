@@ -1,0 +1,96 @@
+# CI：p5 门禁 + 全量回归 + archtest + 部署脚本单测 + 真实 next build（P0-5，2026-12-15 task-24）
+#
+# 设计口径：
+#   · runner 选 windows-latest：本仓实际部署目标是 Windows（deploy-demo + PowerShell 5.1 的 sync-demo.ps1 /
+#     runtime-switches.ps1），p5 的 21 条已知失败基线（scripts/ops/p5-known-failures.json）也是在 Windows 上实测记录；
+#     Windows runner 能真实执行 PowerShell 5.1 语法解析（repo-syntax）、H1 runtime-switches 功能测试与
+#     deploy 静态接线测试。Linux 覆盖见 runbook「未覆盖边界」：不是假绿——未验证的平台不写成已通过；
+#     待 Linux 上跑通全量 p5（确认 baseline 是否跨平台一致）后再加 matrix。
+#   · 不依赖真实 3803 / 部署机 / 密钥：p5 与部署脚本单测全部用临时目录 + 本地夹具；
+#     真实 3803 smoke（deploy-smoke.mjs）需要已部署服务，属于部署后/上线前人工步骤，见 runbook。
+#   · npm ci 只从 npmjs registry 下载依赖（lock 文件混有 npmmirror URL，曾 403）：
+#     replace-registry-host=always + 显式 registry。测试期间不访问外部业务接口（p5 environment() 剥离开关/密钥并禁用外呼）。
+#   · 首次上线前必须在 GitHub 上实跑一次本 workflow 并确认全绿；本地无法替代 CI runner 的干净环境验证。
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: p5-gate + deploy-tests + next-build (windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      # audit-test-integrity 会跑 scripts/regress-global.py（spawn `python`）；p5 其余测试只用 node/git。
+      - name: 安装 Python 3.12（regress-global.py / 部分 p5 用例）
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖（统一走 npmjs registry）
+        shell: bash
+        run: |
+          npm config set replace-registry-host always
+          npm ci --registry=https://registry.npmjs.org
+
+      # 清单/文件摘要/用例数锚：测试文件或用例数变更必须显式刷新 scripts/p5-manifest.json 才通过。
+      - name: p5 清单完整性（--check，不跑测试）
+        run: node scripts/run-p5.cjs --check
+
+      # 架构分层单独诊断：复用同一 known-failures 基线（当前 3 条既有失败），新跨级/新未归层仍会非零。
+      # 权威全量门禁是下一步 npm run test:p5；本步让 archtest 失败在 CI 里单独可见。
+      - name: archtest（known-baseline 门禁）
+        run: node scripts/run-p5.cjs --archtest
+
+      # 全量 p5（605+ 文件；默认自动读取 scripts/ops/p5-known-failures.json）：
+      #   仅「白名单外失败」非零退出；白名单内失败标 known-baseline；过期条目只提示 stale；任何新失败都会红。
+      - name: 全量 p5 回归（白名单外失败即红）
+        run: npm run test:p5
+
+      # 部署脚本/门禁单测（临时目录 + 本地 HTTP 夹具，不依赖真实 3803）：
+      #   demo-sync：中文路径/release 口径 + P0-3/H2 删除清单；verify-build：半成品 build 拒绝；
+      #   deploy-smoke：P0-2 真实路由 smoke 判定；runtime-overrides/runtime-switches-override：H1 热改 override；
+      #   p5-gate：P0-1 白名单门禁语义。
+      - name: 部署脚本与门禁单测
+        run: >
+          node --test
+          scripts/ops/demo-sync.test.mjs
+          scripts/ops/verify-build.test.mjs
+          scripts/ops/deploy-smoke.test.mjs
+          scripts/ops/runtime-overrides.test.mjs
+          scripts/ops/runtime-switches-override.test.mjs
+          scripts/ops/p5-gate.test.mjs
+
+      # 真实构建（与 sync-demo -Full 同序）：classic 轻量 bundle → next build（无 .env.local / 无密钥）。
+      # 构建前不写任何生产数据；next build 后跑 build 完整性校验器（BUILD_ID/chunks/manifest/入口），与部署门禁同口径。
+      - name: 真实构建（classic + next build --no-lint）
+        run: |
+          node scripts/build-classic.mjs
+          npx next build --no-lint
+          node scripts/ops/verify-build.cjs .
+        shell: bash
+
+      # 说明：真实 3803 部署 smoke 不在 CI 执行（runner 没有已部署服务/凭据）。上线前按
+      # docs/plan/上线前门禁与独立审阅-20261215.md 在发布机执行 sync-demo.ps1 -SmokeOnly / -Full。

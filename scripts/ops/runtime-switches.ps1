@@ -48,6 +48,8 @@ param(
   [int]$RtProcessId = 0,
   [string]$RtStartupLogPath = '',
   [string]$RtPythonExe = '',
+  [string]$RtNodeExe = '',
+  [string]$RtOverrideFile = '',
   [switch]$RtNoProcessEnvCheck
 )
 
@@ -260,6 +262,163 @@ function Read-RtDotEnvMap {
   return $map
 }
 
+# ---------------------------------------------------------------------------
+# H1（2026-12-15）：管理台热改 override（<STORE_DATA_DIR>/admin-runtime-overrides.json）
+#   · B3 配置中心持久化 override 会在 3803 启动时由 runtimeOverrides.js 写进 process.env；
+#     因此 restart 后 PEB 里这些键 = override 值，而不是部署解析值。
+#   · 部署侧只读解析/核对逻辑放在 scripts/ops/runtime-overrides.cjs（Node 实现，可跨平台单测）：
+#       inspect：只返回 allowlist 的 key/value + revision/updatedAt（不吐 baselines/history/actor/reason）；
+#       verify ：override 键按 live==override（hot-override）比对，其余键仍按部署值（deploy-env）比对。
+#   · override 文件不存在 = 无 override（不调用 helper，既有逐键校验路径逐字不变）；
+#     文件存在但损坏/不可读 = fail-closed（不猜测 override 状态）。
+# ---------------------------------------------------------------------------
+function Get-RtNodeExe {
+  param([string]$NodeExe = '')
+  if (-not [string]::IsNullOrWhiteSpace($NodeExe) -and (Test-Path -LiteralPath $NodeExe -PathType Leaf)) { return $NodeExe }
+  foreach ($cand in @('D:\node.exe')) {
+    if (Test-Path -LiteralPath $cand -PathType Leaf) { return $cand }
+  }
+  $cmd = Get-Command 'node' -ErrorAction SilentlyContinue
+  if ($null -ne $cmd -and $cmd.Source -and (Test-Path -LiteralPath $cmd.Source -PathType Leaf)) { return $cmd.Source }
+  return ''
+}
+
+function Get-RtActiveOverrides {
+  <# 读取 DST 的 STORE_DATA_DIR/admin-runtime-overrides.json（STORE_DATA_DIR 从 demo .env.local 解析）。
+     返回 Ok/Exists/Corrupt/OverrideFile/Revision/UpdatedAt/Overrides/HotKeys/Error；只读，不写盘。 #>
+  param(
+    [string]$DemoEnvPath = '',
+    [hashtable]$DemoEnvMap = $null,
+    [string]$NodeExe = '',
+    [string]$OverrideFile = ''
+  )
+  $noOverride = [pscustomobject]@{
+    Ok = $true; Exists = $false; Corrupt = $false; OverrideFile = ''; Revision = 0; UpdatedAt = $null
+    Overrides = @(); HotKeys = @(); Error = ''
+  }
+  $path = $OverrideFile
+  if ([string]::IsNullOrWhiteSpace($path)) {
+    $map = $DemoEnvMap
+    if ($null -eq $map) { $map = Read-RtDotEnvMap -Path $DemoEnvPath }
+    $storeDir = ''
+    if ($map.ContainsKey('STORE_DATA_DIR') -and -not [string]::IsNullOrWhiteSpace([string]$map['STORE_DATA_DIR'])) {
+      $storeDir = [string]$map['STORE_DATA_DIR']
+    }
+    if (-not [string]::IsNullOrWhiteSpace($storeDir) -and $storeDir -notmatch '^[A-Za-z]:' -and -not $storeDir.StartsWith('\\') -and -not $storeDir.StartsWith('/')) {
+      # 相对 STORE_DATA_DIR 与运行时同口径（相对 DST 根，即 demo .env.local 所在目录）；绝对路径原样使用。
+      $envParent = Split-Path -Parent $DemoEnvPath
+      if (-not [string]::IsNullOrWhiteSpace($envParent)) { $storeDir = Join-Path $envParent $storeDir }
+    }
+    if ([string]::IsNullOrWhiteSpace($storeDir) -and -not [string]::IsNullOrWhiteSpace($DemoEnvPath)) {
+      $parent = Split-Path -Parent $DemoEnvPath
+      if (-not [string]::IsNullOrWhiteSpace($parent)) { $storeDir = Join-Path $parent 'data' }
+    }
+    if ([string]::IsNullOrWhiteSpace($storeDir)) { return $noOverride }
+    $path = Join-Path $storeDir 'admin-runtime-overrides.json'
+  }
+  if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+    $noOverride.OverrideFile = $path
+    return $noOverride
+  }
+  $fail = {
+    param([string]$ErrorCode, [bool]$Corrupt)
+    return [pscustomobject]@{
+      Ok = $false; Exists = $true; Corrupt = $Corrupt; OverrideFile = $path; Revision = 0; UpdatedAt = $null
+      Overrides = @(); HotKeys = @(); Error = $ErrorCode
+    }
+  }
+  $helper = Join-Path $script:RuntimeSwitchHelperDir 'runtime-overrides.cjs'
+  if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) { return (& $fail 'helper-missing' $false) }
+  $node = Get-RtNodeExe -NodeExe $NodeExe
+  if ([string]::IsNullOrWhiteSpace($node) -or -not (Test-Path -LiteralPath $node -PathType Leaf)) { return (& $fail 'node-missing' $false) }
+  try {
+    $raw = & $node $helper inspect --override-file $path 2>$null
+    $code = $LASTEXITCODE
+    $line = ($raw | Out-String).Trim()
+    if ([string]::IsNullOrWhiteSpace($line)) { return (& $fail ('helper-empty-exit-' + $code) $false) }
+    $j = $line | ConvertFrom-Json
+    $list = @()
+    foreach ($o in @($j.overrides)) { if ($null -ne $o) { $list += [pscustomobject]@{ key = [string]$o.key; value = [string]$o.value } } }
+    return [pscustomobject]@{
+      Ok = ($j.ok -eq $true)
+      Exists = [bool]$j.exists
+      Corrupt = [bool]$j.corrupt
+      OverrideFile = $path
+      Revision = [int]$j.revision
+      UpdatedAt = $(if ($null -ne $j.updatedAt) { [string]$j.updatedAt } else { $null })
+      Overrides = $list
+      HotKeys = @($list | ForEach-Object { $_.key })
+      Error = $(if ($null -ne $j.error) { [string]$j.error } else { '' })
+    }
+  } catch {
+    return (& $fail ('helper-error') $false)
+  }
+}
+
+function Format-RuntimeOverrideSummary {
+  param($Overrides)
+  if ($null -eq $Overrides) { return 'none' }
+  if ($Overrides.Ok -eq $false) { return ('ERROR(' + [string]$Overrides.Error + ') @rev=' + [string]$Overrides.Revision) }
+  if (-not $Overrides.Exists) { return 'none' }
+  $items = @()
+  foreach ($o in @($Overrides.Overrides)) { $items += ([string]$o.key + '=' + [string]$o.value) }
+  $text = 'none'
+  if ($items.Count -gt 0) { $text = ($items -join ', ') }
+  return ('rev=' + [string]$Overrides.Revision + ' [' + $text + ']')
+}
+
+# 调 runtime-overrides.cjs verify：expected=部署解析值，live=PEB 读到的进程 env；stdin 传 JSON（全 ASCII）。
+function Invoke-RtOverrideVerify {
+  param([string]$NodeExe = '', [string]$OverrideFile = '', $Expected = $null, $Live = $null)
+  $failed = {
+    param([string]$ErrorCode)
+    return [pscustomobject]@{ Ok = $false; Error = $ErrorCode; HotKeys = @(); Checks = @(); Mismatches = @(); CheckedKeys = 0; Revision = 0 }
+  }
+  $helper = Join-Path $script:RuntimeSwitchHelperDir 'runtime-overrides.cjs'
+  if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) { return (& $failed 'helper-missing') }
+  $node = Get-RtNodeExe -NodeExe $NodeExe
+  if ([string]::IsNullOrWhiteSpace($node) -or -not (Test-Path -LiteralPath $node -PathType Leaf)) { return (& $failed 'node-missing') }
+  $oldEncoding = $OutputEncoding
+  try {
+    $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    $payload = [ordered]@{ expected = $Expected; live = $Live } | ConvertTo-Json -Compress -Depth 6
+    $raw = $payload | & $node $helper verify --override-file $OverrideFile 2>$null
+    $code = $LASTEXITCODE
+    $line = ($raw | Out-String).Trim()
+    if ([string]::IsNullOrWhiteSpace($line)) { return (& $failed ('helper-empty-exit-' + $code)) }
+    $j = $line | ConvertFrom-Json
+    $checks = @()
+    foreach ($c in @($j.checks)) {
+      if ($null -eq $c) { continue }
+      $checks += [pscustomobject]@{
+        key = [string]$c.key; expected = [string]$c.expected; live = [string]$c.live
+        mode = [string]$c.mode; ok = [bool]$c.ok
+      }
+    }
+    $mismatches = @()
+    foreach ($m in @($j.mismatches)) {
+      if ($null -eq $m) { continue }
+      $mismatches += [pscustomobject]@{
+        key = [string]$m.key; expected = [string]$m.expected; live = [string]$m.live
+        mode = [string]$m.mode; ok = [bool]$m.ok
+      }
+    }
+    return [pscustomobject]@{
+      Ok = ($j.ok -eq $true)
+      Error = $(if ($null -ne $j.error) { [string]$j.error } else { '' })
+      HotKeys = @($j.hotKeys | ForEach-Object { [string]$_ })
+      Checks = $checks
+      Mismatches = $mismatches
+      CheckedKeys = [int]$j.checkedKeys
+      Revision = [int]$j.revision
+    }
+  } catch {
+    return (& $failed 'helper-error')
+  } finally {
+    $OutputEncoding = $oldEncoding
+  }
+}
+
 function Get-RuntimeSwitchDefaults {
   param([string]$ManifestPath = '')
   $values = [ordered]@{}
@@ -294,7 +453,9 @@ function Resolve-RuntimeSwitches {
   param(
     [string]$DemoEnvPath = '',
     [string]$MainEnvPath = '',
-    [string]$ManifestPath = ''
+    [string]$ManifestPath = '',
+    [string]$NodeExe = '',
+    [string]$OverrideFile = ''
   )
   $defaults = Get-RuntimeSwitchDefaults -ManifestPath $ManifestPath
   $demoMap = @{}
@@ -332,6 +493,9 @@ function Resolve-RuntimeSwitches {
     $fingerprint = (($hash | ForEach-Object { $_.ToString('x2') }) -join '')
   } finally { $sha.Dispose() }
 
+  # H1：读取 DST 的热改 override 摘要（仅当文件存在才调用 helper；不存在时 noOverride，既有行为不变）。
+  $overrides = Get-RtActiveOverrides -DemoEnvPath $DemoEnvPath -DemoEnvMap $demoMap -NodeExe $NodeExe -OverrideFile $OverrideFile
+
   return [pscustomobject]@{
     Switches       = $switches
     Sources        = $sources
@@ -342,6 +506,8 @@ function Resolve-RuntimeSwitches {
     ManifestPath   = $defaults.Path
     ManifestSource = $defaults.Source
     ResolvedAt     = (Get-RtNowStamp)
+    Overrides      = $overrides
+    OverrideFile   = [string]$overrides.OverrideFile
   }
 }
 
@@ -370,6 +536,31 @@ function Write-RuntimeSwitchResolvedFile {
   try {
     $dir = Split-Path -Parent $Path
     if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $ov = $Resolution.Overrides
+    if ($null -eq $ov -and $Resolution -and $Resolution.DemoEnvPath) {
+      $ov = Get-RtActiveOverrides -DemoEnvPath ([string]$Resolution.DemoEnvPath)
+    }
+    if ($null -eq $ov) {
+      $ov = [pscustomobject]@{ Ok = $true; Exists = $false; Corrupt = $false; OverrideFile = ''; Revision = 0; UpdatedAt = $null; Overrides = @(); HotKeys = @(); Error = '' }
+    }
+    $ovActive = @()
+    foreach ($o in @($ov.Overrides)) {
+      if ($null -eq $o) { continue }
+      $ovActive += [ordered]@{ key = [string]$o.key; value = [string]$o.value }
+    }
+    $overrideBlock = [ordered]@{
+      sourcePath = [string]$ov.OverrideFile
+      exists     = [bool]$ov.Exists
+      corrupt    = [bool]$ov.Corrupt
+      ok         = [bool]$ov.Ok
+      revision   = [int]$ov.Revision
+      updatedAt  = $ov.UpdatedAt
+      error      = [string]$ov.Error
+      summary    = (Format-RuntimeOverrideSummary -Overrides $ov)
+      active     = $ovActive
+      hotKeys    = @($ov.HotKeys)
+      note       = 'H1: 管理台热改 override（STORE_DATA_DIR/admin-runtime-overrides.json）；boot 时由 runtimeOverrides.js 应用到 process.env。重启后校验：active 键按 override 值（hot-override）比对，其余键按 switches 部署值（deploy-env）比对。'
+    }
     $obj = [ordered]@{
       meta = [ordered]@{
         writtenAt      = (Get-RtNowStamp)
@@ -381,9 +572,11 @@ function Write-RuntimeSwitchResolvedFile {
         manifestSource = $Resolution.ManifestSource
         precedence     = @('deployment-env.local', 'main-env.local', 'manifest-default')
         fingerprint    = $Resolution.Fingerprint
+        overrideSummary = (Format-RuntimeOverrideSummary -Overrides $ov)
       }
       switches = $Resolution.Switches
       sources  = $Resolution.Sources
+      overrides = $overrideBlock
     }
     $obj | ConvertTo-Json -Depth 6 | Set-Content -Path $Path -Encoding UTF8
     return $Path
@@ -426,7 +619,10 @@ function Get-LatestServerOutLog {
 
 function Get-RtProcessSwitchEnv {
   <# 用只读 PEB 读工具读指定进程的清单内开关值（不落盘、不输出其它键）。 #>
-  param([int]$PidValue, [string]$PythonExe = '')
+  param([int]$PidValue, [string]$PythonExe = '', [string[]]$Keys = $null)
+  # 默认只读唯一清单 66 键（既有行为）；H1 有 active override 时额外读取 override-only 键（如 TOMORROW_HABITS）。
+  $keyList = @($script:RuntimeSwitchKeys)
+  if ($null -ne $Keys -and $Keys.Count -gt 0) { $keyList = @($Keys) }
   $reader = Join-Path $script:RuntimeSwitchHelperDir 'read-process-env.py'
   if (-not (Test-Path $reader)) { return [pscustomobject]@{ Ok = $false; Reason = 'reader-missing'; Values = @{} } }
 
@@ -450,7 +646,7 @@ function Get-RtProcessSwitchEnv {
     return [pscustomobject]@{ Ok = $false; Reason = 'python-missing'; Values = @{} }
   }
 
-  $keysArg = ($script:RuntimeSwitchKeys -join ',')
+  $keysArg = ($keyList -join ',')
   try {
     $raw = & $py $reader --pid $PidValue --keys $keysArg 2>$null
     $code = $LASTEXITCODE
@@ -459,12 +655,12 @@ function Get-RtProcessSwitchEnv {
     if ([string]::IsNullOrWhiteSpace($text)) { return [pscustomobject]@{ Ok = $false; Reason = 'reader-empty'; Values = @{} } }
     $j = $text | ConvertFrom-Json
     $values = @{}
-    foreach ($k in $script:RuntimeSwitchKeys) {
+    foreach ($k in $keyList) {
       $prop = $j.keys.PSObject.Properties[$k]
       if ($null -ne $prop) { $values[$k] = [string]$prop.Value }
     }
     $missing = @()
-    foreach ($k in $script:RuntimeSwitchKeys) { if (-not $values.ContainsKey($k)) { $missing += $k } }
+    foreach ($k in $keyList) { if (-not $values.ContainsKey($k)) { $missing += $k } }
     return [pscustomobject]@{ Ok = $true; Reason = ''; Values = $values; Missing = $missing }
   } catch {
     return [pscustomobject]@{ Ok = $false; Reason = ('reader-error: ' + $_.Exception.Message); Values = @{} }
@@ -509,6 +705,8 @@ function Test-RuntimeSwitchesEffective {
     [string]$ReportPath = '',
     [string]$LogFile = '',
     [string]$PythonExe = '',
+    [string]$NodeExe = '',
+    [string]$OverrideFile = '',
     [switch]$NoProcessEnvCheck,
     [switch]$Quiet
   )
@@ -521,6 +719,12 @@ function Test-RuntimeSwitchesEffective {
   $sw = $Resolution.Switches
   $expectOn = {
     param([string]$Key) return ([string]$sw[$Key] -eq '1')
+  }
+  # H1：读取 DST 的热改 override（优先用 Resolve 已附带的；显式 -OverrideFile 时重读）。
+  # 文件不存在 = 无 override（不调用 helper，既有校验路径不变）；存在但损坏/不可读 → 后续 process-env FAIL（fail-closed）。
+  $ov = $Resolution.Overrides
+  if (-not [string]::IsNullOrWhiteSpace($OverrideFile) -or $null -eq $ov) {
+    $ov = Get-RtActiveOverrides -DemoEnvPath ([string]$Resolution.DemoEnvPath) -NodeExe $NodeExe -OverrideFile $OverrideFile
   }
 
   # 1) health
@@ -628,11 +832,21 @@ function Test-RuntimeSwitchesEffective {
     & $add 'process-env' 'SKIP' '已用 -NoProcessEnvCheck 跳过'
   } elseif ($ServerPid -le 0) {
     & $add 'process-env' 'SKIP' '未提供进程 PID'
+  } elseif ($null -ne $ov -and $ov.Ok -eq $false) {
+    & $add 'process-env' 'FAIL' ('热改 override 状态不可用（' + [string]$ov.Error + '；文件=' + [string]$ov.OverrideFile + '）：拒绝用未知 override 状态做逐键校验（fail-closed）')
   } else {
-    $live = Get-RtProcessSwitchEnv -PidValue $ServerPid -PythonExe $PythonExe
+    $overrideKeys = @()
+    $hotOverrides = @()
+    if ($null -ne $ov -and $ov.Exists -and $ov.Overrides) {
+      foreach ($o in @($ov.Overrides)) { $overrideKeys += [string]$o.key; $hotOverrides += ([string]$o.key + '=' + [string]$o.value) }
+    }
+    $keysToRead = @($script:RuntimeSwitchKeys)
+    foreach ($okKey in $overrideKeys) { if ($keysToRead -notcontains $okKey) { $keysToRead += $okKey } }
+    $live = Get-RtProcessSwitchEnv -PidValue $ServerPid -PythonExe $PythonExe -Keys $keysToRead
     if (-not $live.Ok) {
       & $add 'process-env' 'SKIP' ('进程 env 读取不可用（' + $live.Reason + '）；依赖注入机制 + 日志/接口检查')
-    } else {
+    } elseif ($overrideKeys.Count -eq 0) {
+      # 无 active override：保持既有 66 键逐键校验逐字不变（deploy-env）。
       $mismatch = @()
       foreach ($k in $script:RuntimeSwitchKeys) {
         $lv = ''
@@ -644,6 +858,23 @@ function Test-RuntimeSwitchesEffective {
       } else {
         & $add 'process-env' 'FAIL' ('进程 env 不一致：' + ($mismatch -join '；'))
       }
+    } else {
+      # 有 active override：override 键按 live==override（hot-override）比对；其余键仍按部署值（deploy-env）。
+      $verdict = Invoke-RtOverrideVerify -NodeExe $NodeExe -OverrideFile ([string]$ov.OverrideFile) -Expected $sw -Live $live.Values
+      if ($verdict.Ok -ne $true) {
+        if (-not [string]::IsNullOrWhiteSpace([string]$verdict.Error)) {
+          & $add 'process-env' 'FAIL' ('hot-override 核对失败（' + [string]$verdict.Error + '；文件=' + [string]$ov.OverrideFile + '）：拒绝放行')
+        } else {
+          $mismatch = @()
+          foreach ($m in @($verdict.Mismatches)) {
+            $mismatch += ([string]$m.key + ' live=' + [string]$m.live + ' expect=' + [string]$m.expected + ' (' + [string]$m.mode + ')')
+          }
+          & $add 'process-env' 'FAIL' ('进程 env 不一致：' + ($mismatch -join '；'))
+        }
+      } else {
+        $passDetail = '进程 env ' + [string]$verdict.CheckedKeys + ' 键逐键一致（pid=' + $ServerPid + '；hot-override ' + $hotOverrides.Count + ' 条 [' + ($hotOverrides -join ', ') + '] @rev=' + [string]$ov.Revision + '；其余键按部署值 deploy-env）'
+        & $add 'process-env' 'PASS' $passDetail
+      }
     }
   }
 
@@ -654,6 +885,9 @@ function Test-RuntimeSwitchesEffective {
   # 输出 + 落盘（不含密钥）
   $lines = @()
   $lines += ('[runtime-switches][verify] ' + (Get-RtNowStamp) + ' pid=' + $ServerPid + ' port=' + $ListenPort + ' overall=' + $(if ($overall) { 'PASS' } else { 'FAIL' }) + ' expected=[ ' + (Format-RuntimeSwitchSummary -Resolution $Resolution) + ' ]')
+  if ($null -ne $ov -and ($ov.Exists -or $ov.Ok -eq $false)) {
+    $lines += ('  hot-override: file=' + [string]$ov.OverrideFile + ' ' + (Format-RuntimeOverrideSummary -Overrides $ov) + '（active override 键按 override 值校验，不按部署值）')
+  }
   foreach ($c in $checks) {
     $lines += ('  ' + $c.Status.PadRight(4) + ' ' + $c.Name.PadRight(18) + ' ' + $c.Detail)
   }
@@ -674,6 +908,8 @@ function Test-RuntimeSwitchesEffective {
     ReportPath = $report
     Expected   = (Format-RuntimeSwitchSummary -Resolution $Resolution)
     StartupLog = $effectiveLog
+    Overrides  = $ov
+    OverrideSummary = (Format-RuntimeOverrideSummary -Overrides $ov)
   }
 }
 
@@ -681,7 +917,7 @@ function Test-RuntimeSwitchesEffective {
 # 命令行入口（仅在直接执行时跑；被 dot-source 时只提供函数）
 # ---------------------------------------------------------------------------
 if ($MyInvocation.InvocationName -ne '.') {
-  $resolved = Resolve-RuntimeSwitches -DemoEnvPath $RtDemoEnvPath -MainEnvPath $RtMainEnvPath -ManifestPath $RtManifestPath
+  $resolved = Resolve-RuntimeSwitches -DemoEnvPath $RtDemoEnvPath -MainEnvPath $RtMainEnvPath -ManifestPath $RtManifestPath -NodeExe $RtNodeExe -OverrideFile $RtOverrideFile
   if ($resolved.Missing.Count -gt 0) {
     Write-Host ('❌ 运行态开关解析缺键: ' + ($resolved.Missing -join ',')) -ForegroundColor Red
     exit 2
@@ -695,6 +931,10 @@ if ($MyInvocation.InvocationName -ne '.') {
     Write-Host ('  manifest    = ' + $resolved.ManifestSource)
     Write-Host ('  demoEnv     = ' + $resolved.DemoEnvPath)
     Write-Host ('  mainEnv     = ' + $resolved.MainEnvPath)
+    Write-Host ('  overrides   = ' + (Format-RuntimeOverrideSummary -Overrides $resolved.Overrides))
+    if ($null -ne $resolved.Overrides -and -not [string]::IsNullOrWhiteSpace([string]$resolved.Overrides.OverrideFile)) {
+      Write-Host ('  overrideFile= ' + [string]$resolved.Overrides.OverrideFile)
+    }
     exit 0
   }
   if ($Check) {
@@ -708,7 +948,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     $logPath = $RtStartupLogPath
     if ([string]::IsNullOrWhiteSpace($logPath)) { $logPath = Get-LatestServerOutLog -PreferPath 'D:\chatgpt today验证路径\demo-acceptance\view-out.log' }
     $null = Write-RuntimeSwitchResolvedFile -Resolution $resolved -Path $RtResolvedOutPath
-    $verify = Test-RuntimeSwitchesEffective -Resolution $resolved -ListenPort $RtListenPort -ServerPid $pidValue -StartupLogPath $logPath -ReportPath $RtVerifyReportPath -PythonExe $RtPythonExe -NoProcessEnvCheck:$RtNoProcessEnvCheck
+    $verify = Test-RuntimeSwitchesEffective -Resolution $resolved -ListenPort $RtListenPort -ServerPid $pidValue -StartupLogPath $logPath -ReportPath $RtVerifyReportPath -PythonExe $RtPythonExe -NodeExe $RtNodeExe -OverrideFile $RtOverrideFile -NoProcessEnvCheck:$RtNoProcessEnvCheck
     if ($verify.Ok) { exit 0 } else { exit 1 }
   }
   exit 0

@@ -161,6 +161,322 @@ function releaseVersionMatches(version, expected) {
   return longer.startsWith(shorter);
 }
 
+// ---------------------------------------------------------------------------
+// P0-3 / H2：部署增量删除（仓库删除清单） + 同步快照（2026-12-15）
+//
+// 背景：sync-demo.ps1 历史只复制不删除。仓库删除/回退（如 B3 → 父提交）后，DST 里旧
+//   app/admin/config、app/admin/ops、app/api/admin/config、server/tomorrow/{contracts/adminTunables.js,
+//   runtimeOverrides.js,application/adminConfig.js} 等仍会保留并继续被 Next 服务。
+//
+// 保守策略（只删除有据可查的代码文件，绝不碰运行数据）：
+//   ① 只处理同步目录 public/server/app/lib/scripts/frontend 内的文件（根文件 middleware.js 等不在此机制内）；
+//   ② 只有「已被仓库删除」的文件才进删除清单，来源二选一（可同时）：
+//        a) 上一次同步快照（deploy-sync-snapshot.json）里 tracked:true 的文件（默认机制，带 sha256）；
+//        b) 上一次成功部署 manifest 的 source.head 里 git 跟踪的对应目录文件（回退/首次启用兜底，无 sha256）。
+//      快照/部署清单都不存在（首轮）→ 不删除任何东西（保留首轮安全；B0 workspace 特判仍独立生效）。
+//   ③ 明确保护运行产物/用户数据/配置（即使出现在清单里也跳过）：任意层的 data/backups/downloads/
+//      view-data/view-authn/logs/node_modules/.next/.git，server/tomorrow/generate/artifacts/**，
+//      .env*、*.log、*.sqlite*、*.db*、*.bak*、*.tmp、*.pid、admin-runtime-overrides.json（含 .lock/.corrupt-*）。
+//   ④ DST 文件若与快照记录的 sha256 不一致（被本地改过）→ 跳过并写 skipped 原因（不覆盖人工修改）；
+//      只删普通文件（lstat isFile），不跟随/不删 symlink/目录。
+//   ⑤ 删除前写 UTF-8 报告（report），删除失败 → ok:false、PS 在 build/重启前 exit 1；
+//      --dry-run 只出清单不删。
+//   ⑥ 快照在 sync 复制+清理之后、build 之前写入：记录「本次真的复制到 DST 的文件 + tracked 标记 + 源 sha256」。
+//      即使随后 build 失败，回退后下一次 sync 也能据快照删除已复制但仓库不再有的文件。
+// ---------------------------------------------------------------------------
+const SYNC_DIRS = Object.freeze(['public', 'server', 'app', 'lib', 'scripts', 'frontend']);
+const SNAPSHOT_OBJECT = 'deploy-sync-snapshot';
+const SNAPSHOT_VERSION = 1;
+const SYNC_SKIP_SEGMENTS = new Set(['node_modules', '.next', 'data', 'backups']);
+const PRUNE_PROTECTED_SEGMENTS = new Set([
+  'node_modules', '.next', '.git', 'data', 'backups', 'downloads', 'view-data', 'view-authn', 'logs',
+]);
+
+function toAsciiJson(value) {
+  return JSON.stringify(value).replace(/[^\x00-\x7F]/g, (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+function parseSyncDirs(value) {
+  const list = String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const dirs = list.length > 0 ? list : SYNC_DIRS.slice();
+  for (const dir of dirs) {
+    if (!SYNC_DIRS.includes(dir)) throw new Error('--dirs 只允许同步目录 ' + SYNC_DIRS.join(',') + '，收到: ' + dir);
+  }
+  return [...new Set(dirs)];
+}
+
+// 与 sync-demo.ps1 复制跳过规则一致：node_modules / .next / data / backups（任意层）。
+function isSyncSkipped(rel) {
+  return String(rel).replaceAll('\\', '/').split('/').some((seg) => SYNC_SKIP_SEGMENTS.has(seg));
+}
+
+// 删除保护（防御纵深；与仓库是否 tracked 无关，命中即绝不删除）。
+function isPruneProtected(rel) {
+  const norm = String(rel || '').replaceAll('\\', '/').replace(/^\.\//, '');
+  const segs = norm.split('/');
+  if (segs.some((seg) => PRUNE_PROTECTED_SEGMENTS.has(seg))) return true;
+  if (/(^|\/)generate\/artifacts(\/|$)/.test(norm)) return true;
+  if (/(^|\/)\.env(?:\.|$)/.test(norm)) return true;
+  if (/(^|\/)admin-runtime-overrides\.json(?:\.|$)/.test(norm)) return true;
+  const base = segs[segs.length - 1] || '';
+  if (/\.(?:log|sqlite|sqlite3|db|db-wal|db-shm|tmp|pid)$/i.test(base)) return true;
+  if (/\.bak(?:[^/]*)?$/i.test(base)) return true;
+  return false;
+}
+
+function isSafePruneRel(rel, dirs) {
+  const norm = String(rel || '').replaceAll('\\', '/').replace(/^\.\//, '');
+  if (!norm || norm.startsWith('/') || /^[A-Za-z]:/.test(norm)) return false;
+  const segs = norm.split('/');
+  if (segs.includes('..') || segs.length < 2) return false;
+  return dirs.includes(segs[0]);
+}
+
+function walkSourceSyncFiles({ root, dirs }) {
+  const out = [];
+  const walk = (absDir, relDir) => {
+    let entries;
+    try { entries = fs.readdirSync(absDir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const rel = relDir ? relDir + '/' + entry.name : entry.name;
+      if (isSyncSkipped(rel)) continue;
+      const abs = path.join(absDir, entry.name);
+      if (entry.isDirectory()) walk(abs, rel);
+      else if (entry.isFile()) out.push(rel);
+    }
+  };
+  for (const dir of dirs) walk(path.join(root, ...dir.split('/')), dir);
+  return out.sort();
+}
+
+function listTrackedForDirs({ root, dirs }) {
+  return listTracked(root, dirs)
+    .filter((rel) => dirs.includes(rel.split('/')[0]) && !isSyncSkipped(rel) && isSafePruneRel(rel, dirs));
+}
+
+function readJsonFile(file) {
+  try {
+    return { ok: true, value: JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) };
+  } catch (error) {
+    return { ok: false, error: error && error.code === 'ENOENT' ? 'missing' : 'unreadable-or-invalid-json' };
+  }
+}
+
+function loadSnapshot(snapshotPath, dirs = SYNC_DIRS) {
+  if (!snapshotPath || !fs.existsSync(snapshotPath)) return { ok: true, exists: false, files: {}, error: null };
+  const parsed = readJsonFile(snapshotPath);
+  if (!parsed.ok) return { ok: false, exists: true, files: {}, error: parsed.error };
+  const doc = parsed.value;
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.object !== SNAPSHOT_OBJECT
+    || doc.schemaVersion !== SNAPSHOT_VERSION || !doc.files || typeof doc.files !== 'object' || Array.isArray(doc.files)) {
+    return { ok: false, exists: true, files: {}, error: 'invalid-shape' };
+  }
+  const files = {};
+  for (const [rel, meta] of Object.entries(doc.files)) {
+    if (!isSafePruneRel(rel, dirs) || isPruneProtected(rel)) continue;
+    files[rel] = {
+      sha256: meta && typeof meta.sha256 === 'string' && /^[0-9a-f]{64}$/.test(meta.sha256) ? meta.sha256 : null,
+      tracked: !!(meta && meta.tracked === true),
+    };
+  }
+  return { ok: true, exists: true, files, error: null };
+}
+
+function readDeployManifestHead(manifestPath) {
+  if (!manifestPath || !fs.existsSync(manifestPath)) return { head: null, error: null };
+  const parsed = readJsonFile(manifestPath);
+  if (!parsed.ok) return { head: null, error: 'manifest-' + parsed.error };
+  const doc = parsed.value;
+  const head = doc && doc.source && typeof doc.source.head === 'string' ? doc.source.head.trim().toLowerCase() : '';
+  if (!/^[0-9a-f]{7,40}$/.test(head)) return { head: null, error: 'manifest-invalid-head' };
+  return { head, error: null };
+}
+
+function listTrackedAtCommit({ root, head, dirs }) {
+  const result = spawnSync('git', ['-C', root, '-c', 'core.quotepath=false', 'ls-tree', '-r', '--name-only', head, '--', ...dirs], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
+  });
+  if (result.error) return { ok: false, files: [], error: String(result.error.message || result.error) };
+  if (result.status !== 0) return { ok: false, files: [], error: 'git-exit-' + result.status };
+  const files = String(result.stdout || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+    .map((line) => line.replaceAll('\\', '/'))
+    .filter((rel) => isSafePruneRel(rel, dirs) && !isSyncSkipped(rel) && !isPruneProtected(rel));
+  return { ok: true, files, error: null };
+}
+
+function writeJsonFile(file, value) {
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = file + '.tmp-' + process.pid + '-' + Date.now();
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n', 'utf8');
+  fs.renameSync(tmp, file);
+  return file;
+}
+
+function runPrune({
+  root, dest, dirs = SYNC_DIRS, snapshotPath = '', manifestPath = '', reportPath = '', dryRun = false, now = Date.now,
+} = {}) {
+  if (!root || !dest) throw new Error('prune 需要 --root 与 --dest');
+  const dirList = parseSyncDirs(dirs);
+  const sourceFiles = walkSourceSyncFiles({ root, dirs: dirList });
+  const sourceSet = new Set(sourceFiles);
+  const snapshot = loadSnapshot(snapshotPath, dirList);
+  const manifest = readDeployManifestHead(manifestPath);
+  let trackedAtHead = [];
+  let gitWarning = null;
+  if (manifest.head) {
+    const tree = listTrackedAtCommit({ root, head: manifest.head, dirs: dirList });
+    if (tree.ok) trackedAtHead = tree.files;
+    else gitWarning = tree.error;
+  }
+  const candidates = new Map(); // rel -> { file, origins:[], sha256 }
+  const skipped = [];
+  const addCandidate = (rel, origin, sha256) => {
+    if (!isSafePruneRel(rel, dirList)) { skipped.push({ file: rel, reason: 'outside-sync-dirs-or-unsafe' }); return; }
+    if (isPruneProtected(rel)) { skipped.push({ file: rel, reason: 'protected-runtime-or-user-data' }); return; }
+    if (sourceSet.has(rel)) return; // 仓库仍有该文件 → 不是删除对象
+    const existing = candidates.get(rel);
+    if (existing) {
+      if (!existing.origins.includes(origin)) existing.origins.push(origin);
+      if (!existing.sha256 && sha256) existing.sha256 = sha256;
+      return;
+    }
+    candidates.set(rel, { file: rel, origins: [origin], sha256: sha256 || null });
+  };
+  // a) 上一次同步快照：只认 tracked:true 且当时确实同步过的文件。
+  for (const [rel, meta] of Object.entries(snapshot.files)) {
+    if (!meta.tracked) {
+      if (!sourceSet.has(rel)) skipped.push({ file: rel, reason: 'untracked-in-snapshot' });
+      continue;
+    }
+    addCandidate(rel, 'sync-snapshot', meta.sha256);
+  }
+  // b) 上一次部署 manifest 的 commit：git 跟踪的目录文件（首次启用/回退兜底）。
+  for (const rel of trackedAtHead) addCandidate(rel, 'deploy-manifest@' + (manifest.head || '').slice(0, 7), null);
+
+  const missingInDest = [];
+  const wouldDelete = [];
+  const deleted = [];
+  const deleteErrors = [];
+  const destResolved = path.resolve(dest);
+  const list = [...candidates.values()].sort((a, b) => a.file.localeCompare(b.file));
+  for (const candidate of list) {
+    const rel = candidate.file;
+    const dstFile = path.resolve(destResolved, ...rel.split('/'));
+    if (!dstFile.startsWith(destResolved + path.sep)) {
+      skipped.push({ file: rel, reason: 'path-escape' });
+      continue;
+    }
+    let stat;
+    try { stat = fs.lstatSync(dstFile); } catch (error) {
+      if (error && error.code === 'ENOENT') { missingInDest.push(rel); continue; }
+      deleteErrors.push({ file: rel, error: 'lstat-failed' });
+      continue;
+    }
+    if (!stat.isFile()) { skipped.push({ file: rel, reason: 'not-a-regular-file' }); continue; }
+    if (dryRun) { wouldDelete.push(rel); continue; }
+    if (candidate.origins.includes('sync-snapshot')) {
+      if (!candidate.sha256) { skipped.push({ file: rel, reason: 'snapshot-hash-missing' }); continue; }
+      let actualHash = '';
+      try { actualHash = sha256(dstFile); } catch { deleteErrors.push({ file: rel, error: 'hash-failed' }); continue; }
+      if (actualHash !== candidate.sha256) { skipped.push({ file: rel, reason: 'modified-since-snapshot' }); continue; }
+    }
+    try {
+      fs.rmSync(dstFile, { force: true });
+      deleted.push(rel);
+    } catch (error) {
+      deleteErrors.push({ file: rel, error: String((error && error.code) || (error && error.message) || error) });
+    }
+  }
+  const report = {
+    object: 'deploy-prune-report',
+    generatedAt: new Date(now()).toISOString(),
+    dryRun: Boolean(dryRun),
+    source: { root, head: manifest.head, sourceFileCount: sourceFiles.length },
+    dest,
+    dirs: dirList,
+    baseline: {
+      snapshot: { path: snapshotPath || null, exists: snapshot.exists, ok: snapshot.ok, error: snapshot.error, fileCount: Object.keys(snapshot.files).length },
+      deployManifest: { path: manifestPath || null, head: manifest.head, error: manifest.error || gitWarning, trackedAtHead: trackedAtHead.length },
+    },
+    candidates: list,
+    wouldDelete,
+    deleted,
+    missingInDest,
+    skipped,
+    deleteErrors,
+    summary: {
+      candidates: list.length,
+      deleted: deleted.length,
+      wouldDelete: wouldDelete.length,
+      skipped: skipped.length,
+      missingInDest: missingInDest.length,
+      deleteErrors: deleteErrors.length,
+    },
+    note: '只删除仓库已删除且在快照/deploy-manifest 中可证的 tracked 代码文件；运行数据/用户数据/配置受保护；首轮无基线时不删除。',
+  };
+  let reportWriteError = null;
+  if (reportPath) {
+    try { writeJsonFile(reportPath, report); } catch { reportWriteError = 'report-write-failed'; }
+  }
+  const ok = deleteErrors.length === 0 && !reportWriteError;
+  return {
+    ok,
+    dryRun: Boolean(dryRun),
+    object: 'demo-prune-summary',
+    candidates: list.length,
+    deleted: deleted.length,
+    wouldDelete: wouldDelete.length,
+    skipped: skipped.length,
+    missingInDest: missingInDest.length,
+    errors: deleteErrors.length,
+    snapshotExists: snapshot.exists,
+    snapshotOk: snapshot.ok,
+    snapshotError: snapshot.error,
+    deployHead: manifest.head,
+    deployManifestError: manifest.error || gitWarning,
+    report: reportPath || null,
+    reportWriteError,
+    deleteErrors,
+    reportObject: report,
+  };
+}
+
+function runSnapshot({ root, dirs = SYNC_DIRS, snapshotPath = '', now = Date.now } = {}) {
+  if (!root || !snapshotPath) throw new Error('snapshot 需要 --root 与 --snapshot');
+  const dirList = parseSyncDirs(dirs);
+  const files = walkSourceSyncFiles({ root, dirs: dirList });
+  const tracked = new Set(listTrackedForDirs({ root, dirs: dirList }));
+  const entries = {};
+  for (const rel of files) {
+    const abs = path.join(root, ...rel.split('/'));
+    entries[rel] = { sha256: sha256(abs), tracked: tracked.has(rel) };
+  }
+  let sourceHead = null;
+  const rev = spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true });
+  if (!rev.error && rev.status === 0) {
+    const head = String(rev.stdout || '').trim();
+    if (/^[0-9a-f]{40}$/i.test(head)) sourceHead = head.toLowerCase();
+  }
+  const doc = {
+    object: SNAPSHOT_OBJECT,
+    schemaVersion: SNAPSHOT_VERSION,
+    updatedAt: new Date(now()).toISOString(),
+    sourceHead,
+    dirs: dirList,
+    counts: { files: files.length, tracked: Object.values(entries).filter((entry) => entry.tracked).length },
+    note: '每次 sync 复制+清理后、build 前写入：记录本次同步的源码文件 + tracked 标记 + 源 sha256；下次 prune 仅删除 tracked:true 且仓库已删除的文件，并校验 DST 未被本地修改。',
+    files: entries,
+  };
+  writeJsonFile(snapshotPath, doc);
+  return {
+    ok: true, object: 'demo-sync-snapshot', snapshot: snapshotPath, sourceHead,
+    files: files.length, tracked: doc.counts.tracked,
+  };
+}
+
 function parseArgs(argv) {
   const [command, ...rest] = argv;
   const opts = {};
@@ -168,6 +484,8 @@ function parseArgs(argv) {
     const token = rest[i];
     if (!token.startsWith('--')) throw new Error('无法识别的参数: ' + token);
     const key = token.slice(2);
+    // 布尔开关（不消耗下一个参数）：prune --dry-run
+    if (key === 'dry-run') { opts[key] = 'true'; continue; }
     const value = rest[i + 1];
     if (value === undefined || value.startsWith('--')) throw new Error('参数缺少值: ' + token);
     opts[key] = value;
@@ -216,16 +534,37 @@ function runCli(argv) {
     if (ok) match = normalizeReleaseVersion(version) === normalizeReleaseVersion(expected) ? 'exact' : 'prefix';
     return { ok, version, expected, match, object: 'demo-release-match' };
   }
-  throw new Error('未知命令: ' + String(command) + '（支持 list/copy/verify/release/match）');
+  if (command === 'prune') {
+    const result = runPrune({
+      root: requireOpt(opts, 'root'),
+      dest: requireOpt(opts, 'dest'),
+      dirs: opts.dirs || SYNC_DIRS.join(','),
+      snapshotPath: opts.snapshot || '',
+      manifestPath: opts['deploy-manifest'] || '',
+      reportPath: opts.report || '',
+      dryRun: opts['dry-run'] === 'true',
+    });
+    const { reportObject, ...summary } = result;
+    return summary;
+  }
+  if (command === 'snapshot') {
+    return runSnapshot({
+      root: requireOpt(opts, 'root'),
+      dirs: opts.dirs || SYNC_DIRS.join(','),
+      snapshotPath: requireOpt(opts, 'snapshot'),
+    });
+  }
+  throw new Error('未知命令: ' + String(command) + '（支持 list/copy/verify/release/match/prune/snapshot）');
 }
 
 if (require.main === module) {
   try {
     const result = runCli(process.argv.slice(2));
-    process.stdout.write(JSON.stringify(result) + '\n');
+    // prune/snapshot 的摘要可能含报告路径等；统一转纯 ASCII JSON，确保 PowerShell 5.1 & node 读取安全。
+    process.stdout.write(toAsciiJson(result) + '\n');
     process.exitCode = result.ok ? 0 : 1;
   } catch (error) {
-    process.stderr.write(JSON.stringify({ ok: false, error: String(error && error.message ? error.message : error) }) + '\n');
+    process.stderr.write(toAsciiJson({ ok: false, error: String(error && error.message ? error.message : error) }) + '\n');
     process.exitCode = 1;
   }
 }
@@ -242,5 +581,18 @@ module.exports = {
   RELEASE_VERSION_RE,
   normalizeReleaseVersion,
   releaseVersionMatches,
+  SYNC_DIRS,
+  SNAPSHOT_OBJECT,
+  SNAPSHOT_VERSION,
+  parseSyncDirs,
+  isSyncSkipped,
+  isPruneProtected,
+  walkSourceSyncFiles,
+  listTrackedForDirs,
+  loadSnapshot,
+  readDeployManifestHead,
+  listTrackedAtCommit,
+  runPrune,
+  runSnapshot,
   runCli,
 };

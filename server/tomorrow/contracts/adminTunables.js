@@ -17,7 +17,9 @@ export const ADMIN_TUNABLES = Object.freeze([
   Object.freeze({
     key: 'TOMORROW_RELATION_EXTRACT',
     type: 'bool',
-    default: '1',
+    // 代码真实默认是关（仅 === '1' 才开；docs/env-registry.json 也是 0）；
+    // 部署的 1 由 runtime-switches/.env 注入，展示为 source=env，不能写成默认值。
+    default: '0',
     label: '图谱关系自动抽取',
     risk: '低',
     description: '模型版 + 规则版关系抽取总开关；关 = 停止新增关系边（已有边保留、页面不受影响）。',
@@ -25,7 +27,7 @@ export const ADMIN_TUNABLES = Object.freeze([
   Object.freeze({
     key: 'TOMORROW_PROACTIVE_SHADOW',
     type: 'bool',
-    default: '1',
+    default: '0', // 代码/registry 默认关；部署值由 env 注入（见上）
     label: '主动开口影子判断',
     risk: '低',
     description: '推送巡检后让主控模型再判一次「该不该主动说」；只写影子日志、不发送，用于观察期评估。',
@@ -33,7 +35,7 @@ export const ADMIN_TUNABLES = Object.freeze([
   Object.freeze({
     key: 'TOMORROW_VERIFIER',
     type: 'bool',
-    default: '1',
+    default: '0', // 代码/registry 默认关；部署值由 env 注入（见上）
     label: '检查员抽查',
     risk: '低',
     description: '后台任务交卷后抽查报告事实是否有依据；只写 verifier-log，不改任务结果。',
