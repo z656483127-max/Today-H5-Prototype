@@ -6,7 +6,7 @@
 // 只记录（不主动发系统推送）：今日页/任意页读 notifications 即可见；旧字段（events/range）不改。
 import { rangeFor } from './scheduleEvents.js';
 import { listRoutines } from '../routines/service.js';
-import { listActors } from '../pushGuardian.js';
+import { listActors, duePushTargets } from '../pushGuardian.js';
 import { recordNotifications, listNotifications, markNotificationsSeen } from '../workDeliveryStore.js';
 import { createDefaultPushService } from '../pushService.js';
 
@@ -69,6 +69,26 @@ export function collectDueDeliveries(actor, { nowMs = Date.now(), lookbackMs = n
       });
     }
   } catch { /* ignore */ }
+  // ③ 任务到期（2026-12-15 R8.10，用户问“提醒都在这铃铛里吗”）：普通任务到点也进「到点提醒」通知中心，
+  // 统一由 30s work_delivery tick 推送；去重键与 push_guardian 的 task 推送同键（见 pushDueReminders），不会双推。
+  try {
+    const due = duePushTargets({ actor, now });
+    for (const row of due) {
+      const task = row.task || {};
+      const dueAt = Number(row.dueAt);
+      if (!Number.isFinite(dueAt)) continue;
+      const taskId = String(task.id || row.taskId || '');
+      if (!taskId) continue;
+      const name = String(task.name || task.title || '任务').replace(/\s+/g, ' ').trim().slice(0, 60);
+      entries.push({
+        owner: actor, kind: 'task_due', refId: taskId, fireAt: new Date(dueAt).toISOString(),
+        sourceKind: 'task_due', sourceBasis: 'derived_from_task_dueAt', sourceObject: { type: 'task', id: taskId },
+        title: name || '任务到期', text: '到点提醒：' + (name || '有件事到点了'),
+        meta: { taskId, dueAt },
+      });
+    }
+  } catch { /* 单个来源失败不阻断 */ }
+
   const rec = recordNotifications(entries, { nowMs: now, env });
   return { ok: rec.ok, added: rec.added, skipped: rec.skipped, items: rec.items, ...(rec.message ? { message: rec.message } : {}) };
 }
@@ -116,19 +136,23 @@ export async function pushDueReminders({ now = Date.now(), env = process.env, ac
     const items = listed && Array.isArray(listed.items) ? listed.items : [];
     for (const it of items) {
       // 2026-12-15（R8.9）：到点提醒 + 例程（每天九点提醒我吃药等）都发系统推送；站内通知之外的「定时任务」也到点真正通知。
-      if (!it || (it.kind !== 'reminder' && it.kind !== 'routine')) continue;
+      if (!it || (it.kind !== 'reminder' && it.kind !== 'routine' && it.kind !== 'task_due')) continue;
       const isRoutine = it.kind === 'routine';
+      const isTaskDue = it.kind === 'task_due';
       const fireMs = Date.parse(it.fireAt || '');
       if (!Number.isFinite(fireMs) || fireMs > now) continue;
       if (now - fireMs > 24 * 3600e3) continue; // 只补推 24h 内到点的（更早的站内通知仍在）
-      const dedupKey = (isRoutine ? 'routine-run|' : 'event-reminder|') + actor + '|' + String(it.refId || '') + '|' + String(it.fireAt || '');
+      // task_due 用与 push_guardian 完全相同的 dedupKey（push|actor|taskId|date）：两种 tick 谁先发谁赢，另一条自动 dedup。
+      let dedupKey;
+      if (isTaskDue) { try { dedupKey = svc.dedupKeyOf({ actor, taskId: String(it.refId || ''), nowMs: now }); } catch { dedupKey = 'push|' + actor + '|' + String(it.refId || '') + '|' + new Date(now).toLocaleDateString('sv-SE'); } }
+      else dedupKey = (isRoutine ? 'routine-run|' : 'event-reminder|') + actor + '|' + String(it.refId || '') + '|' + String(it.fireAt || '');
       try { if (svc.hasSent(dedupKey)) continue; } catch { /* 交给 deliver 去重 */ }
       attempted += 1;
       try {
         const r = await svc.deliver({
           actor,
-          payload: { title: (isRoutine ? '定时提醒 · ' : '日程提醒 · ') + String(it.title || (isRoutine ? '定时任务' : '日程')), body: String(it.text || ((isRoutine ? '定时任务到点：' : '到点提醒：') + (it.title || ''))).slice(0, 180), tag: 'tomorrow-' + (isRoutine ? 'routine-' : 'reminder-') + String(it.id || '') },
-          target: '/tomorrow.html?notif=' + encodeURIComponent(String(it.id || '')),
+          payload: { title: (isTaskDue ? '任务到期 · ' : (isRoutine ? '定时提醒 · ' : '日程提醒 · ')) + String(it.title || (isTaskDue ? '任务' : (isRoutine ? '定时任务' : '日程'))), body: String(it.text || ((isTaskDue ? '到点提醒：' : (isRoutine ? '定时任务到点：' : '到点提醒：')) + (it.title || ''))).slice(0, 180), tag: 'tomorrow-' + (isTaskDue ? 'task-' : (isRoutine ? 'routine-' : 'reminder-')) + String(it.id || '') },
+          target: isTaskDue ? ('/tomorrow.html?task=' + encodeURIComponent(String(it.refId || ''))) : ('/tomorrow.html?notif=' + encodeURIComponent(String(it.id || ''))),
           dedupKey,
           vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
           category: 'pushNow',

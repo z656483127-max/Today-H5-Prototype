@@ -111,3 +111,13 @@ test('R8.9 任务直建：明确建任务/单条带时间的待办直走聊天�
   const route = fs.readFileSync('app/api/tomorrow/intent/route.js', 'utf8');
   assert.match(route, /isDirectReminderRequest\(text\) \|\| isDirectTaskRequest\(text\)/);
 });
+
+test('R8.10 任务到期也进铃铛+30s推送：collectDueDeliveries 写 task_due；pushDueReminders 接 task_due 且与 push_guardian 同 dedupKey；铃铛点 task_due 跳任务页', () => {
+  const wd = fs.readFileSync('server/tomorrow/application/workDelivery.js', 'utf8');
+  assert.match(wd, /kind: 'task_due'/);
+  assert.match(wd, /it\.kind !== 'task_due'/);
+  assert.match(wd, /svc\.dedupKeyOf\(\{ actor, taskId/);
+  const bell = fs.readFileSync('public/tomorrow-notifications.js', 'utf8');
+  assert.match(bell, /item\.kind === 'task_due'/);
+  assert.match(bell, /data-tab="tasks"/);
+});
