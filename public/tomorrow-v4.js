@@ -338,6 +338,10 @@
          → tckToday(精简重点，降位) → …。brief/hero 的「最上面是「X」」= 今日批次首卡。 */
       if (tb.nextSibling !== tck) page.insertBefore(tb, tck);
       if (be && be.parentNode === page && be.nextSibling !== tb) page.insertBefore(be, tb);
+      /* R10.3b：todayTidy 会把 tb/tck 提到前面，把「今天的安排」再放回首屏——hero → 今天的安排 → 简报入口 → 卡片流。
+         幂等：ts.nextSibling === be 时不再搬，避免 MutationObserver 自激。 */
+      var ts = $('todaySched');
+      if (ts && ts.parentNode === page && tb && be && be.parentNode === page && ts.nextSibling !== be) page.insertBefore(ts, be);
     }
     if (tb) {
       /* 批次不再收成「还有 N 件事」：首卡直接可见；旧 bar 元素保留但隐藏（兼容旧引用） */
