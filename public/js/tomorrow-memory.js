@@ -799,12 +799,20 @@
       return ta - tb;
     });
     if(count){ count.textContent = "今天 · " + items.length + " 个日程"; }
+    /* R10.4：这个 N5「今天的日程」和下面的「日历」是两套数据——它空的时候日历里可能已有今天日程，
+       再显示「今天还没有记下的日程」就是自相矛盾。空则整块收起（标题+卡都藏），真正日历在顶部；有内容才显示。 */
+    var calBox = list.closest ? list.closest('.card') : null;
+    var calHeadTitle = calBox && calBox.previousElementSibling && calBox.previousElementSibling.classList && calBox.previousElementSibling.classList.contains('sec-title') ? calBox.previousElementSibling : null;
     if(!items.length){
       if(head){ head.hidden = true; }
       list.innerHTML = "";
       if(empty){ empty.hidden = false; }
+      if(calBox){ calBox.hidden = true; }
+      if(calHeadTitle){ calHeadTitle.hidden = true; }
       return;
     }
+    if(calBox){ calBox.hidden = false; }
+    if(calHeadTitle){ calHeadTitle.hidden = false; }
     if(head){ head.hidden = false; }
     if(empty){ empty.hidden = true; }
     list.innerHTML = "";

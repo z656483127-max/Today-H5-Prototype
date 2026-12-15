@@ -477,6 +477,17 @@
       rc.appendChild(fb);
       if (!rc.__foldObs) { rc.__foldObs = new MutationObserver(function () { mineTidy(); }); rc.__foldObs.observe(rc, { childList: true }); }
     }
+    /* R10.4 按 Today 梳理：日历不再埋在「通知与提醒」下面 3063px 处——提到资料页顶部（profile 之后、本周复盘之前）；
+       幂等：日历标题+卡已在 reviewCard 前就不动。 */
+    var mp = $('page-mine'), rc = $('reviewCard'), sc = $('schedCard'), pf = mp && mp.querySelector(':scope > .profile');
+    if (mp && rc && sc && pf && mp === rc.parentNode && mp === sc.parentNode && mp === pf.parentNode) {
+      var sh = sc.previousElementSibling;
+      var sht = sh && sh.classList && sh.classList.contains('sec-title') ? sh : null;
+      if (sc.nextSibling !== rc || (sht && sht.nextSibling !== sc)) {
+        if (sht) mp.insertBefore(sht, rc);
+        mp.insertBefore(sc, rc);
+      }
+    }
     var dl = $('dimList'); if (!dl || !dl.children.length) return;
     var card = dl.closest('.card'), title = card && card.previousElementSibling;
     var rows = dl.children.length, unset = (dl.textContent.match(/未设置/g) || []).length;
@@ -742,7 +753,7 @@
       rows.forEach(function (r) {
         html += '<div class="today-sched-row k-' + r.kind + '"><span class="today-sched-time">' + esc(r.time) + '</span><span class="today-sched-kind k-' + r.kind + '">' + esc(r.label) + '</span><span class="today-sched-title">' + esc(r.title) + '</span>' + (r.loc ? '<span class="today-sched-loc">' + esc(r.loc) + '</span>' : '') + '</div>';
       });
-      if (overdue > 0) html += '<button type="button" class="today-sched-more" data-goto="tasks">还有 ' + overdue + ' 件已逾期待办 · 去任务页处理 →</button>';
+      if (overdue > 0) html += '<button type="button" class="today-sched-more" data-goto="tasks">还有 ' + overdue + ' 件更早的已逾期待办 · 去任务页处理 →</button>';
       if (!evOk || !taskOk || !rtOk) html += '<p class="today-sched-state">部分安排暂时没取到（' + [!evOk ? '日程' : '', !rtOk ? '例程' : '', !taskOk ? '待办' : ''].filter(Boolean).join('、') + '），稍后再试。</p>';
       todaySchedPaint(html);
     });
