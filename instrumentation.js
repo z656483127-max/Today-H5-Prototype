@@ -16,6 +16,17 @@ export async function register() {
       installAgentTaskBudgetGate();
     } catch (e) { console.warn('[agent-task-budget] install failed', e && e.message); }
   }
+  // B3A：管理台配置中心的运行时覆盖。启动时（调度器之前）捕获 allowlist 各键的 env 基线、
+  // 把持久化的热改值应用到 process.env（幂等）。文件缺失/损坏/写盘失败都只 warn，
+  // 绝不阻断主站启动（loadRuntimeOverrides 自身不抛错；这里再兜一层 catch）。
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    try {
+      const { loadRuntimeOverrides } = await import('./server/tomorrow/runtimeOverrides.js');
+      const loaded = loadRuntimeOverrides();
+      if (loaded.recovered) console.warn('[runtime-overrides] recovered corrupt state', JSON.stringify({ backupPath: loaded.backupPath || null }));
+      if (loaded.warnings && loaded.warnings.length) console.warn('[runtime-overrides]', JSON.stringify(loaded.warnings.slice(0, 5)));
+    } catch (e) { console.warn('[runtime-overrides] load failed', e && e.message); }
+  }
   if (process.env.NEXT_RUNTIME === 'nodejs' && process.env.SCHEDULER_ENABLED !== '0') {
     const { startScheduler } = await import('./lib/scheduler.js');
     startScheduler();

@@ -556,6 +556,15 @@ additions.set('app/api/tomorrow/views/today/route.js', 5);
 additions.set('app/api/tomorrow/views/tasks/route.js', 5);
 additions.set('app/api/tomorrow/views/memory/route.js', 5);
 additions.set('app/api/tomorrow/views/inbox/route.js', 5);
+// 2026-12-15 B3A 管理台配置中心（内测管理台 MVP）：可热改参数元数据 = 纯声明/纯校验（shared-contract）；
+// 运行时覆盖存储 = L3（文件锁 + 原子写，仅 allowlist 键落盘/应用）；配置中心应用服务 = L4（合并 env-registry
+// 与 runtime-switches、敏感值掩码、CAS/审计/回滚）；HTTP 入口 = L5（只依赖 L4 与 authn 边界）。
+// 依赖方向：route(L5)→application/adminConfig(L4)、adminConfig(L4)→runtimeOverrides/authn.store(L3) 均相邻；
+// instrumentation.js(L4) 启动时调 runtimeOverrides(L3) 捕获基线并应用持久化覆盖，不新增跨级边。
+additions.set('server/tomorrow/contracts/adminTunables.js', 'shared-contract');
+additions.set('server/tomorrow/runtimeOverrides.js', 3);
+additions.set('server/tomorrow/application/adminConfig.js', 4);
+additions.set('app/api/admin/config/route.js', 5);
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

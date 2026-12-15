@@ -591,6 +591,7 @@
     "server/tomorrow/today-next-timezone.test.mjs",
     "server/tomorrow/tomorrowClient.test.mjs",
     "server/tomorrow/ui-views.test.mjs",
+    "server/tomorrow/adminConfig.test.mjs",
     "server/tomorrow/usage-sqlite.test.mjs",
     "server/tomorrow/usageLedger.test.mjs",
     "server/tomorrow/videoFrames.test.mjs",
@@ -719,6 +720,7 @@
     "server/tomorrow/a4-anchor-fallback.test.mjs": "cd492b0b7a13d1beed2d5a562334925f9ac63d967deeb4580de4f4403ab1b32d",
     "server/tomorrow/a9-event-behavior.test.mjs": "25da94ce0c3cf69cb7c189f48d60abddec8434a91f8deff45cf6e88337de8388",
     "server/tomorrow/active-materials.test.mjs": "84233d074ce9e6c334f47659d77d5b43e24102d56effc95a982dd9b89730d2ee",
+    "server/tomorrow/adminConfig.test.mjs": "54279323c3579a477167fa5326e4e28c14dec6298a0931d32a85e20631466b34",
     "server/tomorrow/admission.test.mjs": "e1ff6ee2239dcc4655c86c9e745c1394fbe43b25b9cf883d4e95e2c352393991",
     "server/tomorrow/agent-commitment.test.mjs": "9747dcf5f961912e26e867a447320de62d93ee00267ba7521f72ab67e8076a4e",
     "server/tomorrow/agent-shadow-budget.test.mjs": "5731100c7aaa00d9bd499034f70d836a92dbd3dbdf1b9c28b3b7a133af48f7b5",
@@ -1217,7 +1219,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4896,
+  "cases": 4910,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

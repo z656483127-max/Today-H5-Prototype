@@ -50,17 +50,54 @@ button.primary { background: var(--brand); border-color: var(--brand); color: #f
 button.primary:hover { background: #104c86; }
 button.danger { border-color: #c0392b; color: #c0392b; }
 button.danger:hover { background: #fdecec; }
+button:disabled { opacity: .55; cursor: not-allowed; }
 .badge { display: inline-block; padding: .18rem .55rem; border-radius: 999px; font-size: .72rem; line-height: 1.2; white-space: nowrap; }
 .badge-admin { background: #e3edfa; color: #1459a3; }
 .badge-user { background: #eceff4; color: #5b6470; }
 .badge-active { background: #e2f5eb; color: #177a48; }
 .badge-suspended { background: #fdecec; color: #c0392b; }
 .badge-deleted { background: #eef0f3; color: #8a909a; text-decoration: line-through; }
+.badge-warn { background: #fdf3dc; color: #8a5a00; }
+.badge-muted { background: #eceff4; color: #5b6470; }
+.badge-override { background: #fdf3dc; color: #8a5a00; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .8rem; margin-bottom: 1rem; }
 .stat-card { background: #fff; border: 1px solid var(--line); border-radius: .7rem; padding: 1rem 1.1rem; }
 .stat-card .k { color: var(--muted); font-size: .8rem; margin-bottom: .35rem; }
 .stat-card .v { font-size: 1.7rem; font-weight: 650; }
+.stat-card .note { color: var(--muted); font-size: .78rem; margin-top: .3rem; overflow-wrap: anywhere; }
 .admin-muted { color: var(--muted); font-size: .875rem; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; overflow-wrap: anywhere; }
+.admin-banner { margin: 0 0 1rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: .6rem; font-size: .9rem; overflow-wrap: anywhere; }
+.admin-banner.error { border-color: #e0a6a0; background: #fdecec; color: #8c2b2b; }
+.admin-banner.ok { border-color: #8fc7a6; background: #eefaf2; color: #1d6b42; }
+.admin-banner:empty { display: none; }
+.admin-banner ul.plain { margin-top: .35rem; }
+.admin-banner a { color: inherit; font-weight: 600; }
+.admin-section-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; margin: 0 0 .75rem; font-size: 1rem; }
+.config-item + .config-item { border-top: 1px dashed var(--line); margin-top: 1rem; padding-top: 1rem; }
+.config-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .35rem; }
+.config-item-head h2 { margin: 0; }
+.config-meta { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin: .5rem 0 .65rem; font-size: .85rem; color: var(--muted); }
+.config-meta b { color: inherit; font-weight: 650; }
+.config-form { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
+.config-form label { display: grid; gap: .3rem; font-size: .875rem; min-width: 0; }
+.config-form input, .config-form select { box-sizing: border-box; width: 100%; min-height: 2.5rem; padding: .4rem .6rem; font: inherit; color: inherit; background: #fff; border: 1px solid #9098a5; border-radius: .5rem; max-width: 100%; }
+.config-field-value { flex: 0 1 10rem; }
+.config-field-reason { flex: 1 1 18rem; }
+.config-msg { margin: .55rem 0 0; font-size: .875rem; overflow-wrap: anywhere; }
+.config-msg.error { color: #c0392b; }
+.config-msg.ok { color: #177a48; }
+.table-wrap.scroll-y { max-height: 70vh; overflow-y: auto; }
+.admin-table.config-table { min-width: 62rem; }
+.ops-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; font-size: .875rem; }
+.ops-list li { display: flex; flex-wrap: wrap; gap: .35rem .6rem; align-items: center; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: .5rem; }
+.ops-list .ops-main { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
+.ops-list .ops-meta { flex: 1 1 100%; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.ops-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem .9rem; margin: 0; font-size: .875rem; }
+.ops-kv > div { min-width: 0; overflow-wrap: anywhere; }
+.ops-kv dt { color: var(--muted); font-size: .78rem; margin-bottom: .15rem; }
+.ops-kv dd { margin: 0; font-weight: 550; }
+.ops-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 p[role="status"]:empty { display: none; }
 #confirm-bar { margin: .6rem 0; padding: .65rem .85rem; border: 1px solid #f1c40f; background: #fffdf3; border-radius: .6rem; }
 #confirm-bar button { margin-left: .5rem; }
@@ -89,6 +126,14 @@ ul.plain a { color: var(--brand); text-decoration: none; }
   .badge-user { background: #2a313c; color: #aab2bf; }
   .badge-active { background: #1f3a2c; color: #7fd6a8; }
   .badge-suspended { background: #462a2a; color: #f0a5a5; }
+  .badge-warn, .badge-override { background: #3d3320; color: #e8c37a; }
+  .badge-muted { background: #2a313c; color: #aab2bf; }
+  .admin-banner.error { border-color: #6d3a3a; background: #3a2525; color: #f0a5a5; }
+  .admin-banner.ok { border-color: #2f5a42; background: #1f3a2c; color: #7fd6a8; }
+  .config-form input, .config-form select { background: #1e242e; color: inherit; }
+  .config-msg.error { color: #f0a5a5; }
+  .config-msg.ok { color: #7fd6a8; }
+  button:disabled:hover { background: #1e242e; }
 }
 `;
 
@@ -99,6 +144,8 @@ export function adminShell({ title, username, body, active = '' }) {
     { href: '/admin/users/new', label: '新建账号' },
     { href: '/admin/audit', label: '审计日志' },
     { href: '/admin/metrics', label: '内测看数' },
+    { href: '/admin/ops', label: '运行态' },
+    { href: '/admin/config', label: '配置中心' },
   ]
     .map((item) => {
       const cls = item.href === active ? ' class="active"' : '';

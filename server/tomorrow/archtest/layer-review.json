@@ -2791,5 +2791,33 @@
     "responsibility": "B1 inbox 只读 View HTTP 入口（L5）：readForOwner 鉴权 + limit/since 透传，调用 L4 readInboxView。",
     "evidenceLine": 3,
     "evidence": "import { readForOwner } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "server/tomorrow/contracts/adminTunables.js",
+    "layer": "shared-contract",
+    "responsibility": "管理台配置中心·可热改参数 allowlist（纯数据 + 纯校验，零 IO）：6 个热改参数的 key/type/min-max/default/label/risk/description 与 bool/int 规范化校验；L3 覆盖存储与 L4 应用服务共用唯一口径。",
+    "evidenceLine": 16,
+    "evidence": "export const ADMIN_TUNABLES = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/runtimeOverrides.js",
+    "layer": 3,
+    "responsibility": "运行时覆盖存储（L3）：STORE_DATA_DIR/admin-runtime-overrides.json 文件锁+原子写；boot 捕获 env 基线并幂等应用持久化 override；applyOverride/resetOverride/restoreRuntimeOverrides 只处理 allowlist 键，文件缺失/损坏/未知键/非法值容忍且永不应用未知键。",
+    "evidenceLine": 294,
+    "evidence": "export function loadRuntimeOverrides({ env = process.env, now = Date.now } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/adminConfig.js",
+    "layer": 4,
+    "responsibility": "配置中心应用服务（L4）：合并 env-registry 与 runtime-switches 生成只读清单（敏感值仅 configured 掩码）；getAdminConfig 同步返回清单/最近变更；updateAdminConfig 做 allowlist/值/reason/CAS 校验、set/reset/rollback、写审计并在审计失败时回滚文件与 env。",
+    "evidenceLine": 176,
+    "evidence": "export function getAdminConfig({ env = process.env, now = Date.now } = {}) {"
+  },
+  {
+    "file": "app/api/admin/config/route.js",
+    "layer": 5,
+    "responsibility": "配置中心 HTTP 入口（L5）：GET 返回只读清单；POST 走 requireAdmin + isSameOriginMutation + parseJsonObject 后调用 L4 updateAdminConfig；错误信封 {object:'error',code,message}、private,no-store。",
+    "evidenceLine": 29,
+    "evidence": "export function GET(request) {"
   }
 ]
