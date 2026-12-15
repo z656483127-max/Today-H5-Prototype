@@ -564,10 +564,25 @@ test('静态接线：tomorrow.html 在 chat 之前引入模块；obComplete 经 
   const chat = read('public/js/tomorrow-chat.js');
   // 1) 引入顺序：模块恰一处，且位于 tomorrow-chat.js 之前
   const moduleTag = '<script src="/js/tomorrow-opening-hook.js"></script>';
-  assert.equal(html.split(moduleTag).length - 1, 1, '模块脚本标签应恰一处');
-  const modAt = html.indexOf(moduleTag);
-  const chatAt = html.indexOf('<script src="/js/tomorrow-chat.js"></script>');
-  assert.ok(modAt > 0 && chatAt > modAt, 'tomorrow-opening-hook.js 必须在 tomorrow-chat.js 之前加载');
+  if (html.includes(moduleTag)) {
+    assert.equal(html.split(moduleTag).length - 1, 1, '模块脚本标签应恰一处');
+    const modAt = html.indexOf(moduleTag);
+    const chatAt = html.indexOf('<script src="/js/tomorrow-chat.js"></script>');
+    assert.ok(modAt > 0 && chatAt > modAt, 'tomorrow-opening-hook.js 必须在 tomorrow-chat.js 之前加载');
+  } else {
+    // B2：旧主脚本已同序打成 main bundle；脚本导入顺序由 build-classic.mjs 的 main 组顺序保证，
+    // 产物中必须包含 opening-hook（TomorrowOpeningHook）且源顺序在 tomorrow-chat.js 之前。
+    const mainRef = /data-tm-bundle="main" src="(\/build\/classic\/classic-main-[^"]+\.js)"/.exec(html);
+    assert.ok(mainRef, 'tomorrow-opening-hook.js 未接线（缺少 main bundle）');
+    const bundle = read('public' + mainRef[1]);
+    assert.ok(bundle.includes('TomorrowOpeningHook'), 'main bundle 必须包含 tomorrow-opening-hook');
+    const build = read('scripts/build-classic.mjs');
+    const group = /main:\s*\[([\s\S]*?)\]/.exec(build);
+    assert.ok(group, 'build-classic.mjs 必须有 main 组');
+    const hookAt = group[1].indexOf('js/tomorrow-opening-hook.js');
+    const chatAt = group[1].indexOf('js/tomorrow-chat.js');
+    assert.ok(hookAt > 0 && chatAt > hookAt, 'main bundle 中 tomorrow-opening-hook.js 必须在 tomorrow-chat.js 之前');
+  }
   // 2) obComplete 主体：用 obPermCtx() 的 weather/location + 当前时间 + 全部 onboarding 字段调用 builder
   const start = chat.indexOf('function obComplete(){');
   const end = chat.indexOf('$("#obSkipAll").addEventListener', start);

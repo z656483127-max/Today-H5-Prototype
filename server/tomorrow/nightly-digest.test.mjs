@@ -62,5 +62,11 @@ test('接线：读路由 + 推断对/不对写口 + 记忆页独立脚本（text
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML/);
   assert.match(js, /\/api\/tomorrow\/nightly\/latest/);
   const html = tomorrowPageSource();
-  assert.match(html, /<script src="tomorrow-reflection\.js" defer><\/script>/);
+  // B2：旧 defer 脚本已同序打成 hashed bundle；反射脚本仍需随页面加载（直连标签或 defer bundle 包含其 API）。
+  if (!html.includes('<script src="tomorrow-reflection.js" defer></script>')) {
+    const bundleRef = /data-tm-bundle="defer" src="(\/build\/classic\/classic-defer-[^"]+\.js)"/.exec(html);
+    assert.ok(bundleRef, 'tomorrow-reflection.js 未接线（缺少 defer bundle）');
+    const bundle = fs.readFileSync(new URL('public' + bundleRef[1], root), 'utf8');
+    assert.ok(bundle.includes('/api/tomorrow/nightly/latest'), 'defer bundle 必须包含 tonight reflection 接线');
+  }
 });

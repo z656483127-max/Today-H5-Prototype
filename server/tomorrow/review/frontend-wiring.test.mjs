@@ -16,8 +16,16 @@ const page = tomorrowPageSource();
 const script = fs.readFileSync(path.join(ROOT, 'public', 'review-card.js'), 'utf8');
 
 test('接入：tomorrow.html 只加一个 script 标签（行数门 ≤11200 不涨），卡片不写进 HTML', () => {
-  assert.ok(html.includes('<script src="/review-card.js" defer></script>'), 'tomorrow.html 必须引入 review-card.js');
-  assert.equal(html.split('<script src="/review-card.js" defer></script>').length - 1, 1, '只允许引入一次');
+  // B2：旧 defer 脚本已同序打成 hashed bundle；卡片仍只允许随页面加载一次（直连标签或 defer bundle 包含 review-card）。
+  const rawTag = '<script src="/review-card.js" defer></script>';
+  if (html.includes(rawTag)) {
+    assert.equal(html.split(rawTag).length - 1, 1, '只允许引入一次');
+  } else {
+    const bundleRef = /data-tm-bundle="defer" src="(\/build\/classic\/classic-defer-[^"]+\.js)"/.exec(html);
+    assert.ok(bundleRef, 'tomorrow.html 必须通过 defer bundle 引入 review-card.js');
+    const bundle = fs.readFileSync(path.join(ROOT, 'public', bundleRef[1].replace(/^\//, '')), 'utf8');
+    assert.ok(bundle.includes('reviewCard'), 'defer bundle 必须包含 review-card.js');
+  }
   assert.ok(!html.includes('reviewCard'), '卡片必须是运行时注入（不写进 tomorrow.html，行数门不涨）');
   assert.ok(html.split(/\r?\n/).length <= 11200, 'tomorrow.html 行数门 ≤11200');
 });
