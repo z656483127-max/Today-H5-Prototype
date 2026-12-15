@@ -594,23 +594,33 @@
     if (!box) {
       box = document.createElement('section');
       box.id = 'v4Routines'; box.className = 'v4-routines';
-      /* §1.4 分区：挂在待办/看板内容之后、日程入口之前——公共区，列表/看板都可见
-         （看板只藏 #taskList，不藏本区）。 */
-      var entry = $('taskSchedEntry');
-      if (entry && entry.parentNode === view) view.insertBefore(box, entry);
+      /* R10.3 按 Today 梳理：定时例程是独立一类，放到「待办 / 看板」标题之前（列表/看板都可见），
+         不再埋在 20+ 条待办之后折叠着看不见；下方待办任务按「已逾期→今天→接下来」时间排。 */
+      var secTitle = view.querySelector('.task-sec-title');
+      var anchor = secTitle || $('taskList') || $('taskSchedEntry');
+      if (anchor && anchor.parentNode === view) view.insertBefore(box, anchor);
       else view.appendChild(box);
       box.addEventListener('click', onRoutineClick);
       box.addEventListener('submit', onRoutineSubmit);
       box.addEventListener('change', function (e) { if (e.target.name === 'rep') { var d = e.target.form.date; d.hidden = e.target.value !== 'once'; d.required = !d.hidden; } });
-      box.addEventListener('toggle', function (e) { if (e.target.open) box.dataset.open = '1'; else delete box.dataset.open; }, true);
+      box.addEventListener('toggle', function (e) { box.dataset.open = e.target.open ? '1' : '0'; }, true);
     }
     api('GET', 'routines').then(function (r) {
       var items = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : [];
+      /* R10.3：例程按「下次触发」从早到晚排（其次按每天时刻/标题），不按创建顺序乱摆。 */
+      items = items.slice().sort(function (a, b) {
+        var am = Date.parse(a && a.nextRunAt || ''), bm = Date.parse(b && b.nextRunAt || '');
+        if (!isFinite(am)) am = Infinity; if (!isFinite(bm)) bm = Infinity;
+        if (am !== bm) return am - bm;
+        var aa = String((a && a.schedule && a.schedule.at) || ''), ba = String((b && b.schedule && b.schedule.at) || '');
+        if (aa !== ba) return aa < ba ? -1 : 1;
+        return String((a && a.title) || '').localeCompare(String((b && b.title) || ''), 'zh-CN');
+      });
       lastRoutines = items;
       /* 后台刷新不能吃掉正在填的内容（交叉验证发现：切页刷新时输入被清空） */
       var of = box.querySelector('form'), keep = of && !box.dataset.clear ? { title: of.title.value, rep: of.rep.value, at: of.at.value, focus: of.contains(document.activeElement) ? document.activeElement.name : '' } : null;
       delete box.dataset.clear;
-      box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open ? ' open' : '') + '><summary><span class="v4-rt-t">定时任务 · 每天/每周自动跑</span><span class="v4-rt-n">' +
+      box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open === '0' ? '' : ' open') + '><summary><span class="v4-rt-t">定时例程 · 每天/每周自动跑</span><span class="v4-rt-n">' +
         (!r.ok ? '暂时没取到' : items.length ? items.length + ' 个' : '还没有') + '</span></summary>' +
         items.map(function (x) {
           return '<div class="v4-rt-row' + (x.enabled === false ? ' off' : '') + '"><span class="v4-rt-tt">' + esc(x.title) + '<small>' + esc(String(x.scheduleText || '').replace(/^每周 一、二、三、四、五/, '工作日').replace(/^每周 (日、六|六、日)/, '周末')) + (x.enabled === false ? ' · 已暂停' : (x.nextRunAt ? ' · 下次 ' + esc(nextText(x.nextRunAt)) : '')) + '</small></span>' +
@@ -671,24 +681,62 @@
   }
   function todaySched() {
     var body = $('todaySchedBody'); if (!body || todaySchedBusy) return;
-    if (base() === null) { todaySchedPaint('<p class="today-sched-state">还没连上服务，今天的日程暂时看不到。</p>'); return; }
+    if (base() === null) { todaySchedPaint('<p class="today-sched-state">还没连上服务，今天的安排暂时看不到。</p>'); return; }
     todaySchedBusy = true;
     var n = zParts(new Date());
     var day = n.year + '-' + pad(+n.month) + '-' + pad(+n.day);
-    api('GET', 'events/range?from=' + day + '&to=' + day).then(function (r) {
+    var dayStart = Date.parse(day + 'T00:00:00+08:00');
+    var dayEnd = dayStart + 24 * 3600 * 1000;
+    var wd = new Date(dayStart + 12 * 3600 * 1000).getUTCDay();
+    var dayNum = +n.day;
+    /* R10.3 按 Today 梳理：一个「今天的安排」时间线，三类各带标签、统一按时刻从早到晚：
+       日程（events/range）+ 今天会触发的例程（routines）+ 今天到期的待办（tasks）；不再只显示日程而把例程/待办漏掉。
+       已逾期待办不混进今天的时间线，只在底部给数量入口（任务页里按到期时间排）。 */
+    Promise.all([api('GET', 'events/range?from=' + day + '&to=' + day), api('GET', 'tasks?limit=100'), api('GET', 'routines')]).then(function (res) {
       todaySchedBusy = false;
-      if (!r.ok || !r.data || r.data.object !== 'schedule' || !Array.isArray(r.data.events)) {
-        todaySchedPaint('<p class="today-sched-state">今天的日程暂时没取到。</p><button type="button" class="btn btn-ghost today-sched-retry" id="todaySchedRetry">重试</button>');
-        return;
-      }
-      var items = r.data.events.filter(function (ev) { return ev && (!ev.dayKey || ev.dayKey === day); })
-        .sort(function (a, b) { return Date.parse(a.start) - Date.parse(b.start); }).slice(0, 5);
-      if (!items.length) { todaySchedPaint('<p class="today-sched-state">今天没有日程。</p>'); return; }
-      todaySchedPaint(items.map(function (ev) {
-        return '<div class="today-sched-row"><span class="today-sched-time">' + esc(ev.allDay ? '全天' : schedClock(ev.start)) + '</span>' +
-          '<span class="today-sched-title">' + esc(ev.title || '') + '</span>' +
-          (ev.location ? '<span class="today-sched-loc">' + esc(ev.location) + '</span>' : '') + '</div>';
-      }).join(''));
+      var evR = res[0] || {}, taskR = res[1] || {}, rtR = res[2] || {};
+      var evOk = !!(evR.ok && evR.data && evR.data.object === 'schedule' && Array.isArray(evR.data.events));
+      var taskOk = !!(taskR.ok && taskR.data && Array.isArray(taskR.data.items));
+      var rtOk = !!(rtR.ok && rtR.data && Array.isArray(rtR.data.items));
+      if (!evOk && !taskOk && !rtOk) { todaySchedPaint('<p class="today-sched-state">今天的安排暂时没取到。</p><button type="button" class="btn btn-ghost today-sched-retry" id="todaySchedRetry">重试</button>'); return; }
+      var rows = [], overdue = 0;
+      if (evOk) (evR.data.events || []).forEach(function (ev) {
+        if (!ev || (ev.dayKey && ev.dayKey !== day)) return;
+        var sm = Date.parse(ev.start || '');
+        rows.push({ kind: 'event', label: '日程', time: ev.allDay ? '全天' : schedClock(ev.start), sortMs: isFinite(sm) ? sm : dayStart, title: ev.title || '日程', loc: ev.location || '' });
+      });
+      if (rtOk) (rtR.data.items || []).forEach(function (x) {
+        if (!x || x.enabled === false) return;
+        var sc = x.schedule || {}; var am = /^(\d{1,2}):(\d{2})$/.exec(String(sc.at || '')); if (!am) return;
+        var ok = false;
+        if (sc.type === 'daily') ok = true;
+        else if (sc.type === 'weekly') ok = Array.isArray(sc.days) && sc.days.indexOf(wd) >= 0;
+        else if (sc.type === 'monthly') ok = Number(sc.day) === dayNum;
+        else if (sc.type === 'once') ok = String(sc.date || '') === day;
+        if (!ok) return;
+        rows.push({ kind: 'routine', label: '例程', time: am[1] + ':' + am[2], sortMs: dayStart + Number(am[1]) * 3600e3 + Number(am[2]) * 60e3, title: x.title || '例程', loc: '' });
+      });
+      if (taskOk) (taskR.data.items || []).forEach(function (t) {
+        if (!t || t.dueAt === null || t.dueAt === undefined) return;
+        var disp = t.disp && typeof t.disp === 'object' ? t.disp.key : (t.disposition || t.disp || 'pending');
+        if (disp === 'done' || disp === 'muted') return;
+        var dm = typeof t.dueAt === 'number' ? t.dueAt : Date.parse(String(t.dueAt));
+        if (!isFinite(dm)) return;
+        if (dm >= dayStart && dm < dayEnd) {
+          rows.push({ kind: 'task', label: '待办', time: (t.duePrecision === 'day' || t.allDay === true) ? '全天' : schedClock(dm), sortMs: dm, title: t.title || t.name || '待办', loc: '' });
+        } else if (dm < dayStart && t.salience && (t.salience.phase === 'overdue' || t.salience.phase === 'due')) {
+          overdue++;
+        }
+      });
+      rows.sort(function (a, b) { if (a.sortMs !== b.sortMs) return a.sortMs - b.sortMs; var o = { event: 0, routine: 1, task: 2 }; return (o[a.kind] || 9) - (o[b.kind] || 9); });
+      var html = '';
+      if (!rows.length) html += '<p class="today-sched-state">今天没有安排。</p>';
+      rows.forEach(function (r) {
+        html += '<div class="today-sched-row k-' + r.kind + '"><span class="today-sched-time">' + esc(r.time) + '</span><span class="today-sched-kind k-' + r.kind + '">' + esc(r.label) + '</span><span class="today-sched-title">' + esc(r.title) + '</span>' + (r.loc ? '<span class="today-sched-loc">' + esc(r.loc) + '</span>' : '') + '</div>';
+      });
+      if (overdue > 0) html += '<button type="button" class="today-sched-more" data-goto="tasks">还有 ' + overdue + ' 件已逾期待办 · 去任务页处理 →</button>';
+      if (!evOk || !taskOk || !rtOk) html += '<p class="today-sched-state">部分安排暂时没取到（' + [!evOk ? '日程' : '', !rtOk ? '例程' : '', !taskOk ? '待办' : ''].filter(Boolean).join('、') + '），稍后再试。</p>';
+      todaySchedPaint(html);
     });
   }
   document.addEventListener('click', function (e) {

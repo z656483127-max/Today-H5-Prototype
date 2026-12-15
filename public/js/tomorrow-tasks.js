@@ -202,10 +202,14 @@
     });
     return el;
   }
-  /* ⑨ 任务页按轻重分组（规则 cc 文档 #9；phase 只读接口给的 salience，前端不算）：today/due/overdue→now，upcoming/open/routine/snoozed→next，confirm→confirm，review/dormant→折叠组（默认收起，不删）。 */
-  var TASK_GROUP_OF = { today:"now", due:"now", overdue:"now", upcoming:"next", open:"next", routine:"next", snoozed:"next", confirm:"confirm", review:"fold", dormant:"fold" };
+  /* ⑨ 任务页分组（R10.3 按 Today 梳理）：phase 仍只读接口给的 salience（前端不算显著度），但把原来混在一组的
+     「今天 / 逾期还能补」拆开：due+overdue（已过点）→「已逾期 · 还能补」，today（今天尚未到点）→「今天」，
+     upcoming/open/routine/snoozed→「接下来」，confirm→「问一句」，review/dormant→折叠组。
+     组内统一按到期时间从早到晚（没 dueAt 的排最后，同时间保持原顺序）；不再按来源/插入顺序乱排。 */
+  var TASK_GROUP_OF = { today:"today", due:"overdue", overdue:"overdue", upcoming:"next", open:"next", routine:"next", snoozed:"next", confirm:"confirm", review:"fold", dormant:"fold" };
   var TASK_GROUPS = [
-    { key:"now", title:"今天 / 逾期还能补", fold:false },
+    { key:"overdue", title:"已逾期 · 还能补", fold:false },
+    { key:"today", title:"今天", fold:false },
     { key:"next", title:"接下来", fold:false },
     { key:"confirm", title:"问一句", fold:false },
     { key:"fold", title:"已过期 / 较早", fold:true }
@@ -234,6 +238,15 @@
     TASK_GROUPS.forEach(function(g){
       var bucket = sourceTasks.filter(function(task){ return task.disp.key !== "muted" && taskSalienceGroup(task) === g.key; });
       if(!bucket.length){ return; }
+      /* R10.3：组内按到期时间升序（无 dueAt 排最后；同时间/同缺失保持原顺序），别让 12-30 排在 12-16 前面。 */
+      bucket = bucket.map(function(task, i){ return { task: task, i: i }; }).sort(function(a, b){
+        var av = a.task && a.task.dueAt, bv = b.task && b.task.dueAt;
+        var am = typeof av === "number" ? av : Date.parse(String(av == null ? "" : av));
+        var bm = typeof bv === "number" ? bv : Date.parse(String(bv == null ? "" : bv));
+        if(!isFinite(am)){ am = Infinity; } if(!isFinite(bm)){ bm = Infinity; }
+        if(am !== bm){ return am - bm; }
+        return a.i - b.i;
+      }).map(function(x){ return x.task; });
       var sec = document.createElement("section");
       sec.className = "task-group" + (g.fold ? " task-fold" : "");
       var title = document.createElement(g.fold ? "button" : "h2");

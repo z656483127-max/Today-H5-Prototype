@@ -49,9 +49,10 @@ function loadTaskPlanItemNote() {
 
 /* ---------- ⑨ 分组：phase → 四组（今天/逾期还能补 → 接下来 → 问一句 → 已过期/较早 折叠组） ---------- */
 
-test('⑨ 分组映射：today/due/overdue → now；upcoming/open/routine/snoozed → next；confirm → confirm；review/dormant → fold', () => {
+test('⑨ 分组映射（R10.3）：due/overdue → overdue；today → today；upcoming/open/routine/snoozed → next；confirm；review/dormant → fold', () => {
   const g = loadTaskSalienceGroup();
-  for (const p of ['today', 'due', 'overdue']) assert.equal(g({ salience: { phase: p } }), 'now', p);
+  for (const p of ['due', 'overdue']) assert.equal(g({ salience: { phase: p } }), 'overdue', p);
+  assert.equal(g({ salience: { phase: 'today' } }), 'today');
   for (const p of ['upcoming', 'open', 'routine', 'snoozed']) assert.equal(g({ salience: { phase: p } }), 'next', p);
   assert.equal(g({ salience: { phase: 'confirm' } }), 'confirm');
   for (const p of ['review', 'dormant']) assert.equal(g({ salience: { phase: p } }), 'fold', p);
@@ -65,8 +66,8 @@ test('⑨ 分组兜底：没有 salience / 没有 phase / 不认识 phase → �
   assert.equal(g({ salience: { phase: 'nonsense' } }), 'fold');
 });
 
-test('⑨ 分组渲染：四组标题 + 折叠组 data-fold 默认收起（max-height:0，不删）', () => {
-  for (const t of ['今天 / 逾期还能补', '接下来', '问一句', '已过期 / 较早']) {
+test('⑨ 分组渲染：五组标题 + 折叠组 data-fold 默认收起（max-height:0，不删）', () => {
+  for (const t of ['已逾期 · 还能补', '今天', '接下来', '问一句', '已过期 / 较早']) {
     assert.ok(html.includes(t), '缺分组标题：' + t);
   }
   assert.match(html, /sec\.className = "task-group" \+ \(g\.fold \? " task-fold" : ""\)/);
@@ -153,24 +154,29 @@ function renderTaskList(tasks) {
   return ctx.__out;
 }
 
-test('⑨ 渲染执行：四组按序渲染、成员按 salience.phase 归组、无 salience 进折叠组', () => {
+test('⑨ 渲染执行（R10.3）：五组按序渲染、成员按 phase 归组、无 salience 进折叠组；组内按 dueAt 升序（无 dueAt 最后，稳定）', () => {
   const out = renderTaskList([
-    { id: 'a', disp: { key: 'pending' }, salience: { phase: 'overdue' } },
-    { id: 'b', disp: { key: 'pending' }, salience: { phase: 'upcoming' } },
-    { id: 'c', disp: { key: 'pending' }, salience: { phase: 'confirm' } },
-    { id: 'd', disp: { key: 'pending' }, salience: { phase: 'dormant' } },
+    { id: 'a', disp: { key: 'pending' }, dueAt: 300, salience: { phase: 'overdue' } },
+    { id: 'b', disp: { key: 'pending' }, dueAt: 500, salience: { phase: 'upcoming' } },
+    { id: 'c', disp: { key: 'pending' }, dueAt: 900, salience: { phase: 'confirm' } },
+    { id: 'd', disp: { key: 'pending' }, dueAt: 100, salience: { phase: 'dormant' } },
     { id: 'e', disp: { key: 'done' }, salience: null },      // 已完成：无 salience → 折叠组，不删
-    { id: 'f', disp: { key: 'pending' }, salience: { phase: 'today' } },
+    { id: 'f', disp: { key: 'pending' }, dueAt: 800, salience: { phase: 'today' } },
+    { id: 'g', disp: { key: 'pending' }, dueAt: 400, salience: { phase: 'due' } },
+    { id: 'h', disp: { key: 'pending' }, dueAt: 200, salience: { phase: 'overdue' } },
+    { id: 'i', disp: { key: 'pending' }, salience: { phase: 'upcoming' } }, // 无 dueAt → 排最后
+    { id: 'j', disp: { key: 'pending' }, dueAt: 600, salience: { phase: 'upcoming' } },
   ]);
-  assert.equal(out.sections.length, 4, '四组都非空才渲染');
+  assert.equal(out.sections.length, 5, '五组都非空才渲染');
   const plain = JSON.parse(JSON.stringify(out.sections)); // vm 跨 realm：先 JSON 归一再用 strict 比较
-  assert.deepEqual(plain.map((s) => s.cls), ['task-group', 'task-group', 'task-group', 'task-group task-fold']);
-  assert.deepEqual(plain.map((s) => s.title), ['今天 / 逾期还能补', '接下来', '问一句', '已过期 / 较早 · 2 条']);
-  assert.deepEqual(plain[0].cardIds, ['a', 'f'], 'now 组保持原列表顺序（组内不重排）');
-  assert.deepEqual(plain[1].cardIds, ['b']);
-  assert.deepEqual(plain[2].cardIds, ['c']);
-  assert.deepEqual(plain[3].cardIds, ['d', 'e'], 'review/dormant 与无 salience 都进折叠组');
-  assert.equal(plain[3].fold, true, '折叠组标题是 data-fold 按钮，默认收起');
+  assert.deepEqual(plain.map((s) => s.cls), ['task-group', 'task-group', 'task-group', 'task-group', 'task-group task-fold']);
+  assert.deepEqual(plain.map((s) => s.title), ['已逾期 · 还能补', '今天', '接下来', '问一句', '已过期 / 较早 · 2 条']);
+  assert.deepEqual(plain[0].cardIds, ['h', 'a', 'g'], '已逾期：dueAt 200→300→400（原顺序 a 在 g 前不保留，按时间）');
+  assert.deepEqual(plain[1].cardIds, ['f'], '今天只放 phase=today（尚未到点）');
+  assert.deepEqual(plain[2].cardIds, ['b', 'j', 'i'], '接下来：dueAt 500→600；无 dueAt 的 i 排最后');
+  assert.deepEqual(plain[3].cardIds, ['c']);
+  assert.deepEqual(plain[4].cardIds, ['d', 'e'], '折叠组同样按 dueAt（d=100，e 无时间在后）');
+  assert.equal(plain[4].fold, true, '折叠组标题是 data-fold 按钮，默认收起');
   assert.equal(plain[0].fold, false);
 });
 

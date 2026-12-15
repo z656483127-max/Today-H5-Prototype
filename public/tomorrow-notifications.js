@@ -69,7 +69,8 @@
     if (!banner) return;
     while (banner.firstChild) banner.removeChild(banner.firstChild);
     var label = item.title || item.text || '到点提醒';
-    banner.appendChild(el('span', 'ntf-banner-text', '到点提醒：' + label));
+    var bPrefix = item.kind === 'routine' ? '例程提醒：' : (item.kind === 'task_due' ? '任务到期：' : '到点提醒：');
+    banner.appendChild(el('span', 'ntf-banner-text', bPrefix + label));
     var view = el('button', 'ntf-banner-btn', '查看'); view.type = 'button';
     view.addEventListener('click', function () { hideBanner(); openDrawer(); });
     var ok = el('button', 'ntf-banner-btn', '知道了'); ok.type = 'button';
@@ -188,7 +189,10 @@
       var row = el('button', 'ntf-item' + (item.seenAt ? '' : ' ntf-unread'));
       row.type = 'button';
       var main = el('span', 'ntf-main');
-      main.appendChild(el('span', 'ntf-title', item.title || (item.kind === 'routine' ? '定时任务' : '提醒')));
+      /* R10.3：铃铛行直接标类型（日程 / 例程 / 任务），不再都叫「到点提醒」分不清。 */
+      var nKind = item.kind === 'routine' ? '例程' : (item.kind === 'task_due' ? '任务' : '日程');
+      main.appendChild(el('span', 'ntf-kind ntf-kind-' + (item.kind || 'reminder'), nKind));
+      main.appendChild(el('span', 'ntf-title', item.title || (item.kind === 'routine' ? '定时例程' : (item.kind === 'task_due' ? '任务到期' : '提醒'))));
       if (item.text && item.text !== item.title) main.appendChild(el('span', 'ntf-text', item.text));
       var when = fmtFire(item.fireAt);
       if (when) main.appendChild(el('span', 'ntf-time', when));

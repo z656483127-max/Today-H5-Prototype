@@ -243,13 +243,16 @@
       <details class="daily-reports"><summary>早报与晚报</summary><div id="brief3Host" hidden></div></details>
     </article>
 
-    <!-- 工作前端补齐 §1.4：今日日程摘要（当天 events/range，最多 5 条；只加这一节，不动首屏顺序） -->
-    <section class="card today-sched" id="todaySched" aria-label="今日日程">
+    <!-- R10.3 按 Today 梳理：今天的安排 = 日程 + 今天要触发的例程 + 今天到期的待办，统一时间线（从早到晚）；分类去各自页面 -->
+    <section class="card today-sched" id="todaySched" aria-label="今天的安排">
       <div class="today-sched-head">
-        <h2>今日日程</h2>
-        <button class="today-sched-all" type="button" data-goto="mine" data-scroll-to="schedCard">查看全部 →</button>
+        <h2>今天的安排</h2>
+        <span class="today-sched-links">
+          <button class="today-sched-all" type="button" data-goto="tasks">任务页 →</button>
+          <button class="today-sched-all" type="button" data-goto="mine" data-scroll-to="schedCard">日历 →</button>
+        </span>
       </div>
-      <div id="todaySchedBody" aria-live="polite"><p class="today-sched-state">正在读你今天的日程…</p></div>
+      <div id="todaySchedBody" aria-live="polite"><p class="today-sched-state">正在读你今天的安排…</p></div>
     </section>
     <!-- 任务 B：快捷入口（P1-B A4 动态化：S3 由 /api/tomorrow/suggestions?surface=today 填 3–4 条与当前 Today 数据一致的「此刻可做」；
          点一下切到对话页并填进输入框，等你点发送，不自动发。空数据/失败给诚实通用起步。由 /tomorrow-inspiration.js 渲染，不再写死 4 颗。） -->

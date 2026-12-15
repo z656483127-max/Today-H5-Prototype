@@ -1175,7 +1175,7 @@
     "server/tomorrow/task-page-actions.test.mjs": "5299d5e4076ac0367332c11a3ce31fe83efaab3cadb7de6e102fbdd1edff64f8",
     "server/tomorrow/task-progress-freshness.test.mjs": "5078ca847b98d04a73c44a8fc4a7f18dca8c3a977cc6c22028b7eb887c571db4",
     "server/tomorrow/task-reaper.test.mjs": "30a806fa8b1be7bb5906d64bf0ea6808a16b20b76b3d2467b31b2350047ec49d",
-    "server/tomorrow/task-salience-ui.test.mjs": "190bdb98cc4e99fa580ee9558bb2716cf46182b06733669e94f7d855c54025e5",
+    "server/tomorrow/task-salience-ui.test.mjs": "54ce558036dd471568cd406e44362cf38c526e9f20d4f998d0d0ef600783bdef",
     "server/tomorrow/taskDisposition.test.mjs": "dd9d3fd36d439b5b981ae8be8237e4ea301163a9ae19a1240fab63fb099c6e91",
     "server/tomorrow/taskWorker-attempts.test.mjs": "5692461b00d6f5c43312fcd4062a091db6f7df968c213ef5e80fb19808304beb",
     "server/tomorrow/taskWorker-backoff-failure-sample.test.mjs": "77398b830c838e115a1fdb32c92e2a2c83baf2f1cd1c78ab53d2c5268275060e",
