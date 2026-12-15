@@ -2424,3 +2424,29 @@ summary{min-height:44px}
 #page-today>#tckToday:not(.tck-lead-open) .tck-head,
 #page-today>#tckToday:not(.tck-lead-open) .tck-more-fold{display:none}
 #page-today>#tckToday .tck-card.tck-compact:not(.tck-expanded)>.tck-card-actions{display:none}
+
+/* ===== 首屏授权（R7.2）· 先借我三样（仅首次引导；样式随主题变量自动适配晨昏） ===== */
+.ob-auto{width:100%;max-width:344px;background:var(--color-surface);border:1px dashed var(--color-line);border-radius:14px;padding:9px 12px;font-size:11.5px;line-height:1.55;color:var(--color-ink-2);text-align:left}
+.ob-auto-line{display:flex;gap:7px;align-items:flex-start}
+.ob-auto-glow{width:7px;height:7px;border-radius:50%;background:#ffab52;margin-top:5px;flex:none}
+.ob-auto b{font-weight:600;color:var(--color-ink-1)}
+.ob-auto-fine{font-size:10.5px;color:var(--color-ink-3);margin-top:2px;padding-left:14px}
+.ob-perms{width:100%;max-width:344px;display:flex;flex-direction:column;gap:8px}
+.ob-perm{display:flex;align-items:center;gap:9px;padding:9px 10px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:15px;box-shadow:var(--shadow-card);text-align:left}
+.ob-perm-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.ob-perm-ico svg{width:18px;height:18px}
+.ob-perm-ico.geo{background:rgba(46,133,224,.13);color:#2e85e0}
+.ob-perm-ico.notify{background:rgba(237,123,36,.14);color:#e07a24}
+.ob-perm-ico.mic{background:rgba(29,154,97,.14);color:#1d9a61}
+.ob-perm-txt{flex:1;min-width:0}
+.ob-perm-txt b{display:block;font-size:var(--text-sm);font-weight:600;line-height:1.3;color:var(--color-ink-1)}
+.ob-perm-txt small{display:block;font-size:10.8px;line-height:1.35;color:var(--color-ink-3);margin-top:1px}
+.ob-perm-act{flex:none;min-height:34px;padding:6px 10px;border:1px solid var(--color-line);background:var(--color-surface);border-radius:999px;font-family:inherit;font-size:11.5px;font-weight:600;color:var(--color-ink-1);white-space:nowrap;cursor:pointer}
+.ob-perm-act.ok{border-color:rgba(28,154,99,.38);background:rgba(28,154,99,.12);color:#178552}
+.ob-perm-act:disabled{opacity:.55;cursor:default}
+.ob-perm-feedback{margin:0;width:100%;max-width:344px;text-align:left;font-size:11.5px;line-height:1.5;padding:8px 11px;border-radius:12px}
+.ob-fine{width:100%;max-width:344px;margin:0;color:var(--color-ink-3);font-size:10.8px;line-height:1.55;text-align:left}
+html[data-effective="dark"] .ob-perm-act.ok{color:#6fd3a0}
+.ob-active .ntf-entry{display:none!important} /* 引导期间别让铃铛盖住右上「先逛逛」 */
+/* 首屏授权内容比旧步骤高：不要在可滚动 flex 容器里垂直居中（内容会顶出上沿且滚不回去）；顶部对齐、让 body 正常滚动 */
+.onboarding.ob-perm .ob-body{justify-content:flex-start}

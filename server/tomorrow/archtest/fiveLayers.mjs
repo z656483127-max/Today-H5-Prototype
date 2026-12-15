@@ -35,6 +35,8 @@ additions.set('server/tomorrow/readModels/proactiveEvaluation.js',3);
 // Immutable skill catalog is pure, shared by L1 dispatch and L5 listing.
 additions.set('server/tomorrow/contracts/skillsCatalog.js','shared-contract');
 additions.set('server/tomorrow/application/ownerPurge.js',4);
+// 2026-12-15 首屏授权：按用户同意的取整坐标查一次本地天气（L4 只读应用服务；L5 weather 路由相邻调用；不写库/不追踪）
+additions.set('server/tomorrow/localWeather.js',4);
 additions.set('server/tomorrow/readModels/memoryAuthorization.js',3);
 additions.set('server/tomorrow/readModels/memoryCommands.js',3);
 // PF-03（呈现→反馈审计 2026-12-08）：记忆候选「不对」负反馈指纹库 = L3 存储（文件锁 + 原子写，

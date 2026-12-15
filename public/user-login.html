@@ -1599,14 +1599,14 @@ function onLoginSuccess(result) {
     if (result && result.ownerId) {
       var prevOwner = localStorage.getItem("tm-owner");
       if (prevOwner && prevOwner !== result.ownerId) {
-        ["tomorrow.v1." + prevOwner, "tm-onboarded." + prevOwner,
+        ["tomorrow.v1." + prevOwner, "tm-onboarded." + prevOwner, "tm-perm-seen." + prevOwner, "tm-perm-seen._",
          "tm-layout-adopted." + prevOwner, "tm-brief-len." + prevOwner].forEach(function (k) { localStorage.removeItem(k); });
         for (var i = localStorage.length - 1; i >= 0; i--) {
           var key = localStorage.key(i);
           if (key && (key.indexOf("tck.autogen." + prevOwner + ".") === 0 || key.indexOf("tomorrow.owner." + prevOwner + ".") === 0)) localStorage.removeItem(key);
         }
       }
-      ["tm-layout-adopted", "tm-brief-len", "tm-push-guide", "tm-task-view", "tm-nomem", "tm-tips-seen", "tm-tf-done"]
+      ["tm-layout-adopted", "tm-brief-len", "tm-push-guide", "tm-task-view", "tm-nomem", "tm-tips-seen", "tm-tf-done", "tm-perm-seen._"]
         .forEach(function (k) { localStorage.removeItem(k); });
       localStorage.setItem("tm-owner", result.ownerId);
     }

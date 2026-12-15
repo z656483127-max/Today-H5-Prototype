@@ -1014,3 +1014,67 @@
       host.appendChild(s);
     });
   }
+
+  /* 首屏授权 · 共用的「开启通知」：只在用户点首屏通知行时调用，绝不自动调用。
+     复用既有 VAPID / sw.js / /api/tomorrow/push 订阅与 consent；成功后才显示「已开启」。
+     返回 Promise<{ok, reason, message}>；失败/不支持/拒绝都是如实结果，不抛给首屏。 */
+  window.__tmEnablePush = function(){
+    function done(o){ return Promise.resolve(o); }
+    if(typeof TomorrowAPI === "undefined" || TomorrowAPI.base() === null){
+      return done({ ok:false, reason:"local", message:"未连上服务，通知先没开成；稍后再试，不耽误用。" });
+    }
+    var iphoneTab = /iP(hone|od|ad)/.test(navigator.userAgent || "") && !navigator.standalone;
+    if(iphoneTab){
+      return done({ ok:false, reason:"unsupported", message:"iPhone/iPad 的浏览器标签页收不到推送：先分享 →「添加到主屏幕」，再从主屏打开这里就能开。现在不耽误用。" });
+    }
+    if(!("Notification" in window) || typeof Notification.requestPermission !== "function" || !("PushManager" in window) || !("serviceWorker" in navigator)){
+      return done({ ok:false, reason:"unsupported", message:"这个浏览器收不到推送通知；先在「我的 → 通知与提醒」里看说明，不耽误用。" });
+    }
+    /* 必须在点击手势的同步栈里发起 requestPermission；下面的异步只处理结果。 */
+    var ask = Notification.permission === "granted" ? Promise.resolve("granted") : Notification.requestPermission();
+    return ask.then(function(perm){
+      if(perm !== "granted"){
+        notifySub.status = perm === "denied" ? "denied" : "needperm";
+        renderNotifySub();
+        return { ok:false, reason:"denied", message:"没开通知也没关系，之后可在浏览器设置里允许；不耽误用。" };
+      }
+      notifySub.status = "subscribing"; renderNotifySub();
+      return TomorrowAPI.get(TomorrowAPI.endpoints.pushVapid).then(function(res){
+        if(!res || typeof res.publicKey !== "string" || !res.publicKey) return { fail:"推送通道还没配置好，暂时开不了。" };
+        return navigator.serviceWorker.register("/sw.js").then(function(){
+          return navigator.serviceWorker.ready;
+        }).then(function(reg){
+          return reg.pushManager.getSubscription().then(function(existing){
+            return existing || reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: urlBase64ToUint8Array(res.publicKey) });
+          });
+        }).then(function(sub){
+          var json = sub && sub.toJSON ? sub.toJSON() : null;
+          if(!json || !json.endpoint || !json.keys) return { fail:"订阅没建成，稍后再试。" };
+          /* 只打开当前真实有发送方的「判断结果到了就推」(pushNow)；早报/到期提醒发送器尚未接入，不改写它们原有的开关。 */
+          var next = Object.assign({ enabled:false, pushNow:false, pushBrief:false, pushRemind:false }, S.notify || {});
+          next.enabled = true; next.pushNow = true;
+          return TomorrowAPI.post(TomorrowAPI.endpoints.pushSubscribe, { endpoint:json.endpoint, keys:json.keys, consent:next }).then(function(ok){
+            if(!ok) return { fail:"订阅没保存到后端，稍后再试。" };
+            return TomorrowAPI.post(TomorrowAPI.endpoints.pushSubscribe, Object.assign({ action:"consent" }, next)).then(function(result){
+              var confirmed = result === true || (result && result.object === "push-consent" && result.ok && result.enabled === true
+                && result.pushNow === true);
+              if(!confirmed) return { fail:"通知设置没确认，请到「我的 → 通知与提醒」再试一次。" };
+              S.notify = next; save(); notifySub.status = "subscribed"; renderNotify();
+              return { ok:true, reason:"granted", message:"有新判断结果时会推到你手机。" };
+            });
+          });
+        });
+      }).catch(function(){
+        return { fail:"通知没开成，稍后再试。" };
+      }).then(function(r){
+        if(r && r.fail){
+          notifySub.status = "fail"; renderNotifySub();
+          return { ok:false, reason:"failed", message:r.fail + " 也可以到「我的 → 通知与提醒」里再试。" };
+        }
+        return r || { ok:false, reason:"failed", message:"通知没开成，稍后再试。" };
+      });
+    }).catch(function(){
+      notifySub.status = "fail"; renderNotifySub();
+      return { ok:false, reason:"failed", message:"通知没开成，稍后再试；不耽误用。" };
+    });
+  };

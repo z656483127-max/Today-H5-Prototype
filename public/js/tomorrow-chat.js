@@ -1706,8 +1706,15 @@
 
   /* ---------- 首次使用引导 · 三步版（动画先行：第一屏看它现场分流，按钮即时出现、点演示可跳过动画 → 第二屏认识一下（称呼一个输入 + 身份四个点选，点选当场反馈会怎么分轻重）→ 第三屏点泡泡选先盯什么，收尾给「已按所选调整」回执 → 庆祝进入；每步可跳过，跳过不追问、全跳过不假装记下） ---------- */
   var onboarding = $("#onboarding"), obBody = $("#obBody"), obControls = $("#obControls"), obStepLabel = $("#obStepLabel");
+  /* 引导打开时把右上角通知铃铛藏起来（z-index:900 会盖住「先逛逛」）；关闭即恢复。 */
+  try {
+    var obActiveSync = function(){ document.documentElement.classList.toggle("ob-active", !!(onboarding && !onboarding.hidden)); };
+    new MutationObserver(obActiveSync).observe(onboarding, { attributes:true, attributeFilter:["hidden"] });
+    obActiveSync();
+  } catch(e){}
   var obDots = $("#obDots"), obRing = $("#obBurstRing");
   var obDone = false, obFocus = "", obName = "", obIdentity = "", obTimers = [], obStepNow = 0;
+  var obPermOnly = false, obForcePerm = false; /* 首屏授权：老用户补看一次（permOnly）/ 主动重看（forcePerm） */
   var obTryText = "", obTryPile = "", obFocusSet = [];
   function obLater(fn, ms){ obTimers.push(setTimeout(fn, ms)); }
   function obClearTimers(){ obTimers.forEach(function(t){ clearTimeout(t); }); obTimers = []; }
@@ -1716,6 +1723,7 @@
     obStepNow = n;
     obStepLabel.textContent = label;
     if(onboarding){ onboarding.classList.toggle("compact", n === 3); }
+    if(onboarding){ onboarding.classList.toggle("ob-perm", n === 1); }
     if(obDots){ Array.prototype.forEach.call(obDots.children, function(d, i){ d.className = i < n - 1 ? "done" : (i === n - 1 ? "on" : ""); }); }
   }
   function obSun(){ return $(".ob-tav", onboarding); }
@@ -1838,7 +1846,14 @@
     setAvatarState("idle");
     obShowStartCta();
   }
-  function obStart(){ if(document.documentElement.classList.contains("lite")){ obAskIdentity(); return; } /* v4 P0-4：演示步跳过，引导 2 步 */
+  function obStart(force){
+    if(force){ obForcePerm = true; }
+    /* 首屏授权每个账号/设备只出现一次：已看过（tm-perm-seen / permissionsSeenAt）就直接进「认识一下」，不重复弹。
+       只有首次新用户（完整三步）或老用户首次补看（permOnly）或主动「重看引导」(force) 才会进首屏授权。 */
+    if(!obForcePerm && obPermSeen()){ obAskIdentity(); return; }
+    obAskPermissions(); return;
+    /* 旧的现场分流演示保留为死代码，不再参与首次流程（lite 原本就跳过它） */
+    if(document.documentElement.classList.contains("lite")){ obAskIdentity(); return; } /* v4 P0-4：演示步跳过，引导 2 步 */
     obSetStep(1, "先看我干活");
     setAvatarState("idle");
     obScene(
@@ -1871,6 +1886,230 @@
     }
     OB_DEMO.forEach(function(d, i){ obLater(function(){ obFlyCard(d); }, 550 + i * 1300); });
     obLater(obShowStartCta, 550 + OB_DEMO.length * 1300 + 250);
+  }
+
+  /* ============ 第 1 幕（共三步 · 首屏新增）· 先借我三样 ============
+     只在首次引导出现一次：完成或点「先逛逛」都会写 tm-onboarded.<owner>，以后不再自动出现；
+     重看仅由用户在「我的 → 重看引导」主动点。
+     三个权限各自独立，只有用户点对应按钮才触发系统授权；不点/拒绝/不支持都直接能继续。
+     不需要授权的设备当下信息只读一次、只存本机 S.context，不上传；位置只取整到 2 位小数（约 1km）。 */
+  var OB_TZ_LABEL = { "Asia/Shanghai":"上海时间", "Asia/Chongqing":"重庆时间", "Asia/Hong_Kong":"香港时间", "Asia/Taipei":"台北时间", "Asia/Tokyo":"日本时间", "Asia/Singapore":"新加坡时间", "Europe/London":"伦敦时间", "America/Los_Angeles":"洛杉矶时间", "America/New_York":"纽约时间" };
+  var OB_PERM_ICONS = {
+    geo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.4"/></svg>',
+    notify: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z"/><path d="M10 19.5a2.2 2.2 0 0 0 4 0"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>'
+  };
+  function obPermCtx(){
+    if(!S.context || typeof S.context !== "object"){ S.context = {}; }
+    if(!S.context.permissions || typeof S.context.permissions !== "object"){ S.context.permissions = {}; }
+    return S.context;
+  }
+  function obPermSeen(){
+    try { if(localStorage.getItem("tm-perm-seen." + (TM_OWNER || "_")) === "1"){ return true; } } catch(e){}
+    return !!(S.context && S.context.permissionsSeenAt);
+  }
+  function obMarkPermSeen(){
+    var c = obPermCtx();
+    if(!c.permissionsSeenAt){ c.permissionsSeenAt = new Date().toISOString(); }
+    save();
+    try { localStorage.setItem("tm-perm-seen." + (TM_OWNER || "_"), "1"); } catch(e){}
+  }
+  function obPermOnlyFinish(){
+    if(obDone){ return; }
+    obDone = true; obClearTimers();
+    S.onboarded = true; /* 老用户补看首屏授权：原引导已完成，记回同一口径；不追加引导开场白 */
+    obMarkPermSeen();
+    onboarding.hidden = true;
+    setAvatarState("idle"); setStatus(STATUS_IDLE);
+    try { openReturnTab(); } catch(e){}
+    var gb = obGrantedBits();
+    showToast(gb.length ? "记下了；之后在浏览器设置里随时改" : "好，先这样；之后想开随时在浏览器设置里改");
+  }
+  function obCollectBasics(){
+    var now = new Date();
+    var tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch(e){}
+    var ua = navigator.userAgent || "";
+    var touch = navigator.maxTouchPoints > 1;
+    var sw = (window.screen && screen.width) || 0, sh = (window.screen && screen.height) || 0;
+    var device = (/iPad|Tablet/i.test(ua) || (touch && Math.min(sw || 999, sh || 999) > 700 && !/iPhone|Android.*Mobile/i.test(ua))) ? "平板"
+      : (/Mobi|Android|iPhone|iPod/i.test(ua) ? "手机" : "电脑");
+    var effective = document.documentElement.getAttribute("data-effective");
+    var dark = effective ? effective === "dark" : (window.matchMedia ? matchMedia("(prefers-color-scheme: dark)").matches : false);
+    return { tz:tz, lang:(navigator.language || ""), device:device, dark:dark, online:navigator.onLine !== false, screenW:sw, seenAt:now.toISOString() };
+  }
+  function obBasicsText(b){
+    var now = new Date(), h = now.getHours(), mm = now.getMinutes();
+    var period = h < 6 ? "凌晨" : h < 9 ? "早上" : h < 12 ? "上午" : h < 14 ? "中午" : h < 18 ? "下午" : h < 23 ? "晚上" : "深夜";
+    return period + " " + h + ":" + (mm < 10 ? "0" : "") + mm + " · " + (b.device || "设备") + " · " + (b.dark ? "深色" : "浅色") + " · " + (b.online ? "在线" : "离线") + " · " + (OB_TZ_LABEL[b.tz] || "本地时间");
+  }
+  function obPermFeedback(msg){
+    var el = $("#obPermFeedback"); if(!el){ return; }
+    if(msg){ el.textContent = msg; el.classList.add("show"); } else { el.textContent = ""; el.classList.remove("show"); }
+  }
+  function obPermSetRow(btnId, hintId, text, hint, opt){
+    var b = $(btnId), h = $(hintId); if(!b){ return; }
+    b.textContent = text;
+    b.classList.toggle("ok", !!(opt && opt.ok));
+    b.disabled = !!(opt && opt.disabled);
+    if(h && hint != null){ h.textContent = hint; }
+  }
+  function obRenderPermRow(kind){
+    var ctx = obPermCtx(), p = ctx.permissions;
+    if(kind === "geo"){
+      if(p.geo === "granted" && ctx.location){
+        var w = ctx.weather;
+        if(w && w.ok === true && typeof w.temp === "number"){
+          obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", Math.round(w.temp) + "°C " + (w.text || "") + " · 只用于天气/出行", { ok:true });
+        } else if(w && w.disabled){
+          obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", "位置记住了 · 本地天气暂未开放", { ok:true });
+        } else {
+          obPermSetRow("#obPermGeo", "#obPermGeoHint", "已定位", "位置记住了 · 只用于天气/出行", { ok:true });
+        }
+      } else if(p.geo === "denied"){
+        obPermSetRow("#obPermGeo", "#obPermGeoHint", "再试一次", "知道你在哪片：天气、出行、附近", {});
+      } else if(p.geo === "unsupported"){
+        obPermSetRow("#obPermGeo", "#obPermGeoHint", "不支持", "这个浏览器没有定位；不耽误用", { disabled:true });
+      } else {
+        obPermSetRow("#obPermGeo", "#obPermGeoHint", "允许定位", "知道你在哪片：天气、出行、附近", {});
+      }
+      return;
+    }
+    if(kind === "notify"){
+      /* 只有本机这次引导里真的确认成功、且浏览器权限仍是 granted，才显示「已开启」；
+         不拿服务端旧 consent 单独当成本机已开（换浏览器/被拒时不能假绿）。
+         实际发送方目前只看 enabled+pushNow（早报/到期提醒发送未接入），文案只承诺「有新结果时推」。 */
+      var on = !!(p.notify === "granted" && S.notify && S.notify.enabled && S.notify.pushNow
+        && ("Notification" in window) && Notification.permission === "granted");
+      if(on){ obPermSetRow("#obPermNotify", "#obPermNotifyHint", "已开启", "有新结果时会推到你手机", { ok:true }); }
+      else if(p.notify === "unsupported"){ obPermSetRow("#obPermNotify", "#obPermNotifyHint", "不支持", "这个浏览器收不到推送；不耽误用", { disabled:true }); }
+      else if(p.notify === "denied" || p.notify === "failed"){ obPermSetRow("#obPermNotify", "#obPermNotifyHint", "再试一次", "有新的判断结果时，推到你手机", {}); }
+      else { obPermSetRow("#obPermNotify", "#obPermNotifyHint", "开启通知", "有新的判断结果时，推到你手机", {}); }
+      return;
+    }
+    if(kind === "mic"){
+      if(p.mic === "granted"){ obPermSetRow("#obPermMic", "#obPermMicHint", "已备好", "用语音输入时不用再问", { ok:true }); }
+      else if(p.mic === "unsupported"){ obPermSetRow("#obPermMic", "#obPermMicHint", "不支持", "这个浏览器没有麦克风；打字一样用", { disabled:true }); }
+      else if(p.mic === "denied" || p.mic === "failed"){ obPermSetRow("#obPermMic", "#obPermMicHint", "再试一次", "懒得打字时，点一下说一句", {}); }
+      else { obPermSetRow("#obPermMic", "#obPermMicHint", "试试麦克风", "懒得打字时，点一下说一句", {}); }
+    }
+  }
+  function obGrantedBits(){
+    var out = [], ctx = obPermCtx(), p = ctx.permissions;
+    if(p.geo === "granted" && ctx.location){
+      var w = ctx.weather;
+      out.push(w && w.ok === true && typeof w.temp === "number" ? "位置已备好（" + Math.round(w.temp) + "°C " + (w.text || "") + "）"
+        : (w && w.disabled ? "位置已记下（本地天气暂未开放）" : "位置已记下（只用于本地天气）"));
+    }
+    if(p.notify === "granted" && S.notify && S.notify.enabled && S.notify.pushNow){ out.push("通知已开（有新结果会推到你手机）"); }
+    if(p.mic === "granted"){ out.push("麦克风已备好（用语音输入时不用再问）"); }
+    return out;
+  }
+  function obAskGeo(){
+    var btn = $("#obPermGeo"); if(!btn || btn.disabled){ return; }
+    obPermFeedback("");
+    if(!navigator.geolocation){
+      var c0 = obPermCtx(); c0.permissions.geo = "unsupported"; save();
+      obRenderPermRow("geo"); obPermFeedback("这个浏览器没有定位；不耽误用。"); return;
+    }
+    btn.disabled = true; btn.textContent = "定位中…";
+    navigator.geolocation.getCurrentPosition(function(pos){
+      var lat = Math.round(pos.coords.latitude * 100) / 100, lon = Math.round(pos.coords.longitude * 100) / 100;
+      var c = obPermCtx(); c.permissions.geo = "granted"; c.location = { lat:lat, lon:lon, at:new Date().toISOString() }; save();
+      btn.textContent = "看天气…";
+      TomorrowAPI.get("/api/tomorrow/weather?lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lon)).then(function(w){
+        if(w && w.ok === true && typeof w.temp === "number"){
+          c.weather = { ok:true, temp:w.temp, text:w.text || "", at:new Date().toISOString() }; save();
+          obRenderPermRow("geo"); obBoing();
+        } else if(w && w.code === "weather.capability_disabled"){
+          c.weather = { ok:false, disabled:true, at:new Date().toISOString() }; save();
+          obRenderPermRow("geo"); obPermFeedback("位置记住了；本地天气暂未开放，不耽误用。");
+        } else {
+          c.weather = { ok:false, at:new Date().toISOString() }; save();
+          obRenderPermRow("geo"); obPermFeedback("位置记住了，但天气暂时没取到；稍后再点一次「已定位」重试。");
+        }
+      }, function(){
+        c.weather = { ok:false, at:new Date().toISOString() }; save();
+        obRenderPermRow("geo"); obPermFeedback("位置记住了，但天气暂时没取到；稍后再点一次重试。");
+      });
+    }, function(err){
+      var denied = !!(err && (err.code === 1 || err.name === "NotAllowedError" || err.name === "PermissionDeniedError"));
+      var c = obPermCtx(); c.permissions.geo = denied ? "denied" : "failed"; save();
+      obRenderPermRow("geo");
+      obPermFeedback(denied ? "没开位置也没关系，之后可在浏览器设置里允许；不耽误用。" : "定位没成功，稍后再试；不耽误用。");
+    }, { enableHighAccuracy:false, timeout:10000, maximumAge:600000 });
+  }
+  function obAskNotify(){
+    var btn = $("#obPermNotify"); if(!btn || btn.disabled){ return; }
+    obPermFeedback("");
+    if(typeof window.__tmEnablePush !== "function"){
+      var c0 = obPermCtx(); c0.permissions.notify = "unsupported"; save();
+      obRenderPermRow("notify"); obPermFeedback("通知通道还没准备好；不耽误用。"); return;
+    }
+    btn.disabled = true; btn.textContent = "请求中…";
+    window.__tmEnablePush().then(function(res){
+      var c = obPermCtx();
+      if(res && res.ok === true){
+        c.permissions.notify = "granted"; save(); obRenderPermRow("notify"); obBoing();
+      } else {
+        var reason = res && res.reason;
+        c.permissions.notify = reason === "unsupported" ? "unsupported" : (reason === "denied" ? "denied" : "failed"); save();
+        obRenderPermRow("notify"); obPermFeedback((res && res.message) || "通知没开成，稍后再试；不耽误用。");
+      }
+    }, function(){
+      var c = obPermCtx(); c.permissions.notify = "failed"; save();
+      obRenderPermRow("notify"); obPermFeedback("通知没开成，稍后再试；不耽误用。");
+    });
+  }
+  function obAskMic(){
+    var btn = $("#obPermMic"); if(!btn || btn.disabled){ return; }
+    obPermFeedback("");
+    if(!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function"){
+      var c0 = obPermCtx(); c0.permissions.mic = "unsupported"; save();
+      obRenderPermRow("mic"); obPermFeedback("这个浏览器没有麦克风；打字一样用。"); return;
+    }
+    btn.disabled = true; btn.textContent = "试一下…";
+    navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true } }).then(function(stream){
+      try { stream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} }); } catch(e){}
+      var c = obPermCtx(); c.permissions.mic = "granted"; save();
+      obRenderPermRow("mic"); obBoing();
+    }, function(err){
+      var name = (err && err.name) || "";
+      var denied = name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError";
+      var c = obPermCtx(); c.permissions.mic = denied ? "denied" : "failed"; save();
+      obRenderPermRow("mic");
+      obPermFeedback(denied ? "没开麦克风也没关系，打字一样用；之后可在浏览器设置里允许。" : "麦克风没试成，打字一样用；稍后再试。");
+    });
+  }
+  function obAskPermissions(){
+    obSetStep(1, "先借我三样");
+    setAvatarState("listening");
+    obMarkPermSeen(); /* 首屏授权只出现这一次：即使没点任何权限/中途关页，下次也不会再次自动弹 */
+    var ctx = obPermCtx();
+    var prev = ctx.device || {};
+    var b = obCollectBasics();
+    b.firstSeenAt = prev.firstSeenAt || b.seenAt;
+    ctx.device = b; ctx.firstSeenAt = b.firstSeenAt;
+    save();
+    obScene(
+      obSay("先借我三样，<b>今天准一点</b>。<span class=\"sub\">都可跳过，不点也能用；系统授权只在你点的时候才弹。</span>") +
+      '<div class="ob-auto"><div class="ob-auto-line"><span class="ob-auto-glow" aria-hidden="true"></span><span><b>我顺手看到的：</b>' + obEsc(obBasicsText(b)) + '</span></div><div class="ob-auto-fine">不用授权 · 只看设备当下的样子 · 不上传通讯录/相册</div></div>' +
+      '<div class="ob-perms">' +
+        '<div class="ob-perm"><span class="ob-perm-ico geo" aria-hidden="true">' + OB_PERM_ICONS.geo + '</span><div class="ob-perm-txt"><b>位置</b><small id="obPermGeoHint">知道你在哪片：天气、出行、附近</small></div><button class="ob-perm-act" type="button" id="obPermGeo">允许定位</button></div>' +
+        '<div class="ob-perm"><span class="ob-perm-ico notify" aria-hidden="true">' + OB_PERM_ICONS.notify + '</span><div class="ob-perm-txt"><b>通知</b><small id="obPermNotifyHint">有新的判断结果时，推到你手机</small></div><button class="ob-perm-act" type="button" id="obPermNotify">开启通知</button></div>' +
+        '<div class="ob-perm"><span class="ob-perm-ico mic" aria-hidden="true">' + OB_PERM_ICONS.mic + '</span><div class="ob-perm-txt"><b>麦克风</b><small id="obPermMicHint">懒得打字时，点一下说一句</small></div><button class="ob-perm-act" type="button" id="obPermMic">试试麦克风</button></div>' +
+      '</div>' +
+      '<p class="ob-feedback ob-perm-feedback" id="obPermFeedback" role="status"></p>' +
+      '<p class="ob-fine">相册/文件不在这儿要——发材料时再选；通讯录、短信网页拿不到。位置只用于本地天气；麦克风只在你用语音输入时用，引导里不录音。</p>'
+    );
+    obControls.innerHTML =
+      '<button class="btn btn-primary ob-wide ob-cta" type="button" id="obPermNext">' + (obPermOnly ? "开始使用 →" : "继续 · 认识一下 →") + '</button>' +
+      '<button class="ob-textlink" type="button" id="obSkipPerms">先逛逛 · 都不开也能用</button>';
+    obRenderPermRow("geo"); obRenderPermRow("notify"); obRenderPermRow("mic");
+    $("#obPermGeo").addEventListener("click", obAskGeo);
+    $("#obPermNotify").addEventListener("click", obAskNotify);
+    $("#obPermMic").addEventListener("click", obAskMic);
+    $("#obPermNext").addEventListener("click", function(){ obBoing(); if(obPermOnly){ obPermOnlyFinish(); } else { obAskIdentity(); } });
+    $("#obSkipPerms").addEventListener("click", function(){ if(obPermOnly){ obPermOnlyFinish(); } else { obComplete(); } });
   }
   /* 第 2 幕（共三步）：认识一下——只收两样：怎么称呼（一个输入，可不填）+ 基础身份（四个点选，点一下即选）。
      不做表单：不选、不填都能直接往下走，太阳球点选时弹一下确认收到；称呼边打边记，右上角「先逛逛」退出也不丢已填的。 */
@@ -2031,7 +2270,7 @@
     obSetStep(3, "都记下了");
     if(obDots){ Array.prototype.forEach.call(obDots.children, function(d){ d.className = "done"; }); }
     setAvatarState("speaking");
-    var line, bits = [];
+    var line, bits = [], gb = obGrantedBits();
     if(obName){ line = "<b>" + obEsc(obName) + "</b>，认识你了。"; }
     else if(obFocus){ line = "好，「<b>" + obEsc(obFocus) + "</b>」交给我先盯着。"; }
     else { line = "先陪你逛逛，想到了随时告诉我。"; }
@@ -2039,9 +2278,10 @@
     if(obFocus){ bits.push("明天页先按「" + obEsc(obFocus) + "」给你排"); }
     if(obIdentity){ bits.push("按你" + obEsc(obIdentity) + "的日子分轻重"); }
     if(obTryText){ bits.push("刚才试说的那句已分到「" + obEsc(obTryPile) + "」，会带进对话接着聊"); }
+    if(gb.length){ bits = bits.concat(gb); }
     bits.push("急的才找你，不急的攒到早上一起说");
     /* 什么都没给时不假装记下：不显示「都记下了」，就陪着逛逛 */
-    var kept = (obName || obIdentity || obFocus) ? '<span class="ob-kept">✦ 都记下了</span>' : "";
+    var kept = (obName || obIdentity || obFocus || gb.length) ? '<span class="ob-kept">✦ 都记下了</span>' : "";
     obScene(
       obSay(line + '<span class="sub">' + bits.join("；") + "。</span>") +
       kept
@@ -2054,6 +2294,7 @@
   function obComplete(){
     if(obDone){ return; }
     obDone = true;
+    try { obMarkPermSeen(); } catch(e){}
     obClearTimers();
     /* 三步版收尾：演示场景不搬进对话，只留干净的开场消息作为对话开头；称呼 / 身份已给的直接用，没给的在开场里自然问一句称呼，不追问身份 */
     var chips = $(".chips", chatBody);
@@ -2105,6 +2346,7 @@
     showToast(obName ? "记下了，" + obName + "——有事直接跟我说" : (obIdentity || obFocus) ? "都记下了，有事直接跟我说" : "好，有事随时找我"); /* 「先逛逛」什么都没填时不说「都记下了」 */
   }
   $("#obSkipAll").addEventListener("click", function(){
+    if(obPermOnly){ obPermOnlyFinish(); return; }
     /* 在第 3 步整段退出也算跳过这一步：同样给默认组合，不进空白 */
     if(obStepNow === 3 && !obFocus){ obFocusSet = OB_DEFAULT_SET.slice(); obFocus = OB_DEFAULT_FOCUS; }
     obComplete();
@@ -2112,12 +2354,13 @@
   var replayBtn = $("#replayOnboarding");
   if(replayBtn){
     replayBtn.addEventListener("click", function(){
+      obPermOnly = false; obForcePerm = true;
       obDone = false; obFocus = ""; obName = ""; obIdentity = ""; obTryText = ""; obTryPile = ""; obFocusSet = [];
       obClearTimers();
       obBody.innerHTML = ""; obControls.innerHTML = "";
       onboarding.hidden = false;
       setAvatarState("idle");
-      obStart();
+      obStart(true);
     });
   }
 
@@ -2294,7 +2537,7 @@
       var done = function(){
         try {
           var o = localStorage.getItem("tm-owner") || "";
-          ["tomorrow.v1." + o, "tm-onboarded." + o, "tm-layout-adopted", "tm-layout-adopted." + o,
+          ["tomorrow.v1." + o, "tm-onboarded." + o, "tm-perm-seen." + o, "tm-perm-seen._", "tm-layout-adopted", "tm-layout-adopted." + o,
            "tm-brief-len", "tm-brief-len." + o, "tm-push-guide", "tm-task-view", "tm-nomem",
            "tm-tips-seen", "tm-tf-done", "tm-onboarded._"].forEach(function(k){ localStorage.removeItem(k); });
           for (var i = localStorage.length - 1; i >= 0; i--) {
@@ -5553,13 +5796,23 @@
     returnTab = null;
   }
   var __obDone = S.onboarded || (function(){ try { return localStorage.getItem('tm-onboarded.' + (typeof TM_OWNER !== 'undefined' && TM_OWNER ? TM_OWNER : '_')) === '1'; } catch(e){ return false; } })();
-  if(__obDone || fromTaskLink){
+  var __permSeen = obPermSeen();
+  if(!__obDone && !fromTaskLink){
+    /* 新用户：完整三步；若首屏授权已看过（如中途刷新），obStart 会直接跳到「认识一下」不重复弹 */
+    obStart();
+  } else if(__obDone && !__permSeen && !fromTaskLink){
+    /* 老用户首次进入新版本：只补看一次首屏授权（不重走认识/盯什么、不往聊天里塞引导话）；
+       看过后写 tm-perm-seen / permissionsSeenAt，之后永远不再自动出现。 */
+    obPermOnly = true;
+    obDone = false;
+    onboarding.hidden = false;
+    setAvatarState("idle");
+    obStart(true);
+  } else {
     onboarding.hidden = true;
     openReturnTab();
     obDone = true;
     setAvatarState("idle"); setStatus(STATUS_IDLE);
-  } else {
-    obStart();
   }
 
 /* ===== 以下为原第二个内联脚本（N6 批2 画像页 + 批3 八模块界面），逐字保留 ===== */

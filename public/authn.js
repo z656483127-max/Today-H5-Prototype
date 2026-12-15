@@ -15,6 +15,7 @@
     const exact = new Set([
       'tomorrow.v1.' + ownerId,
       'tm-onboarded.' + ownerId,
+      'tm-perm-seen.' + ownerId, 'tm-perm-seen._',
       'tm-layout-adopted', 'tm-layout-adopted.' + ownerId,
       'tm-brief-len', 'tm-brief-len.' + ownerId,
       'tm-push-guide', 'tm-task-view', 'tm-nomem', 'tm-tips-seen', 'tm-tf-done',
