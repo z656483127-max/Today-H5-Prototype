@@ -93,6 +93,10 @@
        而整张简报卡（284px）搬到 TCK 前又会把第一张 TCK 卡挤出首屏（bottom≈920）。折中：hero 之后放一条 44px「今日简报」入口
        （一行摘要 + 查看，点击滚到完整简报卡），首屏 = hero + 简报入口 + 第一张 TCK 卡完整可见；完整简报卡留在原位。 */
     var tod = $('page-today'), tck = $('todayBatches') || $('tckToday');
+    /* R10.3b：把「今天的安排」提到首屏（今日简报入口之后、卡片流之前）——之前塞在 5 张大卡片后，首屏根本看不到，
+       用户体感仍是“不显示”。 DOM 顺序：hero → 今天的安排 → 简报入口 → 卡片流。 */
+    var ts = $('todaySched');
+    if (tod && tck && ts && ts.parentNode === tod) { tod.insertBefore(ts, tck); }
     if (tod && tck && tck.parentNode === tod && !$('briefEntry')) {
       var be = document.createElement('button');
       be.id = 'briefEntry'; be.type = 'button'; be.className = 'brief-entry';
