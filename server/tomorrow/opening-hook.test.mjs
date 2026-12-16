@@ -570,18 +570,26 @@ test('静态接线：tomorrow.html 在 chat 之前引入模块；obComplete 经 
     const chatAt = html.indexOf('<script src="/js/tomorrow-chat.js"></script>');
     assert.ok(modAt > 0 && chatAt > modAt, 'tomorrow-opening-hook.js 必须在 tomorrow-chat.js 之前加载');
   } else {
-    // B2：旧主脚本已同序打成 main bundle；脚本导入顺序由 build-classic.mjs 的 main 组顺序保证，
-    // 产物中必须包含 opening-hook（TomorrowOpeningHook）且源顺序在 tomorrow-chat.js 之前。
+    // B2：main 首屏组保留 opening-hook；chat 拆到独立 defer 分块，首屏解析不再被聊天大脚本阻塞。
+    // main 首屏组负责 opening-hook；chat 独立分块紧随 main 同步执行（不阻塞首屏解析，又避免延迟渲染导致 CLS 变大）。
     const mainRef = /data-tm-bundle="main" src="(\/build\/classic\/classic-main-[^"]+\.js)"/.exec(html);
     assert.ok(mainRef, 'tomorrow-opening-hook.js 未接线（缺少 main bundle）');
     const bundle = read('public' + mainRef[1]);
     assert.ok(bundle.includes('TomorrowOpeningHook'), 'main bundle 必须包含 tomorrow-opening-hook');
+    const chatRef = /data-tm-bundle="chat" src="(\/build\/classic\/classic-chat-[^"]+\.js)"/.exec(html);
+    assert.ok(chatRef, 'chat 独立 defer 分块未接线');
+    const chatBundle = read('public' + chatRef[1]);
+    assert.ok(chatBundle.includes('__tmReceipts'), 'chat bundle 必须包含聊天主链');
     const build = read('scripts/build-classic.mjs');
-    const group = /main:\s*\[([\s\S]*?)\]/.exec(build);
-    assert.ok(group, 'build-classic.mjs 必须有 main 组');
-    const hookAt = group[1].indexOf('js/tomorrow-opening-hook.js');
-    const chatAt = group[1].indexOf('js/tomorrow-chat.js');
-    assert.ok(hookAt > 0 && chatAt > hookAt, 'main bundle 中 tomorrow-opening-hook.js 必须在 tomorrow-chat.js 之前');
+    const mainGroup = /main:\s*\[([\s\S]*?)\]/.exec(build);
+    const chatGroup = /chat:\s*\[([\s\S]*?)\]/.exec(build);
+    assert.ok(mainGroup && chatGroup, 'build-classic.mjs 必须有 main / chat 组');
+    assert.ok(mainGroup[1].includes('js/tomorrow-opening-hook.js'), 'opening-hook 必须在 main 组');
+    assert.ok(!mainGroup[1].includes('js/tomorrow-chat.js'), 'chat 必须拆出 main，避免首屏阻塞');
+    assert.ok(chatGroup[1].includes('js/tomorrow-chat.js'), 'chat 必须在独立 chat 组');
+    const mainAt = html.indexOf('<!-- TM_BUNDLE:main:BEGIN -->');
+    const chatAt = html.indexOf('<!-- TM_BUNDLE:chat:BEGIN -->');
+    assert.ok(mainAt > 0 && chatAt > 0 && chatAt > mainAt, 'chat 为独立同步分块，必须在 main 之后执行（首屏不加载 TCK）');
   }
   // 2) obComplete 主体：用 obPermCtx() 的 weather/location + 当前时间 + 全部 onboarding 字段调用 builder
   const start = chat.indexOf('function obComplete(){');

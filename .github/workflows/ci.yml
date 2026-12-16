@@ -92,5 +92,9 @@ jobs:
           node scripts/ops/verify-build.cjs .
         shell: bash
 
+      - name: 前端性能预算（首屏 JS/CSS/加载分层）
+        run: npm run perf:frontend
+        shell: bash
+
       # 说明：真实 3803 部署 smoke 不在 CI 执行（runner 没有已部署服务/凭据）。上线前按
       # docs/plan/上线前门禁与独立审阅-20261215.md 在发布机执行 sync-demo.ps1 -SmokeOnly / -Full。

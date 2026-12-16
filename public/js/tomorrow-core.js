@@ -940,7 +940,10 @@
     });
     Object.keys(pages).forEach(function(k){ pages[k].classList.toggle("active", k === name); });
     /* N3 主链远程装载：打开主链页时拉后端数据（有接口地址才发；失败回落本地+显式标注） */
-    if(name === "today"){ mainChainOnOpen("page-today", "page-today"); }
+    if(name === "today"){
+      if(typeof window.__tmLoadTck === "function"){ try { window.__tmLoadTck(); } catch(_){} }
+      mainChainOnOpen("page-today", "page-today");
+    }
     /* 先用已取到的缓存渲染，再拉新；避免「数据已在内存、页面还是初始空状态」的一瞬假空 */
     if(name === "tasks"){ renderTasks(); mainChainOnOpen("page-tasks", "page-tasks"); }
     if(name === "mine" && typeof window.__tmRenderHabitGoals === "function"){ window.__tmRenderHabitGoals("mine"); }

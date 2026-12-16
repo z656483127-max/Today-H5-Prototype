@@ -1,0 +1,93 @@
+# 前端系统化性能与稳定性架构（2026-12-16）
+
+> 目标：在不重写经典版、不丢现有功能的前提下，把首屏加载、稳定性、可扩展性和质量门禁做成体系。
+> 本文是路线图 + 第一批落地记录；运行时数据来自 390×844、`classic-baseline`、本地预览代理（静态文件来自仓库，API 代理到线上 3803），比较基线为当前线上 `7579221c`。
+
+## 1. 结论先行
+
+- 首屏 JS 从 **1150.5KB → 891.1KB**（压到 ≤900KB 目标内）；脚本数 10→6；请求 101→90。
+- FCP 616→540ms、LCP 1140→600ms、DCL 1787→119ms、load 2029→130ms；console/page error 0、失败请求 0。
+- **CLS 保持 0.099（没有回退）**。曾试过把 chat 做成 defer：FCP 可到 368ms，但 `#tmInsp` 灵感面板/`#chatBody` 的 late layout 让 CLS 涨到 0.169，故本批保留 chat 分块但**在 main 后同步执行**；先保稳定，再在 Phase 2 修 CLS 后懒加载。
+- 已建立静态性能预算门禁 `npm run perf:frontend` 并接入 CI。
+
+## 2. 现状诊断
+
+### 2.1 加载分层问题（第一批修复前）
+- `classic-main` 577.4KB，其中 `tomorrow-chat.js` 374.8KB；延迟/异步组 194.6KB、early 84.8KB、tm-core 9.7KB、qa-card 23.8KB。
+- TCK 的静态 module `/tck/today-tck.js` 在默认页（chat）也会加载，连带 `/tck/host.mjs`（219.2KB）等约 260KB；Today 不是默认页，属于首屏浪费。
+- 总脚本 10 个、JS 解码 1150.5KB；CLS 0.099。
+- 已有性能审计只做“记录”，缺少预算门禁；回归容易悄悄发生。
+
+### 2.2 前后端未完全对齐（影响后续功能实现）
+- `views/today` 已接入经典 Today；`views/tasks`、`views/memory`、`views/inbox` 只有后端路由，前端仍在走旧接口。
+- `memory/about-me` 前端会调用，但后端当前为空壳（U9）。
+- `/api/connectors` 是 fixture，消费方是归档的 React 页面；不是真实连接器。
+- 旧 `authenticated-muse`、旧页面 `/manage.html`、旧 tasks/memory 逻辑仍在，后续优化要考虑“先删旧实现再迁移”，避免两套并存。
+
+## 3. 架构原则（后续功能都必须遵守）
+
+1. **首屏只放壳 + 当前页关键路径**；非当前页/非首屏能力按需加载，模块边界可被构建检查。
+2. **先保布局稳定再追求 FCP**：延迟渲染不能造成可见元素大位移；CLS 预算目标 ≤0.1，后续目标 ≤0.05。
+3. **分块加载必须有失败语义**：重试有上限、错误可观测、不阻断主页面；不允许一次网络抖动造成页面永久空白。
+4. **旧实现只能先降级/按需，不能无限并存**：每迁移一个读口，就删旧路径或至少停止双写双读。
+5. **预算进 CI**：首屏 JS/CSS、chunk 大小、静态标签数量在 CI 变红；运行时 FCP/LCP/CLS 用固定账号在发布前/发布后复测。
+6. **不重写**：经典版保持渐进式增强；先加载分层/模块边界/门禁，再考虑大模块内部拆分。
+
+## 4. 第一批已落地（2026-12-16）
+
+| 项 | 改动 | 结果 |
+|---|---|---|
+| 模块边界 | `build-classic.mjs` 新增 `chat` 组（`tomorrow-chat.js` + acceptance/sidebar/live-widgets），main 只留 core/tasks/memory/today/misc/opening-hook；chat 分块紧跟 main 同步执行 | main 577.4→289.5KB；chat 288.2KB；为后续懒加载保留边界 |
+| TCK 懒加载 | 移除 `/tck/today-tck.js` 静态 module；`tm-core` 提供 `__tmLoadTck()`（失败重试 1 次 + `tm:tck-load-failed` 事件）；`goTab('today')` / 初始 Today 触发 | 默认 chat 不加载 TCK/host；进入 Today 才加载，实测容器正常渲染、0 error |
+| qa-card 顺序 | 保留独立同步标签，固定在 chat 分块之后（保持原顺序，不并入 bundle） | 行为不变，防止与 chat 初始化顺序错位 |
+| 门禁 | 新增 `scripts/ops/frontend-perf-budget.mjs`（首屏 JS≤900KB、main/chat≤300KB、defer≤210KB、early≤100KB、core/qa≤32KB、CSS≤350KB、禁止静态 TCK、必须有懒加载入口）+ `npm run perf:frontend` + CI step | 当前通过；后续体积或分层回退会红 |
+
+### 实测对比（本地预览代理，同账号/同视口/5s settle）
+
+| 指标 | 线上 7579221c | 本批 891.1KB 构建 |
+|---|---:|---:|
+| 静态 JS 解码 | 1150.5KB | **891.1KB** |
+| 静态 JS 传输 | 343.4KB | 259.8KB |
+| 首屏脚本数 | 10 | 6 |
+| 请求数 | 101 | 90 |
+| DOM 节点 | 3557 | 3489 |
+| FCP | 616ms | **540ms** |
+| LCP | 1140ms | **600ms** |
+| DCL / load | 1787 / 2029ms | **119 / 130ms** |
+| CLS | 0.099 | **0.099** |
+| console/page error | 0 / 0 | 0 / 0 |
+
+> 说明：DCL/load 的大幅下降主要来自 TCK 懒加载（不再在首屏阻塞/争抢）；FCP 540ms 仍高于旧基线 356ms，下一阶段继续优化首屏样式/关键路径与聊天首屏渲染。
+
+## 5. 后续路线（优先级）
+
+### Phase 2：聊天懒加载 + CLS 修复（下一批）
+- 先定位并消除 `#tmInsp`（灵感面板从 96px 展开到 ~285px、上移 ~190px）和 `#chatBody` 的布局位移：固定/预留高度、避免先渲染错误占位、必要时用骨架屏占位。
+- 目标 CLS ≤0.05（或 ≤0.1 且不高于现网）后，将 chat 分块改为真正按需：默认 chat 页的骨架先出，首屏后 idle/首次交互加载 chat；失败重试 + 可观测事件；验收 FCP/LCP/CLS/console 与聊天交互回归。
+- 同步评估把 `qa-card` 也改为延迟，但必须保留事件桥的初始化顺序或改为幂等懒挂载。
+
+### Phase 3：删旧实现/对齐前后端读口
+- 迁移 tasks/memory/inbox 到 `views/*` 或反向决定保留旧接口并删掉未使用读口；每项配 DOM==API 断言/E2E。
+- U9 `about-me` 要么接真实数据，要么隐藏入口；`/api/connectors` 不能把 fixture 当真实连接展示。
+- 清理 `authenticated-muse`、旧 `/manage.html`、重复的 todaySched/旧页面逻辑；给旧入口做重定向或明确下线。
+
+### Phase 4：请求层与稳定性
+- 统一 `TomorrowAPI`：超时、Abort、幂等重试、错误映射、并发去重、缓存策略；关键 API 失败要有可见但不打断的降级提示。
+- 错误/性能遥测：前端错误上报（脱敏）、慢请求/长任务、首屏指标；开发/预发可观测，生产按开关。
+- 用 `requestIdleCallback`/`visibilitychange` 做非关键预取；离线/弱网时保持壳可用。
+
+### Phase 5：资产与缓存
+- CSS/HTML 关键路径：内联关键 CSS/首屏样式、减少阻塞样式、字体/图标策略；CSS 预算从 350KB 逐步下降。
+- 静态资源 immutable 长缓存 + 内容哈希；服务端 gzip/Brotli 与 cpolar 链路实测；减少非关键请求。
+- 可选：对主链模块内部做代码分割（chat 内的动态/语音/画像等子域），但以 Phase 2 的 CLS/懒加载方案稳定为前提。
+
+### Phase 6：门禁与发布
+- CI：现有静态预算 + 可选浏览器 perf step（固定账号/固定环境，允许噪声阈值）；E2E 增加 Today 懒加载、chat 渲染、失败重试、console/failed 0。
+- 发布前/后各跑一次 `classic-baseline` 与后台 E2E；若预算/CLS 回退则阻断或回滚。
+- 指标目标（基于本机/代理口径，后续定稿）：首屏 JS ≤900KB（继续压至 ≤800KB）、FCP ≤450ms、LCP ≤800ms、CLS ≤0.1、首屏请求 ≤80、console/failed=0。
+
+## 6. 验收口径（本批）
+- `node --test`：opening-hook 17/17、lite-ui 6/6、qa-card-static 3/3、today-tck 28/28。
+- `node scripts/build-classic.mjs --check`、`node scripts/frontend-guard.mjs`、`npm run perf:frontend` 通过。
+- 浏览器 smoke：默认 chat 不加载 `/tck/today-tck.js`；切 Today 后加载 `/tck/today-tck.js`+host 且 `#tckToday` 可见有内容；切回 chat composer/chatBody 正常；console/page error 0。
+- 全量 p5 见本轮执行日志；不得新增 known 跳过。

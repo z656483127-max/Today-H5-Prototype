@@ -40,16 +40,17 @@ test('文案：候选确认区（我猜的，对吗？/对，记下）随确认�
   assert.match(html, /esc\(youText\(/);
 });
 
-test('B2 轻量化构建：TM core 先于 main bundle；early/main/defer 全部为 hashed bundle；旧源文件保留', () => {
+test('B2 轻量化构建：TM core 先于 main；early/main/chat/defer 为 hashed bundle；TCK 懒加载；旧源文件保留', () => {
   const coreAt = html.search(/<script data-tm-core src="\/build\/classic\/tm-core-[A-Za-z0-9]+\.js"><\/script>/);
   const mainAt = html.indexOf('<!-- TM_BUNDLE:main:BEGIN -->');
-  const moduleAt = html.indexOf('<script type="module" src="/tck/today-tck.js"></script>');
   assert.ok(coreAt > 0 && mainAt > coreAt, 'TM core 必须在 main bundle 之前执行（fetch shim / manifest / 模块注册）');
-  assert.ok(moduleAt > mainAt, 'module 脚本保持在主 bundle 之后，不改变原有 defer 语义');
+  assert.ok(!html.includes('<script type="module" src="/tck/today-tck.js"></script>'), 'TCK 改为进入 Today 时懒加载，不再静态 module');
+  assert.match(html, /<!-- TM_BUNDLE:main:END -->\s*<!-- TM_BUNDLE:chat:BEGIN -->\s*<script data-tm-bundle="chat" src="\/build\/classic\/classic-chat-[A-Za-z0-9]+\.js"><\/script>\s*<!-- TM_BUNDLE:chat:END -->\s*<script src="\/qa\/qa-card\.js"><\/script>/,
+    'chat 必须在 main 之后同步执行；qa-card 紧随 chat');
   assert.match(html, /<!-- TM_BUNDLE:defer:BEGIN -->\s*<script defer data-tm-bundle="defer" src="\/build\/classic\/classic-defer-[A-Za-z0-9]+\.js"><\/script>\s*<!-- TM_BUNDLE:defer:END -->/,
     'defer 组必须是 defer 单文件，保持原执行时机');
   assert.ok(!html.includes('<script src="/js/tomorrow-core.js"></script>'), '主脚本已由 main bundle 接管，不能再重复加载旧标签');
-  for (const [group, name] of [['early', 'classic-early'], ['main', 'classic-main'], ['defer', 'classic-defer']]) {
+  for (const [group, name] of [['early', 'classic-early'], ['main', 'classic-main'], ['chat', 'classic-chat'], ['defer', 'classic-defer']]) {
     assert.match(html, new RegExp('data-tm-bundle="' + group + '" src="/build/classic/' + name + '-[A-Za-z0-9]+\\.js"'), group + ' bundle 缺失');
   }
   for (const ref of [...html.matchAll(/src="(\/build\/classic\/[^"]+)"/g)].map((m) => m[1])) {

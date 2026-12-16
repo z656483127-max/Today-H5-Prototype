@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "lint:frontend": "node scripts/frontend-guard.mjs",
+    "perf:frontend": "node scripts/ops/frontend-perf-budget.mjs",
     "verify:frontend": "node scripts/verify-frontend.mjs",
     "dev": "next dev -p 3000",
     "start:demo": "node --max-old-space-size=8192 scripts/start-demo.cjs",

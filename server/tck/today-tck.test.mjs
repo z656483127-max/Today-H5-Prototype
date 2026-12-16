@@ -93,13 +93,18 @@ test('⑫ task.completed：对话流收到事件（后端盖戳 {taskId,name,via
   assert.match(seg, /refreshMain\(\["page-tasks","page-today"\]\)/, '分支内必须刷新任务页 + 今天页');
 });
 
-test('钩子：import map 3 映射（第八节第 1 条）/ tckToday 容器在 #todayBatches 之前 / 模块脚本 / __tmCardAction 桥', () => {
+test('钩子：import map 3 映射（第八节第 1 条）/ tckToday 容器在 #todayBatches 之前 / TCK 按需懒加载 / __tmCardAction 桥', () => {
   assert.equal(countOccurrences(html, IMPORTMAP), 1, 'import map 必须且只能有一处，内容与第八节第 1 条一致（3 映射）');
   assert.ok(!html.includes('@todayai-labs/tck'), '生产页面 importmap 不得带 @todayai-labs/tck（第八节第 1 条）');
   assert.equal(countOccurrences(html, '<div id="tckToday" hidden></div>'), 1);
-  assert.equal(countOccurrences(html, '<script type="module" src="/tck/today-tck.js"></script>'), 1);
+  assert.equal(countOccurrences(html, '<script type="module" src="/tck/today-tck.js"></script>'), 0, 'TCK 改为进入 Today 时由 tm-core 懒加载');
+  const entry = fs.readFileSync(new URL('../../frontend/classic/src/entry.js', import.meta.url), 'utf8');
+  assert.match(entry, /window\.__tmLoadTck = loadTck;/, 'tm-core 必须暴露 TCK 懒加载入口');
+  assert.match(entry, /s\.src = '\/tck\/today-tck\.js';/, 'tm-core 懒加载路径必须是 /tck/today-tck.js');
+  const core = fs.readFileSync(new URL('../../public/js/tomorrow-core.js', import.meta.url), 'utf8');
+  assert.match(core, /window\.__tmLoadTck\(\)/, 'goTab(today) 时必须触发 TCK 懒加载');
   assert.equal(countOccurrences(html, 'window.__tmCardAction = performCardAction;'), 1, 'A3 动作桥必须且只能有一行（第八节第 3 条）');
-  assert.ok(html.indexOf(IMPORTMAP) < html.indexOf('<script type="module"'), 'import map 必须早于任何 module 脚本');
+  assert.equal(html.indexOf('<script type="module"'), -1, '首屏不再保留静态 module 脚本');
   assert.ok(html.indexOf('<div id="tckToday" hidden></div>') < html.indexOf('id="todayBatches"'), 'tckToday 容器必须在 #todayBatches 之前（第八节第 7 条）');
   assert.ok(html.indexOf('<div id="tckToday" hidden></div>') > html.indexOf('id="page-today"'), 'tckToday 容器必须在今天页内');
 });

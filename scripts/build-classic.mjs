@@ -5,12 +5,14 @@
  * 产物：
  *   - public/build/classic/tm-core-<hash>.js  新 TM core（能力清单 / 请求 / 模块 / today-schedule 模块）
  *   - public/build/classic/classic-early-<hash>.js   早段同步脚本（card-v2-renderer / relation-label-ui / reactions）
- *   - public/build/classic/classic-main-<hash>.js    主同步脚本（/js/tomorrow-* 7 个 + acceptance/sidebar/live-widgets/qa-card）
- *   - public/build/classic/classic-defer-<hash>.js   全部 defer 脚本（保持原相对顺序，仍是 defer 单文件）
+ *   - public/build/classic/classic-main-<hash>.js    首屏同步脚本（core/tasks/memory/today/misc/opening-hook）
+ *   - public/build/classic/classic-chat-<hash>.js    聊天分块（chat + acceptance/sidebar/live-widgets），main 之后同步；分块边界为后续懒加载保留
+ *   - public/build/classic/classic-defer-<hash>.js   其余 defer 脚本（保持原相对顺序，仍是 defer 单文件）
  *   - public/tomorrow.html 内用 TM_BUNDLE 标记引用上述 hashed 产物；原始源文件保留不删，可回退。
  *
  * 旧脚本只做「同序拼接 + 压缩」（esbuild.transform，不包 IIFE、不改顶层名字），保留跨文件全局共享语义；
- * 原 script 分组与执行时机：早段 sync、主段 sync、tail sync、defer；module 脚本 /tck/today-tck.js 保持原样。
+ * 原 script 分组与执行时机：early sync、main sync、chat sync、qa-card sync、defer；TCK 按需懒加载。
+ * TCK 改为进入 Today 时由 tm-core 懒加载（/tck/today-tck.js），不再阻塞首屏。
  * 用法: node scripts/build-classic.mjs [--check]
  */
 import { build, transform } from 'esbuild';
@@ -39,6 +41,8 @@ const GROUPS = {
     'js/tomorrow-today.js',
     'js/tomorrow-misc.js',
     'js/tomorrow-opening-hook.js',
+  ],
+  chat: [
     'js/tomorrow-chat.js',
     'tomorrow-acceptance-fold.js',
     'tomorrow-sidebar-order.js',
@@ -170,11 +174,12 @@ if (hasMarkers) {
   next = next.replace(mainAnchor, '<script data-tm-core src="/build/classic/' + coreJsName + '"></script>\n<!-- TM_BUNDLE:main:BEGIN -->');
 }
 
-// qa-card 必须保留独立同步标签且位于 module 脚本之后（qa-card-static.test 契约；不并入 bundle）。
-if (!next.includes('<script src="/qa/qa-card.js"></script>')) {
-  const moduleTag = '<script type="module" src="/tck/today-tck.js"></script>';
-  if (!next.includes(moduleTag)) fail('module script not found for qa-card placement');
-  next = next.replace(moduleTag, moduleTag + '\n<script src="/qa/qa-card.js"></script>');
+// qa-card 保留独立同步标签，位于 chat 分块之后（qa-card-static.test 契约；不并入 bundle）。
+const qaTag = '<script src="/qa/qa-card.js"></script>';
+if (!next.includes(qaTag)) {
+  const chatEnd = '<!-- TM_BUNDLE:chat:END -->';
+  if (!next.includes(chatEnd)) fail('chat marker not found for qa-card placement');
+  next = next.replace(chatEnd, chatEnd + '\n' + qaTag);
 }
 
 if (checkOnly) {
@@ -190,7 +195,7 @@ if (checkOnly) {
 fs.mkdirSync(outDir, { recursive: true });
 // 清理旧的 hashed 产物（tm-core-* / classic-(early|main|defer)-* / 早期 entry-*）
 for (const f of fs.readdirSync(outDir)) {
-  if (/^(tm-core|entry|classic-(early|main|defer))-.*\.(js|map)$/.test(f)) fs.rmSync(path.join(outDir, f), { force: true });
+  if (/^(tm-core|entry|classic-(early|main|chat|defer))-.*\.(js|map)$/.test(f)) fs.rmSync(path.join(outDir, f), { force: true });
 }
 fs.writeFileSync(path.join(outDir, coreJsName), Buffer.from(coreJsOut.contents));
 if (mapOutputs.length) fs.writeFileSync(path.join(outDir, coreMapName), Buffer.from(mapOutputs[0].contents));

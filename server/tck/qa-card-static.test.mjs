@@ -40,7 +40,7 @@ test('tomorrow.html 钩子：qa-card.js 脚本标签 / clarify.asks 委托 / tur
   assert.equal(countOccurrences(html, '<script src="/qa/qa-card.js"></script>'), 1, 'qa-card.js 脚本标签必须且只能有一处');
   assert.equal(countOccurrences(html, 'window.__qaCard.render(data, b'), 1, 'clarify.asks 委托必须且只能有一处');
   assert.equal(countOccurrences(html, 'window.__qaCard.onTurnStarted(data)'), 1, 'turn.started 桥必须且只能有一处');
-  assert.ok(html.indexOf('<script type="module" src="/tck/today-tck.js"></script>') < html.indexOf('<script src="/qa/qa-card.js"></script>'), 'qa-card.js 在 tck 脚本之后加载');
+  assert.ok(html.indexOf('<!-- TM_BUNDLE:chat:END -->') < html.indexOf('<script src="/qa/qa-card.js"></script>'), 'qa-card.js 在 chat 分块之后加载');
   assert.ok(html.indexOf('renderClarifyAsks(data, b)') > 0, '旧选项卡仍是降级分支');
 });
 
