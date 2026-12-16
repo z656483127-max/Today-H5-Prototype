@@ -881,6 +881,10 @@
           </div>
           <p class="field-error" id="accountError"></p>
         </div>
+        <div class="field" id="factorField" hidden>
+          <label for="factorCode">验证器动态码或恢复码</label>
+          <div class="control"><input id="factorCode" type="password" autocomplete="one-time-code" maxlength="24" placeholder="请输入未使用的验证码" /></div>
+        </div>
         <div class="field" id="fieldPassword">
           <label for="passwordInput">密码</label>
           <div class="control">
@@ -962,7 +966,7 @@ var TomorrowAuth = {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-      body: JSON.stringify({ account: payload.account, password: payload.password, remember: payload.remember })
+      body: JSON.stringify({ account: payload.account, password: payload.password, remember: payload.remember, mfaCode: $('factorCode').value.trim() })
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.ok && data.ok) return data;
@@ -1560,6 +1564,13 @@ function onLoginFail(err) {
   }
   /* 账号错与密码错不区分，统一红字在密码框下方（文案表）；
      圆球垂眼 + 轻摇头回应，不指责 */
+  if (code === 'MFA_REQUIRED') {
+    $('factorField').hidden = false;
+    $('factorCode').value = '';
+    $('factorCode').focus();
+    setFieldError('fieldPassword','passwordError','请输入新的动态码或恢复码');
+    return;
+  }
   if (code === 'PASSWORD_WRONG' || code === 'ACCOUNT_NOT_FOUND') {
     setFieldError('fieldPassword', 'passwordError', '账号或密码不对，再试一次');
     orbSad();

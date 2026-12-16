@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import { verifyFactor, enrollFactor } from './mfa.js';
+import { defaultLoginLimiter, loginClientIp } from './loginLimiter.js';
 import bcrypt from 'bcryptjs';
 import {
   allowsLoopbackHttp, AUTHN_COOKIE, authnDbPath, authnEnabled, normalizeUsername, requestOrigin, acceptedOrigins, SESSION_TTL_SECONDS, validPassword,
@@ -133,7 +135,7 @@ export async function provisionAccount({ username, password }, { env = process.e
   }
 }
 
-export async function loginAccount({ username, password }, { env = process.env, now = Date.now } = {}) {
+export async function loginAccount({ username, password, mfaCode }, { env = process.env, now = Date.now } = {}) {
   const account = normalizeUsername(username);
   if (!account || typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) return invalidCredentials();
   try {
@@ -157,6 +159,9 @@ export async function loginAccount({ username, password }, { env = process.env, 
         db.prepare("UPDATE accounts SET role = 'admin' WHERE owner_id = ?").run(row.owner_id);
       }
       const issuedAt = now();
+      if (!verifyFactor(db,row.owner_id,mfaCode,issuedAt,env)) {
+        return fail(401,'authn.factor_required','请输入未使用的动态码或恢复码');
+      }
       addSession(db, row.owner_id, session.hash, issuedAt + SESSION_TTL_SECONDS * 1000, issuedAt);
       db.prepare('UPDATE accounts SET last_login_at = ? WHERE owner_id = ?').run(issuedAt, row.owner_id);
       return { ...identityOf(row), token: session.token };
@@ -210,4 +215,38 @@ export async function changePassword(request, { currentPassword, newPassword }, 
   } catch {
     return unavailable();
   }
+}
+
+// Enrollment requires fresh password verification. Both paths re-check the same live admin
+// session in the transaction that consumes a code, including after password hashing.
+export async function adminFactor(request,admin,body,{env=process.env,now=Date.now,stepUp=false}={}) {
+  const denied=()=>fail(403,'authn.factor_required','请先绑定验证器，再输入尚未使用的动态码或恢复码。');
+  const token=readToken(request);
+  if(!admin?.ok || !token || !isSameOriginMutation(request,{env}) || !secureSessionTransport(request,env)) return denied();
+  const hash=tokenHash(token);
+  const address=loginClientIp(request,env);
+  const limiter=defaultLoginLimiter();
+  try {
+    const row=withAuthDatabase(env,db=>sessionFor(db,hash,now()),{readOnly:true});
+    if(!row || row.owner_id!==admin.ownerId) return denied();
+    if(!limiter.allow(address,row.username).ok) return fail(429,'authn.rate_limited','尝试过多，请稍后重试');
+    if(!stepUp) {
+      if(!env.TOMORROW_MFA_KEY) return fail(503,'authn.factor_unconfigured','请由运维先配置验证器加密密钥。');
+      if(typeof body.password!=='string'||Buffer.byteLength(body.password)>72||!await bcrypt.compare(body.password,row.password_hash)) {
+        limiter.recordFailure(address,row.username);
+        return denied();
+      }
+    }
+    const result=withAuthDatabase(env,db=>transaction(db,()=>{
+      const at=now();
+      const live=sessionFor(db,hash,at);
+      const account=accountFor(db,row.username);
+      if(!live || account?.role!=='admin' || live.owner_id!==row.owner_id ||
+        account.owner_id!==live.owner_id || live.password_hash!==row.password_hash) return null;
+      if(stepUp) return verifyFactor(db,live.owner_id,body.mfaCode,at,env,true)?{ok:true}:null;
+      return enrollFactor(db,live.owner_id,hash,body,at,env);
+    }));
+    if(!result) limiter.recordFailure(address,row.username);
+    return result||denied();
+  } catch {return unavailable();}
 }

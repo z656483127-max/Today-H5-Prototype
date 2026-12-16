@@ -1,6 +1,7 @@
 const ACCOUNT_ASSETS = '<link rel="stylesheet" href="/authn.css"><script src="/authn.js"></script>';
 
 const ERROR_MESSAGES = {
+  'authn.factor_required': '请输入未使用的动态码或恢复码',
   'authn.invalid_credentials': '账号或密码错误',
   'authn.rate_limited': '登录尝试过多，请稍后重试',
   'authn.invalid_input': '请输入有效账号和密码',
@@ -46,6 +47,7 @@ export function renderLoginPage({ unavailable = false, error = null, next = null
       ${safe ? `<input type="hidden" name="next" value="${htmlText(safe)}">` : ''}
       <label>账号<input name="username" autocomplete="username" required></label>
       <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+      <label>动态码或恢复码（已绑定时填写）<input name="mfaCode" type="password" maxlength="24" autocomplete="one-time-code"></label>
       <button type="submit">登录</button>
     </form>
     <p role="status" id="auth-status">${htmlText(message)}</p>`}

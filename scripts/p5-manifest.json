@@ -762,7 +762,7 @@
     "server/tomorrow/audit-test-integrity.test.mjs": "9486fad9e168009bdefac0516a9a64bfddab51d6f127a8be35e1d1b05535eddb",
     "server/tomorrow/authn-isolation.test.mjs": "38b468bedd20a49297cc73772379f9025bd6b9281f184c48fd39113a0238471b",
     "server/tomorrow/authn/admin-core.test.mjs": "619167d9c0c5e8f2b1612bafb7199d30a09711ca6f577ba0f253b6abc73c8c46",
-    "server/tomorrow/authn/authn.test.mjs": "9dda18af2ed83672fe16749be9e603362317e228cf2071ddbc2706f7912c7f57",
+    "server/tomorrow/authn/authn.test.mjs": "3629d39e84dd5c4c6dd091af94ad49697e7f83a2135ab347fc920868e05b143a",
     "server/tomorrow/authn/loginPage.test.mjs": "3b332a0a9f3a55566bd2291f47da6034b056469174c24bf2069486086e311bd6",
     "server/tomorrow/authn/muse.test.mjs": "2e0839aa093d34e7c0cbe31aa2652f03e6b32da6ca1c33cc4386f11684b9cc10",
     "server/tomorrow/b4-review-automation.test.mjs": "f1598652fda47ca2d7bbd651a2c95f74650ae152cd1cacf9731333cbf95415d4",
@@ -1229,7 +1229,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4960,
+  "cases": 4961,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
