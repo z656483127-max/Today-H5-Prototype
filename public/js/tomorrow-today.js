@@ -961,18 +961,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
   var todayBatchesDisabled = false; /* 本会话已确认未启用：不再重复请求，显式刷新（force）才重试 */
   function todayBatchesFetch(cursor){
     var q = '?limit=5' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
-    var base = (window.TomorrowAPI && typeof TomorrowAPI.base === 'function') ? TomorrowAPI.base() : '';
-    if(base === null){ return Promise.resolve({ status:0, ok:false, data:null }); }
-    var tokenP = (typeof window.__tmSessionToken === 'function') ? window.__tmSessionToken() : Promise.resolve(null);
-    return tokenP.then(function(token){
-      var headers = { 'X-Requested-With':'fetch' };
-      if(token){ headers['x-p5-session'] = token; }
-      return fetch(base + '/api/tomorrow/feed/batches' + q, { credentials:'include', headers:headers });
-    }).then(function(r){
-      return r.json().catch(function(){ return null; }).then(function(d){
-        return { status:r.status, ok:r.ok, data:d };
-      });
-    }).catch(function(){ return { status:0, ok:false, data:null }; });
+    return TomorrowAPI.getResult('/api/tomorrow/feed/batches' + q);
   }
   function todayBatchesErrorKind(result){
     var data = (result && result.data) || {};

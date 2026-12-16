@@ -34,3 +34,12 @@ node scripts/ops/soak-report.mjs C:\todaycap\view-data 24
 ### S-02 手机端操作验收
 - 已确认的口径为明确提醒直接执行，核验本轮事件回执及新增记录，多项草案确认前不得写入。任务编辑与列表按北京时间展示。明确授权的普通事实可直接保存，其他待确认事实单条核对，后台不得代确认。
 - 隔离实例 Chromium iPhone 13 模拟，五条直接提醒均有对应新增日程，P5、P7 通过，P8 用规则抽取样例验证。不能代替真实模型 Nightly。operator 需使用独立干净测试账号运行原版 keypath 与 everyday，归档脱敏计数和失败步骤，目标 11/11、20/20。不得在生产账号造数据。
+
+### S-04/05/06/07/09 手机端与发布门禁
+
+主任务和记忆保留经典版现有交互，冻结旧装配的功能扩展，新增列表功能只接 views/tasks、views/memory。主列表允许修缺陷和安全问题。任务比较相同可见 ID、标题与截止时间，分组排除 muted，摘要不截断。记忆比较新写入事实的 ID 和文本，排除 taboo、内部测试、系统结果与助手成就。单条修改仍走领域写接口，成功时使在途旧读无法回填缓存。不要把侧边聚合的条数直接等同于分页长度。
+
+- 聊天内 GET、信息流批次、通知、灵感、反思、记忆来源、v4 和集成卡片用 TomorrowAPI.getResult 或兼容 get。前者返回 ok/status/data 及 Retry-After、ETag、请求标识、类型、修改时间等允许的响应头。非 JSON 失败保留 HTTP 状态，超时为 status=0，普通错误不缓存。明确停用仍保留服务端码。独立卡片预览、QA/TCK 自有协议、语音二进制、SSE、导出原文和下载、服务工作线程、登录与管理页仍有独立传输。清单 classic-fetch-sites.json 按原始调用摘要冻结，新增业务代码禁止直接 fetch。变更必须人工复核用途再更新，禁止 CI 自动重写。
+- 演示实例经页面 Server-Timing 提示启动，不包含身份信息，不授权任何访问。部署代理应保留此头。真实账号仍由服务端验证。health-mock 仅供模拟，P10 保留原验证。authenticated-muse 不重新挂载，manage 仅管理使用，连接器继续演示标注，外部账号接入按用户要求暂缓。
+- 干净隔离 checkout 先 npm ci、npm run build:classic、npm run build，再执行 npm run perf:frontend、node scripts/ops/classic-request-guard.mjs、npx playwright install chromium、node scripts/ops/mobile-gate.mjs。禁止在部署目录执行浏览器夹具。CI 生成临时会话与推送材料，不访问真实模型。浏览器要求无重复、无权限错误和 5xx、首屏脚本 ≤900 KiB、CLS ≤0.022、320px 输入可达，覆盖任务/记忆/今日及健康模拟页。网络错误契约单独注入，不替代真实数据回读。
+- CI 执行 node scripts/ops/deploy-guard-selftest.mjs --repo-wrapper 检查仓库模板。Windows operator 先对照 scripts/ops/sync-muse2.ps1 与本机入口，执行无参数 selftest，D3/D4 必须实际通过。核对 DB 与备份新鲜度、override 与发布 SHA，失败停止部署。按现有 sync-demo 预部署备份和 canonical restart 路径，验证本地、公网、voice、真实登录与 Nightly。回滚使用上个已验 SHA 重新构建，保留鉴权和 override 校验，数据恢复须先隔离演练。留存脱敏时间、备份标识、前后 SHA、结果和失败原因。

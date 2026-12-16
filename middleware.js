@@ -184,7 +184,10 @@ export async function middleware(request) {
     // 直接访问返回 1KB 登录页（authenticateRequest 失败）且 view.js 把 voiceWsEnsure 注释掉
     // （语音连续对话失效）。而 public 原版页面在 cookie 认证下功能全部正常（语音/记忆/对话已验）。
     // 因此暂时关闭重写，统一返回原版页面；账号隔离改用 tm-owner + tomorrow.v1.<ownerId> 客户端方案。
-    return NextResponse.next();
+    const page = NextResponse.next();
+    // Mode hint only. Every API still verifies the session independently.
+    if (!authn) page.headers.append('Server-Timing', 'tm-demo');
+    return page;
   }
 
   // 鉴权（仅在配置了 OPERATOR_KEY 时生效）

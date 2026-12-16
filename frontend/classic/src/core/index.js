@@ -78,6 +78,7 @@ export function createTM(env = {}) {
    * 本地 Response，不发网络请求、不改旧调用方对“无 token → 回落 cookie”的处理。
    * 迁移期兼容层：旧脚本删完后一并移除。
    */
+  let bootstrapSession;
   function installFetchShim() {
     win.fetch = function tmFetch(input, init) {
       if (isSessionEndpoint(input, init)) {
@@ -92,19 +93,50 @@ export function createTM(env = {}) {
               headers: { 'Content-Type': 'application/json' },
             });
           }
+          if (bootstrapSession && new URL(typeof input === 'string' ? input : input.url, win.location.href).origin === win.location.origin) {
+            return bootstrapSession.clone();
+          }
           return nativeFetch(input, init);
         });
       }
-      return nativeFetch(input, init);
+      const result = nativeFetch(input, init);
+      const method = String(init?.method || input?.method || 'GET').toUpperCase();
+      if (!['GET','HEAD','OPTIONS'].includes(method)) {
+        const url = new URL(typeof input === 'string' ? input : input.url || input, win.location.href);
+        if (url.origin === win.location.origin && /^\/api\/tomorrow\/(tasks|memory|extract|events|routines|notifications|habits|goals|projects)(\/|$)/.test(url.pathname)) {
+          return result.then(res => {
+            if (res.ok) win.TomorrowAPI?.invalidate?.();
+            return res;
+          });
+        }
+      }
+      return result;
     };
   }
 
   async function loadManifest() {
+    const ctrl = new AbortController();
+    const timeout = setTimeout(() => ctrl.abort(), 8000);
     try {
+      const headers = { 'X-Requested-With': 'fetch' };
+      const navigation = win.performance?.getEntriesByType?.('navigation')?.[0];
+      if (navigation?.serverTiming?.some(t => t.name === 'tm-demo')) {
+        const session = await nativeFetch('/api/tomorrow/session', {
+          method: 'POST', cache: 'no-store', headers: { ...headers }, signal: ctrl.signal,
+        });
+        if (session.ok) {
+          const { token } = await session.clone().json();
+          if (token) {
+            headers['x-p5-session'] = token;
+            bootstrapSession = session;
+            setTimeout(() => { bootstrapSession = null; }, 5000);
+          }
+        }
+      }
       const res = await nativeFetch(MANIFEST_PATH, {
         credentials: 'same-origin',
         cache: 'no-store',
-        headers: { 'X-Requested-With': 'fetch' },
+        headers, signal: ctrl.signal,
       });
       if (!res || !res.ok) {
         const err = new Error('ui-manifest ' + (res ? res.status : 'network'));
@@ -120,6 +152,8 @@ export function createTM(env = {}) {
     } catch (error) {
       state.manifestError = error;
       telemetry.recordError(error, { url: MANIFEST_PATH });
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -227,7 +261,12 @@ export function createTM(env = {}) {
       }
     }
     try {
+      if (url.startsWith('/api/') && win.__tmSessionToken) {
+        const token = await win.__tmSessionToken();
+        if (token) headers['x-p5-session'] = token;
+      }
       const res = await nativeFetch(url, init);
+      if (res.ok && !['GET','HEAD'].includes(init.method)) win.TomorrowAPI?.invalidate?.();
       const contentType = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
       let data = null;
       if (contentType.includes('json')) data = await res.json().catch(() => null);

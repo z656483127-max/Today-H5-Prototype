@@ -18,6 +18,7 @@
     return Promise.resolve(null);
   }
   function fetchJson(path, method, body) {
+    if (!method || method === 'GET') return window.TomorrowAPI.getResult(path);
     var b = base();
     if (b === null || typeof fetch !== 'function') return Promise.resolve({ ok: false, status: 0, data: null });
     return token().then(function (tk) {

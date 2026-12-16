@@ -60,7 +60,6 @@ const GROUPS = {
     'review-card.js',
     'tomorrow-inspiration.js',
     'tomorrow-share.js',
-    'tomorrow-memory-quiz.js',
   ],
 };
 
@@ -85,6 +84,8 @@ const coreResult = await build({
   entryPoints: { 'tm-core': entryPath },
   absWorkingDir: root,
   bundle: true,
+  define: { __QUIZ_REV__: JSON.stringify(crypto.createHash('sha256')
+    .update(fs.readFileSync(path.join(publicDir, 'tomorrow-memory-quiz.js'))).digest('hex').slice(0,12)) },
   format: 'iife',
   platform: 'browser',
   target: ['es2020'],

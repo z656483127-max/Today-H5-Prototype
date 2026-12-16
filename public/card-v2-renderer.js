@@ -62,7 +62,7 @@
   }
   // [结束] 函数 sessionHeaders
   // [开始] 函数 apiGet（v3 纪律，原样保留；补 demo 会话头）
-  async function apiGet(path) { try { const headers = await withSessionHeaders({ 'X-Requested-With': 'fetch' }); const r = await fetch(path, { credentials: 'include', headers: headers}); if (!r.ok) throw new Error('http ' + r.status); return await r.json();} catch (e) { return null;}}
+  async function apiGet(path) { if (window.TomorrowAPI && window.TomorrowAPI.get) return window.TomorrowAPI.get(path); try { const headers = await withSessionHeaders({ 'X-Requested-With': 'fetch' }); const r = await fetch(path, { credentials: 'include', headers: headers}); if (!r.ok) throw new Error('http ' + r.status); return await r.json();} catch (e) { return null;}}
   // [结束] 函数 apiGet
 
   // [开始] 函数 apiPost（反馈专用，同风格 POST JSON）
