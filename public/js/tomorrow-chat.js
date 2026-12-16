@@ -116,6 +116,26 @@
     if(typeof renderSystem === "function"){ renderSystem(); }
     fetchPersona();
   }
+  /* misc 是 lazy 的：首屏 renderAll 时函数还不存在，深链 / 初始 tab（openReturnTab）会漏掉
+     主链拉取与隐藏页渲染。lazy 到位后按当前页面补一次；普通 chat 首屏只补原本 boot 就有的
+     page-today 预取。不要在这里调用 today-schedule 的 refresh：它有自己的挂载时机。 */
+  document.addEventListener("tm:lazy-loaded", function(e){
+    if(!e || !e.detail || e.detail.id !== "defer-lazy"){ return; }
+    if(typeof mainChainOnOpen === "function"){
+      mainChainOnOpen("page-today", "page-today");
+      var tab = document.documentElement.getAttribute("data-tab") || "chat";
+      if(tab === "tasks"){ mainChainOnOpen("page-tasks", "page-tasks"); }
+      else if(tab === "memory"){ mainChainOnOpen("page-memory", "page-memory"); }
+      ["insight", "relations", "system"].forEach(function(name){
+        var el = document.getElementById("page-" + name);
+        if(el && !el.hidden){ mainChainOnOpen("page-" + name, "page-" + name); }
+      });
+    }
+    if(typeof renderFallbackPills === "function"){ renderFallbackPills(); }
+    if(typeof renderInsights === "function"){ renderInsights(); }
+    if(typeof renderRelations === "function"){ renderRelations(); }
+    if(typeof renderSystem === "function"){ renderSystem(); }
+  });
   var factForm = $("#factForm");
   if(factForm){ factForm.addEventListener("submit", function(e){
     e.preventDefault();
