@@ -11,6 +11,7 @@
 3. `docs/plan/收尾验收与系统性梳理-20261216.md`
 4. `docs/plan/frontend-performance-architecture-20261216.md`
 5. `docs/plan/总工程清单与进度.md`
+6. `docs/glossary/lexicon.json` + `docs/glossary/README.md`（术语与意图口径；**cc/muse/gpt 共用同一份**，不要另造词表）
 
 ## 1. 当前基线（只读参考；不要当成已完成）
 - 仓库 `1f724f7b`；生产（本地）运行 `c1f22fb3`，PID 2560，voice 8091 PID 23712；本地/公网/voice 200。
@@ -35,7 +36,7 @@
   - 401/402/403/超时/连续失败进入可观测状态（health 或统一健康摘要），不再“页面 200、模型静默失败”；接入告警/ack（与 S-03 协同）；明确 Key 切换/备用策略、清理旧副本/收紧 repo env ACL 的 operator 步骤；mock 402 测试。
   - 验收：模拟 402 → 健康/告警可见且恢复后清除；无 Key 泄漏；测试通过。
 - [ ] **S-02 NightlyE2E 全绿：P5/P7/P8 + 5 条 plan 路由**
-  - 先与用户/产品确认“直接行动（chat/日程）vs 草案（plan）”的产品口径；按确认结果修产品行为或更新期望；对齐 P5 任务草案、P7 三操作、P8 记忆候选；保持 P10 通过。Nightly 任务/脚本在 repo，本地 operator 用真实 Key 跑全量并回传日志。
+  - 先与用户/产品确认“直接行动（chat/日程）vs 草案（plan）”的产品口径；以 `docs/glossary/lexicon.json` 的 `intentExamples`（尤其 `remind_milk`/`interview_three` 等 `needs_product_decision`）为讨论与回归基线，按确认结果修产品行为或更新期望；对齐 P5 任务草案、P7 三操作、P8 记忆候选；保持 P10 通过。Nightly 任务/脚本在 repo，本地 operator 用真实 Key 跑全量并回传日志。
   - 验收：keypath 11/11、everyday 20/20（或经用户确认的新基线）；无 402；本地 Nightly 证据；不得隐藏失败。
 - [ ] **S-03 Watchdog/告警/可观测闭环**
   - 把 StabilityWatch 的 repo canonical 版本/健康监控补齐：3803/voice/cpolar 已有，新增 DB/WAL、备份新鲜度、磁盘、Nightly 结果、provider/402；外部告警 webhook/ack/健康摘要（`LOOP_ALERT_WEBHOOK` 可配置）；持久日志（当前 view-out/view-err 重启覆盖；至少错误/5xx/模型/watchdog 可追踪）；repo 化 host watchdog + operator 安装步骤。
