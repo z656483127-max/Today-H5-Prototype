@@ -29,18 +29,21 @@ const check = (name, actual, limit, detail = '') => {
   if (!ok) errors.push(name + ' ' + (actual / KB).toFixed(1) + 'KB > ' + (limit / KB).toFixed(1) + 'KB');
 };
 
-const scriptSrcs = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+  // 只匹配真正的 src 属性；data-src 是 lazy 占位，不计入首屏静态脚本。
+  const scriptSrcs = [...html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]);
 const initialScripts = scriptSrcs.filter((src) => !/\/tck\/today-tck\.js$/.test(src));
 const staticTck = scriptSrcs.filter((src) => /\/tck\/today-tck\.js$/.test(src));
 if (staticTck.length) errors.push('TCK 不允许静态首屏加载: ' + staticTck.join(','));
 if (scriptSrcs.filter((src) => src === '/qa/qa-card.js').length !== 1) errors.push('qa-card.js 必须恰有一处静态标签');
 const initialBytes = initialScripts.reduce((sum, src) => sum + size(src), 0);
 check('initialJs', initialBytes, BUDGET.initialJsKB * KB, '首屏静态脚本解码字节合计');
-for (const [group, budgetKey] of [['main', 'mainKB'], ['chat', 'chatKB'], ['defer', 'deferKB'], ['early', 'earlyKB']]) {
-  const m = new RegExp('data-tm-bundle="' + group + '" src="([^"]+)"').exec(html);
-  if (!m) { errors.push('缺少 ' + group + ' bundle'); continue; }
-  check(group, size(m[1]), BUDGET[budgetKey] * KB, group + ' bundle');
-}
+  for (const [group, budgetKey] of [['main', 'mainKB'], ['chat', 'chatKB'], ['defer', 'deferKB'], ['early', 'earlyKB']]) {
+    const lazy = new RegExp('data-tm-lazy="' + group + '" data-src="([^"]+)"').exec(html);
+    if (lazy) { check(group, size(lazy[1]), BUDGET[budgetKey] * KB, group + ' lazy chunk'); continue; }
+    const m = new RegExp('data-tm-bundle="' + group + '" src="([^"]+)"').exec(html);
+    if (!m) { errors.push('缺少 ' + group + ' bundle'); continue; }
+    check(group, size(m[1]), BUDGET[budgetKey] * KB, group + ' bundle');
+  }
 const core = /<script[^>]*data-tm-core[^>]*src="([^"]+)"/.exec(html);
 if (!core) errors.push('缺少 tm-core'); else check('core', size(core[1]), BUDGET.coreKB * KB, 'tm-core');
 const qa = scriptSrcs.find((src) => src === '/qa/qa-card.js');

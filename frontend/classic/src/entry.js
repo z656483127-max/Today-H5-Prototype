@@ -28,7 +28,7 @@ function loadTck() {
   };
   document.head.appendChild(s);
 }
-window.__tmLoadTck = loadTck;
+  window.__tmLoadTck = loadTck;
 if (document.documentElement.getAttribute('data-tab') === 'today') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadTck, { once: true });
   else loadTck();
@@ -52,4 +52,27 @@ function loadQuiz() {
   document.head.appendChild(script);
 }
 quizObserver.observe(memoryRoot, { attributes: true, attributeFilter: ['data-tab'] });
-loadQuiz();
+  loadQuiz();
+
+  // 通用 lazy chunk：HTML 中 data-tm-lazy/data-src 的脚本在 DOMContentLoaded 后按需加载。
+  // 先只用于非首屏模块；失败最多重试一次，不阻塞首屏启动。
+  const lazyState = {};
+  function loadLazyPending() {
+    document.querySelectorAll('script[data-tm-lazy]').forEach((node) => {
+      const id = node.getAttribute('data-tm-lazy');
+      if (!id || lazyState[id] === 'loading' || lazyState[id] === 'loaded') return;
+      lazyState[id] = 'loading';
+      const script = document.createElement('script');
+      script.src = node.getAttribute('data-src');
+      script.onload = () => { lazyState[id] = 'loaded'; };
+      script.onerror = () => {
+        if (lazyState[id] === 'retry') { lazyState[id] = 'failed'; return; }
+        lazyState[id] = 'retry';
+        setTimeout(loadLazyPending, 800);
+      };
+      document.head.appendChild(script);
+    });
+  }
+  window.__tmLoadLazy = loadLazyPending;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadLazyPending, { once: true });
+  else loadLazyPending();
