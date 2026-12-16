@@ -14,7 +14,7 @@
 
 1. **读同一个源**：`docs/glossary/lexicon.json`，用里面的 `id` 指代术语/样例（例：`routine`、`plan`、`remind_milk`）。
 2. 写文档/PR/测试时沿用 `zh` 与 `aliases`，不要另造一套名字；需要新叫法就加 `aliases`，不要悄悄改旧 `id`。
-3. 测试/回归用例引用 `intentExamples.id`；`status=confirmed` 才可作为现口径，`needs_product_decision` 必须先找用户/产品确认（特别是 plan vs chat）。
+3. 测试/回归用例引用 `intentExamples.id`；`status=confirmed` 才可作为现口径，`needs_product_decision` 必须先找用户/产品确认。当前 5 条明确提醒/日程已按用户 2026-12-16 口径标为 `confirmed`（chat + 直接写入并核验回执）。
 4. 不新增大而全词库、不做后端词库、不做用户词典页；确实需要扩展时按下面流程加。
 5. 不把本地-only 路径/Key/密钥写进词表；本地状态（部署、计划任务、备份）由本地 operator 负责。
 
@@ -54,13 +54,13 @@
 | remember_plate | 帮我记住：我的车牌是沪K91295 | chat / memory_write | confirmed（P3） |
 | recall_plate | 我车牌号是多少？ | chat / memory_recall | confirmed（P4） |
 | qa_card | 别用文字，直接用问答卡问我三个选择题… | chat / qa_card | confirmed（P6） |
-| remind_milk | 提醒我明天买牛奶 | 测试期望 plan；实际 chat、无草案 | **needs_product_decision** |
-| wake_morning | 明天早上8点叫我起床 | 测试期望 plan；实际 chat | **needs_product_decision** |
-| rent_reminder | 下周三提醒我交房租 | 测试期望 plan；实际 chat | **needs_product_decision** |
-| dinner_eight | 今晚八点和老王吃饭 | 测试期望 plan；实际 chat | **needs_product_decision** |
-| interview_three | 明天下午三点面试 | 测试期望 plan；实际 chat | **needs_product_decision** |
+| remind_milk | 提醒我明天买牛奶 | chat / 直接写入+回执（everyday 校验实际动作） | confirmed（2026-12-16 新口径） |
+| wake_morning | 明天早上8点叫我起床 | chat / 直接写入+回执 | confirmed（2026-12-16 新口径） |
+| rent_reminder | 下周三提醒我交房租 | chat / 直接写入+回执 | confirmed（2026-12-16 新口径） |
+| dinner_eight | 今晚八点和老王吃饭 | chat / 直接写入+回执 | confirmed（2026-12-16 新口径） |
+| interview_three | 明天下午三点面试 | chat / 直接写入+回执 | confirmed（2026-12-16 新口径） |
 
-> 结论：这 5 条不是“词不够”，而是**动作策略/测试期望未定**；先由用户/产品决定“直接做还是出草案”，再改产品或改测试。词表负责把这个决定记录下来，不能替产品拍板。
+> 结论：用户 2026-12-16 已明确口径——**明确提醒/日程直接执行，必须核验实际写入和当轮回执；含糊指令才保留草案**。旧的 `plan` 期望已作废，最终分支的 `everyday-e2e.cjs` 已改为 `chat` + 实际动作校验；不能只看模型回复文本判断成功。
 
 ## 增改流程（复用，不膨胀）
 
@@ -77,5 +77,6 @@
 import lexicon from '../../docs/glossary/lexicon.json' with { type: 'json' };
 const byId = Object.fromEntries(lexicon.terms.map(t => [t.id, t]));
 const sample = lexicon.intentExamples.find(e => e.id === 'remind_milk');
-// sample.status === 'needs_product_decision' → 不能把它当产品 truth
+// sample.status === 'confirmed' → 当前口径为 chat + direct_write_and_receipt
+// 后续新增的 needs_product_decision 仍必须先找用户/产品确认
 ```

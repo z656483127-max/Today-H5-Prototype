@@ -7,218 +7,369 @@
     {
       "id": "task",
       "zh": "任务",
-      "aliases": ["待办", "待办事项"],
+      "aliases": [
+        "待办",
+        "待办事项"
+      ],
       "en": "task",
       "definition": "用户要做的一件事/待处理项；任务页读写的主体。",
       "where": "任务页；/api/tomorrow/tasks",
-      "notToConfuse": ["例程（重复发生的定时任务）", "日程（日历上的时间块）", "提醒（到点提示语义）"]
+      "notToConfuse": [
+        "例程（重复发生的定时任务）",
+        "日程（日历上的时间块）",
+        "提醒（到点提示语义）"
+      ]
     },
     {
       "id": "routine",
       "zh": "例程",
-      "aliases": ["定时例程", "例行任务"],
+      "aliases": [
+        "定时例程",
+        "例行任务"
+      ],
       "en": "routine",
       "definition": "按天/周等重复发生的定时任务；与一次性任务不同。",
       "where": "任务页「定时例程」；/api/tomorrow/routines",
-      "notToConfuse": ["一次性任务", "日程"]
+      "notToConfuse": [
+        "一次性任务",
+        "日程"
+      ]
     },
     {
       "id": "calendar_event",
       "zh": "日程",
-      "aliases": ["日历条目", "会议", "约会"],
+      "aliases": [
+        "日历条目",
+        "会议",
+        "约会"
+      ],
       "en": "calendar event",
       "definition": "日历上的一个时间块；不等于待办/任务。",
       "where": "我的/日历；/api/tomorrow/calendar",
-      "notToConfuse": ["任务", "例程", "提醒"]
+      "notToConfuse": [
+        "任务",
+        "例程",
+        "提醒"
+      ]
     },
     {
       "id": "reminder",
       "zh": "提醒",
-      "aliases": ["到点提醒", "提示"],
+      "aliases": [
+        "到点提醒",
+        "提示"
+      ],
       "en": "reminder",
       "definition": "用户可感知的到点提示/通知语义；不把它当成某个单独 API 对象，实际落到任务/例程/日程还是通知，以动作/接口为准。",
       "where": "通知中心、页面提示；/api/tomorrow/notifications、/api/tomorrow/views/inbox",
-      "notToConfuse": ["任务", "日程", "例程"]
+      "notToConfuse": [
+        "任务",
+        "日程",
+        "例程"
+      ]
     },
     {
       "id": "plan",
       "zh": "计划/草案",
-      "aliases": ["草案", "计划", "plan", "draft"],
+      "aliases": [
+        "草案",
+        "计划",
+        "plan",
+        "draft"
+      ],
       "en": "plan / draft",
       "definition": "计划路由给出的待确认草案卡；未确认前不等于已创建任务/日程。",
       "where": "聊天页草案卡；计划路由 /api/tomorrow/plan；确认后落相应对象",
-      "notToConfuse": ["聊天回复", "已创建任务"]
+      "notToConfuse": [
+        "聊天回复",
+        "已创建任务"
+      ]
     },
     {
       "id": "chat",
       "zh": "聊天/对话",
-      "aliases": ["对话", "chat"],
+      "aliases": [
+        "对话",
+        "chat"
+      ],
       "en": "chat",
       "definition": "普通对话路由；可直接回答或直接调用工具/动作，不强制先出草案。",
       "where": "对话页；/api/chat",
-      "notToConfuse": ["计划/草案", "旁聊"]
+      "notToConfuse": [
+        "计划/草案",
+        "旁聊"
+      ]
     },
     {
       "id": "side_conversation",
       "zh": "旁聊",
-      "aliases": ["侧聊", "side conversation"],
+      "aliases": [
+        "侧聊",
+        "side conversation"
+      ],
       "en": "side conversation",
       "definition": "与主对话历史隔离的独立对话；用于专门聊一件事而不污染主对话。",
       "where": "对话抽屉「开始新对话」；/api/tomorrow/conversations/nomemory",
-      "notToConfuse": ["主对话", "计划/草案"]
+      "notToConfuse": [
+        "主对话",
+        "计划/草案"
+      ]
     },
     {
       "id": "today_schedule",
       "zh": "今日安排",
-      "aliases": ["今天的安排", "时间线"],
+      "aliases": [
+        "今天的安排",
+        "时间线"
+      ],
       "en": "today schedule",
       "definition": "Today 首屏把今天日程、当天例程、到期任务合成的一条时间线；不是独立存储对象。",
       "where": "Today 首屏；/api/tomorrow/views/today",
-      "notToConfuse": ["日程（单个日历条目）", "任务"]
+      "notToConfuse": [
+        "日程（单个日历条目）",
+        "任务"
+      ]
     },
     {
       "id": "brief",
       "zh": "简报",
-      "aliases": ["今日简报", "brief"],
+      "aliases": [
+        "今日简报",
+        "brief"
+      ],
       "en": "brief",
       "definition": "Today 每日摘要/简报卡；和完整卡片流同源但展示更概括。",
       "where": "Today；/api/tomorrow/brief、/api/tomorrow/feed/batches",
-      "notToConfuse": ["记忆", "日程"]
+      "notToConfuse": [
+        "记忆",
+        "日程"
+      ]
     },
     {
       "id": "inspiration",
       "zh": "灵感",
-      "aliases": ["灵感面板", "灵感建议", "suggestions"],
+      "aliases": [
+        "灵感面板",
+        "灵感建议",
+        "suggestions"
+      ],
       "en": "inspiration / suggestions",
       "definition": "面板和快捷入口里的建议/灵感；不是用户记忆事实。",
       "where": "灵感面板/快捷 chips；/api/tomorrow/suggestions",
-      "notToConfuse": ["记忆事实", "简报"]
+      "notToConfuse": [
+        "记忆事实",
+        "简报"
+      ]
     },
     {
       "id": "memory",
       "zh": "记忆",
-      "aliases": ["记忆库", "memory"],
+      "aliases": [
+        "记忆库",
+        "memory"
+      ],
       "en": "memory",
       "definition": "系统对用户的长期了解集合（事实、偏好等）；不等于对话记录。",
       "where": "记忆页；/api/tomorrow/memory",
-      "notToConfuse": ["聊天记录", "画像"]
+      "notToConfuse": [
+        "聊天记录",
+        "画像"
+      ]
     },
     {
       "id": "fact",
       "zh": "事实",
-      "aliases": ["记忆事实", "fact"],
+      "aliases": [
+        "记忆事实",
+        "fact"
+      ],
       "en": "fact",
       "definition": "记忆里的一条可独立读写的条目（带 id/version/scope/source 等）；候选确认后才成为长期事实。",
       "where": "记忆页；/api/tomorrow/memory",
-      "notToConfuse": ["记忆候选", "画像"]
+      "notToConfuse": [
+        "记忆候选",
+        "画像"
+      ]
     },
     {
       "id": "memory_candidate",
       "zh": "记忆候选",
-      "aliases": ["待确认候选", "candidate"],
+      "aliases": [
+        "待确认候选",
+        "candidate"
+      ],
       "en": "memory candidate",
       "definition": "系统先记成候选，等待用户在记忆页确认后才长期生效的记忆条目。",
       "where": "记忆页候选区；待确认 → 确认进记忆",
-      "notToConfuse": ["已生效事实", "聊天回复"]
+      "notToConfuse": [
+        "已生效事实",
+        "聊天回复"
+      ]
     },
     {
       "id": "profile",
       "zh": "画像",
-      "aliases": ["我的画像", "profile"],
+      "aliases": [
+        "我的画像",
+        "profile"
+      ],
       "en": "profile",
       "definition": "我的/画像页对用户的概要视图；不是事实条目的逐条列表。",
       "where": "我的；/api/tomorrow/profile",
-      "notToConfuse": ["记忆事实", "偏好"]
+      "notToConfuse": [
+        "记忆事实",
+        "偏好"
+      ]
     },
     {
       "id": "preference",
       "zh": "偏好",
-      "aliases": ["prefs", "偏好设置"],
+      "aliases": [
+        "prefs",
+        "偏好设置"
+      ],
       "en": "preference",
       "definition": "用户长期偏好（如作息/沟通方式）；和一次性任务/日程不同。",
       "where": "我的/偏好；profile 相关接口",
-      "notToConfuse": ["事实", "禁忌"]
+      "notToConfuse": [
+        "事实",
+        "禁忌"
+      ]
     },
     {
       "id": "taboo",
       "zh": "禁忌",
-      "aliases": ["别再提", "taboo"],
+      "aliases": [
+        "别再提",
+        "taboo"
+      ],
       "en": "taboo",
       "definition": "用户明确不想被提及/触碰的话题或内容。",
       "where": "记忆页/不再提；/api/tomorrow/taboos",
-      "notToConfuse": ["偏好", "记忆候选"]
+      "notToConfuse": [
+        "偏好",
+        "记忆候选"
+      ]
     },
     {
       "id": "relation",
       "zh": "关系库",
-      "aliases": ["关系", "relations"],
+      "aliases": [
+        "关系",
+        "relations"
+      ],
       "en": "relations",
       "definition": "记录用户身边人物/关系及其上下文的库。",
       "where": "记忆页关系库；/api/tomorrow/relations",
-      "notToConfuse": ["记忆事实", "日程"]
+      "notToConfuse": [
+        "记忆事实",
+        "日程"
+      ]
     },
     {
       "id": "read_model_b1",
       "zh": "B1 视图",
-      "aliases": ["B1 读口", "views"],
+      "aliases": [
+        "B1 读口",
+        "views"
+      ],
       "en": "B1 read models",
       "definition": "只读视图接口：today/tasks/memory/inbox；页面和侧边组件按新读口消费，旧接口可作兜底。",
       "where": "/api/tomorrow/views/{today,tasks,memory,inbox}",
-      "notToConfuse": ["旧业务接口", "UI 页面本身"]
+      "notToConfuse": [
+        "旧业务接口",
+        "UI 页面本身"
+      ]
     },
     {
       "id": "side_widget",
       "zh": "侧边实时组件",
-      "aliases": ["实时组件", "live widgets"],
+      "aliases": [
+        "实时组件",
+        "live widgets"
+      ],
       "en": "live widgets",
       "definition": "读只读视图、定时刷新的侧边只读组件；不承担主页面读写。",
       "where": "public/tomorrow-live-widgets.js",
-      "notToConfuse": ["主任务页/记忆页", "B1 读口"]
+      "notToConfuse": [
+        "主任务页/记忆页",
+        "B1 读口"
+      ]
     },
     {
       "id": "override",
       "zh": "热改 override",
-      "aliases": ["配置覆盖", "hot-override"],
+      "aliases": [
+        "配置覆盖",
+        "hot-override"
+      ],
       "en": "runtime override",
       "definition": "管理台写入的运行时参数覆盖；带 revision/active，部署时默认 fail-closed，需显式声明。",
       "where": "C:\\todaycap\\view-data\\admin-runtime-overrides.json；管理台 /admin/config",
-      "notToConfuse": ["部署 env 默认值", "代码修改"]
+      "notToConfuse": [
+        "部署 env 默认值",
+        "代码修改"
+      ]
     },
     {
       "id": "release_gate",
       "zh": "发布门禁",
-      "aliases": ["部署门禁", "release gate"],
+      "aliases": [
+        "部署门禁",
+        "release gate"
+      ],
       "en": "release gate",
       "definition": "部署前必须通过的检查：干净源、预部署备份、override 声明、构建/重启/发布留痕/smoke；失败即停。",
       "where": "scripts/ops/sync-demo.ps1 -Full / -CheckOnly",
-      "notToConfuse": ["CI 单元测试", "手动重启"]
+      "notToConfuse": [
+        "CI 单元测试",
+        "手动重启"
+      ]
     },
     {
       "id": "nightly_e2e",
       "zh": "夜间真机回归",
-      "aliases": ["NightlyE2E", "nightly"],
+      "aliases": [
+        "NightlyE2E",
+        "nightly"
+      ],
       "en": "NightlyE2E",
       "definition": "用真实模型+浏览器跑 keypath/everyday 两条真机脚本的回归；和 p5/CI 不同。",
       "where": "scripts/nightly-e2e.ps1、scripts/keypath-e2e.cjs、scripts/everyday-e2e.cjs",
-      "notToConfuse": ["p5 门禁", "部署 smoke"]
+      "notToConfuse": [
+        "p5 门禁",
+        "部署 smoke"
+      ]
     },
     {
       "id": "known_baseline",
       "zh": "已知基线",
-      "aliases": ["known-baseline", "known"],
+      "aliases": [
+        "known-baseline",
+        "known"
+      ],
       "en": "known baseline",
       "definition": "p5 的既有失败白名单；当前应为 0，新增失败不能被藏进去。",
       "where": "scripts/ops/p5-known-failures.json；scripts/run-p5.cjs",
-      "notToConfuse": ["Nightly 失败", "忽略失败"]
+      "notToConfuse": [
+        "Nightly 失败",
+        "忽略失败"
+      ]
     },
     {
       "id": "local_only",
       "zh": "本地-only",
-      "aliases": ["本机状态", "local only"],
+      "aliases": [
+        "本机状态",
+        "local only"
+      ],
       "en": "local-only",
       "definition": "只在这台 Windows 机器上的状态：生产部署目录、.env/Key、计划任务、备份/证据；GitHub 上的 GPT 看不到也不能直接改。",
       "where": "D:\\chatgpt today验证路径\\demo-acceptance、C:\\todaycap",
-      "notToConfuse": ["GitHub 仓库", "生产部署"]
+      "notToConfuse": [
+        "GitHub 仓库",
+        "生产部署"
+      ]
     }
   ],
   "intentExamples": [
@@ -249,42 +400,47 @@
     {
       "id": "remind_milk",
       "utterance": "提醒我明天买牛奶",
-      "expectedRoute": "plan",
-      "expect": "draft_or_action_task",
-      "status": "needs_product_decision",
-      "source": "scripts/everyday-e2e.cjs; scripts/keypath-e2e.cjs P5 当前 actual=chat/no draft"
+      "expectedRoute": "chat",
+      "expect": "direct_write_and_receipt",
+      "status": "confirmed",
+      "source": "scripts/everyday-e2e.cjs (gpt/mobile-legacy); user product口径 2026-12-16",
+      "note": "明确提醒/日程直接执行；必须核验实际写入（新增记录/动作）与当轮回执，不能只看模型文本。含糊指令才保留草案。"
     },
     {
       "id": "wake_morning",
       "utterance": "明天早上8点叫我起床",
-      "expectedRoute": "plan",
-      "expect": "draft_or_action_schedule",
-      "status": "needs_product_decision",
-      "source": "scripts/everyday-e2e.cjs 当前 actual=chat"
+      "expectedRoute": "chat",
+      "expect": "direct_write_and_receipt",
+      "status": "confirmed",
+      "source": "scripts/everyday-e2e.cjs (gpt/mobile-legacy); user product口径 2026-12-16",
+      "note": "明确提醒/日程直接执行；必须核验实际写入（新增记录/动作）与当轮回执，不能只看模型文本。含糊指令才保留草案。"
     },
     {
       "id": "rent_reminder",
       "utterance": "下周三提醒我交房租",
-      "expectedRoute": "plan",
-      "expect": "draft_or_action_task",
-      "status": "needs_product_decision",
-      "source": "scripts/everyday-e2e.cjs 当前 actual=chat"
+      "expectedRoute": "chat",
+      "expect": "direct_write_and_receipt",
+      "status": "confirmed",
+      "source": "scripts/everyday-e2e.cjs (gpt/mobile-legacy); user product口径 2026-12-16",
+      "note": "明确提醒/日程直接执行；必须核验实际写入（新增记录/动作）与当轮回执，不能只看模型文本。含糊指令才保留草案。"
     },
     {
       "id": "dinner_eight",
       "utterance": "今晚八点和老王吃饭",
-      "expectedRoute": "plan",
-      "expect": "draft_or_action_schedule",
-      "status": "needs_product_decision",
-      "source": "scripts/everyday-e2e.cjs 当前 actual=chat"
+      "expectedRoute": "chat",
+      "expect": "direct_write_and_receipt",
+      "status": "confirmed",
+      "source": "scripts/everyday-e2e.cjs (gpt/mobile-legacy); user product口径 2026-12-16",
+      "note": "明确提醒/日程直接执行；必须核验实际写入（新增记录/动作）与当轮回执，不能只看模型文本。含糊指令才保留草案。"
     },
     {
       "id": "interview_three",
       "utterance": "明天下午三点面试",
-      "expectedRoute": "plan",
-      "expect": "draft_or_action_schedule",
-      "status": "needs_product_decision",
-      "source": "scripts/everyday-e2e.cjs 当前 actual=chat"
+      "expectedRoute": "chat",
+      "expect": "direct_write_and_receipt",
+      "status": "confirmed",
+      "source": "scripts/everyday-e2e.cjs (gpt/mobile-legacy); user product口径 2026-12-16",
+      "note": "明确提醒/日程直接执行；必须核验实际写入（新增记录/动作）与当轮回执，不能只看模型文本。含糊指令才保留草案。"
     }
   ],
   "agentRules": [

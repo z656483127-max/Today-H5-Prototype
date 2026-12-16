@@ -17,14 +17,14 @@
 - 仓库 `1f724f7b`；生产（本地）运行 `c1f22fb3`，PID 2560，voice 8091 PID 23712；本地/公网/voice 200。
 - CI `49770289122`（1f724f7b）success 21m51s；p5 **4950 / 4949 pass / 0 fail / 1 skip / known=0**。
 - DeepSeek 旧 Key 曾 `402 Insufficient Balance`；已切备用 Key（指纹 `3d3744c9ff`，**值不在仓库/不要索要**），本地生产真实对话已验证“模型已恢复”、生产 402=0。
-- NightlyE2E（本地真实模型，备用 Key）：keypath **8/11**、everyday **15/20**；P10 已修通过；剩余 P5/P7/P8 + 5 条 `plan` 路由（详见交接包 S-02）。
+- NightlyE2E（本地真实模型，备用 Key）：旧结果 keypath **8/11**、everyday **15/20**；P10 已修通过；**2026-12-16 用户已确认新口径：明确提醒/日程直接执行+写入回执，含糊才草案**；最终待 Windows/Nightly 复验（详见交接包 S-02）。
 - override rev38 active=[]；loop-alerts=0；警报历史已归档；watchdog/canonical restart/voice、自动预部署备份、override fail-closed、部署目录 ACL 已完成（不要回退）。
 - 前端已完成：请求层 GET 合并/缓存、chat 分块、TCK 懒加载、CLS 0.022、通知 views/inbox、侧边 views/tasks+memory、网络失败横幅/__tmDiag、U9/连接器诚实化、首屏 3s 0 重复；main 292.5KB + chat 288.7KB 等，首屏 JS 896.3KB / 900KB 预算。
 
 ## 2. 硬约束（违反就不算完成）
 - **只改仓库**（代码/测试/文档/CI）；不改本地生产、不读/打印 Key/密码/cookie/.env、不要从旧 worktree 部署、不要 force-push。
 - **不回退已完成项**：请求层缓存/首屏 0 重复、U9/连接器诚实空态、canonical restart-3803/voice、StabilityWatch 改调、自动预部署备份 + override fail-closed、ACL 收紧、计划任务改指 repo、P10 修复。
-- 不为了绿灯删除/弱化测试、不把失败改 known、不把未实现说成完成；产品/路由口径有分歧先向用户确认（尤其 S-02 的 plan vs chat、S-10 的 U9/连接器取舍）。
+- 不为了绿灯删除/弱化测试、不把失败改 known、不把未实现说成完成；产品/路由口径已确认（S-02 明确提醒/日程直接执行），S-10 的 U9/连接器取舍按交接卡（U9 真实只读汇总、外部连接器暂缓）。
 - PS1 含中文路径需 **UTF-8 BOM**；改测试后按仓库流程更新 p5 manifest（当前 4950）；CI 约 18–22 分钟，避免连续 push 取消旧 run；以 PR CI 绿为准。
 - **本地-only 文件**（GPT 不能直接改，需 repo 化后给 operator 安装）：`C:\todaycap\stability-watch.ps1`、Windows 计划任务、`C:\todaycap\DEPLOY-RUNBOOK.md`、`C:\todaycap\backups`、生产 `.env.local`、Key、MFA 绑定。涉及这些的项：在仓库新增/修改 canonical 脚本+文档+测试，并在 PR 里列 operator 步骤。
 - 外部前置：DeepSeek 余额/备用 Key、真实外部连接器账号、Webhook URL、MFA 用户绑定；代码可先实现并测试，但必须如实列出阻塞，不能假称端到端完成。
@@ -35,8 +35,8 @@
 - [ ] **S-01 模型 provider 健康/402 余额告警/Key 治理**
   - 401/402/403/超时/连续失败进入可观测状态（health 或统一健康摘要），不再“页面 200、模型静默失败”；接入告警/ack（与 S-03 协同）；明确 Key 切换/备用策略、清理旧副本/收紧 repo env ACL 的 operator 步骤；mock 402 测试。
   - 验收：模拟 402 → 健康/告警可见且恢复后清除；无 Key 泄漏；测试通过。
-- [ ] **S-02 NightlyE2E 全绿：P5/P7/P8 + 5 条 plan 路由**
-  - 先与用户/产品确认“直接行动（chat/日程）vs 草案（plan）”的产品口径；以 `docs/glossary/lexicon.json` 的 `intentExamples`（尤其 `remind_milk`/`interview_three` 等 `needs_product_decision`）为讨论与回归基线，按确认结果修产品行为或更新期望；对齐 P5 任务草案、P7 三操作、P8 记忆候选；保持 P10 通过。Nightly 任务/脚本在 repo，本地 operator 用真实 Key 跑全量并回传日志。
+- [ ] **S-02 NightlyE2E 全绿：P5/P7/P8 + 明确提醒/日程直接执行+回执**
+  - 产品口径已由用户确认：明确提醒/日程直接执行，必须核验实际写入与当轮回执；含糊指令才保留草案；明确授权普通事实直存，其余确认。以 `docs/glossary/lexicon.json`（已同步 `confirmed`）和最终分支 `everyday-e2e.cjs` 为回归基线；对齐 P5 草案、P7 三操作、P8 单条记忆确认；保持 P10 通过。Nightly 任务/脚本在 repo，本地 operator 用真实 Key 跑全量并回传日志。
   - 验收：keypath 11/11、everyday 20/20（或经用户确认的新基线）；无 402；本地 Nightly 证据；不得隐藏失败。
 - [ ] **S-03 Watchdog/告警/可观测闭环**
   - 把 StabilityWatch 的 repo canonical 版本/健康监控补齐：3803/voice/cpolar 已有，新增 DB/WAL、备份新鲜度、磁盘、Nightly 结果、provider/402；外部告警 webhook/ack/健康摘要（`LOOP_ALERT_WEBHOOK` 可配置）；持久日志（当前 view-out/view-err 重启覆盖；至少错误/5xx/模型/watchdog 可追踪）；repo 化 host watchdog + operator 安装步骤。
