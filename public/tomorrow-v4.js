@@ -699,7 +699,7 @@
 
   /* ---------- §1.4 今日日程摘要：当天 events/range，最多 5 条 ----------
      纪律：page-today 有 MutationObserver——渲染先比对 HTML 字符串，相同不写，避免自激。 */
-  var todaySchedHtml = null, todaySchedBusy = false;
+  var todaySchedHtml = null, todaySchedBusy = false, todayScheduleAdopted = false;
   function todaySchedPaint(html) {
     var body = $('todaySchedBody'); if (!body || html === todaySchedHtml) return;
     todaySchedHtml = html; body.innerHTML = html;
@@ -712,6 +712,10 @@
     /* B2：新壳已接管「今天的安排」时，旧合并逻辑让位给 today-schedule 模块（读 /api/tomorrow/views/today）。
        manifest 拉取失败 → TM.hasModule 返回 false → 自动回落到下面的旧逻辑，页面不会因新接口挂掉。 */
     if (window.TM && typeof window.TM.hasModule === "function" && window.TM.hasModule("today-schedule")) {
+      /* lazy v4 初始化时的首次 todaySched() 只是接管：新模块在 boot 已挂载并渲染过，
+         此时再 refresh 会晚于 1.2s 短缓存窗口，产生第二次 views/today。之后的用户操作/
+         data-changed 仍正常 refresh。 */
+      if (!todayScheduleAdopted) { todayScheduleAdopted = true; return; }
       if (typeof window.TM.refresh === "function") { window.TM.refresh("today-schedule"); }
       return;
     }
