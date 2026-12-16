@@ -1,5 +1,9 @@
 // Next.js instrumentation hook：Node 运行时启动时拉起调度器
 export async function register() {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { default: provider } = await import('./server/tomorrow/providerHealth.cjs');
+    provider.install();
+  }
   // C1：用户数据只给运行账号本人读写（umask 077 + 收紧已有文件）；next dev / next start / server.js 都经过这里
   if (process.env.NEXT_RUNTIME === 'nodejs' && process.env.TOMORROW_DATA_HARDEN !== '0') {
     try {
