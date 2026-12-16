@@ -263,7 +263,15 @@
          刷新页面后会重新探测，开通后不用改前端。只认明确的未启用错误码，普通 404/503 照常重试。 */
       var disabledKey = String(path).split("?")[0];
       if(__apiDisabledPaths[disabledKey]){ return Promise.resolve(null); }
-      return apiSessionToken().then(function(token){
+      /* 请求层合并：同 URL 的并发 GET 复用同一个 in-flight；1.2s 内重复 GET 复用最近成功结果（任何写/数据变更事件立即清空）。
+         只缓存成功结果；失败仍返回 null，不缓存，调用方照旧可重试。 */
+      var epoch = __apiGetEpoch;
+      var cacheKey = b + "|" + path + "|" + epoch;
+      var now = Date.now();
+      var hit = __apiGetCache[cacheKey];
+      if(hit && (now - hit.at) < __apiGetTtlMs){ return Promise.resolve(__apiGetClone(hit.value)); }
+      if(__apiGetInflight[cacheKey]){ return __apiGetInflight[cacheKey].then(__apiGetClone); }
+      var req = apiSessionToken().then(function(token){
         var ctl = null, timer = null;
         try {
           if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
@@ -285,10 +293,18 @@
             .catch(function(){ if(timer){ clearTimeout(timer); } return null; });
         } catch(e){ return Promise.resolve(null); }
       });
+      req = req.then(function(value){
+        delete __apiGetInflight[cacheKey];
+        if(value !== null && value !== undefined && epoch === __apiGetEpoch){ __apiGetCache[cacheKey] = { at: Date.now(), value: __apiGetClone(value) }; }
+        return value;
+      }, function(){ delete __apiGetInflight[cacheKey]; return null; });
+      __apiGetInflight[cacheKey] = req;
+      return req;
     },
     /* 写路径（目前只有反馈在用）：POST JSON，4s 超时；2xx 且能解析 JSON 才返回对象，
        其余一律 null——调用方据此决定队列里留还是标已同步，不假装成功。 */
     post: function(path, body){
+      __apiGetClear();
       var b = this.base();
       if(b === null || typeof fetch !== "function"){ return Promise.resolve(null); }
       return apiSessionToken().then(function(token){
@@ -317,6 +333,7 @@
     /* P0 任务系统（2026-12-12）：PATCH JSON（任务组织字段 / 看板拖拽）。
        与 post 同语义：非 2xx 返回 null，调用方不假装成功。 */
     patch: function(path, body){
+      __apiGetClear();
       var b = this.base();
       if(b === null || typeof fetch !== "function"){ return Promise.resolve(null); }
       return apiSessionToken().then(function(token){
@@ -337,6 +354,7 @@
       });
     },
     del: function(path){
+      __apiGetClear();
       var b = this.base();
       if(b === null || typeof fetch !== "function"){ return Promise.resolve(false); }
       return apiSessionToken().then(function(token){
@@ -353,6 +371,16 @@
     }
   };
   window.TomorrowAPI = TomorrowAPI; /* 记忆删除小文件（tomorrow-memory-delete.js）用的本机钩子：读写本机会话缓存、刷新页面 */ window.TomorrowLocal = { convs: function(){ return S.convs || []; }, active: function(){ return S.activeConv; }, live: function(id){ return id === S.activeConv ? chatBody : (convFrags[id] || null); }, save: function(){ save(); }, refresh: function(pages){ refreshMain(pages); } }; window.__tmRefreshMain = function(pages){ refreshMain(pages); }; /* PF-01：TCK 今天卡写入后同步主链今天页（today-tck.js 调用） */
+
+  var __apiGetCache = {}, __apiGetInflight = {}, __apiGetTtlMs = 1200, __apiGetEpoch = 0;
+  function __apiGetClear(){ __apiGetCache = {}; __apiGetEpoch += 1; }
+  function __apiGetClone(value){
+    if(value === null || value === undefined){ return value; }
+    try { if(typeof structuredClone === "function"){ return structuredClone(value); } } catch(e) {}
+    try { return JSON.parse(JSON.stringify(value)); } catch(e) { return value; }
+  }
+  try { document.addEventListener("tomorrow:data-changed", function(){ __apiGetClear(); }); } catch(e) {}
+
 
   /* ================= 消息反馈（按主流反馈模式做全套）=================
      两层信号，都进同一条反馈流 S.msgFeedback（接后端时 POST /api/feedback，全景页「反馈机制」卡有同一份交接说明）：
