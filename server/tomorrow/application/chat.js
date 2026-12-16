@@ -13,7 +13,7 @@ import { storeCompletedTurnMemory } from '../chat/admission.js';
 import { qaCardV2Enabled } from '../askStore.js';
 import { recordAsk } from './asks.js';
 import { autoCompleteSpoken } from './cardTaskSync.js';
-import { rememberExplicit } from './explicitMemory.js';
+import { explicitMemoryText, rememberExplicit } from './explicitMemory.js';
 import { autoCommitEnabled, memoryReceiptItems } from '../memory/autoCommit.js';
 import { rememberCommitment } from './agentCommitments.js';
 import { qualityEmit } from '../quality/turn.js';
@@ -257,7 +257,7 @@ async function admitMemory(turn, signal, emit, assistantText = '') {
   if (turn.noMemory) return; // 「这次聊天不记」：不抽取、不直写、不进候选
   const { actor, text, conversationId, turnId, user, replay } = turn;
   // 对话附件那一行「〔附件：…〕」不进自动记忆（文件要记走「读进记忆」）
-  const pending = storeCompletedTurnMemory({ actor, text: String(text || '').replace(/\n?〔附件：[^〔〕\n]{1,120}〕/g, '').trim() || text, conversationId, turnId, observedAt: user.ts, replay, signal, assistantText });
+  const pending = storeCompletedTurnMemory({ actor, requireReview: !explicitMemoryText(text), text: String(text || '').replace(/\n?〔附件：[^〔〕\n]{1,120}〕/g, '').trim() || text, conversationId, turnId, observedAt: user.ts, replay, signal, assistantText });
   if (pending) {
     // 直写等回执的这几秒不占着本对话（回复已落盘）：他马上发下一句不会撞 409「该轮正在生成」（交叉验证抓到）
     if (autoCommitEnabled()) { try { turn.release(); } catch { /* 收尾时还会再放一次 */ } }

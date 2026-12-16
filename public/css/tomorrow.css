@@ -254,3 +254,9 @@ html[data-effective="dark"] .tag.prio-low{color:#75E0A7;background:rgba(18,161,8
 .sched-actions{display:flex;gap:8px}
 .sched-actions .btn{flex:1}
 @media (max-width:560px){.sched-week,.sched-month{grid-template-columns:repeat(7,minmax(38px,1fr));overflow-x:auto}.sched-col{min-height:72px}}
+
+#memoryReview{box-sizing:border-box;width:min(90vw,24rem);max-height:80dvh;overflow:auto;border:0;border-radius:20px;padding:20px;color:var(--color-ink,#26251f);background:var(--color-card,#fff);overflow-wrap:anywhere}
+#memoryReview::backdrop{background:rgb(0 0 0 / .4)}
+#memoryReview .btn,#reviewMemory{min-height:44px;white-space:normal}
+#memoryReview [hidden]{display:none}
+#reviewText{white-space:pre-wrap}

@@ -1113,3 +1113,64 @@
       return { ok:false, reason:"failed", message:"通知没开成，稍后再试；不耽误用。" };
     });
   };
+
+/* One item at a time, only when requested. No background write or bulk approval. */
+(function(){
+  var el = function(id){ return document.getElementById(id); };
+  var open = el("reviewMemory"), box = el("memoryReview");
+  if(!open || !box) return;
+  var copy = el("reviewText"), status = el("reviewStatus"), accept = el("reviewSave");
+  var next = el("reviewNext"), close = el("reviewClose"), current, rows, index, busy = false;
+  function lock(value){
+    busy = value;
+    close.disabled = accept.disabled = next.disabled = value;
+    box.setAttribute("aria-busy", String(value));
+  }
+  function show(){
+    current = rows[index];
+    copy.textContent = current ? current.text : "";
+    status.textContent = current ? (index+1)+" / "+rows.length : "没有待核对的记忆。";
+    next.hidden = rows.length < 2;
+    accept.hidden = !current;
+  }
+  open.onclick = async function(){
+    if(busy) return;
+    box.showModal();
+    copy.textContent = "";
+    status.textContent = "正在读取…";
+    accept.hidden = next.hidden = true;
+    lock(true);
+    try {
+      var result = await apiSend("GET","/api/tomorrow/extract?limit=100");
+      if(!result.ok || !Array.isArray(result.data.items)) throw Error();
+      rows = result.data.items.filter(function(row){ return row.requiresConfirmation && !row.nonStatement && row.type !== "taboo"; });
+      index = 0;
+      show();
+    } catch(e){ status.textContent = "读取失败，请关闭后重试。"; }
+    finally { lock(false); }
+  };
+  close.onclick = function(){ box.close(); };
+  next.onclick = function(){ index = (index+1)%rows.length; show(); };
+  accept.onclick = async function(){
+    if(busy || !current) return;
+    var item = current;
+    lock(true);
+    status.textContent = "正在确认…";
+    try {
+      var path = "/api/tomorrow/extract";
+      var reply = await apiSend("PATCH",path,{batch:[{id:item.id,at:item.at,decision:"ack"}]});
+      var saved = reply.data && reply.data.results && reply.data.results[0];
+      if(!reply.ok || !saved || !saved.ok || saved.status !== "done") throw Error();
+      document.dispatchEvent(new Event("tomorrow:data-changed"));
+      var check = await apiSend("GET",path+"?limit=100");
+      var facts = await apiSend("GET","/api/tomorrow/memory?scope=global");
+      if(!check.ok || check.data.items.some(function(r){return r.id === item.id;}) ||
+         !facts.ok || !facts.data.items.some(function(r){return r.text === item.text;})) throw Error();
+      copy.textContent = "";
+      status.textContent = "已保存到记忆。";
+      accept.hidden = next.hidden = true;
+      window.__tmRefreshMain && window.__tmRefreshMain(["memory"]);
+    } catch(e){ status.textContent = "未能核实保存结果，请关闭后重新核对。"; }
+    finally { lock(false); }
+  };
+})();

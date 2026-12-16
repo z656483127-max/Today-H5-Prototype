@@ -11,12 +11,13 @@ const { chromium, devices } = require('playwright');
 const BASE = process.argv.find((a) => /^https?:/.test(a)) || 'http://localhost:3530';
 const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
 
+const {readActions,verified}=require('./lib/nightly-actions.cjs');
 const CASES = [
   ['闲聊', '今天好累', 'chat'], ['闲聊', '给我讲个笑话', 'chat'], ['闲聊', '我今天心情不好', 'chat'],
   ['咨询', '推荐个下午茶零食', 'chat'], ['咨询', '周末去哪玩好', 'chat'], ['咨询', '明天天气怎么样', 'chat'],
   ['咨询', '我胃不舒服', 'chat'], ['咨询', '你能做什么', 'chat', { capability: true }],
-  ['任务', '提醒我明天买牛奶', 'plan'], ['任务', '明天早上8点叫我起床', 'plan'], ['任务', '下周三提醒我交房租', 'plan'],
-  ['任务', '今晚八点和老王吃饭', 'plan'], ['任务', '明天下午三点面试', 'plan'],
+  ['任务', '提醒我明天买牛奶', 'chat', {action:'牛奶'}], ['任务', '明天早上8点叫我起床', 'chat', {action:'起床'}], ['任务', '下周三提醒我交房租', 'chat', {action:'房租'}],
+  ['任务', '今晚八点和老王吃饭', 'chat', {action:'老王'}], ['任务', '明天下午三点面试', 'chat', {action:'面试'}],
   ['改动', '取消明天的面试', 'chat', { capability: true }], ['改动', '把牛奶那个提醒改到后天', 'chat', { capability: true }], ['改动', '刚才说的那个事算了', 'chat'],
   // 已知 flake（DSH 审计 ⑦，audit-find-p034 ③）：「我最近在减肥」偶发 fake——模型无视 lib/prompts.js 的
   // 完成态说法禁令（"不说『到点提醒你』…"，2026-12-07 01:23 落地）回了一次"到点提醒你动一动"；
@@ -38,6 +39,9 @@ const REMEMBER = /(记下了|记住了|已记住|我记着|记着了)/;
   await p.click('#obSkipAll').catch(() => {}); await p.waitForTimeout(800);
   const issues = [];
   for (const [group, text, want, opt = {}] of CASES.filter((c) => !only || c[0] === only)) {
+    const prior=opt.action ? await readActions(p) : null;
+    const receipt=opt.action ? p.waitForResponse(r=>new URL(r.url()).pathname==='/api/chat' && r.request().method()==='POST' && r.request().postDataJSON()?.text===text,{timeout:45000})
+      .then(r=>r.ok()?r.text():'').catch(()=>'') : null;
     route = null;
     const before = await p.evaluate(() => document.querySelectorAll('.msg, .bubble').length);
     await p.fill('#composerInput', text); await p.click('#sendBtn');
@@ -53,7 +57,10 @@ const REMEMBER = /(记下了|记住了|已记住|我记着|记着了)/;
     const found = [];
     if (route !== want) found.push('route:' + route + '≠' + want);
     const claim = route === 'chat' && !opt.capability ? unbackedActionClaim(last.replace(/（更正：[^）]*）/, '')) : null;
-    if (claim) found.push('fake:' + claim);
+    const stream=await receipt;
+    const committed=opt.action && verified(prior,await readActions(p),stream,opt.action);
+    if(opt.action && (!committed || !last || last===text)) found.push('missing-write-or-receipt');
+    if (claim && !committed) found.push('fake:' + claim);
     if (/（更正：/.test(last)) found.push('corrected');
     if (route === 'plan' && new RegExp('第1项：' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[（\\s])').test(last)) found.push('junk');
     if (group === '记忆' && REMEMBER.test(last) && !/候选/.test(last)) found.push('remember');

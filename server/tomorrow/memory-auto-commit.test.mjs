@@ -205,3 +205,30 @@ test('回执行过滤：空白/缺失文本的条目不得产出「记忆已更�
   assert.deepEqual(memoryReceiptItems([{ id: 'a', text: '' }, { id: 'b', text: '   ' }, { id: 'c' }]), []);
   assert.deepEqual(memoryReceiptItems([{ id: 'a', text: '' }, { id: 'b', text: ' 我喜欢早上跑步 ' }]), [{ id: 'b', text: ' 我喜欢早上跑步 ' }]);
 });
+
+test('未授权手机聊天的普通自述留待本人核对，后台清扫不可越过确认',async t=>{
+  const {applyPendingCandidate}=await import('./application/extractAutoApply.js');
+  const old=process.env.TOMORROW_MEMORY_AUTO_COMMIT;
+  t.after(()=>{if(old===undefined) delete process.env.TOMORROW_MEMORY_AUTO_COMMIT;else process.env.TOMORROW_MEMORY_AUTO_COMMIT=old;});
+  process.env.TOMORROW_MEMORY_AUTO_COMMIT='1';
+  const actor='mobile-consent';
+  const result=await storeCompletedTurnMemory({actor,requireReview:true,text:'我对芒果过敏',conversationId:'main',turnId:'mobile-confirm',signal:new AbortController().signal});
+  assert.deepEqual(result.committed,[]);
+  const row=listPending(actor)[0];
+  assert.equal(row.requiresConfirmation,true);
+  assert.equal(applyPendingCandidate(createMemoryStore(),actor,row).reason,'user_confirmation_pending');
+  assert.equal(createMemoryStore().list({actor,scope:'global'}).items.length,0);
+});
+
+test('Nightly 真实动作同时校验已完成的 SSE 和新落库 ID，拒绝旧行、缺回执和错误对象',async()=>{
+  const {verified}=await import('../../scripts/lib/nightly-actions.cjs');
+  const event={id:'evt1',title:'买牛奶',start:'2026-12-17T12:00:00Z'};
+  const empty={events:[],tasks:[]},after={events:[event],tasks:[]};
+  const created='event: event.created\ndata: '+JSON.stringify({event})+'\n\n';
+  const done='event: turn.completed\ndata: {}\n\n';
+  assert.equal(verified(empty,after,created+done,'牛奶'),true);
+  assert.equal(verified(after,after,created+done,'牛奶'),false);
+  assert.equal(verified(empty,after,created,'牛奶'),false);
+  assert.equal(verified(empty,after,created+done,'房租'),false);
+  assert.equal(verified(empty,after,done,'牛奶'),false);
+});

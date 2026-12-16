@@ -425,7 +425,16 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8.5h16M4 15.5h16"/></svg>
       </button>
       <h1 class="page-title">记忆</h1>
+      <button type="button" class="btn btn-quiet" id="reviewMemory" aria-haspopup="dialog">核对记忆</button>
     </header>
+    <dialog id="memoryReview" aria-labelledby="reviewHeading">
+      <h2 id="reviewHeading">这条信息要记住吗？</h2>
+      <p id="reviewText"></p>
+      <p role="status" id="reviewStatus"></p>
+      <button type="button" class="btn" id="reviewSave">确认，进记忆</button>
+      <button type="button" class="btn" id="reviewNext">下一条</button>
+      <button type="button" class="btn btn-quiet" id="reviewClose">关闭</button>
+    </dialog>
     <!-- 记忆页 Today 化（2026-12-14）：画像卡 → 你一直在追的/分类计数 → 记忆卡片网格；
          最近变了/已过时/不再提/关于我等次级入口由 tomorrow-v4.js 收进页尾「更多」，不占首屏。 -->
     <section class="card mem-profile" id="memProfileCard" aria-label="我对你的了解">
@@ -1631,10 +1640,10 @@
 <!-- TM_BUNDLE:defer:BEGIN -->
 <script defer data-tm-bundle="defer" src="/build/classic/classic-defer-dacd4b7a.js"></script>
 <!-- TM_BUNDLE:defer:END -->
-<script data-tm-core src="/build/classic/tm-core-BYTO5RSD.js"></script>
+<script data-tm-core src="/build/classic/tm-core-MHKXPS6G.js"></script>
 <!-- 主脚本按模块拆分：core → tasks → memory → today → misc → opening-hook（首屏同步）；chat 为独立同步分块（main 之后立即执行，为后续懒加载保留边界） -->
 <!-- TM_BUNDLE:main:BEGIN -->
-<script data-tm-bundle="main" src="/build/classic/classic-main-c497ecd4.js"></script>
+<script data-tm-bundle="main" src="/build/classic/classic-main-3aa678fb.js"></script>
 <!-- TM_BUNDLE:main:END -->
 <!-- TM_BUNDLE:chat:BEGIN -->
 <script data-tm-bundle="chat" src="/build/classic/classic-chat-8eccc127.js"></script>
