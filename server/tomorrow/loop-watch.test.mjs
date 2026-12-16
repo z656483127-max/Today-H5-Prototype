@@ -244,3 +244,22 @@ test('soak report refuses missing windows and preserves 5xx, latency and memory'
   assert.equal(out.slow,1);
   assert.ok(out.rssPeak>0);
 });
+
+test('soak distinguishes restarts, API rate limits and transient provider failures',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'runtime-counts-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const {report}=await import('../../scripts/ops/soak-report.mjs');
+  const now=Date.UTC(2026,11,16,10);
+  const put=(name,rows)=>fs.writeFileSync(path.join(dir,name+'-2026-12-16.jsonl'),rows.map(row=>JSON.stringify(row)).join('\n'));
+  const a={at:now-90000,instance:'a',count:3,limited:1,errors:0,slow:0,rss:100};
+  put('api',[a,{...a,instance:'b',limited:0,at:now-30000}]);
+  put('stability',[{at:now-60000,checks:{service:true,provider:true,backup:true,nightly:true,tomorrow:true,tomorrowWal:true,app:true,appWal:true,disk:true}}]);
+  put('provider',[{at:now-30000,reason:'balance'},{at:now-20000,reason:'ok'}]);
+  const stats=report(dir,2/60,now);
+  assert.equal(stats.complete,true);
+  assert.equal(stats.limited,1);
+  assert.equal(stats.restarts,1);
+  assert.equal(stats.providerFailureRate,0.5);
+  put('api',[{...a,instance:null}]);
+  assert.equal(report(dir,2/60,now).complete,false);
+});

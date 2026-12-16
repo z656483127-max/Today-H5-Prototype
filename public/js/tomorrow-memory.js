@@ -22,9 +22,8 @@
   var MEM_SECONDARY = ["关于我", "最近变了", "已过时", "不再提"];
   /* 记忆页【关于我】= 它替你办成的事（GET /api/tomorrow/memory/about-me）＋ 画像入口。
      2026-12-13 交叉验证：这个 Tab 之前只写“去画像页看”，后端 about-me 读口没有前端入口。
-     U9（2026-12-16）：后端读口当前按设计返回空列表（accomplishments 尚未接真实汇总），
-     前端空态必须如实说“还没接入”，不能承诺以后会自动出现。 */
-  var ABOUT_ME_CACHE = null, ABOUT_ME_LOADING = false;
+     只读当前账号的成功回执与产物登记，不向记忆写入。 */
+  var ABOUT_ME_LOADING = false;
   /* TomorrowAPI.get 失败/未连接时 resolve null（不 reject）：读口必须把 null/形状不对当失败，
      不能冒充「还没有」。失败态统一给第二人称说明 + 重试按钮。 */
   function memLoadError(box, filterName, message, retry){
@@ -44,8 +43,9 @@
     var box = document.getElementById("aboutMeList"); if(!box){ return; }
     var paint = function(items){
       if(memSourceFilter !== "关于我"){ return; }
+      box = document.getElementById("aboutMeList"); if(!box) return;
       if(!items || !items.length){
-        box.innerHTML = '<p class="empty-note">这个栏目还没接入真实数据，暂时不能汇总；你的任务、文件和提醒不会因此受影响。</p>';
+        box.innerHTML = '<p class="empty-note">最近还没有带成功回执的任务或已登记的文件。</p>';
         return;
       }
       box.innerHTML = items.map(function(it){
@@ -55,7 +55,6 @@
           '<p class="src">' + (kind ? esc(kind) + ' · ' : '') + esc(at) + '</p></div>';
       }).join("");
     };
-    if(ABOUT_ME_CACHE && !force){ paint(ABOUT_ME_CACHE); return; }
     if(ABOUT_ME_LOADING){ return; }
     ABOUT_ME_LOADING = true;
     box.innerHTML = '<p class="empty-note">正在读…</p>';
@@ -72,8 +71,7 @@
         memLoadError(box, "关于我", "我替你办成的事暂时读不到，不代表还没有。", function(){ renderAboutMe(true); });
         return;
       }
-      ABOUT_ME_CACHE = items;
-      paint(ABOUT_ME_CACHE);
+      paint(items);
     }, function(){
       ABOUT_ME_LOADING = false;
       memLoadError(box, "关于我", "我替你办成的事暂时读不到，不代表还没有。", function(){ renderAboutMe(true); });
@@ -411,7 +409,7 @@
     if(countEl){ countEl.textContent = MEM_SECONDARY.indexOf(memSourceFilter) >= 0 ? memSourceFilter : ""; }
     renderMemSourceTabs();
     if(memSourceFilter === "关于我"){
-      list.innerHTML = '<div class="card" style="padding:12px;margin-bottom:12px"><p class="small" style="margin:0 0 8px">称呼和画像在「我的画像」里；下面是我替你办成过的事（任务完成 / 文件生成 / 提醒送达）。</p>' +
+      list.innerHTML = '<div class="card" style="padding:12px;margin-bottom:12px"><p class="small" style="margin:0 0 8px">称呼和画像在「我的画像」里；下面汇总最近 200 个任务的成功回执和最近 50 个文件登记，不含未经确认的提醒送达。</p>' +
         '<button class="btn btn-ghost" type="button" data-sub="profile">打开我的画像</button></div>' +
         '<h3 style="font-size:var(--text-base);margin:4px 0 8px">我替你办成的事</h3><div id="aboutMeList"></div>';
       renderAboutMe();

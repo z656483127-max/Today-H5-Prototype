@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const minute = t => Math.floor(t/60000)*60000;
+const instance=process.pid+"-"+Math.round(Date.now()-process.uptime()*1000);
 let current;
 function record(status,ms,now=Date.now(),env=process.env) {
   const at=minute(now);
@@ -13,8 +14,9 @@ function record(status,ms,now=Date.now(),env=process.env) {
       JSON.stringify(current)+'\n',{mode:0o600});
     current=null;
   }
-  if(!current) current={at,count:0,errors:0,slow:0,maxMs:0,rss:process.memoryUsage().rss};
+  if(!current) current={at,instance,limited:0,count:0,errors:0,slow:0,maxMs:0,rss:process.memoryUsage().rss};
   current.count++;
+  current.limited+=Number(status===429);
   current.errors+=Number(status>=500);
   current.slow+=Number(ms>=3000);
   current.maxMs=Math.max(current.maxMs,ms);
