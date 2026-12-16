@@ -280,7 +280,7 @@
           return fetch(b + path, opts)
             .then(function(r){
               if(timer){ clearTimeout(timer); }
-              if(r && r.ok){ return r.json(); }
+              if(r && r.ok){ __tmNetOk(); return r.json(); }
               if(r && (r.status === 404 || r.status === 503)){
                 return r.json().then(function(d){
                   var code = (d && d.code) || "";
@@ -288,9 +288,10 @@
                   return null;
                 }, function(){ return null; });
               }
+              if(r && r.status >= 500){ __tmNetIssue(path, r.status); }
               return null;
             })
-            .catch(function(){ if(timer){ clearTimeout(timer); } return null; });
+            .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return null; });
         } catch(e){ return Promise.resolve(null); }
       });
       req = req.then(function(value){
@@ -317,14 +318,15 @@
           return fetch(b + path, opts)
             .then(function(r){
               if(timer){ clearTimeout(timer); }
-              if(!r || !r.ok){ return null; }
+              if(!r || !r.ok){ if(!r || r.status >= 500){ __tmNetIssue(path, r && r.status); } return null; }
+              __tmNetOk();
               if(path === TomorrowAPI.endpoints.pushSubscribe && body && body.action === "consent"){
                 return r.json().then(function(j){ return j && j.object === "push-consent" && j.ok === true ? j : null; }, function(){ return null; });
               }
               return r.json().then(function(j){ return j || { ok:true }; }, function(){ return { ok:true }; });
             })
-            .catch(function(){ if(timer){ clearTimeout(timer); } return null; });
-        } catch(e){ return Promise.resolve(null); }
+            .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return null; });
+        } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(null); }
       });
     },
     /* 撤回路径：DELETE（反馈撤回在用，端点 DELETE /api/feedback/{id} 后端已有）。
@@ -346,11 +348,12 @@
           return fetch(b + path, opts)
             .then(function(r){
               if(timer){ clearTimeout(timer); }
-              if(!r || !r.ok){ return null; }
+              if(!r || !r.ok){ if(!r || r.status >= 500){ __tmNetIssue(path, r && r.status); } return null; }
+              __tmNetOk();
               return r.json().then(function(j){ return j || { ok:true }; }, function(){ return { ok:true }; });
             })
-            .catch(function(){ if(timer){ clearTimeout(timer); } return null; });
-        } catch(e){ return Promise.resolve(null); }
+            .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return null; });
+        } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(null); }
       });
     },
     del: function(path){
@@ -364,9 +367,9 @@
           var opts = { method:"DELETE", headers:apiSessionHeader(token, "DELETE", path) };
           if(ctl){ opts.signal = ctl.signal; }
           return fetch(b + path, opts)
-            .then(function(r){ if(timer){ clearTimeout(timer); } return !!(r && r.ok); })
-            .catch(function(){ if(timer){ clearTimeout(timer); } return false; });
-        } catch(e){ return Promise.resolve(false); }
+            .then(function(r){ if(timer){ clearTimeout(timer); } if(r && r.ok){ __tmNetOk(); return true; } if(!r || r.status >= 500){ __tmNetIssue(path, r && r.status); } return false; })
+            .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return false; });
+        } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(false); }
       });
     }
   };
@@ -380,6 +383,42 @@
     try { return JSON.parse(JSON.stringify(value)); } catch(e) { return value; }
   }
   try { document.addEventListener("tomorrow:data-changed", function(){ __apiGetClear(); }); } catch(e) {}
+
+  /* Phase 4：请求失败感知（不打断操作） + 脱敏诊断。连续网络/5xx 失败显示底部提示；任一成功/上线自动恢复。 */
+  var __tmNetFailures = 0, __tmNetLastAt = 0, __tmNetLastPath = '', __tmNetLastStatus = 0;
+  function __tmNetBanner(show, text){
+    try {
+      if (typeof document === 'undefined' || !document.body) { return; }
+      var el = document.getElementById('tmNetBanner');
+      if (!show) { if (el) { el.hidden = true; } return; }
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'tmNetBanner';
+        el.setAttribute('role', 'status');
+        el.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:80;max-width:92vw;padding:8px 12px;border-radius:999px;background:rgba(20,20,20,.92);color:#fff;font-size:12px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.2)';
+        document.body.appendChild(el);
+      }
+      el.textContent = text || '网络不稳，部分内容可能没更新；恢复后会自动刷新。';
+      el.hidden = false;
+    } catch (e) {}
+  }
+  function __tmNetOk(){
+    __tmNetFailures = 0; __tmNetLastAt = 0; __tmNetLastPath = ''; __tmNetLastStatus = 0;
+    try { __tmNetBanner(false); } catch (e) {}
+  }
+  function __tmNetIssue(path, status){
+    var now = Date.now();
+    if (now - __tmNetLastAt > 20000) { __tmNetFailures = 1; } else { __tmNetFailures += 1; }
+    __tmNetLastAt = now; __tmNetLastPath = String(path || '').split('?')[0].slice(0, 120); __tmNetLastStatus = Number(status) || 0;
+    if (__tmNetFailures >= 2) { __tmNetBanner(true); }
+  }
+  window.__tmDiag = {
+    snapshot: function(){ return { object: 'frontend-diag', net: { failures: __tmNetFailures, lastAt: __tmNetLastAt || null, lastPath: __tmNetLastPath || null, lastStatus: __tmNetLastStatus || 0 }, banner: !!(document.getElementById && document.getElementById('tmNetBanner') && !document.getElementById('tmNetBanner').hidden) }; }
+  };
+  try {
+    window.addEventListener('offline', function(){ __tmNetBanner(true, '当前离线：内容可能不是最新的，恢复后会继续。'); });
+    window.addEventListener('online', function(){ __tmNetOk(); });
+  } catch (e) {}
 
 
   /* ================= 消息反馈（按主流反馈模式做全套）=================

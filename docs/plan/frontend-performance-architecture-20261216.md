@@ -91,6 +91,12 @@
 - `ui-views.test` 增加静态接线断言防止以后只保留后端/未被消费。
 - 待决策：`views/tasks`、`views/memory` 仍未被经典前端消费（旧接口继续承担读写）；下一步按页面评估接入或明确保留旧接口并标注读口用途，避免无限双轨。
 
+### Phase 4a 已落地（2026-12-16 第五轮）：网络失败感知 + 脱敏诊断
+- `TomorrowAPI` 记录网络/5xx 失败：20s 窗口内连续 2 次失败时显示底部不打断提示条“网络不稳，部分内容可能没更新；恢复后会自动刷新。”；任一真实成功（或 `online` 事件）自动隐藏并清零；缓存命中不假装网络恢复。
+- `window.__tmDiag.snapshot()` 暴露 `{object:'frontend-diag', net:{failures,lastAt,lastPath,lastStatus}, banner}`；只记录脱敏 pathname（去 query）、状态和次数，不含 token/正文。
+- 浏览器验证：注入 2 次网络失败 → banner 出现、failures=2；随后真实 GET 成功 → failures=0、banner 隐藏；`offline` 立即提示、`online` 恢复。
+- 说明：失败请求在浏览器控制台仍会有 “Failed to load resource” 原生日志（非本代码的 console.error）；这属于浏览器行为，后续如需完全可观测可接统一上报端点。
+
 ### Phase 4：请求层与稳定性
 - 统一 `TomorrowAPI`：超时、Abort、幂等重试、错误映射、并发去重、缓存策略；关键 API 失败要有可见但不打断的降级提示。
 - 错误/性能遥测：前端错误上报（脱敏）、慢请求/长任务、首屏指标；开发/预发可观测，生产按开关。
