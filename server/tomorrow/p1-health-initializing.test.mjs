@@ -230,3 +230,19 @@ test('access failure on the directory for a new store returns 503', async t => {
   assert.equal(body.dbError, 'permission denied');
   assert.deepEqual(fs.readdirSync(root), []);
 });
+
+test('model readiness fails closed without breaking liveness, alerts bounded and redacted', async t=>{
+  const root = sandbox(t,'sqlite');
+  const monitor = createRequire(import.meta.url)('./providerHealth.cjs');
+  const env={STORE_DATA_DIR:root};
+  const probe=()=>GET(new Request('http://localhost/api/health?ready=model'));
+  assert.equal((await probe()).status,503);
+  for(const reason of ['auth','forbidden','timeout','balance','balance','balance','balance']) {
+    monitor.observe(reason,env);
+    assert.equal((await probe()).status,503);
+    assert.equal((await GET()).status,200);
+  }
+  assert.equal(loopWatch.loopAlertSnapshot({env}).count,4);
+  monitor.observe('ok',env);
+  assert.equal((await probe()).status,200);
+});

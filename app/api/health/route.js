@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { authenticateRequest } from '../../../server/tomorrow/authn/index.js';
+import providerHealth from '../../../server/tomorrow/providerHealth.cjs';
 import release from './release.cjs';
 import { loopSnapshot, loopAlertSnapshot } from '../../../server/tomorrow/loopHeartbeat.js';
 import loopSchedulerState from '../../../server/tomorrow/loopSchedulerState.cjs';
@@ -25,6 +26,12 @@ function checkInitializationDirectory(dataDir) {
 }
 
 export async function GET(request) {
+  const provider = providerHealth.snapshot();
+  if (request && new URL(request.url).searchParams.get('ready') === 'model') {
+    return NextResponse.json({status:provider.status}, {
+      status:provider.status === 'ok' ? 200 : 503, headers:{'Cache-Control':'no-store'}
+    });
+  }
   if (request && new URL(request.url).searchParams.get('detail') === '1') {
     const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
     const session = authenticateRequest(request);
@@ -33,6 +40,7 @@ export async function GET(request) {
     // 2026-12-11 交接 §9：alerts 暴露 [loop-watch] 最近告警（loop-alerts.json，滚动）与 webhook 是否配置
     return NextResponse.json({
       ...release.releaseState(),
+      provider,
       loops: loopSnapshot(),
       // G1 2026-12-11：节拍器到期表（四时间尺度回路的 nextDue/最近运行/连败）；custom server 不在时 started=false
       scheduler: loopSchedulerState.schedulerSnapshot(),
@@ -158,6 +166,7 @@ export async function GET(request) {
   return NextResponse.json(
     {
       status,
+      provider: provider.status,
       backend,
       db,
       dbError,
