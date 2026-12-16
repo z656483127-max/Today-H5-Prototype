@@ -492,31 +492,31 @@ const check = (name, ok, evidence, ms) => {
       return route.continue({ headers });
     }).catch(() => {});
   }
-  const popupP = p.waitForEvent('popup', { timeout: 15000 }).catch(() => null);
+  // 当前经典版的 #healthOpen 是同页跳转（location.href='/health-mock.html'），不是 window.open；
+  // 旧脚本等 popup 会永远等不到。按当前 UI 等同页 URL 导航，再在原 page 上取指标卡。
+  let health = null; let healthApiStatus = 0; let healthErrs = [];
+  p.on('pageerror', (e) => healthErrs.push(e.message));
+  p.on('response', (r) => { if (/\/api\/tomorrow\/collect\/health-mock/.test(r.url())) healthApiStatus = r.status(); });
+  const healthNav = p.waitForURL(/health-mock\.html/, { timeout: 15000 }).catch(() => null);
   await p.click('#healthOpen');
-  const popup = await popupP;
-  let health = null; let healthApiStatus = 0; let popupErrs = [];
-  if (popup) {
-    popup.on('pageerror', (e) => popupErrs.push(e.message));
-    popup.on('response', (r) => { if (/\/api\/tomorrow\/collect\/health-mock/.test(r.url())) healthApiStatus = r.status(); });
-    for (let i = 0; i < 40; i++) {
-      await popup.waitForTimeout(500);
-      health = await popup.evaluate(() => ({
-        cards: document.querySelectorAll('.metric-card').length,
-        bannerHidden: (document.querySelector('#simBanner') || {}).hidden,
-        dayKey: (document.querySelector('#dayKey') || {}).textContent || '',
-        text: document.body.innerText.slice(0, 300),
-      })).catch(() => null);
-      if (health && health.cards > 0) break;
-    }
-    await shot('P10-健康表', popup).catch(() => {});
-    await popup.close().catch(() => {});
+  await healthNav;
+  await p.waitForLoadState('domcontentloaded').catch(() => {});
+  for (let i = 0; i < 40; i++) {
+    await p.waitForTimeout(500);
+    health = await p.evaluate(() => ({
+      cards: document.querySelectorAll('.metric-card').length,
+      bannerHidden: (document.querySelector('#simBanner') || {}).hidden,
+      dayKey: (document.querySelector('#dayKey') || {}).textContent || '',
+      text: document.body.innerText.slice(0, 300),
+    })).catch(() => null);
+    if (health && health.cards > 0) break;
   }
+  await shot('P10-健康表', p).catch(() => {});
   check('P10 健康表', !!(health && health.cards >= 4 && health.bannerHidden === false && /\d{4}-\d{2}-\d{2}/.test(health.dayKey) &&
-    /睡眠|步数|心率/.test(health.text) && !popupErrs.length),
-    '弹窗=' + (popup ? popup.url() : '未打开') + ' 原生health接口=' + healthNative + '(演示会话无令牌时 401)' +
+    /睡眠|步数|心率/.test(health.text) && !healthErrs.length),
+    '页面=' + p.url() + ' 原生health接口=' + healthNative + '(演示会话无令牌时 401)' +
     ' 注入会话后=' + healthApiStatus + ' 指标卡=' + (health ? health.cards : 0) + ' 日期=' + (health ? health.dayKey : '') +
-    ' 模拟横幅可见=' + (health ? health.bannerHidden === false : false) + ' 弹窗报错=' + (popupErrs.join('|') || '无'), Date.now() - t0);
+    ' 模拟横幅可见=' + (health ? health.bannerHidden === false : false) + ' 页面报错=' + (healthErrs.join('|') || '无'), Date.now() - t0);
 
   // ================= 全程无页面报错 =================
   check('R1 全程无页面报错', !errs.length, errs.join(' | ') || '无');
