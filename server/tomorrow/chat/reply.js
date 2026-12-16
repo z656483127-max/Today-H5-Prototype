@@ -1386,8 +1386,14 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     const rawClean = chatGuard.push(delta);
     if (!rawClean) return;
     temporalPending += rawClean;
-    if (temporalPending.length > TEMPORAL_HOLD) {
-      const cut = temporalPending.length - TEMPORAL_HOLD;
+    // 12-16 修：原来一律压住最后 48 字，短回复整段要等模型说完才出第一个字（首字延迟回归，
+    // chat-context-provider「native answer sends a delta before the provider finishes」因此卡死）。
+    // 现在只从「最近 48 字里第一个可能开启日期/星期说法的字」起暂留（周/星期/礼拜/今/明/后/月/年/数字），
+    // 之前的部分立即发出；尾巴里没有这类字就整段发出。校正口径不变（三类模式都以这些字开头）。
+    const windowStart = Math.max(0, temporalPending.length - TEMPORAL_HOLD);
+    const risky = temporalPending.slice(windowStart).search(/[周星礼今明后月年0-9]/u);
+    const cut = risky < 0 ? temporalPending.length : windowStart + risky;
+    if (cut > 0) {
       const part = temporalPending.slice(0, cut);
       temporalPending = temporalPending.slice(cut);
       emitGuarded(part);

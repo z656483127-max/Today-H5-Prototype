@@ -281,6 +281,13 @@ function backup(opts) {
   const out = path.resolve(opts.out);
 
   // 护栏先于任何读/写。
+  // 12-16 修：非 Windows 上 path.resolve('C:\\todaycap\\x') 会变成「当前目录/C:\todaycap\x」这一个奇怪的目录名，
+  // within() 判不出来 → 护栏失效、真的在仓库根下写出备份。这里对原始参数按 Windows 写法再判一次。
+  const winProd = (raw) => /^c:[\\/]+todaycap([\\/]|$)/i.test(String(raw || '').trim());
+  if (winProd(opts.out)) fail('拒绝把 --out 写进 C:\\todaycap 生产目录: ' + opts.out, 2);
+  if (winProd(opts.source || defaultSource) && !opts.allowProductionSource) {
+    fail('拒绝把生产数据目录 C:\\todaycap 作为 source（当前: ' + (opts.source || defaultSource) + '）。本轮不跑生产；确需只读备份请显式加 --allow-production-source。', 2);
+  }
   if (within(PRODUCTION_SOURCE, source) && !opts.allowProductionSource) {
     fail('拒绝把生产数据目录 C:\\todaycap 作为 source（当前: ' + source + '）。本轮不跑生产；确需只读备份请显式加 --allow-production-source。', 2);
   }
