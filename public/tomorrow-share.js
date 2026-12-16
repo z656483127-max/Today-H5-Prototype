@@ -367,8 +367,9 @@
     ensureFileButtons();
     observe();
     watchMemory();
-    /* 页面启动后不久先备好摘要文本（只读 GET；与已有画像读取同一接口，不新增后端/模型依赖） */
-    setTimeout(function () { refreshSummary(false); }, 700);
+    /* 只在记忆页预取摘要文本；聊天/今日首屏由画像卡自身按需读取，避免两个调用方重复 GET。
+       记忆页激活时 watchMemory() 的观察器/入口点击会触发 maybePrefetch()。 */
+    setTimeout(function () { if (isMemoryActive()) { refreshSummary(false); } }, 700);
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
 })();
