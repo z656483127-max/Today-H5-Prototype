@@ -1005,7 +1005,7 @@
     "server/tomorrow/local-weather.test.mjs": "3df2c8e5fbddb6e2ee4faf5a31b79e4d43eff93895f67bf242ae8fd186127827",
     "server/tomorrow/loop-heartbeat.test.mjs": "c331d33d47337f85034576eace5777a74ab6a0f1bb768456448fc2c2fd7c989c",
     "server/tomorrow/loop-scheduler.test.mjs": "593097b26d247d6665adfb1e32024b907b890163870809897506045806be2648",
-    "server/tomorrow/loop-watch.test.mjs": "0975146f661dda04782491883eeb673cd1b46e771671af8eac5d58aa4c826097",
+    "server/tomorrow/loop-watch.test.mjs": "247fd71f902dc91221cb4e4dc659b6a2eca03f8a0c63929497da02a26c951fc5",
     "server/tomorrow/manage-closeout.test.mjs": "9b872756550d5fa55ec2d6ebbf0b17af743dcbe97d41e186f2a082d9c3be1fc2",
     "server/tomorrow/manage-impl.test.mjs": "c6bdf47e753a2d4feb07e07a641a42ff01f89734df8d50c9cbd3e7b3fce92214",
     "server/tomorrow/manage-profile.test.mjs": "b4a0baae7280cad8c76d2467429dc74cd64e8ef7a2d3d32c0cedc6e5b686bb93",
@@ -1229,7 +1229,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4952,
+  "cases": 4955,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

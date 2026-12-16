@@ -187,3 +187,60 @@ test('停用回路：retireLoop 删台账（stale→never）、幂等、未知�
   assert.equal(JSON.parse(fs.readFileSync(hb, 'utf8')).loops.brief_jobs, undefined);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('StabilityWatch rejects stale backup and damaged DB, persists checks without repeat alerts', async t=>{
+  const {sample}=await import('../../scripts/ops/stability-watch.mjs');
+  const {DatabaseSync}=await import('node:sqlite');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'stability-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const env={STORE_DATA_DIR:root};
+  const now=Date.now();
+  const archive=path.join(root,'tomorrow-backup-000.zip');
+  fs.writeFileSync(archive,Buffer.alloc(64));
+  fs.utimesSync(archive,new Date(0),new Date(0));
+  fs.writeFileSync(path.join(root,'tomorrow.sqlite'),'invalid');
+  const db=new DatabaseSync(path.join(root,'app.sqlite'));
+  db.exec('CREATE TABLE test(x)');
+  db.close();
+  const opts={env,backup:root,nightly:'1',runAt:now,now,fetchImpl:async()=>{throw Error('offline');}};
+  const row=await sample(opts);
+  assert.equal(row.checks.app,true);
+  for(const name of ['backup','tomorrow','provider','service','nightly']) assert.equal(row.checks[name],false);
+  const count=loopWatch.loopAlertSnapshot({env}).count;
+  assert.ok(count>=5);
+  await sample({...opts,now:now+1000});
+  assert.equal(loopWatch.loopAlertSnapshot({env}).count,count);
+  assert.equal(fs.readFileSync(path.join(root,'stability-'+new Date(now).toISOString().slice(0,10)+'.jsonl'),'utf8').trim().split('\n').length,2);
+});
+
+test('alert delivery retries transient HTTP once and first acknowledgement wins',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'alert-ack-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const env={STORE_DATA_DIR:root,LOOP_ALERT_WEBHOOK:'https://example.invalid'};
+  let calls=0;
+  const {entry}=await loopWatch.reportLoopAlert({name:'provider',status:'failing',failures:1,note:'balance'},
+    {env,fetchImpl:async()=>++calls===1?{ok:false,status:503}:{ok:true,status:200}});
+  assert.equal(calls,2);
+  assert.equal(entry.webhook.ok,true);
+  assert.equal(loopWatch.ackAlert('missing','admin',env).status,404);
+  assert.equal(loopWatch.ackAlert(entry.id,'admin',env,1000).ok,true);
+  assert.equal(loopWatch.ackAlert(entry.id,'another',env,2000).ok,true);
+  assert.equal(loopWatch.readAlertState(env).alerts[0].ack.ownerId,'admin');
+  assert.equal(loopWatch.loopAlertSnapshot({env}).items[0].ack.ownerId,undefined);
+});
+
+test('soak report refuses missing windows and preserves 5xx, latency and memory',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'runtime-soak-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const {record}=createRequire(import.meta.url)('./runtimeMetrics.cjs');
+  const {report}=await import('../../scripts/ops/soak-report.mjs');
+  const now=Date.UTC(2026,11,16,10);
+  const env={STORE_DATA_DIR:dir};
+  record(500,3400,now-60000,env);
+  record(200,1,now,env);
+  const out=report(dir,24,now);
+  assert.equal(out.complete,false);
+  assert.equal(out.errors,1);
+  assert.equal(out.slow,1);
+  assert.ok(out.rssPeak>0);
+});

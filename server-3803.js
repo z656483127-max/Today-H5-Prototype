@@ -34,6 +34,7 @@ app.prepare().then(async () => {
   const pathMod = require('node:path');
   const gzipCache = new Map();
   const server = createServer((req, res) => {
+    require('./server/tomorrow/runtimeMetrics.cjs').observe(req,res);
     const reqPath = (req.url || '').split('?')[0];
     const accept = String(req.headers['accept-encoding'] || '');
     // 登录保护：GZIP 直出绕过了 Next/middleware——必须自己先确认有会话 cookie，
