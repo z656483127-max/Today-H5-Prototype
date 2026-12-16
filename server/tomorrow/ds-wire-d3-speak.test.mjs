@@ -543,7 +543,8 @@ test('W-D3-7 手动推送端点静态接线（红）：候选循环内、pushSer
       '（契约 3：判定被调用 → speak:false/模型失败不得发送，响应带判定原因）。',
   );
   const loopStart = source.indexOf('for (const entry of candidates.entries)');
-  const deliverIndex = source.indexOf('pushService.deliver(');
+  // 手动推送里 dry-run 分支也可能先出现一次 deliver；只认候选循环内的发送点。
+  const deliverIndex = source.indexOf('pushService.deliver(', loopStart);
   assert.ok(
     loopStart >= 0 && deliverIndex > loopStart,
     '夹具错误（非功能缺失）：手动推送候选循环结构变化，无法核对"发送前判定"位置，请人工复核契约 3。',
