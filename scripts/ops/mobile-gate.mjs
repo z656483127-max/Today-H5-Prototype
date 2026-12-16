@@ -94,6 +94,16 @@ try {
     await page.locator('#page-'+tab).waitFor({state:'visible'});
     if(tab==='memory') await page.locator('#tmnQuizOpen').waitFor({state:'visible',timeout:5000});
   }
+  const diagnostics = await page.evaluate(() => {
+    const t = window.TM.telemetry;
+    const before = t.daily();
+    t.recordError(new Error('private-test-content'),{url:'/not-for-storage'});
+    const after = t.daily();
+    t.clearDaily();
+    return after.requests>0 && after.errors===before.errors+1 &&
+      JSON.stringify(Object.keys(after).sort())==='["day","errors","requests","slow"]' && t.daily().errors===0;
+  });
+  assert.ok(diagnostics);
   const parity = await page.evaluate(async () => {
     const api = window.TomorrowAPI;
     const facts = '/api/tomorrow/memory?scope=global';

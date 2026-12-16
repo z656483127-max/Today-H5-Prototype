@@ -43,3 +43,8 @@ node scripts/ops/soak-report.mjs C:\todaycap\view-data 24
 - 演示实例经页面 Server-Timing 提示启动，不包含身份信息，不授权任何访问。部署代理应保留此头。真实账号仍由服务端验证。health-mock 仅供模拟，P10 保留原验证。authenticated-muse 不重新挂载，manage 仅管理使用，连接器继续演示标注，外部账号接入按用户要求暂缓。
 - 干净隔离 checkout 先 npm ci、npm run build:classic、npm run build，再执行 npm run perf:frontend、node scripts/ops/classic-request-guard.mjs、npx playwright install chromium、node scripts/ops/mobile-gate.mjs。禁止在部署目录执行浏览器夹具。CI 生成临时会话与推送材料，不访问真实模型。浏览器要求无重复、无权限错误和 5xx、首屏脚本 ≤900 KiB、CLS ≤0.022、320px 输入可达，覆盖任务/记忆/今日及健康模拟页。网络错误契约单独注入，不替代真实数据回读。
 - CI 执行 node scripts/ops/deploy-guard-selftest.mjs --repo-wrapper 检查仓库模板。Windows operator 先对照 scripts/ops/sync-muse2.ps1 与本机入口，执行无参数 selftest，D3/D4 必须实际通过。核对 DB 与备份新鲜度、override 与发布 SHA，失败停止部署。按现有 sync-demo 预部署备份和 canonical restart 路径，验证本地、公网、voice、真实登录与 Nightly。回滚使用上个已验 SHA 重新构建，保留鉴权和 override 校验，数据恢复须先隔离演练。留存脱敏时间、备份标识、前后 SHA、结果和失败原因。
+
+### S-08 / S-10 只读活动和诊断
+- 手机记忆页「关于我」只列本账号最近 200 个任务中终态与同一次执行成功回执匹配的条目，以及最近 50 个已登记文件。按时间倒序，任务 ID 与文件摘要分别去重，不经 raw facts。没有设备送达回执时不声称提醒已送达。数据源出错必须展示可重试失败。此前 R71 对 raw facts 的隔离断言不变。
+- 手机设备按 UTC 日覆盖写入本地计数，仅日、错误、请求、慢请求四项，不上传。控制台 TM.telemetry.daily() 查看，TM.telemetry.clearDaily() 清除。计数覆盖本机同源 API 资源计时及 TM 记录到的错误，不用于识别个人。
+- 运行目录增加 provider-日期.jsonl，每次模型观测仅时间和原因枚举。API 活跃分钟增加进程实例标识及 429 次数。operator 要把这两类数据和守护日志一起轮转，至少保留观察窗口。新版本启动满 24 小时后执行 soak-report，任一重启、429、模型错误、5xx 或观测中断均需核查，模型观测为零时失败率为 null，不能据此判定模型健康。升级前旧格式不可当作完整长跑报告。

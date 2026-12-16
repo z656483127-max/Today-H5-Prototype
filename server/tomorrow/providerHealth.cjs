@@ -27,6 +27,9 @@ function observe(reason, env = process.env, now = Date.now()) {
     const tmp = target+'.'+process.pid+'.tmp';
     fs.writeFileSync(tmp,JSON.stringify({reason,failures,at:now}),{mode:0o600});
     fs.renameSync(tmp,target);
+    const day = new Date(now).toISOString().slice(0,10);
+    fs.appendFileSync(path.join(path.dirname(target),'provider-'+day+'.jsonl'),
+      JSON.stringify({at:now,reason})+'\n',{mode:0o600});
   } catch { console.error('[provider] health persistence failed'); }
   if (failures && (prev.reason !== reason || failures === 3)) {
     void reportLoopAlert({name:'provider',status:'failing',failures,note:reason},{env,now})

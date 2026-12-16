@@ -42,10 +42,38 @@ export function createTM(env = {}) {
   let resolveReady;
   const ready = new Promise((resolve) => { resolveReady = resolve; });
 
+  // Device-local daily counters only. Do not persist the diagnostic entries themselves.
+  const counterKey = 'tm.runtime.day.v1';
+  function counters(field) {
+    const day = new Date().toISOString().slice(0,10);
+    const safe = { day, errors:0, requests:0, slow:0 };
+    try {
+      const old = JSON.parse(win.localStorage.getItem(counterKey) || 'null');
+      for (const name of ['errors','requests','slow']) {
+        if (old?.day === day && Number.isSafeInteger(old[name]) && old[name]>=0) safe[name]=old[name];
+      }
+      if (field) {
+        if (field === 'slow') safe.requests++;
+        safe[field]++;
+        win.localStorage.setItem(counterKey,JSON.stringify(safe));
+      }
+    } catch { /* restricted storage */ }
+    return safe;
+  }
+  if (win.PerformanceObserver?.supportedEntryTypes?.includes('resource')) {
+    new win.PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        if (entry.name.startsWith(win.location.origin + '/api/')) counters(entry.duration>=3000?'slow':'requests');
+      }
+    }).observe({type:'resource',buffered:true});
+  }
   const telemetry = {
+    daily: () => counters(),
+    clearDaily() { try { win.localStorage.removeItem(counterKey); } catch {} },
     errors: [],
     requests: [],
     recordError(error, extra) {
+      counters('errors');
       const entry = {
         at: Date.now(),
         name: error && error.name ? String(error.name) : 'Error',

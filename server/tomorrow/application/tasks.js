@@ -1,4 +1,6 @@
 import { storeForOwner } from '../authn/ownerStore.js';
+import { createHash } from 'node:crypto';
+import { listWorkArtifacts } from '../workArtifactStore.js';
 import { defaultFeedbackStore } from '../feedback.js';
 import { applyDisposition } from '../taskDisposition.js';
 import { recoverPlan } from '../planService.js';
@@ -259,4 +261,35 @@ export async function settleChatTask(store, taskId, title, { duePrecision = null
     if (owner) projectFactWorkRefs(owner, linkedIds, { type: 'task', id: taskId, basis: 'task_memoryRefs' });
   }
   return settled;
+}
+
+// Read only. Start with owner-scoped task IDs before consulting any receipt.
+// Do not turn a manually checked task or provider acceptance into a delivery claim.
+export function ownerActivity(actor, { limit = 20, tasks = storeForOwner(actor).tasks,
+  artifacts = listWorkArtifacts } = {}) {
+  const files = artifacts(actor, { limit: 50 });
+  if (!files.ok || !Array.isArray(files.items)) throw new Error('Activity unavailable');
+  const rows = [];
+  function add(kind, id, title, date) {
+    const at = typeof date === 'number' ? date : Date.parse(date);
+    if (!id || !Number.isFinite(at) || at <= 0 || at > Date.now() || typeof title !== 'string' || !title.trim()) return;
+    const label = Array.from(title.trim()).slice(0, 80).join('');
+    rows.push({factId: kind + '-' + createHash('sha256').update(String(id)).digest('hex').slice(0,24),
+      kind, title: label, text: (kind === 'file_created' ? '已生成文件《' : '已完成任务《') + label + '》', at});
+  }
+  for (const file of files.items) {
+    if (file.owner === actor && file.hash) add('file_created',file.hash,file.title || file.filename,file.createdAt);
+  }
+  for (const task of tasks.list({limit:200})) {
+    if (!task.id || task.status !== 'succeeded' || task.sourceKind === 'deployment' || task.disposition === 'muted') continue;
+    const receipts = tasks.receipts.listByTask(task.id);
+    const success = receipts.find(r => r.taskId === task.id && r.status === 'succeeded' && r.attempt === task.attempt);
+    if (success) add('task_done',task.id,task.name,success.createdAt);
+  }
+  const seen = new Set();
+  return rows.sort((a,b)=>b.at-a.at || a.factId.localeCompare(b.factId)).filter(row=>{
+    if(seen.has(row.factId)) return false;
+    seen.add(row.factId);
+    return true;
+  }).slice(0,limit);
 }

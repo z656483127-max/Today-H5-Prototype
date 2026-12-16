@@ -1,6 +1,4 @@
-// U9 记忆页【关于我自己】：它替你办成的事（任务完成 / 文件生成 / 提醒送达）。
-// 数据来自 /api/tomorrow/memory/about-me（subject='agent' + provenance='agent_accomplishment'）。
-// 只读展示：删除/更正仍走记忆条目自身的入口（本组件不写任何东西）。
+// U9 只读汇总任务成功回执和当前账号登记的产物，不创建记忆。
 'use client';
 import { memoryAboutMe } from '@/lib/tomorrowClient';
 import { useEffect, useState } from 'react';
@@ -31,10 +29,10 @@ export default function AgentDoings() {
   return (
     <section className="batch" aria-label="关于我自己">
       <div className="batch-title">【关于我自己】它替你办成的事</div>
-      <p className="small">任务完成、文件生成、提醒送达之后，这里会多一条它对你说过的话（同一件事只记一条）。</p>
+      <p className="small">这里汇总有成功回执的任务和已登记的文件，不含未经确认的提醒送达。</p>
       {error ? <p role="alert" className="small">{error}</p> : null}
       {items === null ? <p className="small">正在读取…</p> : null}
-      {items && items.length === 0 ? <p className="small">还没有办成的事。</p> : null}
+      {items && items.length === 0 ? <p className="small">近期没有匹配的成功回执或文件登记。</p> : null}
       {items && items.length > 0 ? (
         <div className="list-wrap">
           {items.map((it) => (

@@ -122,3 +122,36 @@ test('R71-06 记忆页【关于我自己】段接线保留（组件在；读口�
   const client = fs.readFileSync(new URL('../../../lib/tomorrowClient.js', import.meta.url), 'utf8');
   assert.match(client, /\/api\/tomorrow\/memory\/about-me/);
 });
+
+test('U9 owner activity requires a matching terminal receipt and registered owner artifact',async()=>{
+  const { ownerActivity } = await import('../application/tasks.js');
+  const at=Date.now()-10000;
+  const task={id:'task',status:'succeeded',name:'周报',attempt:2};
+  const file={owner:actor,hash:'a'.repeat(64),title:'清单',createdAt:at};
+  const calls=[];
+  const tasks={list:()=>[task,{...task,id:'other'},{...task,id:'failed',status:'failed'}],
+    receipts:{listByTask:id=>{
+      calls.push(id);
+      return [{taskId:id,status:'succeeded',attempt:id==='task'?2:1,createdAt:new Date(at+1).toISOString()}];
+    }}};
+  const artifacts=owner=>{
+    assert.equal(owner,actor);
+    return {ok:true,items:[file,file,{...file,title:'不可见',owner:'foreign',hash:'b'.repeat(64)}]};
+  };
+  const rows=ownerActivity(actor,{tasks,artifacts});
+  assert.deepEqual(calls,['task','other']);
+  assert.deepEqual(rows.map(r=>r.title),['周报','清单']);
+  assert.deepEqual(rows.map(r=>r.kind),['task_done','file_created']);
+  assert.deepEqual(ownerActivity(actor,{tasks,artifacts,limit:1}),[rows[0]]);
+  assert.equal(JSON.stringify(rows).includes(file.hash),false);
+  assert.throws(()=>ownerActivity(actor,{tasks,artifacts:()=>({ok:false})}));
+});
+
+test('U9 unavailable activity is retryable, never an empty success',async()=>{
+  const res=aboutRoute.GET(new Request('http://example.test/api/tomorrow/memory/about-me'),{},{
+    ownerSession:()=>({ok:true,actor,headers:{}}),aboutMe:()=>{throw Error('private diagnostics');}
+  });
+  assert.equal(res.status,503);
+  assert.equal((await res.json()).code,'activity.unavailable');
+  assert.match(res.headers.get('cache-control'),/no-store/);
+});
