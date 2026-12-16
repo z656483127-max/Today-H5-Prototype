@@ -49,8 +49,41 @@ const GROUPS = {
     'tomorrow-inspiration.js',
   ],
 };
-const LAZY_GROUPS = {
-  'defer-lazy': [
+const LAZY_GROUP_FILES = [
+  'tomorrow-reflection.js',
+  'tomorrow-memory-delete.js',
+  'tomorrow-memory-anchors.js',
+  'tomorrow-notifications.js',
+  'tomorrow-export.js',
+  'tomorrow-agent-tasks.js',
+  'tomorrow-v4.js',
+  'suite-citations.js',
+  'review-card.js',
+  'tomorrow-share.js',
+  'tomorrow-acceptance-fold.js',
+  'tomorrow-sidebar-order.js',
+  'tomorrow-live-widgets.js',
+  'js/tomorrow-misc.js',
+];
+// 紧急回退：CLASSIC_LAZY=0 恢复 lazy 前的分组（misc 回 main、chat 小组回 chat、其余回 defer）。
+// 旧源文件始终保留；常规提交/部署走默认 lazy 模式，回退模式由人工 smoke 验证。
+const FALLBACK_GROUPS = {
+  early: GROUPS.early,
+  main: [
+    'js/tomorrow-core.js',
+    'js/tomorrow-tasks.js',
+    'js/tomorrow-memory.js',
+    'js/tomorrow-today.js',
+    'js/tomorrow-misc.js',
+    'js/tomorrow-opening-hook.js',
+  ],
+  chat: [
+    'js/tomorrow-chat.js',
+    'tomorrow-acceptance-fold.js',
+    'tomorrow-sidebar-order.js',
+    'tomorrow-live-widgets.js',
+  ],
+  defer: [
     'tomorrow-reflection.js',
     'tomorrow-memory-delete.js',
     'tomorrow-memory-anchors.js',
@@ -60,14 +93,14 @@ const LAZY_GROUPS = {
     'tomorrow-v4.js',
     'suite-citations.js',
     'review-card.js',
+    'tomorrow-inspiration.js',
     'tomorrow-share.js',
-    'tomorrow-acceptance-fold.js',
-    'tomorrow-sidebar-order.js',
-    'tomorrow-live-widgets.js',
-    'js/tomorrow-misc.js',
   ],
 };
-const ALL_GROUPS = { ...GROUPS, ...LAZY_GROUPS };
+const lazyEnabled = process.env.CLASSIC_LAZY !== '0';
+const ACTIVE_GROUPS = lazyEnabled ? GROUPS : FALLBACK_GROUPS;
+const LAZY_GROUPS = lazyEnabled ? { 'defer-lazy': LAZY_GROUP_FILES } : {};
+const ALL_GROUPS = { ...ACTIVE_GROUPS, ...LAZY_GROUPS };
 
 function fail(message) {
   console.error('[build-classic] ' + message);
@@ -122,7 +155,9 @@ const coreResult = await build({
   absWorkingDir: root,
   bundle: true,
   define: { __QUIZ_REV__: JSON.stringify(crypto.createHash('sha256')
-    .update(fs.readFileSync(path.join(publicDir, 'tomorrow-memory-quiz.js'))).digest('hex').slice(0,12)) },
+    .update(fs.readFileSync(path.join(publicDir, 'tomorrow-memory-quiz.js'))).digest('hex').slice(0,12)),
+    __LAZY_CSS_REV__: JSON.stringify(crypto.createHash('sha256')
+      .update(fs.readFileSync(path.join(publicDir, 'tomorrow-lazy.css'))).digest('hex').slice(0,12)) },
   format: 'iife',
   platform: 'browser',
   target: ['es2020'],
@@ -177,6 +212,9 @@ if (hasMarkers) {
         ? '<script data-tm-lazy="' + group + '" data-src="/build/classic/' + name + '"></script>'
         : '<script ' + (group === 'defer' ? 'defer ' : '') + 'data-tm-bundle="' + group + '" src="/build/classic/' + name + '"></script>';
       next = next.replace(re, (m, open, close) => open + tag + close);
+  }
+  if (!lazyEnabled) {
+    next = next.replace(/(<!--\s*TM_BUNDLE:defer-lazy:BEGIN\s*-->)[\s\S]*?(<!--\s*TM_BUNDLE:defer-lazy:END\s*-->)/, '$1\n$2');
   }
   if (!/data-tm-core/.test(next)) fail('data-tm-core tag missing; cannot rebuild');
   next = next.replace(/<script\b[^>]*\bdata-tm-core\b[^>]*><\/script>/, '<script data-tm-core src="/build/classic/' + coreJsName + '"></script>');
