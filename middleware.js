@@ -186,7 +186,7 @@ export async function middleware(request) {
     // 因此暂时关闭重写，统一返回原版页面；账号隔离改用 tm-owner + tomorrow.v1.<ownerId> 客户端方案。
     const page = NextResponse.next();
     // Mode hint only. Every API still verifies the session independently.
-    if (!authn) page.headers.append('Server-Timing', 'tm-demo');
+    page.headers.append('Server-Timing', authn ? 'tm-account' : 'tm-demo');
     return page;
   }
 
