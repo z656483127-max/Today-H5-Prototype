@@ -65,7 +65,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>document.documentElement.classList.add('lite'); try { localStorage.removeItem('tm-lite'); } catch (e) {}</script><link rel="stylesheet" href="/tomorrow-lite.css"><!-- 正式版布局（v4）：只有这一套，旧的全量排布开关已移除；见 tomorrow-lite.css -->
+<script>document.documentElement.classList.add('lite'); try { localStorage.removeItem('tm-lite'); } catch (e) {}</script><link rel="stylesheet" href="/tomorrow-lite.css">
+<script>try { if (localStorage.getItem('tomorrow.inspiration.v1') === 'closed') document.documentElement.setAttribute('data-insp-closed','1'); } catch (e) {}</script><!-- 正式版布局（v4）：只有这一套，旧的全量排布开关已移除；见 tomorrow-lite.css -->
 <!-- TM_BUNDLE:early:BEGIN -->
 <script data-tm-bundle="early" src="/build/classic/classic-early-b057b676.js"></script>
 <!-- TM_BUNDLE:early:END -->
@@ -801,6 +802,17 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
     回到底部
   </button>
+<!-- CLS：灵感面板静态占位（在 defer 脚本接管前就预留布局；脚本复用本 DOM，不再动态插入/撑高） -->
+<div id="tmInsp" class="tmn-insp" data-tmn-insp="1">
+  <button type="button" class="tmn-insp-toggle" id="tmInspToggle" aria-expanded="true" aria-controls="tmInspPanel">
+    <span class="tmn-insp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9 9.2 12 4.3 10.2l4.9-1.8L11 3.5Z"/><path d="M18.5 15.2l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8.8-2.1Z"/></svg></span><span class="tmn-insp-name">灵感</span>
+    <span class="tmn-insp-hint">按你现在的安排，点一下填进输入框</span><svg class="tmn-insp-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+  <div class="tmn-insp-panel" id="tmInspPanel" role="group" aria-label="此刻可做：根据你的数据生成的灵感建议">
+    <div class="tmn-insp-loading">正在整理此刻可做…</div>
+  </div>
+</div>
+<script>try{if(localStorage.getItem('tomorrow.inspiration.v1')==='closed'){var _it=document.getElementById('tmInspToggle'),_ip=document.getElementById('tmInspPanel');if(_it)_it.setAttribute('aria-expanded','false');if(_ip)_ip.hidden=true;}}catch(e){}</script>
   <form class="chat-composer" id="composer">
     <div class="plus-menu" id="plusMenu" hidden>
       <button type="button" data-plus="附件">
@@ -1617,9 +1629,9 @@
 </div>
 
 <!-- TM_BUNDLE:defer:BEGIN -->
-<script defer data-tm-bundle="defer" src="/build/classic/classic-defer-c3ed8691.js"></script>
+<script defer data-tm-bundle="defer" src="/build/classic/classic-defer-91534254.js"></script>
 <!-- TM_BUNDLE:defer:END -->
-<script data-tm-core src="/build/classic/tm-core-MHKXPS6G.js"></script>
+<script data-tm-core src="/build/classic/tm-core-BYTO5RSD.js"></script>
 <!-- 主脚本按模块拆分：core → tasks → memory → today → misc → opening-hook（首屏同步）；chat 为独立同步分块（main 之后立即执行，为后续懒加载保留边界） -->
 <!-- TM_BUNDLE:main:BEGIN -->
 <script data-tm-bundle="main" src="/build/classic/classic-main-85857b67.js"></script>

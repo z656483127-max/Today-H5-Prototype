@@ -81,6 +81,7 @@
     if (!panel || !toggle) { return; }
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    try { document.documentElement.removeAttribute('data-insp-closed'); } catch (e) {}
     if (remember) { saveOpen(open); }
   }
 
@@ -353,7 +354,7 @@
   }
 
   function build() {
-    if (document.getElementById('tmInsp')) { bar = document.getElementById('tmInsp'); panel = bar.querySelector('#tmInspPanel'); toggle = bar.querySelector('#tmInspToggle'); hintEl = bar.querySelector('.tmn-insp-hint'); if (!panel.__tmnWired) { wirePanel(); } return true; }
+    if (document.getElementById('tmInsp')) { bar = document.getElementById('tmInsp'); panel = bar.querySelector('#tmInspPanel'); toggle = bar.querySelector('#tmInspToggle'); hintEl = bar.querySelector('.tmn-insp-hint'); if (!panel || !toggle) { return false; } ensureStyle(); wireToggle(); wirePanel(); setOpen(readOpen(), false); return true; }
     var page = document.getElementById('page-chat');
     var composer = document.getElementById('composer');
     if (!page || !composer || composer.parentNode !== page) { return false; }
@@ -370,14 +371,20 @@
     toggle = bar.querySelector('#tmInspToggle');
     hintEl = bar.querySelector('.tmn-insp-hint');
     composer.parentNode.insertBefore(bar, composer); /* 位于 #chatBody 与 #composer 之间，不盖住消息/快捷问 */
+    wireToggle();
+    wirePanel();
+    setOpen(readOpen(), false);
+    return true;
+  }
+
+  function wireToggle() {
+    if (!toggle || toggle.__tmnWired) { return; }
+    toggle.__tmnWired = true;
     toggle.addEventListener('click', function () {
       var opening = panel.hidden;
       setOpen(opening, true);
       if (opening && (!state.fetchedOnce || state.error || Date.now() - state.lastFetchAt > STALE_MS)) { fetchSuggestions(false); }
     });
-    wirePanel();
-    setOpen(readOpen(), false);
-    return true;
   }
 
   function wirePanel() {

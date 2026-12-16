@@ -61,9 +61,17 @@
 
 ## 5. 后续路线（优先级）
 
-### Phase 2：聊天懒加载 + CLS 修复（下一批）
-- 先定位并消除 `#tmInsp`（灵感面板从 96px 展开到 ~285px、上移 ~190px）和 `#chatBody` 的布局位移：固定/预留高度、避免先渲染错误占位、必要时用骨架屏占位。
-- 目标 CLS ≤0.05（或 ≤0.1 且不高于现网）后，将 chat 分块改为真正按需：默认 chat 页的骨架先出，首屏后 idle/首次交互加载 chat；失败重试 + 可观测事件；验收 FCP/LCP/CLS/console 与聊天交互回归。
+### Phase 2 已落地（2026-12-16 第二轮）：CLS 根因修复
+- 根因：`tomorrow-inspiration.js`（defer）在首屏后才把 `#tmInsp` 动态插到 `#chatBody`/`#composer` 之间；面板默认展开并由数据从 ~96px 撑到 ~294px，同时把 `#chatBody` 从 ~538px 压到 ~295px，形成 0.099~0.169 的布局位移。
+- 修复：`tomorrow.html` 先渲染静态 `#tmInsp` 骨架（含 toggle/panel），`tomorrow-lite.css` 在 open 时预留 `min-height:256px`；inspiration 脚本复用已经存在的 DOM（不再二次插入），补齐 toggle 事件与持久化 open/closed 状态；静态骨架后立刻用内联脚本读取 `tomorrow.inspiration.v1`，关闭态在首帧就隐藏面板，避免“先开后关”的闪动。
+- 效果（本地预览代理，线上后端，390×844）：CLS 稳定 **0.022**（≤0.05 目标）；FCP 多轮 324~392ms（首轮 356ms，已到旧基线 356ms 量级）；JS 仍 891.2KB / 6 个脚本 / 90 请求；DCL 123~140ms、load 139~158ms；console/page/failed = 0。
+- LCP 多轮 572~1108ms（波动较大，与 API 返回/内容选取有关；后续用固定账号多轮中位数做发布门禁）。
+- 修完 CLS 后重新试过 chat defer：FCP 544ms、CLS 0.022；相比当前 chat sync 无优势，故本批保持 chat 分块**同步**（后续若真正懒加载，以不牺牲 FCP/CLS 为前提）。
+- 下一步优先 Phase 3（前后端读口/旧实现清理），chat 懒加载以实验数据为准，不为了“懒加载”而引入首屏空白/CLS 回退。
+
+### Phase 2 后续：聊天真正懒加载（在 CLS/FCP 不回退前提下）
+- CLS 已通过静态骨架 + 预留高度修复（见上）；下一步若做 chat 按需，需要先证明不牺牲 FCP/CLS。
+- 默认 chat 页先用静态壳/骨架给出稳定首帧，再按 idle/首次交互加载 chat；失败重试 + 可观测事件；验收 FCP/LCP/CLS/console 与聊天交互回归。
 - 同步评估把 `qa-card` 也改为延迟，但必须保留事件桥的初始化顺序或改为幂等懒挂载。
 
 ### Phase 3：删旧实现/对齐前后端读口
