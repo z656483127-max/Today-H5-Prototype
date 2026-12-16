@@ -545,7 +545,7 @@
       });
       if(me){ me.hidden = S.taboos.length > 0; }
     }
-    renderSysTaboos();
+    if(typeof renderSysTaboos === "function"){ renderSysTaboos(); }
     renderCounts();
   }
   function restoreTaboo(id){

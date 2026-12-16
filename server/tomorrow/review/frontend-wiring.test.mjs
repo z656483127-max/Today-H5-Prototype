@@ -21,10 +21,13 @@ test('接入：tomorrow.html 只加一个 script 标签（行数门 ≤11200 不
   if (html.includes(rawTag)) {
     assert.equal(html.split(rawTag).length - 1, 1, '只允许引入一次');
   } else {
-    const bundleRef = /data-tm-bundle="defer" src="(\/build\/classic\/classic-defer-[^"]+\.js)"/.exec(html);
-    assert.ok(bundleRef, 'tomorrow.html 必须通过 defer bundle 引入 review-card.js');
-    const bundle = fs.readFileSync(path.join(ROOT, 'public', bundleRef[1].replace(/^\//, '')), 'utf8');
-    assert.ok(bundle.includes('reviewCard'), 'defer bundle 必须包含 review-card.js');
+    const bundleRefs = [
+      /data-tm-bundle="defer" src="(\/build\/classic\/classic-defer-[^"]+\.js)"/.exec(html)?.[1],
+      /data-tm-lazy="defer-lazy" data-src="(\/build\/classic\/classic-defer-lazy-[^"]+\.js)"/.exec(html)?.[1],
+    ].filter(Boolean);
+    assert.ok(bundleRefs.length, 'tomorrow.html 必须通过 defer / defer-lazy bundle 引入 review-card.js');
+    const bundle = bundleRefs.map((ref) => fs.readFileSync(path.join(ROOT, 'public', ref.replace(/^\//, '')), 'utf8')).join('\n');
+    assert.ok(bundle.includes('reviewCard'), 'defer/defer-lazy bundle 必须包含 review-card.js');
   }
   assert.ok(!html.includes('reviewCard'), '卡片必须是运行时注入（不写进 tomorrow.html，行数门不涨）');
   assert.ok(html.split(/\r?\n/).length <= 11200, 'tomorrow.html 行数门 ≤11200');
