@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const HTML = path.join(ROOT, 'public', 'tomorrow.html');
   const BUDGET = {
-    initialJsKB: 840,
-    mainKB: 300,
+    initialJsKB: 800,
+    mainKB: 280,
     chatKB: 280,
     deferKB: 150,
     earlyKB: 85,
