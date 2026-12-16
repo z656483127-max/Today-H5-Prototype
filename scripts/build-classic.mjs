@@ -40,6 +40,7 @@ const GROUPS = {
     'js/tomorrow-tasks.js',
     'js/tomorrow-memory.js',
     'js/tomorrow-today.js',
+    'js/tomorrow-misc.js',
     'js/tomorrow-opening-hook.js',
   ],
   chat: [
@@ -64,7 +65,6 @@ const LAZY_GROUPS = {
     'tomorrow-acceptance-fold.js',
     'tomorrow-sidebar-order.js',
     'tomorrow-live-widgets.js',
-    'js/tomorrow-misc.js',
   ],
 };
 const ALL_GROUPS = { ...GROUPS, ...LAZY_GROUPS };

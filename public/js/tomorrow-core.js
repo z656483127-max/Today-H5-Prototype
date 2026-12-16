@@ -1020,12 +1020,12 @@
     /* N3 主链远程装载：打开主链页时拉后端数据（有接口地址才发；失败回落本地+显式标注） */
     if(name === "today"){
       if(typeof window.__tmLoadTck === "function"){ try { window.__tmLoadTck(); } catch(_){} }
-      if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-today", "page-today"); }
+      mainChainOnOpen("page-today", "page-today");
     }
     /* 先用已取到的缓存渲染，再拉新；避免「数据已在内存、页面还是初始空状态」的一瞬假空 */
-    if(name === "tasks"){ renderTasks(); if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-tasks", "page-tasks"); } }
+    if(name === "tasks"){ renderTasks(); mainChainOnOpen("page-tasks", "page-tasks"); }
     if(name === "mine" && typeof window.__tmRenderHabitGoals === "function"){ window.__tmRenderHabitGoals("mine"); }
-    if(name === "memory"){ renderFacts(); renderTaboos(); if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-memory", "page-memory"); } }
+    if(name === "memory"){ renderFacts(); renderTaboos(); mainChainOnOpen("page-memory", "page-memory"); }
     if(name !== "tasks"){
       detailActions.classList.remove("show");
       var dv = $("#taskDetailView"), lv = $("#taskListView");
@@ -1075,7 +1075,7 @@
       button.classList.toggle("active", selected);
       if (selected) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
     });
-    if(name === "insight"){ if(typeof renderInsights === "function"){ renderInsights(); } if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-insight", "page-insight"); } } else if(name === "relations"){ if(typeof renderRelations === "function"){ renderRelations(); } if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-relations", "page-relations"); } } else if(name === "system"){ if(typeof renderSystem === "function"){ renderSystem(); } if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-system", "page-system"); } }
+    if(name === "insight"){ renderInsights(); mainChainOnOpen("page-insight", "page-insight"); } else if(name === "relations"){ renderRelations(); mainChainOnOpen("page-relations", "page-relations"); } else if(name === "system"){ renderSystem(); mainChainOnOpen("page-system", "page-system"); }
     else if(name === "activity"){ renderActivity(); var fp = $("#feedPromptBtn"); if(fp && !fp._bound){ fp._bound = true; fp.addEventListener("click", openFeedPrompt); } } else if(name === "ideas"){ renderIdeas(); } else if(name === "library"){ x9Fetch(); renderLibrary(); }
     else if(name === "search"){ var gi = $("#gsInput"); renderSearch(gi ? gi.value : ""); if(gi){ setTimeout(function(){ gi.focus(); }, 60); } }
     else if(name === "viz"){ renderViz(); } else if(name === "guardian"){ renderGuardian(); } else if(name === "usage"){ renderUsage(); }
