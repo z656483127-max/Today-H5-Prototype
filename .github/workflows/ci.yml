@@ -61,6 +61,9 @@ jobs:
 
       # 架构分层单独诊断：复用同一 known-failures 基线（当前 4 条既有失败），新跨级/新未归层仍会非零。
       # 权威全量门禁是下一步 npm run test:p5；本步让 archtest 失败在 CI 里单独可见。
+      - name: 术语词表校验
+        run: node scripts/ops/validate-glossary.mjs
+
       - name: archtest（known-baseline 门禁）
         run: node scripts/run-p5.cjs --archtest
 
