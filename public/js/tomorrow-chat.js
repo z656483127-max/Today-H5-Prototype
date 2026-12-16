@@ -119,7 +119,6 @@
   document.addEventListener("tm:lazy-loaded", function(e){
     if(!e || !e.detail || e.detail.id !== "defer-lazy"){ return; }
     if(typeof renderFallbackPills === "function"){ renderFallbackPills(); }
-    if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-today", "page-today"); }
     if(typeof renderInsights === "function"){ renderInsights(); }
     if(typeof renderRelations === "function"){ renderRelations(); }
     if(typeof renderSystem === "function"){ renderSystem(); }
