@@ -27,6 +27,7 @@ const htmlPath = path.join(publicDir, 'tomorrow.html');
 const entryPath = path.join(root, 'frontend', 'classic', 'src', 'entry.js');
 const outDir = path.join(publicDir, 'build', 'classic');
 const checkOnly = process.argv.includes('--check');
+const reportOnly = process.argv.includes('--report');
 
 const GROUPS = {
   early: [
@@ -76,8 +77,39 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-if (!fs.existsSync(entryPath)) fail('missing entry: ' + entryPath);
-if (!fs.existsSync(htmlPath)) fail('missing classic html: ' + htmlPath);
+  if (!fs.existsSync(entryPath)) fail('missing entry: ' + entryPath);
+  if (!fs.existsSync(htmlPath)) fail('missing classic html: ' + htmlPath);
+
+  if (reportOnly) {
+    const report = { object: 'classic-bundle-report', generatedAt: new Date().toISOString(), groups: {}, css: null, totals: {} };
+    for (const [group, files] of Object.entries(GROUPS)) {
+      const rows = [];
+      for (const rel of files) {
+        const file = path.join(publicDir, rel);
+        if (!fs.existsSync(file)) fail('missing report source for group ' + group + ': ' + rel);
+        const source = fs.readFileSync(file, 'utf8');
+        const transformed = await transform(source, { loader: 'js', minify: true, target: 'es2020', legalComments: 'none' });
+        rows.push({ file: rel, sourceBytes: Buffer.byteLength(source), minifiedBytes: Buffer.byteLength(transformed.code) });
+      }
+      rows.sort((a, b) => b.minifiedBytes - a.minifiedBytes);
+      report.groups[group] = { files: rows, minifiedBytes: rows.reduce((sum, row) => sum + row.minifiedBytes, 0) };
+    }
+    const qaFile = path.join(publicDir, 'qa', 'qa-card.js');
+    if (fs.existsSync(qaFile)) {
+      const source = fs.readFileSync(qaFile, 'utf8');
+      const transformed = await transform(source, { loader: 'js', minify: true, target: 'es2020', legalComments: 'none' });
+      report.groups.qa = { files: [{ file: 'qa/qa-card.js', sourceBytes: Buffer.byteLength(source), minifiedBytes: Buffer.byteLength(transformed.code) }], minifiedBytes: Buffer.byteLength(transformed.code) };
+    }
+    const cssFiles = ['tomorrow-core.css', 'tomorrow-lite.css', 'css/tomorrow.css', 'tomorrow-night.css'];
+    report.css = cssFiles.map((rel) => ({ file: rel, bytes: fs.statSync(path.join(publicDir, rel)).size }));
+    report.totals = {
+      groupsMinifiedBytes: Object.values(report.groups).reduce((sum, group) => sum + group.minifiedBytes, 0),
+      files: Object.values(report.groups).reduce((sum, group) => sum + group.files.length, 0),
+      cssBytes: report.css.reduce((sum, row) => sum + row.bytes, 0),
+    };
+    console.log(JSON.stringify(report, null, 2));
+    process.exit(0);
+  }
 
 // ---------- 1) TM core（esbuild bundle → IIFE） ----------
 const coreResult = await build({
