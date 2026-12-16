@@ -2054,6 +2054,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_REVISIONS_DIR",
+      "category": "storage-path",
+      "default": null,
+      "description": "修订底稿（revisionMarkdown）的 owner-scoped 内容存储目录；默认 <STORE_DATA_DIR>/revisions。",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_ROLE_MODELS",
       "category": "model",
       "default": "",

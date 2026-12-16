@@ -164,9 +164,9 @@ test('② 白名单格式校验：合法条目通过；缺字段/重复/绝对�
   assert.throws(() => gate.validateKnownFailures({ ...knownDoc([]), recordedAt: '' }), /recordedAt/);
   assert.throws(() => gate.validateKnownFailures({ ...knownDoc([]), entries: 'x' }), /entries/);
   assert.throws(() => gate.validateKnownFailures(null), /JSON 对象/);
-  // 仓库真实基线：可加载、条目非空、file+name 唯一（不锁死条数，允许 lead 后续增删/清理）。
+  // 仓库真实基线：可加载、file+name 唯一；基线归零（fail=0）是合法/目标状态，不再要求至少 1 条。
   const real = gate.readKnownFailures(gate.DEFAULT_KNOWN_FAILURES);
-  assert.ok(real.entries.length >= 1, '仓库基线至少要有条目');
+  assert.ok(Array.isArray(real.entries), '仓库基线 entries 必须是数组');
   assert.equal(new Set(real.entries.map((e) => e.file + ' :: ' + e.name)).size, real.entries.length);
   for (const item of real.entries) assert.match(item.file, /\.test\.mjs$/);
 });

@@ -17,6 +17,7 @@ import { renderDocument } from '../documents/service.js';
 import { persistToEntity } from '../documents/entityService.js';
 import { persistChatArtifact, readArtifact } from './service.js';
 import { listWorkArtifacts, findWorkArtifactByRequestKey, registerWorkArtifact, sanitizeArtifactSources } from '../workArtifactStore.js';
+import { readRevisionMarkdown } from '../revisionStore.js';
 import { businessDayKey } from '../businessDay.js'; // 12-16：截止日按业务时区（东八区）显示，不再用 UTC（早上 8 点前的截止会显示成前一天）
 import { resolveWorkLink, loadTaskMemoryLinks, selectRelevantMemoryRefs } from '../application/workMemoryLinks.js';
 import { humanWhen } from '../workTime.js';
@@ -886,7 +887,7 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
     // R9.0：修订时挑「上一版」——同对话最近 > 标题主题命中 > 最新带底稿的；没有底稿就不冒充能改。
     let primary = null;
     if (revision && listedItems.length) {
-      const withMd = listedItems.filter((a) => a && a.hash && typeof a.revisionMarkdown === 'string' && a.revisionMarkdown.trim());
+      const withMd = listedItems.filter((a) => a && a.hash && (a.revisionStored === true || (typeof a.revisionMarkdown === 'string' && a.revisionMarkdown.trim())));
       const same = conversationId ? withMd.filter((a) => a.conversationId === conversationId) : [];
       let pool = [...same, ...withMd.filter((a) => !same.includes(a))];
       // 用户说「这份可视化材料/这个页面」→ 只在可视化里挑；说「文档/Word」→ 只在文档里挑；否则按标题主题命中，再退回最新带底稿的。
@@ -914,8 +915,13 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
         createdAt: a.createdAt || null,
       });
     }
-    let revisionArtifact = (revision && primary && typeof primary.revisionMarkdown === 'string' && primary.revisionMarkdown.trim())
-      ? { hash: primary.hash, title: primary.title || primary.filename || '上一版', kind: primary.kind || null, format: primary.kind === 'visual' ? 'page' : (String(primary.filename || '').split('.').pop() || 'docx'), ...(primary.docId ? { docId: primary.docId, docVersion: primary.docVersion || null } : {}), sources: Array.isArray(primary.sources) ? primary.sources : [], markdown: String(primary.revisionMarkdown || '') }
+    let revisionText = '';
+    if (revision && primary) {
+      if (primary.revisionStored === true) revisionText = readRevisionMarkdown({ actor, hash: primary.hash, env });
+      if ((!revisionText || !revisionText.trim()) && typeof primary.revisionMarkdown === 'string') revisionText = primary.revisionMarkdown;
+    }
+    let revisionArtifact = (revision && primary && revisionText.trim())
+      ? { hash: primary.hash, title: primary.title || primary.filename || '上一版', kind: primary.kind || null, format: primary.kind === 'visual' ? 'page' : (String(primary.filename || '').split('.').pop() || 'docx'), ...(primary.docId ? { docId: primary.docId, docVersion: primary.docVersion || null } : {}), sources: Array.isArray(primary.sources) ? primary.sources : [], markdown: String(revisionText).slice(0, 12000) }
       : null;
 
     // —— 有界 + 脱敏来源清单 ——

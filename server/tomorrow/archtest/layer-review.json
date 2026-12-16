@@ -2565,7 +2565,7 @@
     "file": "server/tomorrow/generate/workPipeline.js",
     "layer": 4,
     "responsibility": "工作域生成管线（2026-12-14，L4，六步不跳）：Resolve 真实来源→模板模型（sourceRefs/gaps）→校验（数字必须可回溯来源）→渲染（docx / 模板驱动自包含 HTML）→落盘+entity 版本+登记（requestKey 幂等）→回执；不编造数字。",
-    "evidenceLine": 533,
+    "evidenceLine": 534,
     "evidence": "export async function generateWorkArtifact({ actor, request, env = process.env, nowMs = Date.now() } = {}) {"
   },
   {
@@ -2691,7 +2691,7 @@
     "file": "server/tomorrow/application/chatArtifactRegistry.js",
     "layer": 4,
     "responsibility": "第六轮 P0-1 R3：聊天文档/可视化 → work-artifacts 登记 helper（L4）：resolveWorkLink 关联、hash/docId/requestKey 幂等、有界脱敏 sources、复用既有登记表/读口；只增登记、fail-open。",
-    "evidenceLine": 129,
+    "evidenceLine": 130,
     "evidence": "export function registerChatArtifact(input = {}) {"
   },
   {
@@ -2840,5 +2840,12 @@
     "responsibility": "R8 材料研究来源的进程内 registry（L2 reply 写、L4 artifact registry 读、L5 修订入口补写）；跨层共享契约，不落盘。",
     "evidenceLine": 3,
     "evidence": "export const CHAT_RESEARCH_REGISTRY_KEY = Symbol.for('tomorrow.chatResearchSources.v1');"
+  },
+  {
+    "file": "server/tomorrow/revisionStore.js",
+    "layer": 3,
+    "responsibility": "修订底稿 owner-scoped 内容存储（L3）：save/read revisionMarkdown，按 owner 哈希目录隔离、hash 文件命名、原子写；让 work-artifacts 保持元数据-only。",
+    "evidenceLine": 24,
+    "evidence": "export function saveRevisionMarkdown({ actor, hash, markdown, env = process.env } = {}) {"
   }
 ]

@@ -26,55 +26,5 @@
     "node scripts/run-p5.cjs --no-known-failures  # 严格模式：任何失败都非零（验证基线是否还必要）",
     "node scripts/run-p5.cjs --archtest  # 仅跑 archtest 子集并按同一基线判定（CI 用）"
   ],
-  "entries": [
-    {
-      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
-      "name": "① 带任务上下文聊天生成文档（generate_document）：work-artifacts 新增 1 条并关联任务/项目，回执/下载/SSE 保持",
-      "reason": "产物登记契约既有失败：work-artifacts 记录含 markdown 正文“带上毛巾和梳子”（登记表不落正文断言失败）；既有失败。",
-      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：不得把 markdown 正文写进 work-artifacts: 带上毛巾和梳子。"
-    },
-    {
-      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
-      "name": "② 读口可见：/artifacts?taskId、taskWork.artifacts/memoryRefs、trace.artifacts+sources、projectWork、anchors.workRefs",
-      "reason": "读口链路既有失败：/artifacts?taskId、taskWork、trace、projectWork、anchors 读口返回 undefined（读取 docId 抛 TypeError）；既有失败。",
-      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：Cannot read properties of undefined (reading 'docId')（ERR_TEST_FAILURE）。"
-    },
-    {
-      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
-      "name": "③ 同轮重复调用 + 重试（新 turn 同参）不堆两条；helper 按 hash/docId 幂等且不改写既有条目",
-      "reason": "幂等/重复调用既有失败：同轮重复生成同 hash 返回 null（期望 undefined 或既有条目），幂等返回形状不符；既有失败。",
-      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：同轮重复生成同 hash，actual=null，expected=undefined（strictEqual）。"
-    },
-    {
-      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
-      "name": "⑥ 任务面板 POST /artifacts 与规则 artifact 分支回归；R7.1 D6：同 docId 聊天新版本进列表/任务材料/trace（保留旧版本）",
-      "reason": "任务材料投影既有失败：任务材料含 undefined；POST /artifacts 与同 docId 新版本进列表/任务材料/trace 断言失败；既有失败。",
-      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：任务材料含 undefined（assert == 失败）。"
-    },
-    {
-      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
-      "name": "⑦ owner 隔离：B 的聊天产物独立不挂 A 任务；A/B 读口互不可见；显式越权 taskId/projectId 不被接受",
-      "reason": "owner 隔离用例既有失败：聊天产物读口返回 undefined（读取 docId 抛 TypeError），A/B 隔离断言未执行完成；既有失败。",
-      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：Cannot read properties of undefined (reading 'docId')（ERR_TEST_FAILURE）。"
-    },
-    {
-      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
-      "name": "⑧ fail-open：work-artifacts 不可读时 generate_document 仍成功、可下载、回执不变（登记失败不阻断）",
-      "reason": "fail-open 既有失败：work-artifacts 不可读时 generate_document 的 tool.result 为 undefined（期望 ok=true）；登记失败不阻断断言失败；既有失败。",
-      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：tool.result 仍 ok，actual=undefined，expected=true（strictEqual）。"
-    },
-    {
-      "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
-      "name": "⑨ helper：入参校验、显式 id 优先、项目名唯一命中、歧义/短标题不猜、sources 脱敏有界、visual 指纹幂等",
-      "reason": "helper 契约既有失败：登记表不落正文断言失败（visual 指纹/入参校验等用例同链）；既有失败。",
-      "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：登记表不落正文（assert == 失败）。"
-    }
-  ]
+  "entries": []
 }

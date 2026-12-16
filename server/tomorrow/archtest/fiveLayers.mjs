@@ -121,6 +121,7 @@ additions.set('server/tomorrow/intentRouter.js', 'shared-contract');
 additions.set('server/tomorrow/contextReminder.js', 'shared-contract');
 additions.set('server/tomorrow/chat/materialAnalysis.js', 'shared-contract');
 additions.set('server/tomorrow/contracts/chatResearchRegistry.js', 'shared-contract');
+additions.set('server/tomorrow/revisionStore.js', 3);
 // 2026-12-03 文档生成（移植自 xagent documents）+ 反问工具：
 // documents 六模块属 L4 更新层（渲染产物交 L5 下载，不读 L1/L2）；askUser 归 L2 判断层（结构化反问）。
 additions.set('server/tomorrow/documents/zip.js', 4);

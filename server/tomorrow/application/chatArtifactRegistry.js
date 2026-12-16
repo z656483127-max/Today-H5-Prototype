@@ -26,6 +26,7 @@
 // 分层：application(L4) → workArtifactStore(L3) / workMemoryLinks(L4) / authn ownerStore(L3) / projects projectStore(L3)；
 //       route(L5) 调用本文件（L5→L4 相邻）。
 import { CHAT_RESEARCH_REGISTRY_KEY } from '../contracts/chatResearchRegistry.js';
+import { saveRevisionMarkdown } from '../revisionStore.js';
 import { createHash } from 'node:crypto';
 import {
   getWorkArtifact, findWorkArtifactByRequestKey,
@@ -272,6 +273,9 @@ export function registerChatArtifact(input = {}) {
       }
       return out;
     })();
+    // R9.0 修订底稿正文不进 work-artifacts（保持元数据表精简/不落正文）；只写 owner-scoped 修订存储。
+    const revisionHas = typeof i.revisionMarkdown === 'string' && i.revisionMarkdown.trim();
+    const revisionSaved = revisionHas ? saveRevisionMarkdown({ actor, hash, markdown: i.revisionMarkdown, env }) : null;
     const entry = {
       owner: actor,
       hash,
@@ -293,8 +297,8 @@ export function registerChatArtifact(input = {}) {
       sections: [{ id: 'body', kind: 'text', title: '正文', sourceRefs: refs }],
       ...(sources.length ? { sources } : {}),
       ...(taskLinkBasis ? { taskLinkBasis } : {}),
-      // R9.0：保存可复用底稿（Word/可视化新版；旧产物由回填脚本补），供「按用户描述修订」把上一版内容喂给模型。
-      ...(typeof i.revisionMarkdown === 'string' && i.revisionMarkdown.trim() ? { revisionMarkdown: i.revisionMarkdown.trim().slice(0, 12000) } : {}),
+      // R9.0：修订底稿在 revisionStore；登记表只留存在标记（不落正文）供「按用户描述修订」找到上一版。
+      ...(revisionSaved && revisionSaved.ok ? { revisionStored: true } : {}),
       ...(projectLinkBasis ? { projectLinkBasis } : {}),
       createdAt,
     };
