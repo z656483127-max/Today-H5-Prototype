@@ -17,6 +17,7 @@ import { renderDocument } from '../documents/service.js';
 import { persistToEntity } from '../documents/entityService.js';
 import { persistChatArtifact, readArtifact } from './service.js';
 import { listWorkArtifacts, findWorkArtifactByRequestKey, registerWorkArtifact, sanitizeArtifactSources } from '../workArtifactStore.js';
+import { businessDayKey } from '../businessDay.js'; // 12-16：截止日按业务时区（东八区）显示，不再用 UTC（早上 8 点前的截止会显示成前一天）
 import { resolveWorkLink, loadTaskMemoryLinks, selectRelevantMemoryRefs } from '../application/workMemoryLinks.js';
 import { humanWhen } from '../workTime.js';
 
@@ -272,7 +273,7 @@ export function buildWorkModel({ kind, template, title, subtitle, nowIso, resolv
     const done = fresh(doneTasks).slice(0, 8);
     addSec('done', 'bullets', done.map((t) => '已完成：' + t.name), taskRefs(done));
     const blocked = fresh(overdueTasks).slice(0, 5);
-    if (blocked.length) addSec('blockers', 'risks', blocked.map((t) => '还未完成：' + t.name + (t.dueAt ? '（截止 ' + new Date(Number(t.dueAt)).toISOString().slice(0, 10) + '）' : '')), taskRefs(blocked));
+    if (blocked.length) addSec('blockers', 'risks', blocked.map((t) => '还未完成：' + t.name + (t.dueAt ? '（截止 ' + businessDayKey(Number(t.dueAt)) + '）' : '')), taskRefs(blocked));
     const next = fresh(openTasks).slice(0, 8);
     addSec('next', 'todos', next.map((t) => t.name), taskRefs(next));
   } else if (template === 'review') {
@@ -301,7 +302,7 @@ export function buildWorkModel({ kind, template, title, subtitle, nowIso, resolv
     const done = fresh(doneTasks).slice(0, 12);
     if (!addSec('status', 'status', done.map((t) => ({ name: t.name, status: statusLabelOf(t.status) })), taskRefs(done))) addGap('status', 'status', '还没有已完成的任务可列');
     const open = fresh(openTasks).slice(0, 12);
-    if (!addSec('risks', 'risks', open.map((t) => '还未完成：' + t.name + (t.dueAt ? '（截止 ' + new Date(Number(t.dueAt)).toISOString().slice(0, 10) + '）' : '')), taskRefs(open))) addGap('risks', 'risks', '需要你确认风险/卡点（没有已打开的任务可作依据）');
+    if (!addSec('risks', 'risks', open.map((t) => '还未完成：' + t.name + (t.dueAt ? '（截止 ' + businessDayKey(Number(t.dueAt)) + '）' : '')), taskRefs(open))) addGap('risks', 'risks', '需要你确认风险/卡点（没有已打开的任务可作依据）');
   } else if (template === 'timeline') {
     const tlEvents = fresh(events).slice(0, 12).map((e) => ({ _ms: Date.parse(String(e.start || '')) || 0, time: humanWhen(e.start, { allDay: e.allDay }), title: e.title, ref: e.id }));
     const tlTasks = fresh(timelineTasks).map((t) => ({ t, ms: Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : Number(t.createdAt) }))
@@ -317,7 +318,7 @@ export function buildWorkModel({ kind, template, title, subtitle, nowIso, resolv
   } else if (template === 'data-report') {
     addSec('kpi', 'kpi', kpiItems(), [metricId]);
     const rows = fresh(tasks).slice(0, 15);
-    if (!addSec('table', 'table', rows.map((t) => [t.name, statusLabelOf(t.status), t.dueAt ? new Date(Number(t.dueAt)).toISOString().slice(0, 10) : '—']), taskRefs(rows))) addGap('table', 'table', '还没有任务明细可列');
+    if (!addSec('table', 'table', rows.map((t) => [t.name, statusLabelOf(t.status), t.dueAt ? businessDayKey(Number(t.dueAt)) : '—']), taskRefs(rows))) addGap('table', 'table', '还没有任务明细可列');
   } else if (template === 'retro') {
     const done = fresh(doneTasks).slice(0, 8);
     if (!addSec('done', 'bullets', done.map((t) => '已完成：' + t.name), taskRefs(done))) addGap('done', 'bullets', '还没有已完成的任务可写');
@@ -920,7 +921,7 @@ export function buildMaterialBrief(actor, { text = '', taskId = null, projectId 
     // —— 有界 + 脱敏来源清单 ——
     const rawSources = [];
     if (linkedProject) rawSources.push({ type: 'project', id: String(linkedProject.id), label: String(linkedProject.name || '').slice(0, 120), excerpt: '项目：' + String(linkedProject.name || '') });
-    for (const t of tasksOut) rawSources.push({ type: 'task', id: String(t.id), label: String(t.name || '').slice(0, 120), excerpt: '任务：' + String(t.name || '') + '（' + (t.status || '进行中') + '）' + (t.dueAt ? ' · 截止 ' + new Date(Number(t.dueAt)).toISOString().slice(0, 10) : '') });
+    for (const t of tasksOut) rawSources.push({ type: 'task', id: String(t.id), label: String(t.name || '').slice(0, 120), excerpt: '任务：' + String(t.name || '') + '（' + (t.status || '进行中') + '）' + (t.dueAt ? ' · 截止 ' + businessDayKey(Number(t.dueAt)) : '') });
     for (const e of eventsOut) rawSources.push({ type: 'event', id: String(e.id), label: String(e.title || '').slice(0, 120), excerpt: '日程：' + String(e.title || '') + ' ' + (() => { try { return humanWhen(e.start, { allDay: e.allDay === true }); } catch { return String(e.start || ''); } })() });
     for (const m of memoriesOut) rawSources.push({ type: 'memory', id: String(m.id), factId: String(m.id), memoryId: String(m.id), label: String(m.text || '').slice(0, 120), excerpt: String(m.text || ''), ...(m.source ? { source: String(m.source) } : {}) });
     const sources = sanitizeArtifactSources(rawSources).slice(0, 12);
