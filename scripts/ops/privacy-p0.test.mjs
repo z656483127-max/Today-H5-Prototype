@@ -194,10 +194,15 @@ test('log-audit.mjs: 检出密钥与个人正文、干净判定、脱敏输出',
 // ---------- F. ACL 脚本功能（仅 Windows 管理员） ----------
 test('privacy-harden-acl.ps1: 临时目录收紧后无 Users/Authenticated Users，且可复跑/可回滚', (t) => {
   if (!isWindowsAdmin()) { t.skip('non-Windows or not elevated'); return; }
-  const dir = mkTmp('acl-func-');
+  // 建一层父目录并把 Users 作为「可继承」ACE 种在父目录上：目标目录的 Users 就是继承来的，
+  // 既保证 apply 一定会改动/写回滚备份（CI 的 runner 临时目录可能已经收紧），也不引入“显式非目标 ACE”这一另一场景。
+  const parent = mkTmp('acl-parent-');
+  const dir = path.join(parent, 'child');
   fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'a.txt'), 'x', 'utf8');
   fs.writeFileSync(path.join(dir, 'sub', 'b.txt'), 'y', 'utf8');
+  const seed = spawnSync('icacls.exe', [parent, '/grant', 'BUILTIN\\Users:(OI)(CI)R'], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(seed.status, 0, 'seed Users ACE 失败: ' + (seed.stdout || '') + (seed.stderr || ''));
   const report = path.join(dir, 'report.json');
   const backup = path.join(dir, 'backup.json');
   const logDir = mkTmp('acl-log-');
@@ -217,6 +222,7 @@ test('privacy-harden-acl.ps1: 临时目录收紧后无 Users/Authenticated Users
   assert.equal(apply2.status, 0);
   const parsed2 = JSON.parse(fs.readFileSync(report2, 'utf8'));
   assert.equal(parsed2.roots[0].changed, 0, '第二次运行不应再改动（幂等）');
+  assert.ok(fs.existsSync(backup), 'apply 应写出回滚备份: ' + backup);
   // 回滚
   const rollback = runPowershell(['-File', script, '-Rollback', backup, '-LogDir', logDir]);
   assert.equal(rollback.status, 0, 'rollback 应 exit 0，输出=' + rollback.stdout + rollback.stderr);

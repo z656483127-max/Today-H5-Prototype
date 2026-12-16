@@ -379,10 +379,14 @@ function Invoke-RtOverrideVerify {
   $node = Get-RtNodeExe -NodeExe $NodeExe
   if ([string]::IsNullOrWhiteSpace($node) -or -not (Test-Path -LiteralPath $node -PathType Leaf)) { return (& $failed 'node-missing') }
   $oldEncoding = $OutputEncoding
+  $inputFile = ''
   try {
     $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
     $payload = [ordered]@{ expected = $Expected; live = $Live } | ConvertTo-Json -Compress -Depth 6
-    $raw = $payload | & $node $helper verify --override-file $OverrideFile 2>$null
+    # 用临时文件传 JSON（避开 PowerShell 5.1/CI 管道编码与 BOM 造成的 invalid-stdin）。
+    $inputFile = Join-Path ([System.IO.Path]::GetTempPath()) ('rt-override-' + [guid]::NewGuid().ToString('N') + '.json')
+    [System.IO.File]::WriteAllText($inputFile, $payload, (New-Object System.Text.UTF8Encoding($false)))
+    $raw = & $node $helper verify --override-file $OverrideFile --input-file $inputFile 2>$null
     $code = $LASTEXITCODE
     $line = ($raw | Out-String).Trim()
     if ([string]::IsNullOrWhiteSpace($line)) { return (& $failed ('helper-empty-exit-' + $code)) }
@@ -415,6 +419,7 @@ function Invoke-RtOverrideVerify {
   } catch {
     return (& $failed 'helper-error')
   } finally {
+    if ($inputFile -and (Test-Path -LiteralPath $inputFile)) { Remove-Item -LiteralPath $inputFile -Force -ErrorAction SilentlyContinue }
     $OutputEncoding = $oldEncoding
   }
 }

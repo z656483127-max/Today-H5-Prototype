@@ -233,12 +233,12 @@ function verifyOverrides({ expected = {}, live = {}, overrideInfo }) {
 
 function parseCli(argv) {
   const [command, ...rest] = argv;
-  const opts = { command, overrideFile: '', envFile: '' };
+  const opts = { command, overrideFile: '', envFile: '', inputFile: '' };
   for (let i = 0; i < rest.length; i += 1) {
     const token = rest[i];
     let key = '';
     let value = '';
-    if (token === '--override-file' || token === '--env-file') {
+    if (token === '--override-file' || token === '--env-file' || token === '--input-file') {
       key = token;
       value = rest[i + 1];
       if (!value || value.startsWith('--')) throw Error('missing value for ' + token);
@@ -249,18 +249,23 @@ function parseCli(argv) {
     } else if (token.startsWith('--env-file=')) {
       key = '--env-file';
       value = token.slice('--env-file='.length);
+    } else if (token.startsWith('--input-file=')) {
+      key = '--input-file';
+      value = token.slice('--input-file='.length);
     } else {
       throw Error('unknown argument: ' + token);
     }
     if (key === '--override-file') opts.overrideFile = value;
-    else opts.envFile = value;
+    else if (key === '--env-file') opts.envFile = value;
+    else opts.inputFile = value;
   }
   return opts;
 }
 
-function readStdinJson() {
+function readStdinJson(inputFile = '') {
   try {
-    const text = fs.readFileSync(0, 'utf8');
+    // Windows PowerShell 某些环境会在管道开端写 UTF-8 BOM；JSON.parse 不接受 BOM，先剥掉。
+    const text = (inputFile ? fs.readFileSync(inputFile, 'utf8') : fs.readFileSync(0, 'utf8')).replace(/^\uFEFF/, '');
     if (!text.trim()) return { ok: false, error: 'empty-stdin' };
     const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, error: 'invalid-stdin' };
@@ -289,7 +294,7 @@ function runCli(argv) {
         exitCode: 1,
       };
     }
-    const input = readStdinJson();
+    const input = readStdinJson(opts.inputFile);
     if (!input.ok) return { result: { ok: false, error: input.error }, exitCode: 1 };
     const expected = input.value.expected && typeof input.value.expected === 'object' && !Array.isArray(input.value.expected)
       ? input.value.expected : {};

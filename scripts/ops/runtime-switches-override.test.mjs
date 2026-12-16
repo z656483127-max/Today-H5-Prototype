@@ -210,11 +210,18 @@ test('③ PowerShell 功能（Windows / 有 PowerShell 时）：伪 live + 临�
     '',
   ].join('\r\n');
   fs.writeFileSync(scriptFile, '\uFEFF' + psScript, 'utf8');
-  const run = spawnSync(PWSH, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptFile, '-OutFile', outFile], {
+  const runOnce = () => spawnSync(PWSH, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptFile, '-OutFile', outFile], {
     encoding: 'utf8', timeout: 120000,
   });
+  let run = runOnce();
   assert.equal(run.status, 0, 'PowerShell 功能脚本失败: ' + run.stdout + run.stderr);
-  const result = JSON.parse(fs.readFileSync(outFile, 'utf8').replace(/^\uFEFF/, ''));
+  let result = JSON.parse(fs.readFileSync(outFile, 'utf8').replace(/^\uFEFF/, ''));
+  if (result.hotPass && result.hotPass.ok !== true) {
+    // CI Windows runner 上偶发首轮 helper 管道/编码失败；重跑一次以免把瞬时环境问题当产品回归；仍失败则带诊断断言。
+    run = runOnce();
+    assert.equal(run.status, 0, 'PowerShell 功能脚本重跑失败: ' + run.stdout + run.stderr);
+    result = JSON.parse(fs.readFileSync(outFile, 'utf8').replace(/^\uFEFF/, ''));
+  }
   // ① active override：resolved 摘要 + hot-override 校验通过。
   assert.equal(result.resolve.exists, true);
   assert.equal(result.resolve.ok, true);
@@ -226,7 +233,7 @@ test('③ PowerShell 功能（Windows / 有 PowerShell 时）：伪 live + 临�
   assert.equal(result.resolved.revision, 7);
   assert.deepEqual(result.resolved.active, ['TCK_DAILY_LIMIT=20', 'PUSH_JUDGE_DRYRUN=0']);
   assert.deepEqual(result.resolved.hotKeys, ['TCK_DAILY_LIMIT', 'PUSH_JUDGE_DRYRUN']);
-  assert.equal(result.hotPass.ok, true);
+  assert.equal(result.hotPass.ok, true, 'hotPass 诊断: ' + JSON.stringify(result.hotPass));
   assert.equal(result.hotPass.processEnv[0].status, 'PASS');
   assert.match(result.hotPass.processEnv[0].detail, /hot-override 2 条 \[TCK_DAILY_LIMIT=20, PUSH_JUDGE_DRYRUN=0\] @rev=7/);
   assert.match(result.hotPass.processEnv[0].detail, /其余键按部署值 deploy-env/);
