@@ -57,7 +57,17 @@ quizObserver.observe(memoryRoot, { attributes: true, attributeFilter: ['data-tab
   // 通用 lazy chunk：HTML 中 data-tm-lazy/data-src 的脚本在 DOMContentLoaded 后按需加载。
   // 先只用于非首屏模块；失败最多重试一次，不阻塞首屏启动。
   const lazyState = {};
+  function loadLazyCss() {
+    if (document.querySelector('link[data-tm-lazy-css]')) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/tomorrow-lazy.css';
+    link.setAttribute('data-tm-lazy-css', '1');
+    document.head.appendChild(link);
+  }
+  window.__tmLoadLazyCss = loadLazyCss;
   function loadLazyPending() {
+    loadLazyCss();
     document.querySelectorAll('script[data-tm-lazy]').forEach((node) => {
       const id = node.getAttribute('data-tm-lazy');
       if (!id || lazyState[id] === 'loading' || lazyState[id] === 'loaded') return;

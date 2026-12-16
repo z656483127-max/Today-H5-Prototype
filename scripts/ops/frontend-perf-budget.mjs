@@ -15,7 +15,7 @@ const HTML = path.join(ROOT, 'public', 'tomorrow.html');
     earlyKB: 85,
   coreKB: 32,
   qaKB: 32,
-  cssKB: 350,
+    cssKB: 250,
 };
 const KB = 1024;
 const read = (p) => fs.readFileSync(p, 'utf8');
