@@ -74,7 +74,10 @@ quizObserver.observe(memoryRoot, { attributes: true, attributeFilter: ['data-tab
       lazyState[id] = 'loading';
       const script = document.createElement('script');
       script.src = node.getAttribute('data-src');
-      script.onload = () => { lazyState[id] = 'loaded'; };
+      script.onload = () => {
+        lazyState[id] = 'loaded';
+        document.dispatchEvent(new CustomEvent('tm:lazy-loaded', { detail: { id } }));
+      };
       script.onerror = () => {
         if (lazyState[id] === 'retry') { lazyState[id] = 'failed'; return; }
         lazyState[id] = 'retry';

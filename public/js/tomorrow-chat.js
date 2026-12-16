@@ -48,8 +48,8 @@
       e.preventDefault();
       S.apiBase = $("#apiBaseInput").value.trim();
       SYS_REMOTE = {};
-      SYS_FALLBACK = false; renderFallbackPills(); /* 地址刚变：旧回落状态作废，等这一轮读取结果再定 */
-      save(); renderSystem();
+      SYS_FALLBACK = false; if(typeof renderFallbackPills === "function"){ renderFallbackPills(); } /* 地址刚变：旧回落状态作废，等这一轮读取结果再定 */
+      save(); if(typeof renderSystem === "function"){ renderSystem(); }
       flushFeedback(); /* 地址刚保存：把队列里积压的反馈补发一次 */
       fetchCalendar(); checkPushChannel(); /* N5：地址变了，日历与推送通道状态跟着重查 */
       showToast(S.apiBase ? "接口地址已保存" : "已清空接口地址，用本地数据");
@@ -110,10 +110,20 @@
     renderSuppression();
     renderNotify(); checkPushChannel(); fetchCalendar();
     /* N3：启动即拉一次主链远程数据（有接口地址才发请求） */
-    mainChainOnOpen("page-today", "page-today");
-    renderInsights(); renderRelations(); renderSystem();
+    if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-today", "page-today"); }
+    if(typeof renderInsights === "function"){ renderInsights(); }
+    if(typeof renderRelations === "function"){ renderRelations(); }
+    if(typeof renderSystem === "function"){ renderSystem(); }
     fetchPersona();
   }
+  document.addEventListener("tm:lazy-loaded", function(e){
+    if(!e || !e.detail || e.detail.id !== "defer-lazy"){ return; }
+    if(typeof renderFallbackPills === "function"){ renderFallbackPills(); }
+    if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-today", "page-today"); }
+    if(typeof renderInsights === "function"){ renderInsights(); }
+    if(typeof renderRelations === "function"){ renderRelations(); }
+    if(typeof renderSystem === "function"){ renderSystem(); }
+  });
   var factForm = $("#factForm");
   if(factForm){ factForm.addEventListener("submit", function(e){
     e.preventDefault();
@@ -4089,7 +4099,7 @@
     }
     return pump().catch(function(e){ if(e && e.__fromHandler){ throw e; } return again(e); });
   }
-  function refreshMain(pages){ if(apiOn()){ fetchMainChain(pages); } }
+  function refreshMain(pages){ if(apiOn() && typeof fetchMainChain === "function"){ fetchMainChain(pages); } }
   var lastFeed = null;
   /* ================= 批次3 ②：可协商刹车（held 任务 →「这条其实该告诉我」+「撤回纠正」）=================
      合同（2026-12 实测）：GET /api/tomorrow/brakes → {ok, object:'brakes', items:[{taskId, hold:true,
@@ -4377,7 +4387,7 @@
       version: f.version || 1, scope: f.scope || "global",
       type: f.type || "fact", topic: f.topic || "", goal: f.type === "goal" || f.goal === true,
       pinned: f.pinned === true,
-      updated: (f.version || 1) > 1 && f.updatedAt ? relLastText(f.updatedAt) : "",
+      updated: (f.version || 1) > 1 && f.updatedAt && typeof relLastText === "function" ? relLastText(f.updatedAt) : "",
       declared: f.provenance === "user_statement" };
   }
   function openTaskLink(){
@@ -5597,7 +5607,7 @@
   /* PF-01/PF-06（呈现→反馈审计 2026-12-08）：页面可见时轻量轮询 + 窗口聚焦/回前台立即重拉——外部设备改了任务/卡片，
      当前页不用手动刷新也能跟上；只拉当前页对应主链端点，隐藏态一律不发。 */
   var mainPollPage = function(){ var t = document.documentElement.getAttribute("data-tab"); return t === "today" ? "page-today" : (t === "tasks" ? "page-tasks" : (t === "memory" ? "page-memory" : null)); };
-  function mainPollTick(){ if(document.visibilityState === "hidden" || !apiOn()){ return; } var p = mainPollPage(); if(p){ fetchMainChain([p]); } }
+  function mainPollTick(){ if(document.visibilityState === "hidden" || !apiOn()){ return; } var p = mainPollPage(); if(p && typeof fetchMainChain === "function"){ fetchMainChain([p]); } }
   setInterval(mainPollTick, 30000);
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState !== "hidden"){ mainPollTick(); } });
   window.addEventListener("focus", mainPollTick);
