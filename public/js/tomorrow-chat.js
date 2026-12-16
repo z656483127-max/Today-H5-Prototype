@@ -116,13 +116,6 @@
     if(typeof renderSystem === "function"){ renderSystem(); }
     fetchPersona();
   }
-  document.addEventListener("tm:lazy-loaded", function(e){
-    if(!e || !e.detail || e.detail.id !== "defer-lazy"){ return; }
-    if(typeof renderFallbackPills === "function"){ renderFallbackPills(); }
-    if(typeof renderInsights === "function"){ renderInsights(); }
-    if(typeof renderRelations === "function"){ renderRelations(); }
-    if(typeof renderSystem === "function"){ renderSystem(); }
-  });
   var factForm = $("#factForm");
   if(factForm){ factForm.addEventListener("submit", function(e){
     e.preventDefault();
