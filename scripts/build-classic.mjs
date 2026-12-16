@@ -47,6 +47,11 @@ const GROUPS = {
     'js/tomorrow-chat.js',
   ],
   defer: [
+    'tomorrow-inspiration.js',
+  ],
+};
+const LAZY_GROUPS = {
+  'defer-lazy': [
     'tomorrow-reflection.js',
     'tomorrow-memory-delete.js',
     'tomorrow-memory-anchors.js',
@@ -56,14 +61,13 @@ const GROUPS = {
     'tomorrow-v4.js',
     'suite-citations.js',
     'review-card.js',
-    'tomorrow-inspiration.js',
     'tomorrow-share.js',
     'tomorrow-acceptance-fold.js',
     'tomorrow-sidebar-order.js',
     'tomorrow-live-widgets.js',
   ],
 };
-const LAZY_GROUPS = new Set(['defer']);
+const ALL_GROUPS = { ...GROUPS, ...LAZY_GROUPS };
 
 function fail(message) {
   console.error('[build-classic] ' + message);
@@ -83,7 +87,7 @@ function escapeRegExp(text) {
 
   if (reportOnly) {
     const report = { object: 'classic-bundle-report', generatedAt: new Date().toISOString(), groups: {}, css: null, totals: {} };
-    for (const [group, files] of Object.entries(GROUPS)) {
+    for (const [group, files] of Object.entries(ALL_GROUPS)) {
       const rows = [];
       for (const rel of files) {
         const file = path.join(publicDir, rel);
@@ -140,7 +144,7 @@ const coreMapName = mapOutputs.length ? path.basename(mapOutputs[0].path) : null
 // ---------- 2) legacy 分组：同序拼接 + 仅压缩，不包 IIFE ----------
 const bundleNames = {};
 const bundleFiles = [];
-for (const [group, files] of Object.entries(GROUPS)) {
+for (const [group, files] of Object.entries(ALL_GROUPS)) {
   let source = '';
   for (const rel of files) {
     const file = path.join(publicDir, rel);
@@ -169,7 +173,7 @@ if (hasMarkers) {
     for (const [group, name] of Object.entries(bundleNames)) {
       const re = new RegExp('(<!--\\s*TM_BUNDLE:' + group + ':BEGIN\\s*-->\\r?\\n?)[\\s\\S]*?(\\r?\\n?<!--\\s*TM_BUNDLE:' + group + ':END\\s*-->)');
       if (!re.test(next)) fail('marker block missing for group: ' + group);
-      const tag = LAZY_GROUPS.has(group)
+      const tag = Object.hasOwn(LAZY_GROUPS, group)
         ? '<script data-tm-lazy="' + group + '" data-src="/build/classic/' + name + '"></script>'
         : '<script ' + (group === 'defer' ? 'defer ' : '') + 'data-tm-bundle="' + group + '" src="/build/classic/' + name + '"></script>';
       next = next.replace(re, (m, open, close) => open + tag + close);
@@ -187,7 +191,7 @@ if (hasMarkers) {
     matches.push({ index: m.index, length: m[0].length, text: m[0], attrs: m[1] + ' ' + m[3], src: normalizeSrc(m[2]) });
   }
   const insertions = [];
-  for (const [group, files] of Object.entries(GROUPS)) {
+  for (const [group, files] of Object.entries(ALL_GROUPS)) {
     const want = new Set(files);
     const found = matches.filter((x) => want.has(x.src));
     if (found.length !== files.length) {
@@ -195,7 +199,7 @@ if (hasMarkers) {
     }
       const first = found[0];
       const attrs = group === 'defer' ? 'defer ' : '';
-      const tag = LAZY_GROUPS.has(group)
+      const tag = Object.hasOwn(LAZY_GROUPS, group)
         ? '<script data-tm-lazy="' + group + '" data-src="/build/classic/' + bundleNames[group] + '"></script>'
         : '<script ' + attrs + 'data-tm-bundle="' + group + '" src="/build/classic/' + bundleNames[group] + '"></script>';
       const block = '<!-- TM_BUNDLE:' + group + ':BEGIN -->\n'
@@ -223,7 +227,7 @@ if (!next.includes(qaTag)) {
 if (checkOnly) {
     for (const [group, name] of Object.entries(bundleNames)) {
       if (!fs.existsSync(path.join(outDir, name))) fail('missing bundle output: ' + name);
-      if (LAZY_GROUPS.has(group)) {
+      if (Object.hasOwn(LAZY_GROUPS, group)) {
         if (!next.includes('data-tm-lazy="' + group + '"') || !next.includes('data-src="/build/classic/' + name + '"')) fail('tomorrow.html does not reference lazy ' + group + ' bundle ' + name);
       } else if (!next.includes('/build/classic/' + name)) fail('tomorrow.html does not reference ' + group + ' bundle ' + name);
   }
