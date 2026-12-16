@@ -21,7 +21,9 @@
   var MEM_SOURCES = ["全部", "对话", "语音", "文档"];
   var MEM_SECONDARY = ["关于我", "最近变了", "已过时", "不再提"];
   /* 记忆页【关于我】= 它替你办成的事（GET /api/tomorrow/memory/about-me）＋ 画像入口。
-     2026-12-13 交叉验证：这个 Tab 之前只写“去画像页看”，后端 about-me 读口没有前端入口。 */
+     2026-12-13 交叉验证：这个 Tab 之前只写“去画像页看”，后端 about-me 读口没有前端入口。
+     U9（2026-12-16）：后端读口当前按设计返回空列表（accomplishments 尚未接真实汇总），
+     前端空态必须如实说“还没接入”，不能承诺以后会自动出现。 */
   var ABOUT_ME_CACHE = null, ABOUT_ME_LOADING = false;
   /* TomorrowAPI.get 失败/未连接时 resolve null（不 reject）：读口必须把 null/形状不对当失败，
      不能冒充「还没有」。失败态统一给第二人称说明 + 重试按钮。 */
@@ -43,7 +45,7 @@
     var paint = function(items){
       if(memSourceFilter !== "关于我"){ return; }
       if(!items || !items.length){
-        box.innerHTML = '<p class="empty-note">还没有我替你办成的事。任务完成、文件生成、提醒送达之后，会记在这里。</p>';
+        box.innerHTML = '<p class="empty-note">这个栏目还没接入真实数据，暂时不能汇总；你的任务、文件和提醒不会因此受影响。</p>';
         return;
       }
       box.innerHTML = items.map(function(it){

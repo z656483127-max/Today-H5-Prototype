@@ -27,8 +27,9 @@ export default function ConnectorsPage() {
     <div className="page">
       <div className="page-head">
         <h1>连接应用</h1>
-        <span className="footnote">{state === 'ready' ? (Array.isArray(data) ? data.length : 0) + ' 项 · 来自本地后端' : '来自本地后端'}</span>
+        <span className="footnote">{state === 'ready' ? (Array.isArray(data) ? data.length : 0) + ' 项 · 演示数据（未接入真实连接器）' : '演示数据 · 未接入真实连接器'}</span>
       </div>
+      <p className="small" role="status" style={{ marginBottom: 10 }}>这里是参考清单（fixture），不代表真实连接或授权状态；真实连接器接入尚未上线。</p>
       {state === 'loading' ? <div className="list-wrap">{[1, 2, 3].map((i) => <Skeleton key={i} card />)}</div> : null}
       {state === 'error' ? <EmptyState title="加载失败" desc={error} actionLabel="重试" actionHref="/settings/connectors" /> : null}
       {state === 'empty' ? <EmptyState title="暂无数据" desc="后端暂无返回" actionLabel="刷新" actionHref="/settings/connectors" /> : null}
@@ -42,7 +43,7 @@ export default function ConnectorsPage() {
                   {c.authMethod ? <span className="footnote">授权：{c.authMethod}</span> : null}
                 </div>
               </div>
-              <span className={c.connectable ? 'tag accent' : 'tag'}>{c.connectable ? '可连接' : '未开放'}</span>
+              <span className={c.connectable ? 'tag accent' : 'tag'}>{c.connectable ? '仅演示' : '未开放'}</span>
             </div>
           ))}</div>) : null}
     </div>
