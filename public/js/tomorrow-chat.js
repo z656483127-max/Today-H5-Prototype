@@ -4037,6 +4037,12 @@
   }
   function apiSend(method, path, body){
     if(!apiOn()){ return Promise.resolve({ ok:false, status:0, data:{ message:"本地模式，没有连接服务" } }); }
+    if(method === "GET" && window.TomorrowAPI && typeof TomorrowAPI.get === "function"){
+      return Promise.resolve(TomorrowAPI.get(path)).then(function(d){
+        if(d === null || d === undefined){ return { ok:false, status:0, data:{} }; }
+        return { ok:true, status:200, data:d };
+      }, function(){ return { ok:false, status:0, data:{} }; });
+    }
     var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 15000);
     var once = function(){
       return apiStream(method, path, body, ctl.signal).then(function(r){

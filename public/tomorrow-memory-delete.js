@@ -95,6 +95,12 @@
   }
   // ---- 记忆页「已过时」：被你后来的说法取代的旧记忆（M1），写明哪天哪句话；可「还是旧的对」撤回 ----
   function api(method, path, body) {
+    /* 读路径统一走 TomorrowAPI.get（与分享/主链路共享 d edupe+短缓存）；写路径保持 raw fetch。 */
+    if (method === 'GET' && window.TomorrowAPI && typeof TomorrowAPI.get === 'function') {
+      return Promise.resolve(TomorrowAPI.get(path)).then(function (d) {
+        return d === null || d === undefined ? { ok: false, data: null } : { ok: true, data: d };
+      }, function () { return { ok: false, data: null }; });
+    }
     return token().then(function (tk) {
       var h = { 'X-Requested-With': 'fetch' }; if (tk) h['x-p5-session'] = tk; if (body) h['Content-Type'] = 'application/json';
       return fetch(path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined });

@@ -102,6 +102,16 @@
 - 浏览器实测（进入 Today）：请求出现 `views/tasks`、`views/memory`；实时组件正常渲染（“接下来 · 任务 / 今日进展 0 完成 / 1 新增记忆”）；console/page error 0。
 - 至此 B1 只读视图 `views/today`（原）、`views/inbox`、`views/tasks`、`views/memory` 均已被经典前端真实消费（前两者为主链路，后两者为只读侧边组件）；主任务/记忆页仍走旧接口，后续如迁移需单独做读写分离与回归。
 
+### Phase 4b 已落地（2026-12-16 第七轮）：剩余重复 GET 清零
+- 根因：剩余 5 类重复不是缓存失效，而是多个模块绕过 `TomorrowAPI.get` 直接 `fetch`：
+  - v4 `api()`（profile / conversations/nomemory 等 GET）；
+  - chat `apiSend()` 的 GET 分支（feed 等）；
+  - inspiration 的快捷取数 `tmnQuickFetch` / `tmnTipsFetch` / `loadQuickChips`（suggestions）；
+  - memory-delete 的 `api()` GET（memory/summary 等）；
+  - `POST /api/tomorrow/proactive/tick` 心跳清空 GET 缓存，导致刚取完的建议被再次请求。
+- 修复：上述 GET 全部收口到 `TomorrowAPI.get`（保留无 API/旧后端 raw fallback）；`proactive/tick` 心跳不修改任务/记忆/建议数据，不再清 GET 缓存（其它写仍立即失效）。
+- 浏览器实测（3s 窗口）：GET 请求 **63 个，重复 URL = 0**（此前 5 类重复）；console/page error=0；今天/记忆视图仍正常请求。
+
 ### Phase 4：请求层与稳定性
 - 统一 `TomorrowAPI`：超时、Abort、幂等重试、错误映射、并发去重、缓存策略；关键 API 失败要有可见但不打断的降级提示。
 - 错误/性能遥测：前端错误上报（脱敏）、慢请求/长任务、首屏指标；开发/预发可观测，生产按开关。

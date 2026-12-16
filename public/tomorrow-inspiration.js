@@ -488,9 +488,14 @@
         }
       };
       try {
-        fetch(url, { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store' })
-          .then(function (res) { if (!res || !res.ok) { throw new Error('http'); } return res.json(); })
-          .then(function (body) { done(true, body); }, function () { done(false, null); });
+        var req;
+        if (window.TomorrowAPI && typeof TomorrowAPI.get === 'function') {
+          req = Promise.resolve(TomorrowAPI.get(url)).then(function (body) { if (!body) { throw new Error('http'); } return body; });
+        } else {
+          req = fetch(url, { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+            .then(function (res) { if (!res || !res.ok) { throw new Error('http'); } return res.json(); });
+        }
+        req.then(function (body) { done(true, body); }, function () { done(false, null); });
       } catch (e) { done(false, null); }
     });
   }
@@ -548,6 +553,22 @@
     var lim = Math.max(3, Math.min(5, Number(limit) || 3));
     var exclude = readCool().map(function (x) { return x.id; });
     var url = ENDPOINT + '?surface=' + encodeURIComponent(surf) + '&limit=' + lim + (exclude.length ? '&exclude=' + encodeURIComponent(exclude.slice(-50).join(',')) : '');
+    /* 快捷入口与灵感面板可能同时/先后取建议：统一走 TomorrowAPI.get 的并发合并/短缓存，失败保持原兜底；无 API 时回退 raw fetch。 */
+    if (window.TomorrowAPI && typeof TomorrowAPI.get === 'function') {
+      return Promise.resolve(TomorrowAPI.get(url)).then(function (body) {
+        if (!body) { throw new Error('http'); }
+        return body;
+      }).then(function (body) {
+        var items = validItems(body && body.items);
+        if (!items || !items.length) { throw new Error('empty'); }
+        return { ok: true, items: items.slice(0, lim), mode: typeof body.mode === 'string' ? body.mode : 'live', businessDate: body.businessDate || '' };
+      }).catch(function () {
+        return {
+          ok: false, error: true, mode: 'starter',
+          items: FALLBACK_STARTERS.slice(0, lim).map(function (t) { return { id: '', text: t, kind: 'starter', starter: true, grounded: false, reason: '通用起步', sourceRefs: [] }; })
+        };
+      });
+    }
     return fetch(url, { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store' })
       .then(function (res) { if (!res || !res.ok) { throw new Error('http'); } return res.json(); })
       .then(function (body) {
@@ -565,6 +586,12 @@
   try { window.__tmnQuickFetch = tmnQuickFetch; window.__tmnFallbackStarters = FALLBACK_STARTERS.slice(); window.__tmnCoolAdd = coolAdd; window.__tmnComposerPlaceholder = composerPlaceholderText; } catch (e) {}
   /* S6：TIPS 由 suggestions API 下发（状态型 pending/材料缺口 + 情境帮助型 attach/nomem）；失败返回空数组（不显示假提示）。 */
   function tmnTipsFetch() {
+    /* tips 与快捷入口同为 surface=chat&limit=3：统一走 TomorrowAPI.get，避免同一 tick/短窗口重复请求。 */
+    if (window.TomorrowAPI && typeof TomorrowAPI.get === 'function') {
+      return Promise.resolve(TomorrowAPI.get(ENDPOINT + '?surface=chat&limit=3')).then(function (body) {
+        return Array.isArray(body && body.tips) ? body.tips : [];
+      }).catch(function () { return []; });
+    }
     return fetch(ENDPOINT + '?surface=chat&limit=3', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store' })
       .then(function (res) { if (!res || !res.ok) { throw new Error('http'); } return res.json(); })
       .then(function (body) { return Array.isArray(body && body.tips) ? body.tips : []; })

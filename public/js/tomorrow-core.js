@@ -305,7 +305,8 @@
     /* 写路径（目前只有反馈在用）：POST JSON，4s 超时；2xx 且能解析 JSON 才返回对象，
        其余一律 null——调用方据此决定队列里留还是标已同步，不假装成功。 */
     post: function(path, body){
-      __apiGetClear();
+      /* loop 心跳不修改任务/记忆/建议数据：不清 GET 缓存，避免刚拉完的建议/列表被心跳触发重复刷新；其它写仍立即失效。 */
+      if (String(path).split("?")[0] !== "/api/tomorrow/proactive/tick") { __apiGetClear(); }
       var b = this.base();
       if(b === null || typeof fetch !== "function"){ return Promise.resolve(null); }
       return apiSessionToken().then(function(token){
