@@ -7,7 +7,7 @@
 // 不改动任何既有 /api/admin/* 路由语义。
 import { requireAdmin } from '../../../../server/tomorrow/application/admin.js';
 import { getAdminConfig, updateAdminConfig } from '../../../../server/tomorrow/application/adminConfig.js';
-import { isSameOriginMutation } from '../../../../server/tomorrow/authn/index.js';
+import { adminFactor, isSameOriginMutation } from '../../../../server/tomorrow/authn/index.js';
 import { loginClientIp } from '../../../../server/tomorrow/authn/loginLimiter.js';
 import { parseJsonObject } from '../../../../server/tomorrow/parseJsonObject.js';
 
@@ -45,6 +45,8 @@ export async function POST(request) {
   const parsed = await parseJsonObject(request, { maxBytes: MAX_JSON_BODY_BYTES });
   if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: PRIVATE });
   const body = parsed.body;
+  const factor = await adminFactor(request,admin,body,{stepUp:true});
+  if(!factor.ok) return errorResponse(factor.status,factor.code,factor.error);
   const result = updateAdminConfig({
     actor: admin.ownerId,
     actorName: admin.username,

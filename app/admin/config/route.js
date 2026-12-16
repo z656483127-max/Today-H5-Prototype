@@ -164,6 +164,57 @@ function renderTunableItem(entry, historyKeys) {
 const CONFIG_SCRIPT = `
 (function () {
   'use strict';
+  var factor = document.getElementById('mfa-code');
+  var binding = document.getElementById('mfa-bind');
+  var message = document.getElementById('mfa-status');
+  var pwd = document.getElementById('mfa-password');
+  var display = document.getElementById('mfa-private');
+  var challenge = '';
+  var expiry;
+  function clearPrivate(){
+    display.textContent = '';
+    pwd.value = factor.value = challenge = '';
+    binding.textContent = '开始绑定或更换';
+    clearTimeout(expiry);
+  }
+  window.addEventListener('pagehide',clearPrivate);
+  document.getElementById('mfa-clear').onclick = clearPrivate;
+  binding.onclick = async function(){
+    if(!pwd.value){ message.textContent = '请填写当前登录密码。'; pwd.focus(); return; }
+    binding.disabled = true;
+    var action = challenge ? 'confirm' : 'begin';
+    var payload = { action:action, password:pwd.value, challenge:challenge };
+    payload[challenge ? 'code' : 'previous'] = factor.value.trim();
+    factor.value = '';
+    message.textContent = '正在核验…';
+    try {
+      var response = await fetch('/api/admin/mfa',{
+        method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+        headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},
+        body:JSON.stringify(payload)
+      });
+      var result = await response.json();
+      if(!response.ok || !result.ok) {
+        message.textContent = result.message || '核验失败。';
+        return;
+      }
+      clearTimeout(expiry);
+      expiry=setTimeout(clearPrivate,300000);
+      if(action==='begin'){
+        challenge=result.challenge;
+        display.textContent=result.secret;
+        message.textContent='请在验证器手动添加下方密钥（SHA1、6 位、30 秒），五分钟内在上方输入新动态码并确认。';
+        binding.textContent='确认新动态码';
+        factor.focus();
+      }else{
+        clearPrivate();
+        display.textContent=result.codes.join('  ');
+        message.textContent='已绑定，其他会话已退出。请离线保管下方一次性恢复码，仅显示本次。';
+        expiry=setTimeout(clearPrivate,300000);
+      }
+    }catch(e){ message.textContent='请求中断，请先核对绑定状态。'; }
+    finally { binding.disabled=false; }
+  };
   var globalMsg = document.getElementById('global-msg');
   var revisionEl = document.getElementById('config-revision');
   var baseRevision = revisionEl ? Number(String(revisionEl.textContent || '').trim()) : NaN;
@@ -256,6 +307,8 @@ const CONFIG_SCRIPT = `
       }
       payload.value = checked.value;
     }
+    if(factor.value) payload.mfaCode=factor.value.trim();
+    factor.value='';
     setBusy(card, true);
     showCardMsg(card, actionTitle(action) + '中…', '');
     fetch('/api/admin/config', {
@@ -448,7 +501,14 @@ function renderConfigPage(config) {
   }
 
   const allowKeyList = allowlist.length ? allowlist.map((entry) => entry.key).join('、') : '无';
-  let body = '<div class="admin-card">\n'
+  let body = '<section class="admin-card" aria-label="管理员二次验证">'
+    + '<h2>管理员二次验证</h2><p>启用后，每次保存配置前都要填写新的动态码或一次性恢复码。刚用过的动态码请等下一轮。</p>'
+    + '<label>动态码或恢复码 <input id="mfa-code" type="password" autocomplete="one-time-code" maxlength="24"></label>'
+    + '<details><summary>绑定或更换验证器</summary><p>更换时先在上方填写现有验证码。绑定成功后，其他登录设备会退出。</p>'
+    + '<label>当前登录密码 <input id="mfa-password" type="password" autocomplete="current-password"></label>'
+    + '<button type="button" id="mfa-bind">开始绑定或更换</button> <button type="button" id="mfa-clear">清除显示</button>'
+    + '<p id="mfa-status" role="status"></p><code id="mfa-private" style="overflow-wrap:anywhere;user-select:all"></code></details></section>'
+    + '<div class="admin-card">\n'
     + '<h1>配置中心 <span class="badge badge-admin">内测配置中心 v0</span></h1>\n'
     + '<p class="admin-muted">内测配置中心 v0：仅 ' + esc(allowlist.length) + ' 个低风险/需确认热参数可在线修改；其余参数只读（需发布/重启）。密钥类参数不显示值（只显示已配置/未配置）；每次修改都会写审计日志，并可按历史回滚。</p>\n'
     + '<ul class="plain">\n'

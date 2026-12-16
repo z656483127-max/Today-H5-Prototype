@@ -1829,6 +1829,14 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MFA_KEY",
+      "category": "secret",
+      "default": null,
+      "owner": "ops",
+      "description": "管理员 TOTP 专用 AES-256-GCM 密钥，64 位十六进制。启用后配置写入要求绑定并二次验证。",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MODEL_FALLBACK",
       "category": "feature-flag",
       "default": "0",

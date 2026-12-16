@@ -137,7 +137,7 @@ async function readFormBody(request) {
   }
   const params = new URLSearchParams(raw);
   const body = {};
-  for (const key of ['username', 'password', 'next']) {
+  for (const key of ['username', 'password', 'mfaCode', 'next']) {
     const value = params.get(key);
     if (value !== null) body[key] = value;
   }
@@ -180,7 +180,7 @@ export function createAuthnHandlers({ env = process.env, now = Date.now, limiter
         if (form) return redirectLogin('authn.rate_limited', body.next, headers);
         return error(429, 'authn.rate_limited', '登录尝试过多，请稍后重试', headers);
       }
-      const result = await loginAccount({ username, password: body.password }, { env, now });
+      const result = await loginAccount({ username, password: body.password, mfaCode: body.mfaCode }, { env, now });
       if (!result.ok) {
         // 防爆破只计失败尝试：成功登录不占额度；成功后配额/计费各自独立结算。
         limiter.recordFailure?.(loginClientIp(request, env), username);

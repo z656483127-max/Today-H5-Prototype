@@ -113,10 +113,12 @@ export async function POST(request) {
     return fail(429, 'TOO_MANY_ATTEMPTS', '尝试次数太多，5 分钟后再试', { 'Retry-After': String(limit.retryAfter) });
   }
 
-  const result = await loginAccount({ username: account, password });
+  const result = await loginAccount({ username: account, password, mfaCode: body.mfaCode });
   if (!result.ok) {
     // 防爆破只计失败尝试：成功登录不占额度（成功操作配额/模型计费各自独立结算）。
     limiter.recordFailure(loginClientIp(request), account);
+    if (result.code === 'authn.factor_required') return fail(401,'MFA_REQUIRED',result.error);
+    if (result.status === 503) return fail(503,'AUTH_UNAVAILABLE','登录服务暂不可用');
     // 用户页把"账号不存在/密码错"合并展示；保留具体码供前排障
     const code = result.code === 'authn.account_suspended' ? 'ACCOUNT_SUSPENDED'
       : result.code === 'authn.rate_limited' ? 'TOO_MANY_ATTEMPTS'
