@@ -122,9 +122,9 @@
   document.addEventListener("tm:lazy-loaded", function(e){
     if(!e || !e.detail || e.detail.id !== "defer-lazy"){ return; }
     if(typeof mainChainOnOpen === "function"){
-      mainChainOnOpen("page-today", "page-today");
       var tab = document.documentElement.getAttribute("data-tab") || "chat";
-      if(tab === "tasks"){ mainChainOnOpen("page-tasks", "page-tasks"); }
+      if(tab === "today"){ mainChainOnOpen("page-today", "page-today"); }
+      else if(tab === "tasks"){ mainChainOnOpen("page-tasks", "page-tasks"); }
       else if(tab === "memory"){ mainChainOnOpen("page-memory", "page-memory"); }
       ["insight", "relations", "system"].forEach(function(name){
         var el = document.getElementById("page-" + name);
