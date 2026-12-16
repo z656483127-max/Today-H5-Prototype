@@ -43,6 +43,11 @@ test('正常回执 / 没真建成 → 不打扰', () => {
   assert.equal(taskReceiptCorrection('我收成草案了，你点确认。', [{ name: 'task_create', ok: false }]), '');
 });
 
+test('已明确新建成功 + 只是提到旧的未确认草案 → 不误加更正', () => {
+  const text = '原来的「买牛奶」提醒不在任务清单里，可能一直只是没确认的草案，所以没能直接改。我又新建了一条：买牛奶，12月18日（周五），现在能在任务页看到。';
+  assert.equal(taskReceiptCorrection(text, [{ ...TASK_NOTE, task: { title: '买牛奶' } }]), '');
+});
+
 test('工具在册却说「聊天里没法建提醒」→ 更正能力声明；真建成时不重复更正', () => {
   assert.match(taskCapabilityCorrection('任务我没法在聊天里直接建，得你亲口说一句。', { tools: TASK_TOOLS }), /可以直接建任务/);
   assert.equal(taskCapabilityCorrection('任务我没法在聊天里直接建。', { tools: TASK_TOOLS, tasksMade: [TASK_NOTE] }), '');

@@ -363,12 +363,27 @@ const check = (name, ok, evidence, ms) => {
       await p.waitForTimeout(2000);
       opCancel.ok = !!(opCancel && opCancel.status === 200 && /"status"\s*:\s*"canceled"/.test(opCancel.body));
     }
-    // ③ 删除（已取消 → 删除；已取消卡片在折叠组，先展开）
-    const fold = await p.$('.task-fold .task-group-title');
-    if (fold) { await fold.click(); await p.waitForTimeout(800); }
+    // ③ 删除（已取消 → 删除；已取消卡片在折叠组。先确保“包含目标任务的折叠组”展开，
+    // 并容忍数据刷新重置展开态，避免盲点折叠标题把它点成收起后点击超时。）
+    for (let i = 0; i < 6; i++) {
+      await p.evaluate((title) => {
+        const hit = [...document.querySelectorAll('.task-card')].find((c) => c.innerText.includes(title));
+        if (!hit) return;
+        const fold = hit.closest('.task-fold');
+        const btn = fold && fold.querySelector('.task-group-title');
+        if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click();
+      }, MILK);
+      await p.waitForTimeout(400);
+      card = await findCard();
+      if (card && (card.acts || []).includes('remove')) {
+        const visible = await p.locator(`.task-card[data-task-id="${card.id}"] [data-task-act="remove"]`).isVisible().catch(() => false);
+        if (visible) break;
+      }
+    }
     card = await findCard();
     if (card && (card.acts || []).includes('remove')) {
       const dp = p.waitForResponse((r) => /\/api\/tomorrow\/tasks\/[^/?#]+$/.test(r.url()) && r.request().method() === 'DELETE', { timeout: ACT_MS }).catch(() => null);
+      await p.locator(`.task-card[data-task-id="${card.id}"] [data-task-act="remove"]`).waitFor({ state: 'visible', timeout: 8000 });
       await p.click(`.task-card[data-task-id="${card.id}"] [data-task-act="remove"]`);
       const dr = await dp;
       opDelete = dr ? { status: dr.status(), body: await dr.text().catch(() => '') } : null;

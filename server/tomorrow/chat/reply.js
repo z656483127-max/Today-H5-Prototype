@@ -2172,10 +2172,15 @@ function agentIdleFrom(agentTaskContext) { return !agentTaskContext || String(ag
    说「收成草案/点确认」——与事实不符。收尾时补一句确定性更正；任务名来自工具结果，不靠模型转述。
    只在「真建成 + 正文说了草案/确认」时触发，正常回执零打扰。 */
 const TASK_DRAFT_CLAIM = /(?:任务)?草案|点(?:一下)?确认|确认后.{0,6}建成|收成.{0,6}草案|还(?:没|未)(?:真)?建/;
+const TASK_BUILT_ACK = /(?:新建|建好|创建|加好|记上|设好)了|任务页.{0,8}看到|已经建好/;
+const TASK_DRAFT_ACTION = /(?:收成|整理成|放成|存成).{0,6}(?:任务)?草案|点(?:一下)?确认|确认后.{0,6}建成|还(?:没|未)(?:真)?建/;
 export function taskReceiptCorrection(text, tasks) {
   const made = Array.isArray(tasks) ? tasks.filter((n) => n && n.name === 'task_create' && n.ok) : [];
   if (!made.length) return '';
   if (!TASK_DRAFT_CLAIM.test(String(text || ''))) return '';
+  // 模型已明确说“新建/建好/任务页能看到”，只是顺带解释旧的未确认草案时，不再追加“已建好”更正。
+  // 若正文仍在对当前任务说“收成草案/点确认”，则继续更正。
+  if (TASK_BUILT_ACK.test(String(text || '')) && !TASK_DRAFT_ACTION.test(String(text || ''))) return '';
   const names = made.map((n) => {
     const t = n && n.task;
     return String((t && (t.title || t.name)) || '').trim();
