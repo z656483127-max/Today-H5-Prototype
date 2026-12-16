@@ -75,6 +75,10 @@ param(
   # 仅明确知情时放行：非主工作树 SRC / dirty SRC（默认都拒绝）
   [switch]$AllowForeignSrc,
   [switch]$AllowDirty,
+  # 发布门禁：active hot-override 默认 fail-closed（必须显式声明才允许带着 override 部署）
+  [switch]$AllowOverrides,
+  # 发布门禁：默认在同步/build/重启前自动跑一次 repo 数据/密钥备份（应急可显式跳过）
+  [switch]$SkipPreDeployBackup,
   # 只读预检：SRC 门禁 + helper/verifier 路径 + release 校验正反例自测；不写文件/不同步/不 build/不重启
   [switch]$CheckOnly,
   # 只跑真实 3803 smoke：不 build/不重启/不同步/不写日志与业务数据（凭据可选，登录副作用见 deploy-smoke.mjs）
@@ -376,10 +380,29 @@ if ($RT.Overrides -and $RT.Overrides.Ok -ne $true) {
 if ($RT.Overrides.Exists) {
   Say ('[overrides] active hot-override: ' + (Format-RuntimeOverrideSummary -Overrides $RT.Overrides) + '（file=' + [string]$RT.Overrides.OverrideFile + '；重启后这些键按 override 值校验，不按部署值）')
   foreach ($o in @($RT.Overrides.Overrides)) { Say ('  hot-override ' + [string]$o.key + '=' + [string]$o.value) }
-} else {
-  Say ('[overrides] 无 active hot-override（' + [string]$RT.Overrides.OverrideFile + ' 不存在）')
-}
-foreach ($k in $RT.Switches.Keys) {
+  } else {
+    Say ('[overrides] 无 active hot-override（' + [string]$RT.Overrides.OverrideFile + ' 不存在）')
+  }
+  if ($RT.Overrides.Exists -and @($RT.Overrides.Overrides).Count -gt 0 -and -not $AllowOverrides) {
+    Say ('❌ 存在 active hot-override（' + (Format-RuntimeOverrideSummary -Overrides $RT.Overrides) + '）；部署默认 fail-closed，请先 reset 或显式传 -AllowOverrides 声明后再部署')
+    exit 1
+  }
+  if (-not $SkipPreDeployBackup) {
+    $preBackupScript = Join-Path $OPS_DIR 'backup.ps1'
+    if (-not (Test-Path -LiteralPath $preBackupScript)) { Say ('❌ 缺少预部署备份脚本: ' + $preBackupScript); exit 1 }
+    $preBackupLog = Join-Path $LOGDIR 'pre-deploy-backup.log'
+    Say ('[pre-deploy-backup] 开始：' + $preBackupScript + '（log=' + $preBackupLog + '）')
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $preBackupScript *> $preBackupLog
+    $preBackupCode = $LASTEXITCODE
+    if ($preBackupCode -ne 0) {
+      Say ('❌ 预部署备份失败（exit=' + $preBackupCode + '）；未同步/未 build/未重启，日志=' + $preBackupLog)
+      exit 1
+    }
+    Say ('[pre-deploy-backup] 完成（log=' + $preBackupLog + '）')
+  } else {
+    Say '[pre-deploy-backup] 已按 -SkipPreDeployBackup 跳过（仅应急；默认必须备份）'
+  }
+  foreach ($k in $RT.Switches.Keys) {
   Say ('  ' + $k.PadRight(24) + '=' + ([string]$RT.Switches[$k]).PadRight(4) + ' <- ' + $RT.Sources[$k])
 }
 $rtResolvedFile = Write-RuntimeSwitchResolvedFile -Resolution $RT -Path (Join-Path $LOGDIR 'runtime-switches.resolved.json')
