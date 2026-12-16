@@ -1,0 +1,151 @@
+// Production build, synthetic actor, ephemeral port and storage. Never accepts a deployment URL.
+import { chromium, devices } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { createECDH, randomBytes } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+
+for (const file of ['.env','.env.local','.env.production','.env.production.local']) {
+  assert.ok(!existsSync(file),'Run only from a clean checkout without environment files');
+}
+const host = '127.0.0.1';
+const probe = createServer().listen(0, host);
+await once(probe, 'listening');
+const port = probe.address().port;
+probe.close();
+await once(probe, 'close');
+const base = 'http://' + host + ':' + port;
+const data = await mkdtemp(join(tmpdir(), 'tm-mobile-'));
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
+  /^(PATH|HOME|SYSTEMROOT|TEMP|TMP|USERPROFILE|WINDIR|COMSPEC)$/i.test(k)));
+const vapid = createECDH('prime256v1');
+vapid.generateKeys();
+const child = spawn(process.execPath, ['server-3803.js'], {
+  stdio: 'ignore', env: { ...env, NODE_ENV: 'production', BIND_HOST: host,
+    PORT: String(port), STORE_DATA_DIR: data, SCHEDULER_ENABLED: '0',
+    TOMORROW_AUTHN_ENABLED: '0', TOMORROW_DEMO_SESSION: '1', REAL_MODEL_ENABLED: '0',
+    PUSH_VAPID_PUBLIC: vapid.getPublicKey().toString('base64url'),
+    PUSH_VAPID_PRIVATE: vapid.getPrivateKey().toString('base64url'),
+    P5_SESSION_SECRET: randomBytes(32).toString('hex') },
+});
+let browser;
+try {
+  for (let n = 0; n < 60; n++) {
+    assert.equal(child.exitCode, null, 'isolated instance stopped');
+    if (await fetch(base + '/api/health', {signal: AbortSignal.timeout(1500)}).then(r => r.ok, () => false)) break;
+    await wait(500);
+  }
+  browser = await chromium.launch(process.argv.includes('--system-chromium') ?
+    {executablePath:'/usr/bin/chromium'} : {});
+  const page = await browser.newPage({...devices['iPhone 13'], timezoneId:'America/Los_Angeles'});
+  await page.addInitScript(() => {
+    localStorage.setItem('tm-owner','mobile-gate');
+    localStorage.setItem('tm-onboarded.mobile-gate','1');
+    localStorage.setItem('tm-perm-seen.mobile-gate','1');
+    if (!PerformanceObserver.supportedEntryTypes.includes('layout-shift')) return;
+    window.gateCls = 0; window.shifts=[];
+    new PerformanceObserver(list => {
+      for (const e of list.getEntries()) if (!e.hadRecentInput) {
+        window.gateCls += e.value;
+        window.shifts.push([e.value,e.sources.map(s=>[s.node?.id,s.node?.className,s.previousRect.y,s.currentRect.y])]);
+      }
+    }).observe({type:'layout-shift',buffered:true});
+  });
+  const errors = [], requests = new Map();
+  page.on('pageerror', e => errors.push(e.name));
+  page.on('response', r => {
+    const {pathname} = new URL(r.url());
+    if (pathname === '/api/tomorrow/__mobile_gate') return;
+    if (r.status() >= 500 || [401,403].includes(r.status())) errors.push([pathname,r.status()]);
+  });
+  page.on('request', r => {
+    const u = new URL(r.url());
+    if (!u.pathname.startsWith('/api/')) return;
+    if (r.method() !== 'GET' && !u.pathname.endsWith('/session')) return;
+    u.searchParams.sort();
+    requests.set(u.href, (requests.get(u.href) || 0) + 1);
+  });
+  await page.goto(base+'/tomorrow.html');
+  await page.locator('#page-today').waitFor({state:'attached'});
+  await wait(4500);
+  const metrics = await page.evaluate(() => ({
+    boxes:[...document.querySelectorAll("#page-chat > *,#tmInspPanel")].filter(e=>e.offsetHeight).map(e=>[e.id,e.className,e.offsetHeight]),shifts:window.shifts, cls: window.gateCls, overflow: document.documentElement.scrollWidth - innerWidth,
+    js: performance.getEntriesByType('resource').filter(e => e.initiatorType==='script')
+      .reduce((total,e)=>total+e.decodedBodySize,0)
+  }));
+  const duplicates = [...requests].filter(([,n])=>n>1).map(([url,n])=>[new URL(url).pathname,n]);
+  console.log(JSON.stringify({metrics,errors,duplicates}));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(duplicates, []);
+  assert.equal(requests.get(base+'/api/tomorrow/session'),1);
+  assert.equal(requests.get(base+'/api/tomorrow/ui-manifest'),1);
+  assert.ok(metrics.js > 0 && metrics.js <= 900*1024);
+  assert.ok(metrics.cls <= 0.022);
+  assert.ok(metrics.overflow <= 0);
+  assert.equal(await page.locator('#tmnQuizOpen').count(),0);
+  for (const tab of ['tasks','memory','today']) {
+    await page.locator('.tab[data-tab="'+tab+'"]').click();
+    await page.locator('#page-'+tab).waitFor({state:'visible'});
+    if(tab==='memory') await page.locator('#tmnQuizOpen').waitFor({state:'visible',timeout:5000});
+  }
+  const parity = await page.evaluate(async () => {
+    const api = window.TomorrowAPI;
+    const facts = '/api/tomorrow/memory?scope=global';
+    const view = '/api/tomorrow/views/memory';
+    const text = '我喜欢手机界面使用蓝色';
+    const before = await api.get(view);
+    const receipt = await api.post('/api/tomorrow/memory', {text,scope:'global'});
+    const [raw, summary, tasks, board] = await Promise.all([facts,view,
+      '/api/tomorrow/tasks?limit=50','/api/tomorrow/views/tasks'].map(path => api.get(path)));
+    const taskRows = board.sections.flatMap(section => section.items);
+    return {
+      taskParity: tasks.items.length > 0 && tasks.items.every(t =>
+        (t.disp?.key || t.disp || t.disposition) === 'muted' ||
+        taskRows.some(row => row.id === t.id && row.title === t.title && row.dueAt === t.dueAt)),
+      memoryParity: !!receipt && !before.facts.some(f => f.text === text) &&
+        raw.items.some(f => f.text === text && summary.facts.some(g =>
+          g.text === f.text && (g.id || g.factId) && (g.id || g.factId) === (f.id || f.factId)))
+    };
+  });
+  assert.deepEqual(parity,{taskParity:true,memoryParity:true});
+  assert.deepEqual(errors,[]);
+  const contract = '/api/tomorrow/__mobile_gate';
+  let calls = 0;
+  await page.route('**'+contract, route => {
+    const status = [403,401,503,200][calls++];
+    return route.fulfill({status, headers:{'retry-after':'3'},json:{code:'gate.fixture',nested:{v:1}}});
+  });
+  const results = await page.evaluate(async path => {
+    const api = window.TomorrowAPI;
+    const statuses = [];
+    for (let n=0;n<3;n++) statuses.push((await api.getResult(path)).status);
+    const [a,b] = await Promise.all([api.getResult(path),api.get(path)]);
+    a.data.nested.v = 9;
+    return [statuses,a.headers['retry-after'],b.nested.v,(await api.get(path)).nested.v];
+  },contract);
+  assert.deepEqual(results,[[403,401,503],'3',1,1]);
+  assert.equal(calls,4);
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('.tab[data-tab=chat]').click();
+  await page.locator('#composer').waitFor({state:'visible'});
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth &&
+    document.querySelector('#chatBody').clientHeight>0 && document.querySelector('#composer').getBoundingClientRect().bottom<=innerHeight));
+  await page.goto(base+'/health-mock.html');
+  await page.locator('#metrics > *').first().waitFor({timeout:10000});
+  assert.deepEqual(errors, []);
+  console.log('PASS mobile browser gate');
+} finally {
+  await browser?.close();
+  if (child.exitCode === null && !child.signalCode) {
+    const exited = once(child,'exit');
+    child.kill('SIGKILL');
+    await exited;
+  }
+  await rm(data, {recursive:true,force:true,maxRetries:3});
+}

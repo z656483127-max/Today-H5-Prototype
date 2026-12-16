@@ -1,0 +1,108 @@
+{
+  "frontend/classic/src/core/index.js": [
+    "351c47a50c990cb2",
+    "416d0bd46de85ced",
+    "5e77f527c210aa40",
+    "8bf560f7c14162c6",
+    "8bf560f7c14162c6"
+  ],
+  "public/authn.js": [
+    "1963e68b0fff9068",
+    "2d0d501f995ae96d",
+    "f6db14e3ec86dffa"
+  ],
+  "public/batch-feed.html": [
+    "23fd0657cec2461c",
+    "fe4cf0073f60d5f1"
+  ],
+  "public/card-v2-renderer.js": [
+    "0507eb844d0c0013",
+    "23fd0657cec2461c",
+    "24898a8bada58ffe",
+    "444ec026a43dddc9"
+  ],
+  "public/collect-sources.html": [
+    "da88901eeff26994"
+  ],
+  "public/collect-status.html": [
+    "da88901eeff26994"
+  ],
+  "public/dev-progress.html": [
+    "f1892353ac0f225a"
+  ],
+  "public/health-mock.html": [
+    "6753a4168dc96a0c"
+  ],
+  "public/js/tomorrow-chat.js": [
+    "35c8ac1e43ecaa97",
+    "564229d5d80f5594",
+    "63231afb34f1cbac",
+    "b69fb33d7f7aab4f"
+  ],
+  "public/js/tomorrow-core.js": [
+    "73f559b3abfacf9d",
+    "9289fc7687f04dae",
+    "fb9c4b5ffe850dd2",
+    "fb9c4b5ffe850dd2",
+    "fb9c4b5ffe850dd2"
+  ],
+  "public/manage.html": [
+    "0507eb844d0c0013",
+    "23fd0657cec2461c",
+    "2e8388ba84d43b43",
+    "444ec026a43dddc9",
+    "e79c80849a853e06"
+  ],
+  "public/qa/qa-card.js": [
+    "b38035c7f28929ec",
+    "b5f5607f87540da6",
+    "ce903cc9ca288583"
+  ],
+  "public/sw.js": [
+    "6710f9eb133cf5cf",
+    "6710f9eb133cf5cf",
+    "b38035c7f28929ec",
+    "e4d05dc1a993830b"
+  ],
+  "public/tck/host.mjs": [
+    "03494f2fc8e1b6a9"
+  ],
+  "public/tck/today-tck.js": [
+    "0a2adff4afd77810",
+    "2e180fe96ba3fd89",
+    "4047510a1049460d",
+    "b38035c7f28929ec",
+    "c772a0ac0c5a3667",
+    "fb1a15a68d4574fa"
+  ],
+  "public/today-mindmap.html": [
+    "f1892353ac0f225a"
+  ],
+  "public/tomorrow-export.js": [
+    "2dba2226d0f5ed0b",
+    "ed3e6d8c69f25b77"
+  ],
+  "public/tomorrow-memory-delete.js": [
+    "3597be6623ad2421",
+    "40f8b26d9d844af2",
+    "810ec0a72a97e424",
+    "d6856bb6f38bdb2b"
+  ],
+  "public/tomorrow-notifications.js": [
+    "8d60589192f51477"
+  ],
+  "public/tomorrow-reflection.js": [
+    "0191a4d56e69c0d3",
+    "810ec0a72a97e424"
+  ],
+  "public/tomorrow-v4.js": [
+    "423b1ac5ceeae948",
+    "8bf560f7c14162c6",
+    "ae1d0ffd1769088a",
+    "b442fce455c27b04",
+    "f9234c1ffdb40ab8"
+  ],
+  "public/user-login.html": [
+    "ccc5c12863587fc8"
+  ]
+}

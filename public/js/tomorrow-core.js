@@ -220,14 +220,22 @@
   function apiSessionToken(){
     if(__apiSessionToken){ return Promise.resolve(__apiSessionToken); }
     if(__apiSessionPromise){ return __apiSessionPromise; }
-    if(__apiSessionDisabled || (function(){ try { return sessionStorage.getItem("tm-no-demo-session") === "1"; } catch(e){ return false; } })()){ return Promise.resolve(null); } /* 账号模式没有 demo 会话端点，别反复请求刷控制台（12-10：本标签页记住，刷新也不再请求） */
+    if(__apiSessionDisabled) return Promise.resolve(null);
     var b = (S.apiBase || (typeof window !== "undefined" ? window.TOMORROW_API_BASE : "") || "");
     b = String(b).replace(/\/+$/, "");
     if(typeof window !== "undefined" && window.TOMORROW_API_BASE === null){ return Promise.resolve(null); }
     if(typeof fetch !== "function"){ return Promise.resolve(null); }
-    __apiSessionPromise = fetch(b + "/api/tomorrow/session", { method:"POST", cache:"no-store" })
-      .then(function(r){ return r && r.ok ? r.json() : null; })
-      .then(function(j){ __apiSessionToken = (j && j.token) ? j.token : null; if(!__apiSessionToken){ __apiSessionDisabled = true; try { sessionStorage.setItem("tm-no-demo-session", "1"); } catch(e){} } return __apiSessionToken; })
+    var ctrl = typeof AbortController==="function"?new AbortController():null;
+    var timeout = ctrl && setTimeout(function(){ctrl.abort();}, 6000);
+    __apiSessionPromise = fetch(b + "/api/tomorrow/session", { method:"POST", cache:"no-store", signal:ctrl?ctrl.signal:undefined })
+      .then(async function(r){
+        if(!r || (!r.ok && r.status!==403)) return null;
+        var j=await r.json();
+        if(r.status===403 && j.code==="demo.session_disabled") __apiSessionDisabled=true;
+        __apiSessionToken=r.ok && j.token || null;
+        return __apiSessionToken;
+      })
+      .finally(function(){ if(timeout)clearTimeout(timeout); })
       .catch(function(){ return null; })
       .then(function(t){ __apiSessionPromise = null; return t; });
     return __apiSessionPromise;
@@ -256,51 +264,53 @@
       var b = S.apiBase || (typeof window !== "undefined" ? window.TOMORROW_API_BASE : "") || "";
       return String(b).replace(/\/+$/, "");
     },
+    invalidate: function(){ __apiGetClear(); },
     get: function(path){
-      var b = this.base();
-      if(b === null || typeof fetch !== "function"){ return Promise.resolve(null); }
-      /* 功能未启用（404/503 + *.disabled/*.unconfigured/feature_disabled）：本会话记住，不再重复请求刷噪音；
-         刷新页面后会重新探测，开通后不用改前端。只认明确的未启用错误码，普通 404/503 照常重试。 */
-      var disabledKey = String(path).split("?")[0];
-      if(__apiDisabledPaths[disabledKey]){ return Promise.resolve(null); }
-      /* 请求层合并：同 URL 的并发 GET 复用同一个 in-flight；1.2s 内重复 GET 复用最近成功结果（任何写/数据变更事件立即清空）。
-         只缓存成功结果；失败仍返回 null，不缓存，调用方照旧可重试。 */
-      var epoch = __apiGetEpoch;
-      var cacheKey = b + "|" + path + "|" + epoch;
-      var now = Date.now();
-      var hit = __apiGetCache[cacheKey];
-      if(hit && (now - hit.at) < __apiGetTtlMs){ return Promise.resolve(__apiGetClone(hit.value)); }
-      if(__apiGetInflight[cacheKey]){ return __apiGetInflight[cacheKey].then(__apiGetClone); }
-      var req = apiSessionToken().then(function(token){
-        var ctl = null, timer = null;
+      return this.getResult(path).then(function(r){ return r.ok ? r.data : null; });
+    },
+    getResult: function(path){
+      var b=this.base(), disabledKey=String(path).split("?")[0];
+      function failure(code){ return {ok:false,status:0,data:{code:code}}; }
+      if(b===null || typeof fetch!=="function"){ return Promise.resolve(failure("offline")); }
+      if(__apiDisabledPaths[disabledKey]) return Promise.resolve(__apiGetClone(__apiDisabledPaths[disabledKey]));
+      var epoch=__apiGetEpoch, key=b+"|"+path+"|"+epoch, hit=__apiGetCache[key];
+      if(hit && Date.now()-hit.at<__apiGetTtlMs) return Promise.resolve(__apiGetClone(hit.value));
+      if(__apiGetInflight[key]) return __apiGetInflight[key].then(__apiGetClone);
+      var req=apiSessionToken().then(async function(token){
+        var ctl=typeof AbortController==="function"?new AbortController():null;
+        var timer=ctl && setTimeout(function(){ctl.abort();},10000);
         try {
-          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
-          var opts = ctl ? { signal: ctl.signal } : {};
-          opts.headers = apiSessionHeader(token);
-          return fetch(b + path, opts)
-            .then(function(r){
-              if(timer){ clearTimeout(timer); }
-              if(r && r.ok){ __tmNetOk(); return r.json(); }
-              if(r && (r.status === 404 || r.status === 503)){
-                return r.json().then(function(d){
-                  var code = (d && d.code) || "";
-                  if(/(^|\.)(feature_disabled|disabled|unconfigured)$/.test(code)){ __apiDisabledPaths[disabledKey] = true; }
-                  return null;
-                }, function(){ return null; });
-              }
-              if(r && r.status >= 500){ __tmNetIssue(path, r.status); }
-              return null;
-            })
-            .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return null; });
-        } catch(e){ return Promise.resolve(null); }
-      });
-      req = req.then(function(value){
-        delete __apiGetInflight[cacheKey];
-        if(value !== null && value !== undefined && epoch === __apiGetEpoch){ __apiGetCache[cacheKey] = { at: Date.now(), value: __apiGetClone(value) }; }
+          var r=await fetch(b+path,{headers:apiSessionHeader(token),signal:ctl?ctl.signal:undefined,cache:"no-store"});
+          if(r.status===401 && token===__apiSessionToken){ __apiSessionToken=null; __apiGetClear(); }
+          if(r.status>=500) __tmNetIssue(path,r.status);
+          var data;
+          try { data=await r.json(); }
+          catch(err){
+            if(ctl && ctl.signal.aborted) throw err;
+            return {ok:false,status:r.status,data:{code:"invalid_json"}};
+          }
+          var result={ok:r.ok,status:r.status,data:data,headers:{}};
+          ["retry-after","etag","x-request-id","content-type","last-modified"].forEach(function(k){
+            var v=r.headers && r.headers.get && r.headers.get(k);
+            if(v) result.headers[k]=v;
+          });
+          if(r.ok) __tmNetOk();
+          if(epoch===__apiGetEpoch && (r.status===404 || r.status===503) &&
+             /(^|\.)(feature_disabled|disabled|unconfigured)$/.test(data && data.code)){
+            __apiDisabledPaths[disabledKey]=__apiGetClone(result);
+          }
+          return result;
+        } catch(e){
+          __tmNetIssue(path,0);
+          return failure(ctl && ctl.signal.aborted?"timeout":"network");
+        } finally { if(timer) clearTimeout(timer); }
+      }).catch(function(){return failure("network");}).then(function(value){
+        delete __apiGetInflight[key];
+        if(value.ok && epoch===__apiGetEpoch) __apiGetCache[key]={at:Date.now(),value:__apiGetClone(value)};
         return value;
-      }, function(){ delete __apiGetInflight[cacheKey]; return null; });
-      __apiGetInflight[cacheKey] = req;
-      return req;
+      });
+      __apiGetInflight[key]=req;
+      return req.then(__apiGetClone);
     },
     /* 写路径（目前只有反馈在用）：POST JSON，4s 超时；2xx 且能解析 JSON 才返回对象，
        其余一律 null——调用方据此决定队列里留还是标已同步，不假装成功。 */

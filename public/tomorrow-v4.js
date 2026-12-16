@@ -27,11 +27,8 @@
   function api(method, path, body) {
     var b = base();
     if (b === null) return Promise.resolve({ ok: false, data: null });
-    /* 统一 GET 层：走 TomorrowAPI.get（并发合并 + 1.2s 缓存/写失效），避免 v4 与主链路重复请求；无 API 时回退 raw fetch。 */
-    if (method === 'GET' && window.TomorrowAPI && typeof TomorrowAPI.get === 'function') {
-      return Promise.resolve(TomorrowAPI.get('/api/tomorrow/' + path)).then(function (d) {
-        return d === null || d === undefined ? { ok: false, data: null } : { ok: true, data: d };
-      }, function () { return { ok: false, data: null }; });
+    if (method === 'GET' && window.TomorrowAPI?.getResult) {
+      return TomorrowAPI.getResult('/api/tomorrow/' + path);
     }
     return token().then(function (t) {
       var h = { 'X-Requested-With': 'fetch' };

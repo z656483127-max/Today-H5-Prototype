@@ -7,25 +7,8 @@
   'use strict';
   function you(t) { return String(t == null ? '' : t).replace(/用户的/g, '你的').replace(/用户/g, '你'); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function base() {
-    if (window.TomorrowAPI && typeof window.TomorrowAPI.base === 'function') return window.TomorrowAPI.base();
-    return '';
-  }
-  function token() {
-    if (typeof window.__tmSessionToken === 'function') return window.__tmSessionToken();
-    return Promise.resolve(null);
-  }
-  // 返回 {ok,status,data}；TomorrowAPI.get 吞状态码，这里要区分 404 与其他失败，故自带 fetch（同删除文件模式）
   function fetchJson(path) {
-    var b = base();
-    if (b === null || typeof fetch !== 'function') return Promise.resolve({ ok: false, status: 0, data: null, offline: true });
-    return token().then(function (tk) {
-      var h = { 'X-Requested-With': 'fetch' }; if (tk) h['x-p5-session'] = tk;
-      return fetch(b + path, { headers: h, credentials: 'same-origin', cache: 'no-store' });
-    }).then(function (r) {
-      return r.json().then(function (j) { return { ok: r.ok, status: r.status, data: j }; },
-        function () { return { ok: r.ok, status: r.status, data: null }; });
-    }).catch(function () { return { ok: false, status: 0, data: null }; });
+    return window.TomorrowAPI.getResult(path);
   }
   function fmtTime(v) {
     if (v == null || v === '') return '';

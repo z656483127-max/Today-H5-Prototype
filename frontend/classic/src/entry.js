@@ -33,3 +33,23 @@ if (document.documentElement.getAttribute('data-tab') === 'today') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadTck, { once: true });
   else loadTck();
 }
+
+// The memory quiz only binds to the memory page. Respect deep links and later navigation.
+const memoryRoot = document.documentElement;
+let quizLoading = false;
+const quizObserver = new MutationObserver(loadQuiz);
+function loadQuiz() {
+  if (quizLoading || memoryRoot.dataset.tab !== 'memory') return;
+  quizLoading = true;
+  const script = document.createElement('script');
+  script.src = '/tomorrow-memory-quiz.js?v=' + __QUIZ_REV__;
+  script.onload = () => quizObserver.disconnect();
+  script.onerror = () => {
+    quizLoading = false;
+    script.remove();
+    TM.toast('记忆小测未加载，请重新进入记忆页重试。');
+  };
+  document.head.appendChild(script);
+}
+quizObserver.observe(memoryRoot, { attributes: true, attributeFilter: ['data-tab'] });
+loadQuiz();

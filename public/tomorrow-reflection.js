@@ -85,10 +85,7 @@
     var page = document.getElementById('page-memory');
     if (shown || !page || !page.classList.contains('active')) return;
     shown = true;
-    token().then(function (tk) {
-      var h = { 'X-Requested-With': 'fetch' }; if (tk) h['x-p5-session'] = tk;
-      return fetch('/api/tomorrow/nightly/latest', { headers: h, cache: 'no-store' });
-    }).then(function (r) { return r && r.ok ? r.json() : null; })
+    window.TomorrowAPI.get('/api/tomorrow/nightly/latest')
       .then(function (j) { if (j && j.digest && j.digest.line) render(page, j.digest); })
       .catch(function () {});
   }
