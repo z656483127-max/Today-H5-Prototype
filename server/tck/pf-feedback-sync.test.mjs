@@ -114,7 +114,7 @@ test('PF-02：409 不重试按上限提示；其它 4xx 不重试并如实给 HT
 test('PF-01/PF-06 静态：可见时轻量轮询（30s）+ focus/visibilitychange 立即重拉；只拉当前页（记忆红点随确认卡下线移除）', () => {
   assert.match(html, /PF-01\/PF-06（呈现→反馈审计 2026-12-08）:?/, '实现注释可追溯审计项');
   assert.match(html, /var mainPollPage = function\(\)\{ var t = document\.documentElement\.getAttribute\("data-tab"\); return t === "today" \? "page-today" : \(t === "tasks" \? "page-tasks" : \(t === "memory" \? "page-memory" : null\)\); \};/);
-  assert.match(html, /function mainPollTick\(\)\{ if\(document\.visibilityState === "hidden" \|\| !apiOn\(\)\)\{ return; \} var p = mainPollPage\(\); if\(p\)\{ fetchMainChain\(\[p\]\); \} \}/, '可见时只拉当前页（不再拉记忆红点）');
+  assert.match(html, /function mainPollTick\(\)\{ if\(document\.visibilityState === "hidden" \|\| !apiOn\(\)\)\{ return; \} var p = mainPollPage\(\); if\(p && typeof fetchMainChain === "function"\)\{ fetchMainChain\(\[p\]\); \} \}/, '可见时只拉当前页（不再拉记忆红点）');
   assert.match(html, /setInterval\(mainPollTick, 30000\)/, '可见时 30s 轻量轮询');
   assert.match(html, /document\.addEventListener\("visibilitychange", function\(\)\{ if\(document\.visibilityState !== "hidden"\)\{ mainPollTick\(\); \} \}\);/, '回前台立即补拉');
   assert.match(html, /window\.addEventListener\("focus", mainPollTick\)/, '窗口聚焦立即重拉');
