@@ -28,12 +28,18 @@ const hook=registerHooks({resolve(specifier,context,next){
  }
  return next(specifier,context);
 }});
-const wall=Date.now,network=globalThis.fetch;
+const wall=Date.now,network=globalThis.fetch,RealDate=Date;
 // 固定业务日 10:00（Asia/Shanghai）为 NOW；不依赖宿主本地时区（p5 environment() 会过滤 TZ，PST 下会跨日假红）。
 const shToday=new Date(Date.now()+8*3600e3);
 const NOW=Date.UTC(shToday.getUTCFullYear(),shToday.getUTCMonth(),shToday.getUTCDate(),2,0,0);
 let clock=NOW,externalCalls=0,serial=0;
-Date.now=()=>clock;
+// 固定业务日的同时也必须固定 new Date()：任务创建/存储路径并非全部走 Date.now()。
+// 否则在上海日期比 UTC 早一天的 16:00Z–24:00Z 窗口，UTC 批次会因真实日期而得到空批。
+class FixedDate extends RealDate {
+  constructor(...args){ if(args.length===0) super(clock); else super(...args); }
+  static now(){ return clock; }
+}
+globalThis.Date=FixedDate;
 globalThis.fetch=async()=>{externalCalls++;throw Error('unexpected external request');};
 const route=await import('../../app/api/tomorrow/briefs/route.js');
 const {GET:feedGET}=await import('../../app/api/tomorrow/feed/route.js');
@@ -47,7 +53,7 @@ const {createRelationStore}=await import('./relationGraph.js');
 const {ensureSqlite}=await import('../store/sqlite.js');
 after(()=>{
  assert.equal(externalCalls,0);
- Date.now=wall;globalThis.fetch=network;hook.deregister();
+ globalThis.Date=RealDate;globalThis.fetch=network;hook.deregister();
  globalThis.__todaySqlite?.close();delete globalThis.__todaySqlite;
  fs.rmSync(dir,{recursive:true,force:true});
 });

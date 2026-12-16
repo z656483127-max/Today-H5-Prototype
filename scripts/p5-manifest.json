@@ -783,7 +783,7 @@
     "server/tomorrow/batch4-profile-ports.test.mjs": "a91ebc204da929a721de10028d1dafa8e1ad9959a3028105334584cc6e07a467",
     "server/tomorrow/billing-provider.test.mjs": "e60bcef651ac86488c03f3333c621e42e83afd3588988deb4456bf4aefba3b8d",
     "server/tomorrow/billing.test.mjs": "d404735538a2d47e575e2533519c838fbbfbb5d9382f07ae51dac755ce560eee",
-    "server/tomorrow/brief-batch-chain.test.mjs": "ac9bd2c98e6c888888de7e57cb1bb86b5d4bf572db54d1946b77ee65c582ab6a",
+    "server/tomorrow/brief-batch-chain.test.mjs": "149c6a8b97be91a240beafc8b1e7c5a689332154a284ba6c54ff370a5ee9799d",
     "server/tomorrow/brief-h9.test.mjs": "ab707693962805c8f13aa58d8c8ba58cd3c9e8c6400b3a5d941d56c04013da29",
     "server/tomorrow/brief-jobs.test.mjs": "e7a97780a29b670816c7e95c590b556584c8a1d893163aa3a7a4aa1531143100",
     "server/tomorrow/brief.test.mjs": "89f9936772ca341e5d8aca3c2a5e192f98a3ecb45492e7969045a4206be4e52c",
