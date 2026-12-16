@@ -125,27 +125,52 @@ function alertEntry(bad, now) {
 }
 
 /** 同步追加一条并滚动裁剪；返回是否真的落盘（失败不抛） */
+function editAlerts(env, edit) {
+  const {withFileLock} = require('./fileLock.js');
+  return withFileLock(alertFile(env),()=>{
+    const state=readAlertState(env);
+    if(!edit(state)) return false;
+    writeJsonAtomic(alertFile(env),state);
+    return true;
+  },{waitMs:250});
+}
+
+function ackAlert(id,ownerId,env=process.env,now=Date.now()) {
+  try {
+    const found=editAlerts(env,state=>{
+      const row=state.alerts.find(item=>item.id===id);
+      if (!row) return false;
+      if (!row.ack) {
+        state.updatedAt=new Date(now).toISOString();
+        row.ack={at:state.updatedAt,ownerId};
+      }
+      return true;
+    });
+    return {ok:found,status:found?200:404};
+  } catch { return {ok:false,status:503}; }
+}
+
 function appendAlert(entry, { env = process.env, now = Date.now() } = {}) {
   try {
-    const state = readAlertState(env);
+    return editAlerts(env,state=>{
     state.alerts.push(entry);
     const cap = alertCap(env);
     if (state.alerts.length > cap) state.alerts = state.alerts.slice(-cap);
     state.updatedAt = new Date(now).toISOString();
-    writeJsonAtomic(alertFile(env), state);
     return true;
+    });
   } catch { return false; }
 }
 
 /** webhook 投递结果补进同一条（投递在落盘之后，失败也不影响告警本身） */
 function updateAlertWebhook(entry, env = process.env) {
   try {
-    const state = readAlertState(env);
+    return editAlerts(env,state=>{
     const row = state.alerts.find((a) => a && a.id === entry.id);
     if (!row) return false;
     row.webhook = entry.webhook;
-    writeJsonAtomic(alertFile(env), state);
     return true;
+    });
   } catch { return false; }
 }
 
@@ -162,14 +187,14 @@ async function deliverWebhook(entry, { env = process.env, fetchImpl = globalThis
   if (typeof timer.unref === 'function') timer.unref();
   try {
     const res = await fetchImpl(url, {
-      method: 'POST',
+      method: 'POST', redirect: 'error',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ source: 'today-loop-watch', text: '[loop-watch] ' + entry.message, alert: entry }),
       signal: controller.signal,
     });
     return { configured: true, ok: !!res.ok, status: Number(res.status) || 0 };
   } catch (e) {
-    const error = controller.signal.aborted ? 'timeout' : String((e && e.message) || e).slice(0, 160);
+    const error = controller.signal.aborted ? 'timeout' : (/ECONNREFUSED/.test(String(e?.message)) ? 'ECONNREFUSED' : 'delivery-failed');
     return { configured: true, ok: false, error };
   } finally {
     clearTimeout(timer);
@@ -177,7 +202,7 @@ async function deliverWebhook(entry, { env = process.env, fetchImpl = globalThis
 }
 
 /**
- * 记一条回路告警：先同步落盘（不丢），再 POST webhook（不阻塞、不重试），最后把投递结果补进同一条。
+ * 记一条回路告警：先同步落盘，再 POST webhook（429/5xx 最多重试一次），最后把投递结果补进同一条。
  * 永不抛错（看门本身不能拖垮服务）；server.js / server-3803.js 的 10 分钟看门共用。
  */
 async function reportLoopAlert(bad, { env = process.env, now = Date.now(), fetchImpl, timeoutMs } = {}) {
@@ -187,6 +212,10 @@ async function reportLoopAlert(bad, { env = process.env, now = Date.now(), fetch
   let delivery = { configured: false };
   try {
     delivery = await deliverWebhook(entry, { env, fetchImpl, timeoutMs });
+    if (delivery.configured && !delivery.ok && (delivery.status >= 500 || delivery.status === 429)) {
+      await new Promise(resolve=>setTimeout(resolve,500));
+      delivery = {...await deliverWebhook(entry,{env,fetchImpl,timeoutMs}), attempts:2};
+    }
   } catch { delivery = { configured: true, ok: false, error: 'delivery-failed' }; }
   if (delivery.configured) {
     entry.webhook = delivery;
@@ -203,7 +232,7 @@ function loopAlertSnapshot({ env = process.env } = {}) {
     cap: alertCap(env),
     count: state.alerts.length,
     webhookConfigured: Boolean(String(env.LOOP_ALERT_WEBHOOK || '').trim()),
-    items: state.alerts.slice(-ALERT_INLINE).reverse(),
+    items: state.alerts.slice(-ALERT_INLINE).reverse().map(row => row.ack ? {...row,ack:{at:row.ack.at}} : row),
   };
 }
 
@@ -232,5 +261,5 @@ function retireLoop(name, { env = process.env, force = false, dryRun = false } =
 
 module.exports = {
   LOOP_CADENCE, FAIL_ALERT, loopHealth, staleLoops, nightlyDue, dayKeyOf, readLedger,
-  heartbeatFile, alertFile, alertCap, alertLine, readAlertState, reportLoopAlert, loopAlertSnapshot, retireLoop,
+  ackAlert, heartbeatFile, alertFile, alertCap, alertLine, readAlertState, reportLoopAlert, loopAlertSnapshot, retireLoop,
 };

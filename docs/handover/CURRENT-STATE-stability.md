@@ -15,3 +15,18 @@
 ## 用户确认
 
 明确指令可直接执行并核对真实写入和回执，含糊指令保留草案。明确授权的普通事实可直存并回执，其余需确认。U9 计划使用真实汇总，外部连接器按用户指示暂缓，优先手机端服务。
+
+## S-03 与 S-08 守护和长跑
+
+- 先在隔离机以测试目录核验，Windows operator 用现有服务身份运行。以下仅为部署后本地命令，GitHub 不执行生产变更。
+
+```powershell
+powershell.exe -NoProfile -File .\scripts\ops\stability-watch.ps1 -DataDir C:\todaycap\view-data -BackupDir C:\todaycap\backups
+node scripts/ops/soak-report.mjs C:\todaycap\view-data 24
+```
+
+- 把第一条作为独立监控任务每分钟运行一次，禁止重叠。不替换已有 StabilityWatch 的服务恢复逻辑。退出 0 正常，1 有检查不通过，2 采集失败。禁止仅凭退出码重启服务。DB 用只读 quick_check，部署前先评估耗时。WAL 512MiB、磁盘 2GiB、备份与 Nightly 30h 是本次初始阈值。备份检查仅覆盖大小、名称和时间，不能替代解压及恢复演练。Nightly 的 LastTaskResult 以本地任务为准。
+- 保留原 canonical restart-3803.ps1 和 restart-voice.ps1 流程。隔离演练需把实例端口指向隔离服务，禁止直接停生产。监控脚本默认读本机 3803，不会自行杀进程、改域名或更换密钥。生产 operator 另行验收语音桥、公网域名和原任务自动恢复。
+- 由 operator 在任务和服务各自的受控环境配置 LOOP_ALERT_WEBHOOK。首次失败与持续 60 次失败告警，429/5xx 延时重试一次，网络超时保留失败记录，禁止追随重定向。管理员在管理页内测看数区点“查看运行告警”后认领，确认不等于恢复。重复认领以首次为准。外部投递及确认需要内测管理员实际演练。
+- 数据目录 api-日期.jsonl 按活跃分钟记录 RSS、API 次数、5xx、耗时至少 3 秒的请求数和最长耗时，不写请求路径与内容。下一分钟首个请求刷新上一分钟，强杀可能丢最后一分钟。stability-日期.jsonl 记录 DB、WAL、模型最近观测、磁盘、备份、Nightly 和服务状态。均按 UTC 文件名。先按本地保留策略纳入轮转，保护文件权限。
+- 24h 观察用第二条，任一来源缺失或间隔超过 3 分钟、存在失败检查或 5xx 都返回非零。对照起止/峰值 RSS 和慢请求复核趋势，用户反馈与公网测量单独归档。单元测试覆盖短窗口拒绝、故障落盘、重复抑制和告警重试。尚无生产长跑结果。

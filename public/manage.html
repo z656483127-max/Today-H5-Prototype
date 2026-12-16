@@ -579,6 +579,7 @@
         <button class="btn btn-sm" id="metricsRange7Btn" type="button">近 7 天</button>
         <button class="btn btn-sm btn-primary" id="metricsRefreshBtn" type="button">刷新</button>
         <button class="btn btn-sm" id="metricsExportBtn" type="button">导出 JSON</button>
+        <button class="btn btn-sm" id="alertRefresh" type="button">查看运行告警</button>
         <label><input type="checkbox" id="metricsHideEmpty" checked> 隐藏无数据行</label>
       </div>
     </div>
@@ -1022,6 +1023,37 @@ function renderMetrics() {
     tbody.appendChild(tr);
   });
 }
+
+const alertRefresh = document.getElementById('alertRefresh');
+const alertBox = document.createElement('section');
+alertBox.setAttribute('aria-live','polite');
+alertRefresh.parentNode.after(alertBox);
+alertRefresh.onclick = async function refreshAlerts(){
+  alertRefresh.disabled=true;
+  alertBox.textContent='正在获取运行状态…';
+  const data=await apiGet('/api/admin/alerts');
+  alertRefresh.disabled=false;
+  if (!data) { alertBox.textContent='读取失败，请检查管理员权限后重试。'; return; }
+  alertBox.textContent='模型 '+data.provider.status+' · '+data.provider.reason+' · 最近告警 '+data.alerts.items.length;
+  data.alerts.items.forEach(function(item){
+    const row=document.createElement('p');
+    row.textContent=item.at+' '+item.message+' '+(item.ack?'已确认':'');
+    if(!item.ack){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent='认领并确认';
+      button.onclick=async function(){
+        button.disabled=true;
+        const r=await apiPost('/api/admin/alerts',{id:item.id});
+        if(r.ok) return refreshAlerts();
+        button.disabled=false;
+        button.textContent='确认失败，重试';
+      };
+      row.appendChild(button);
+    }
+    alertBox.appendChild(row);
+  });
+};
 
 async function loadMetrics() {
   if (metricsState.denied) { return; }

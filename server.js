@@ -51,6 +51,7 @@ app.prepare().then(async () => {
   // DOWNLOADS_STATIC —— Next 生产模式在启动时枚举 public/，运行期新生成的文件
   // （可视化 H5、导出文件）会 404。这里对 /downloads/* 直接读盘返回，保证对话里刚生成的页面立即可打开。
   const server = createServer((req, res) => {
+    require('./server/tomorrow/runtimeMetrics.cjs').observe(req,res);
 
     const reqPath = (req.url || '').split('?')[0];
     const accept = String(req.headers['accept-encoding'] || '');
