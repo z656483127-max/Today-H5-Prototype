@@ -10,7 +10,7 @@
 //   P2  聊天：发一句家常话 → 出现助手气泡且非空、不是"已停止生成"
 //   P3  记忆：对话里说"帮我记住…" → 回执"记住"，记忆页能看到原文（显式记忆写入链路）
 //   P4  跨会话：抽屉里「开始新对话」（旁聊，空历史）问"我车牌多少" → 回答里带出刚记的内容（记忆注入链路）
-//   P5  任务：说"提醒我明天买牛奶" → 出任务草案（不是聊天回复），不点确认不建任务
+//   P5  任务：输入多项待办 → 出任务草案（不是聊天回复），不点确认不建任务
 //   P6  QA 卡全流程：说"用问答卡问我选择题" → 问答卡出现 → 逐题选/填 → 提交 → 结构化回传 200 + 卡片"已回答"只读
 //   P7  任务页三操作：确认 P5 草案建成任务 → 任务页「改时间 / 取消 / 删除」三步都真落库（接口 200 + 状态可见）
 //   P8  记忆候选确认：顺口说一句自述 → 记忆页出现待确认候选 → 点「确认，进记忆」→ 候选移出、事实落库可见
@@ -33,7 +33,8 @@ const argOf = (k) => { const hit = process.argv.find((a) => a.startsWith('--' + 
 const STAMP = new Date().toISOString().replace(/[:.]/g, '-');
 const SHOTS = argOf('shots') || path.join(__dirname, '..', 'data', 'e2e-shots', STAMP);
 const PLATE = '沪K' + String(Date.now()).slice(-5);
-const MILK = '买牛奶';
+const MILK = '买牛奶'+Date.now().toString().slice(-5);
+const {readActions}=require('./lib/nightly-actions.cjs');
 const MEMO = '我最近在练晚饭只吃七分饱，晚上不碰主食';
 const MEMO_MARK = '七分饱';
 const REPLY_MS = 60000;      // 一轮真模型回复
@@ -224,22 +225,25 @@ const check = (name, ok, evidence, ms) => {
   // ================= P5 任务草案（只出草案，不确认） =================
   t0 = Date.now();
   const before5 = (await bubbles()).length;
-  await p.fill('#composerInput', '提醒我明天' + MILK);
+  const preDraft = await readActions(p);
+  await p.fill('#composerInput', '明天' + MILK + '，后天买苹果');
   await p.press('#composerInput', 'Enter');
   let draftReady = false;
   let draftText = '';
   for (let i = 0; i < 120 && !draftReady; i++) {
     await p.waitForTimeout(500);
     const d = await p.evaluate(() => {
-      const card = document.querySelector('.draft-card');
-      const yes = document.querySelector('.draft-card .plan-yes');
+      const card = [...document.querySelectorAll('.draft-card')].at(-1);
+      const yes = card?.querySelector('.plan-yes:not([disabled])');
       return { hasYes: !!yes, text: card ? card.innerText.slice(0, 500) : '' };
     });
     draftReady = d.hasYes;
     draftText = d.text;
   }
   await shot('P5-任务草案');
-  check('P5 任务草案', draftReady && /第\s*1\s*项|买牛奶/.test(draftText) && (await bubbles()).length > before5,
+  const postDraft=await readActions(p);
+  const unchanged=['events','tasks'].every(k=>postDraft[k].every(r=>preDraft[k].some(o=>o.id===r.id)));
+  check('P5 任务草案', unchanged && draftText.includes(MILK) && draftReady && /第\s*1\s*项|买牛奶/.test(draftText) && (await bubbles()).length > before5,
     (draftText || '无草案').replace(/\s+/g, ' ').slice(-180), Date.now() - t0);
 
   // ================= P6 QA 卡全流程 =================
@@ -319,6 +323,8 @@ const check = (name, ok, evidence, ms) => {
     if (yesBtns.length) await yesBtns.at(-1).click();
     const confirmed = await confirmP;
     await p.waitForTimeout(2000);
+    // The mobile push opt-in sheet owns focus after the first confirmed plan.
+    if(await p.isVisible('#v4Push .v4-x')) await p.click('#v4Push .v4-x');
     await p.click('.tab[data-tab=tasks]'); await p.waitForTimeout(2500);
     const findCard = () => p.evaluate((title) => {
       const cards = [...document.querySelectorAll('.task-card')];
@@ -343,7 +349,9 @@ const check = (name, ok, evidence, ms) => {
       await p.waitForTimeout(1500);
       if (await p.isVisible('#taskDetailView')) { await p.click('.tab[data-tab=tasks]'); await p.waitForTimeout(1000); }
       const afterResched = await p.evaluate(() => document.querySelector('#page-tasks').innerText);
-      opResched.ok = !!(opResched && opResched.status === 200 && /"\s*status"\s*:\s*"succeeded"|"task"/.test(opResched.body) && afterResched.includes('10:00'));
+      const dueAt = Date.parse(dueLocal + '+08:00');
+      const saved = (await readActions(p)).tasks.find(t => t.id === card.id);
+      opResched.ok = !!(saved?.dueAt === dueAt && opResched && opResched.status === 200 && /"\s*status"\s*:\s*"succeeded"|"task"/.test(opResched.body) && afterResched.includes('10:00'));
     }
     // ② 取消（待处置 → 已取消）
     card = await findCard();
@@ -369,7 +377,7 @@ const check = (name, ok, evidence, ms) => {
     }
     const pageText = await p.evaluate(() => document.querySelector('#page-tasks').innerText);
     const gone = !(await findCard());
-    p7ok = !!(opResched && opResched.ok && opCancel && opCancel.ok && opDelete && opDelete.ok && gone);
+    p7ok = !!(confirmed?.ok() && cardId && opResched && opResched.ok && opCancel && opCancel.ok && opDelete && opDelete.ok && gone);
     p7ev = '确认草案=' + (confirmed ? confirmed.status() : 'x') + ' 任务=' + cardId +
       ' 改时间=' + (opResched ? opResched.status : 'x') + ' 取消=' + (opCancel ? opCancel.status : 'x') +
       ' 删除=' + (opDelete ? opDelete.status : 'x') + ' 列表已移除=' + gone + ' 任务页尾部=' + pageText.replace(/\s+/g, ' ').slice(-80);
@@ -382,10 +390,45 @@ const check = (name, ok, evidence, ms) => {
   // ================= P8 记忆候选确认 =================
   t0 = Date.now();
   await p.click('.tab[data-tab=chat]'); await p.waitForTimeout(800);
+  const beforeReview = await p.evaluate(()=>window.TomorrowAPI.get('/api/tomorrow/extract?limit=100'));
   const r8 = await send(MEMO);
   await p.waitForTimeout(1500);
   let cand = null;
-  for (let i = 0; i < CARD_MS / 2000 && !cand; i++) {
+  const review=await p.locator('#reviewMemory').count();
+  if(review){
+    await p.click('.tab[data-tab=memory]');
+    await p.waitForFunction(async mark=>{
+      const list=await window.TomorrowAPI.get('/api/tomorrow/extract?limit=100');
+      return list?.items.some(row=>row.requiresConfirmation && row.text.includes(mark));
+    },MEMO_MARK,{timeout:CARD_MS,polling:1500}).catch(()=>{});
+    const pending=await p.evaluate(()=>window.TomorrowAPI.get('/api/tomorrow/extract?limit=100'));
+    const item=pending?.items.find(row=>row.requiresConfirmation && row.text.includes(MEMO_MARK) &&
+      beforeReview?.items.every(old=>old.id!==row.id));
+    const facts=()=>p.evaluate(()=>window.TomorrowAPI.get('/api/tomorrow/memory?scope=global&verify='+Date.now()));
+    const pre=await facts();
+    if(item && pre?.items.every(row=>row.text!==item.text)){
+      await p.click('#reviewMemory');
+      await p.locator('#reviewSave').waitFor();
+      for(let n=0;n<pending.items.length && await p.innerText('#reviewText')!==item.text;n++){
+        if(!await p.isVisible('#reviewNext')) break;
+        await p.click('#reviewNext');
+      }
+      if(await p.innerText('#reviewText')===item.text){
+        const response=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/tomorrow/extract' && r.request().method()==='PATCH');
+        await p.click('#reviewSave');
+        const saved=await response;
+        const result=await saved.json();
+        await p.waitForFunction(()=>document.querySelector('#reviewStatus').textContent.includes('已保存'));
+        const after=await facts();
+        const queue=await p.evaluate(()=>window.TomorrowAPI.get('/api/tomorrow/extract?limit=100'));
+        cand={verified:!!(r8?.text && saved.status()===200 && result.summary?.acked===1 &&
+          result.results[0].id===item.id && result.results[0].status==='done' &&
+          queue.items.every(row=>row.id!==item.id) && after.items.some(row=>row.text===item.text))};
+      }
+      await p.click('#reviewClose');
+    }
+  }
+  for (let i = 0; !review && i < CARD_MS / 2000 && !cand; i++) {
     await p.click('.tab[data-tab=memory]'); await p.waitForTimeout(1500);
     cand = await p.evaluate((mark) => {
       const cards = [...document.querySelectorAll('#extractList [data-ex]')];
@@ -395,7 +438,7 @@ const check = (name, ok, evidence, ms) => {
     if (!cand) { await p.click('.tab[data-tab=chat]'); await p.waitForTimeout(1200); }
   }
   let p8ok = false; let p8ev = '';
-  if (cand) {
+  if (review) { p8ok=cand?.verified===true; p8ev=p8ok?'确认前未写，确认回执与队列、记忆回读一致':'候选、回执或读回不一致'; } else if (cand) {
     const beforeExtract = netExtract.length;
     await p.click(`#extractList [data-ex="${cand.id}"] [data-ex-confirm]`);
     let removed = false; let memBody = '';

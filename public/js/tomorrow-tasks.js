@@ -727,13 +727,13 @@
   /* ---------- ③ 任务页「改时间」编辑器（仅远程 + 未办完任务） ---------- */
   function toLocalInputValue(ms){
     if(!Number.isFinite(ms) || !ms){ return ""; }
-    var d = new Date(ms), p = function(n){ return String(n).padStart(2, "0"); };
-    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+    // 与任务卡展示统一使用北京时间，不随设备时区漂移。
+    return new Date(ms + 8 * 3600000).toISOString().slice(0, 16);
   }
   function rescheduleEditorHtml(task){
     return '<div class="card" id="reschedBox" hidden>' +
       '<h3 style="font-size:var(--text-base);margin-bottom:6px">改时间</h3>' +
-      '<p class="small" style="margin:0 0 8px">选新的到期时间，保存会按任务当前版本核对（任务在别处变过会提示刷新重试）。</p>' +
+      '<p class="small" style="margin:0 0 8px">选新的到期时间（北京时间），保存会按任务当前版本核对（任务在别处变过会提示刷新重试）。</p>' +
       '<input type="datetime-local" id="reschedInput" class="mini-input" style="width:100%" value="' + esc(toLocalInputValue(task.dueAt)) + '">' +
       '<div style="display:flex;gap:8px;margin-top:8px">' +
         '<button class="btn btn-primary" type="button" id="reschedSave" style="flex:1">保存</button>' +
@@ -757,7 +757,7 @@
     save.addEventListener("click", function(){
       var task = currentDetail;
       if(!task){ return; }
-      var v = inp.value, dueMs = v ? new Date(v).getTime() : null;
+      var v = inp.value, dueMs = v ? Date.parse(v + "+08:00") : null;
       if(v && !Number.isFinite(dueMs)){ showToast("时间格式不对，请重新选"); return; }
       save.disabled = true;
       remoteTaskReschedule(task, dueMs).then(function(ok){

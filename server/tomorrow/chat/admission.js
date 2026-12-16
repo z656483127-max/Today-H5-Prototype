@@ -135,7 +135,7 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
     if (!freshAll.length) {
       return { ok: true, added: 0, candidateAdmissions: [], ...metadata };
     }
-    const saved = addPending(actor, freshAll, { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt,
+    const saved = addPending(actor, freshAll.map(f=>({...f,requiresConfirmation:true})), { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt,
       ...(conversationId ? { conversationId } : {}), ...(turnId ? { turnId, messageId: 'user-' + turnId } : {}) });
     // 关系自动抽取（P1 修复 2026-12-03：此前只在手动 POST /extract 触发，对话链路没接）：
     // 对话里出现「我爸/王总/客户」→ 落关系图；失败不影响记忆候选。
@@ -340,7 +340,7 @@ function turnFactSource(origin, { conversationId = null, turnId = null } = {}) {
 }
 
 // Candidate admissions carry a stable origin and may be retried after replay.
-export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt, signal, replay, assistantText = '' }) {
+export function storeCompletedTurnMemory({ actor, requireReview = false, text, conversationId, turnId, observedAt, signal, replay, assistantText = '' }) {
   const autoSource = turnFactSource('auto_commit', { conversationId, turnId });
   // 2026-12-14 工作闭环：显式禁忌（「别再提X」）已由本轮主控确定性自动生效（workActions.applyExplicitTaboo：
   // 记忆 taboo + 屏蔽规则），不再走候选抽取/待确认队列（否则队列里会堆 explicit taboo）。只跳过这一句，其余抽取不变。
@@ -413,6 +413,8 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
       for (const cf of corrFacts) if (!freshAll.some((f) => f && String(f.text).replace(/\s+/g, '') === String(cf.text).replace(/\s+/g, ''))) freshAll.push(cf);
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的当场记、回执「记忆已更新」；推断/禁忌/问句仍进待确认
       const { commit, pending } = autoCommit ? (noRecordTurn(text) ? { commit: [], pending: [] } : splitForCommit(freshAll, text)) : { commit: [], pending: freshAll };
+      // A chat observation alone does not authorize durable memory.
+      if (requireReview) pending.push(...commit.splice(0));
       const committed = commit.length ? commitStated(actor, commit, { source: autoSource }) : [];
       // 直写更正：带 conflictWith 的旧冲突事实失效（居住地槽位已自动 supersede 的会跳过——幂等、不删历史）。
       if (committed.length && corrFacts.length) {
@@ -428,7 +430,7 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
       // 记忆整理：刚写进来的和旧条目说的是同一件事 → 合并成一条（确定性、零模型调用；失效不删除，记忆页可撤回）
       if (committed.length && process.env.TOMORROW_MEMORY_MERGE !== '0') { try { createMemoryStore().mergeDuplicates(actor, { oneOff: ONE_OFF_REQUEST }); } catch { /* 整理失败不影响写入 */ } }
       if (pending.length) {
-        const saved = addPending(actor, pending, { originText: text, ...(conversationId ? { conversationId } : {}), ...(turnId ? { turnId, messageId: 'user-' + turnId } : {}) });
+        const saved = addPending(actor, pending.map(f=>({...f,requiresConfirmation:true})), { originText: text, ...(conversationId ? { conversationId } : {}), ...(turnId ? { turnId, messageId: 'user-' + turnId } : {}) });
         if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);
       }
       return { ok: true, via: 'auto', committed, pendingAdded: pending.length };

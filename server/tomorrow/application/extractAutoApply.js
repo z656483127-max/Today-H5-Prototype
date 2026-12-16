@@ -53,6 +53,7 @@ export function annotatePendingHold(items, { env = process.env } = {}) {
 export function applyPendingCandidate(store, actor, candidate) {
   if (!candidate || !candidate.id || !String(candidate.text || '').trim()) return { applied: false, reason: 'empty' };
   if (candidate.type === 'taboo') return { applied: false, reason: 'taboo_pending' };
+  if (candidate.requiresConfirmation) return {applied:false, reason:'user_confirmation_pending'};
   const hold = autoApplyHoldReason(candidate);
   if (hold) return { applied: false, reason: hold };
   const source = candidate.source
@@ -102,6 +103,7 @@ export function sweepPendingExtractions({ limit = 200, env = process.env } = {})
     for (const candidate of items) {
       const r = applyPendingCandidate(store, actor, candidate);
       if (r.applied) { out.applied += 1; if (r.duplicate) out.duplicates += 1; }
+      else if (r.reason === 'user_confirmation_pending') out.awaitingConfirmation=(out.awaitingConfirmation||0)+1;
       else if (r.reason === 'taboo_pending') out.keptTaboo += 1;
       else if (r.reason === 'non_statement_pending' || r.reason === 'non_statement_origin_pending') out.keptNonStatement += 1;
       else { out.failed += 1; if (out.details.length < 10) out.details.push({ id: candidate.id, reason: r.reason }); }
