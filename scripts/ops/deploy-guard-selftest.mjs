@@ -182,7 +182,9 @@ test('C3 helper/verifier 从实际 SRC 的 scripts\\ops 解析；BUILD_SHA 取�
   assert.match(code, /git -C \$SRC rev-parse HEAD/);
 });
 test('C4 -CheckOnly 出口在同步/build/重启之前；预检不写 sync-demo.log', () => {
-  const checkOnlyAt = ps1.indexOf('if ($CheckOnly) {');
+  // 精确锚定预检出口块（`if ($CheckOnly) {` 后换行），不要命中 216 行的单行日志提示。
+  const exitMatch = /\nif \(\$CheckOnly\) \{\r?\n/.exec(ps1);
+  const checkOnlyAt = exitMatch ? exitMatch.index + 1 : -1;
   const syncStartAt = ps1.indexOf('已同步 ');
   const buildAt = ps1.indexOf('npx next build');
   const restartAt = ps1.indexOf('# ---- 重启 3803 ----');
@@ -193,7 +195,7 @@ test('C4 -CheckOnly 出口在同步/build/重启之前；预检不写 sync-demo.
   const checkBlock = ps1.slice(checkOnlyAt, ps1.indexOf('# ---------- 运行态开关固化', checkOnlyAt));
   assert.match(checkBlock, /exit 0/, 'CheckOnly 必须 exit 0 返回');
   assert.equal(/npx next build|Start-Process|Set-DemoBuildSha|Copy-Item/.test(checkBlock), false, 'CheckOnly 块内不得出现 build/重启/写 .env/复制动作');
-  assert.match(ps1, /if \(-not \$CheckOnly\) \{ \$line \| Out-File/, 'Say 在 CheckOnly 下不得写日志');
+  assert.match(ps1, /if \(-not \$CheckOnly(?: -and -not \$SmokeOnly)?\) \{ \$line \| Out-File/, 'Say 在 CheckOnly 下不得写日志');
 });
 test('C5 release 校验：使用 demo-sync.cjs 的 ok（前缀规则），不再拿 7 位 banner 与 8 位 short 做全等', () => {
   assert.equal(/\$release\.version -ne \$BUILD_SHA/.test(ps1), false, '必须移除旧的 7 位 vs 8 位全等比较');

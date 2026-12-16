@@ -117,6 +117,14 @@
 - 连接器页（旧 `(shell)` 页面）：页头改为“演示数据（未接入真实连接器）”，增加 fixture 说明条，条目状态由“可连接”改为“仅演示”；`/api/connectors` 仍返回参考 fixture，真实连接器接入不在本轮范围。
 - 目标：不把未实现能力展示成已完成；真实数据接入（U9 汇总/连接器）作为后续功能单独立项。
 
+### 收尾部署（2026-12-16 第九轮）：c880407a 已上线
+- 最终 CI：`49732863028` success（20m27s）；全量 p5 `4950/4949/0/1`。
+- 预部署：数据 zip+DPAPI 密钥备份、`code-rollback` 旧代码备份、`-CheckOnly`、无 active override；回滚演练（临时数据 940 文件 + SQLite ok；旧代码 production 模式在 3804 启动，release 7579221、health 200）。
+- 部署：`sync-muse2.ps1 -Full` 成功；`TOMORROW_BUILD_SHA=c880407a`、`BUILD_ID=ERwJJf_Dw22sDzyhh-qvr`、PID 21516、health 200；发布留痕/运行态开关/smoke（带会话 5/5）通过；`.env.local` 重新收紧 ACL。
+- 迁移：work-artifacts 46 项中 43 项 revisionMarkdown 移入 revisionStore（43 文件，表内 0 残留，备份保留）。
+- 部署后：classic baseline warm `JS=896.3KB(6)`、`FCP=304ms`、`LCP=524ms`、`DCL=108`、`load=127`、`CLS=0.022`、`requests=76`、errors 0；经典 live E2E 通过；管理台 E2E 34/34；公网旧 URL 当前 404。
+- 详细收尾/缺口/回滚见 `docs/plan/收尾验收与系统性梳理-20261216.md`。
+
 ### Phase 4：请求层与稳定性
 - 统一 `TomorrowAPI`：超时、Abort、幂等重试、错误映射、并发去重、缓存策略；关键 API 失败要有可见但不打断的降级提示。
 - 错误/性能遥测：前端错误上报（脱敏）、慢请求/长任务、首屏指标；开发/预发可观测，生产按开关。
