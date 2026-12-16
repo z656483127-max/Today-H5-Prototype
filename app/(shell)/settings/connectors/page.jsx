@@ -12,7 +12,9 @@ export default function ConnectorsPage() {
     (async () => {
       try {
         const r = await fetch('/api/connectors', { cache: 'no-store' });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (r.status === 401) throw new Error('请重新登录后再查看参考清单。');
+        if (r.status === 403) throw new Error('当前账号无权查看参考清单。');
+        if (!r.ok) throw new Error('参考清单暂不可用，请稍后重试。');
         const j = await r.json();
         if (!alive) return;
         const list = Array.isArray(j) ? j : (j.data || j.items || []);

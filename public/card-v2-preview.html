@@ -476,6 +476,11 @@ line-height:var(--cv-lh-aux);
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- [结束] 轻提示 -->
 
+<script>
+if (performance.getEntriesByType('navigation')[0]?.serverTiming?.some(t => t.name === 'tm-account')) {
+  window.__tmSessionToken = () => Promise.resolve(null);
+}
+</script>
 <script src="./card-v2-renderer.js"></script>
 <script>
 /* 演示数据：以下六组卡片均为 mock，按 CARD-SCHEMA rev3 信封书写 */

@@ -538,6 +538,7 @@
   <header class="page-head">
     <div>
       <h1>管理</h1>
+      <p id="accessNotice" role="alert" hidden></p>
       <p>能力授权、简报设置、偏好与反馈历史</p>
     </div>
     <div class="theme-toggle" role="group" aria-label="主题切换">
@@ -739,8 +740,12 @@
 </main>
 <script>
 // demo 模式带 x-p5-session，账号模式靠 cookie；与主页面共用令牌，独立打开时自己取一次
+const modeHints = performance.getEntriesByType('navigation')[0]?.serverTiming || [];
+const accountMode = modeHints.some(entry => entry.name === 'tm-account');
+const demoMode = modeHints.some(entry => entry.name === 'tm-demo');
 let sessionTokenPromise = null;
 function sessionToken() {
+  if (accountMode) return Promise.resolve(null);
   if (typeof window.__tmSessionToken === 'function') return window.__tmSessionToken();
   if (!sessionTokenPromise) {
     const base = (typeof window.TOMORROW_API_BASE === 'string') ? window.TOMORROW_API_BASE.replace(/\/+$/, '') : '';
@@ -757,7 +762,26 @@ async function withSessionHeaders(headers) {
   if (token) h['x-p5-session'] = token;
   return h;
 }
-async function apiGet(path) { try { const headers = await withSessionHeaders({ 'X-Requested-With': 'fetch' }); const r = await fetch(path, { credentials: 'include', headers: headers}); if (!r.ok) throw new Error('http ' + r.status); return await r.json();} catch (e) { return null;}}
+const accessFailures = new Map();
+function reportAccess(path,status) {
+  const notice = document.getElementById('accessNotice');
+  if (status === 401 || status === 403) accessFailures.set(path,status);
+  else if (status >= 200 && status < 300) accessFailures.delete(path);
+  notice.hidden = !accessFailures.size;
+  notice.textContent = !accessFailures.size ? '' : Array.from(accessFailures.values()).includes(401)
+    ? '会话已失效，请重新登录后刷新。' : '当前账号无权查看部分内容，请联系管理员。';
+}
+async function apiGet(path) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const headers = await withSessionHeaders({ 'X-Requested-With': 'fetch' });
+    const r = await fetch(path, {credentials:'same-origin',headers,signal:ctl.signal,cache:'no-store'});
+    reportAccess(path,r.status);
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+  finally { clearTimeout(timer); }
+}
 
 async function apiPost(path, body) {
   try {
@@ -1658,7 +1682,7 @@ async function init() {
   state.preferences = results[1];
   state.briefs = results[2];
   renderAll();
-  loadMetrics(); // 管理员看数：失败/无权限静默隐藏，不影响本页其余功能
+  if (!demoMode) loadMetrics(); // 管理员看数：失败/无权限静默隐藏，不影响本页其余功能
 }
 
 function bindStatic() {
