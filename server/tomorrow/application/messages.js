@@ -11,6 +11,13 @@ export { withMessageReactions } from '../messageReactions.js';
 // 不经 /api/chat——这一轮不进消息账本，聊天记录与记忆账本对不上（换设备/刷新后这轮对话消失）。
 // 写成功后由服务端把"用户原话 + 服务端拼的回执"按同一 turnId 落进会话（回执 mode=rule，不是模型说的）。
 // 尽力而为：落账失败不回滚已成功的记忆写入，结果里如实带 turnRecorded:false。
+/** 读本会话最近消息供 L5 路由/入口使用（L4→L3 归属正确；读失败返回空数组，保持 fail-open）。 */
+export function recentChatMessages({ actor, conversationId = '', limit = 12 } = {}) {
+  try {
+    const r = createMessageStore().list({ actor, conversationId, limit });
+    return r && r.ok && Array.isArray(r.items) ? r.items : [];
+  } catch { return []; }
+}
 export function recordCommandTurn(actor, turn, replyText) {
   if (!turn || typeof turn !== 'object') return null;
   const conversationId = turn.conversationId ?? MAIN_CONVERSATION;

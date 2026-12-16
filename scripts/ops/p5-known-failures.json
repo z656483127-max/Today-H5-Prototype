@@ -28,27 +28,6 @@
   ],
   "entries": [
     {
-      "file": "server/tomorrow/archtest/fiveLayers.test.mjs",
-      "name": "聊天、日历、语音与画像的七个 HTTP 入口只依赖入口服务、呈现和公共契约",
-      "reason": "既有跨级边 app/api/chat/route.js（L5）→ server/tomorrow/chat/reply.js（L2），违反“HTTP 入口只依赖入口服务/呈现/公共契约”；既有失败。",
-      "owner": "架构线（archtest/fiveLayers）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：error=app/api/chat/route.js -> server/tomorrow/chat/reply.js。"
-    },
-    {
-      "file": "server/tomorrow/archtest/fiveLayers.test.mjs",
-      "name": "五层回归：全局跨级依赖按逐边清单只减不增",
-      "reason": "既有 3 个运行时模块未归层：server/tomorrow/chat/materialAnalysis.js、server/tomorrow/contextReminder.js、server/tomorrow/material-analysis-selftest.mjs；既有失败。",
-      "owner": "架构线（archtest/fiveLayers）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：error=新增运行时模块需要归层，actual=[materialAnalysis.js, contextReminder.js, material-analysis-selftest.mjs]。"
-    },
-    {
-      "file": "server/tomorrow/archtest/layerReview.test.mjs",
-      "name": "all additions have responsibility and live source evidence; HTTP adapters remain L5",
-      "reason": "既有 9 个 layer-review 证据过期（stale evidence）：chat/reply.js、chatGate.js、workTime.js、workArtifactStore.js、application/workDelivery.js、application/workMemoryLinks.js、application/chatArtifactRegistry.js、localWeather.js、application/uiViews.js；既有失败。",
-      "owner": "架构线（archtest/layerReview）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：stale evidence 列表共 9 项（见 actual 数组）。"
-    },
-    {
       "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
       "name": "① 带任务上下文聊天生成文档（generate_document）：work-artifacts 新增 1 条并关联任务/项目，回执/下载/SSE 保持",
       "reason": "产物登记契约既有失败：work-artifacts 记录含 markdown 正文“带上毛巾和梳子”（登记表不落正文断言失败）；既有失败。",
@@ -96,13 +75,6 @@
       "reason": "helper 契约既有失败：登记表不落正文断言失败（visual 指纹/入参校验等用例同链）；既有失败。",
       "owner": "工作域（work-artifacts/chat-doc-artifact-register）",
       "evidence": "D:\\todaycap\\logs\\p5-r111b.log：登记表不落正文（assert == 失败）。"
-    },
-    {
-      "file": "server/tomorrow/ds-wire-e1-chat.test.mjs",
-      "name": "WIRE-E1-6 架构护栏（现在应绿）：接线不新增跨级边、不新增未归层、不违约共享契约、双图不超棘轮",
-      "reason": "接线护栏既有失败：报 6 条跨级边（originalScope/complete 双图：app/api/chat/route.js→chat/reply.js、app/api/chat/route.js→messageStore.js、app/api/tomorrow/intent/route.js→messageStore.js），与 fiveLayers 既有跨级同源。",
-      "owner": "架构线（WIRE-E1-6 接线护栏）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：接线新增了跨级边，actual 列出 6 条（originalScope/complete 各 3 条）。"
     }
   ]
 }

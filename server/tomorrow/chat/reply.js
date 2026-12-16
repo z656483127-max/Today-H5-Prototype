@@ -29,41 +29,9 @@ import { recordLoopWarn, recordLoopHardStop } from './loopMetrics.js';
 // 只写枚举/ID/计数/短模板，不写用户原文、回复正文、产物标题/正文；不新增/不改 SSE 事件。
 import { captureChatJudgmentEvent } from '../judgmentLog.js';
 
-// ── R8 材料研究前置：研究来源的进程内 registry 写端 ──────────────────────────────────────────────
-// 与 application/chatArtifactRegistry.js 的读取端共用同一个 Symbol.for 键与条目形状：
-//   · chat/reply.js 属 L2，不能 import L4 的登记模块（五层闸门 L2→L4）；同轮 generate_* → registerChatArtifact
-//     在同一进程内完成，故用进程内共享 Map 交接研究来源（不落盘、TTL 30 分钟、最多 100 条）。
-//   · 条目：{ actor, turnId, conversationId, userText, at, research:{ ok, code, topicKind, topic, topicLabel, date, dateLabel,
-//     queries, rounds, sources[{n,title,url,host,site,publishedAt,snippet,excerpt,body,bodyStatus,aiRelevant,primary,vertical,score}],
-//     primaryCount, otherCount, readCount, primaryReadCount, limited, gaps } }
-export const CHAT_RESEARCH_REGISTRY_KEY = Symbol.for('tomorrow.chatResearchSources.v1');
-export const CHAT_RESEARCH_TTL_MS = 30 * 60 * 1000;
-export function rememberChatResearchForArtifact({ actor, turnId = null, conversationId = null, userText = '', research, at = Date.now() } = {}) {
-  try {
-    const owner = typeof actor === 'string' ? actor.trim() : '';
-    if (!owner || !research || typeof research !== 'object') return false;
-    const bucket = (globalThis[CHAT_RESEARCH_REGISTRY_KEY] ??= { entries: new Map() });
-    if (!(bucket.entries instanceof Map)) bucket.entries = new Map();
-    const now = Number.isFinite(Number(at)) ? Number(at) : Date.now();
-    for (const [k, v] of bucket.entries) { if (!v || now - Number(v.at || 0) > CHAT_RESEARCH_TTL_MS) bucket.entries.delete(k); }
-    while (bucket.entries.size >= 100) { const first = bucket.entries.keys().next().value; if (first === undefined) break; bucket.entries.delete(first); }
-    const key = [owner, turnId || '', conversationId || ''].join('\u0000');
-    bucket.entries.set(key, {
-      actor: owner, turnId: turnId || null, conversationId: conversationId || null,
-      userText: String(userText || '').replace(/\s+/g, ' ').trim().slice(0, 300), at: now,
-      research: {
-        ok: research.ok === true, code: research.code || null, topicKind: research.topicKind || 'ai',
-        topic: research.topic || '', topicLabel: research.topicLabel || '', date: research.date || '', dateLabel: research.dateLabel || '',
-        queries: Array.isArray(research.queries) ? research.queries.slice(0, 8) : [], rounds: Number(research.rounds) || 0,
-        sources: Array.isArray(research.sources) ? research.sources.slice(0, 10) : [],
-        primaryCount: Number(research.primaryCount) || 0, otherCount: Number(research.otherCount) || 0,
-        readCount: Number(research.readCount) || 0, primaryReadCount: Number(research.primaryReadCount) || 0,
-        limited: research.limited === true, gaps: Array.isArray(research.gaps) ? research.gaps.slice(0, 3) : [],
-      },
-    });
-    return true;
-  } catch { return false; }
-}
+// R8 材料研究前置：研究来源 registry 实现已移到 shared-contract（L2/L4/L5 共用；进程内、不落盘）。
+import { rememberChatResearchForArtifact } from '../contracts/chatResearchRegistry.js';
+export { CHAT_RESEARCH_REGISTRY_KEY, CHAT_RESEARCH_TTL_MS, rememberChatResearchForArtifact } from '../contracts/chatResearchRegistry.js';
 // 把研究块贴到最新一条用户消息后（只改发给模型的副本；落库消息不变）。
 function withResearchNote(messages, researchBlock) {
   if (!researchBlock || !Array.isArray(messages)) return messages;

@@ -3,6 +3,8 @@ import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { chatAdmissionGate } from '@/server/tomorrow/chatGate';
 import { beginChat } from '@/server/tomorrow/application/chat.js';
+import { rememberChatResearchForArtifact } from '@/server/tomorrow/contracts/chatResearchRegistry';
+import { recentChatMessages } from '@/server/tomorrow/application/messages';
 import { duePlan } from '@/server/tomorrow/dueTime';
 import { agentTaskService, agentTaskContextText, agentTasksEnabled } from '@/server/tomorrow/application/agentTasks.js';
 import { attachToTurn, chatFilesContext } from '@/server/tomorrow/application/chatFiles.js';
@@ -126,7 +128,7 @@ export async function POST(req) {
             toolContext.__researchState = state;
             if (toolContext.__researchShare) { toolContext.__researchShare.sources = mapped; toolContext.__researchShare.state = state; }
             try {
-              import('@/server/tomorrow/chat/reply').then((m) => { try { m.rememberChatResearchForArtifact({ actor: session.actor, turnId: turnId || null, conversationId: conversationId || null, userText: String(mText || ''), research: { ok: true, sources: mapped, gaps: [], queries: [], rounds: 0, primaryCount: mapped.length, otherCount: 0, readCount: 0, primaryReadCount: 0, limited: false, topicKind: 'ai', topic: '', topicLabel: '', date: '', dateLabel: '' } }); } catch { /* ignore */ } }).catch(() => {});
+              rememberChatResearchForArtifact({ actor: session.actor, turnId: turnId || null, conversationId: conversationId || null, userText: String(mText || ''), research: { ok: true, sources: mapped, gaps: [], queries: [], rounds: 0, primaryCount: mapped.length, otherCount: 0, readCount: 0, primaryReadCount: 0, limited: false, topicKind: 'ai', topic: '', topicLabel: '', date: '', dateLabel: '' } });
             } catch { /* ignore */ }
           }
         }
@@ -496,9 +498,7 @@ export async function POST(req) {
   };
   // R10.0：上下文提醒指代（「那你记得到时候提醒我」）要用本会话最近原始消息（含 ts）；beginChat 前读，不含本轮。
   try {
-    const { createMessageStore } = await import('@/server/tomorrow/messageStore');
-    const recentRead = createMessageStore().list({ actor: session.actor, conversationId: conversationId || 'main', limit: 12 });
-    toolContext.recentMessages = recentRead && recentRead.ok && Array.isArray(recentRead.items) ? recentRead.items : [];
+    toolContext.recentMessages = recentChatMessages({ actor: session.actor, conversationId: conversationId || 'main', limit: 12 });
   } catch { toolContext.recentMessages = []; }
   // R10.2：上下文例程改时间（「改成九点吧」）需要当前 owner 的例程列表；只读、fail-open。
   try {

@@ -2,7 +2,7 @@
 // 覆盖：① Today 级分析指引（结论/关键事实带出处/风险矛盾/下一步/不确定/不复述）在有材料时才注入，本地正文与官方 file part 两条路都生效；
 //      ② 无材料时既有请求形状零变化；③ 任务选材（来自你的任务）来源标注；④ pptx/xlsx 走官方 Files API 的标记/文案/回退；
 //      ⑤ 前端「从任务里选」真实选材与 pptx/xlsx 放行的静态接线与纯函数。
-import '../../scripts/test-isolated-store.mjs';
+import '../../../scripts/test-isolated-store.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,11 +12,11 @@ import vm from 'node:vm';
 import {
   MATERIAL_GUIDE_MARK, TASK_MATERIAL_PREFIX, materialAttachmentNames, hasMaterialAttachment,
   materialAnalysisGuide, withMaterialAnalysisGuide,
-} from './chat/materialAnalysis.js';
-import { prepareOwnerReply } from './chat/context.js';
-import { addChatFile, chatFilesContext, fileMarker, FILE_MARKER_RE } from './application/chatFiles.js';
+} from '../chat/materialAnalysis.js';
+import { prepareOwnerReply } from '../chat/context.js';
+import { addChatFile, chatFilesContext, fileMarker, FILE_MARKER_RE } from '../application/chatFiles.js';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../../..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const envAt = () => ({ STORE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'mat-analysis-')) });
 const T0 = Date.parse('2026-12-15T02:00:00Z');
@@ -175,7 +175,7 @@ test('⑥ 官方 Files API 能读 pptx/xlsx：标记为 PPT/XLS、FILE_MARKER_RE
 });
 
 // 用真实 attachToTurn 把两条记录标成本轮使用，供 chatFilesContext 读取
-import { attachToTurn } from './application/chatFiles.js';
+import { attachToTurn } from '../application/chatFiles.js';
 function attachFilesFor(a, b, env) {
   // addChatFile 已把记录写进 env.STORE_DATA_DIR；attachToTurn 会校验 owner 并写 usedAt
   return attachToTurn('own-m1', [a.fileId, b.fileId], 'main', { env, nowMs: T0 + 500 });

@@ -8,7 +8,7 @@ import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { composerRoute, routeIntent, isDirectReminderRequest, isDirectTaskRequest } from '@/server/tomorrow/intentRouter';
 import { resolveContextualReminder } from '@/server/tomorrow/contextReminder';
-import { createMessageStore } from '@/server/tomorrow/messageStore';
+import { recentChatMessages } from '@/server/tomorrow/application/messages';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,9 +22,9 @@ export async function POST(request) {
   try {
     const convId = typeof parsed.body.conversationId === 'string' && parsed.body.conversationId ? parsed.body.conversationId : '';
     if (convId) {
-      const histRead = createMessageStore().list({ actor: session.actor, conversationId: convId, limit: 12 });
-      const ctxRem = histRead && histRead.ok && Array.isArray(histRead.items)
-        ? resolveContextualReminder({ text, history: histRead.items, nowMs: Date.now() }) : null;
+      const recent = recentChatMessages({ actor: session.actor, conversationId: convId, limit: 12 });
+      const ctxRem = recent.length
+        ? resolveContextualReminder({ text, history: recent, nowMs: Date.now() }) : null;
       if (ctxRem) {
         const ci = routeIntent(ctxRem.resolvedText);
         if (ci && ci.intent === 'event') {

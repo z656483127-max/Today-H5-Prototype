@@ -1066,7 +1066,7 @@
     "file": "server/tomorrow/chat/reply.js",
     "layer": 2,
     "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
-    "evidenceLine": 140,
+    "evidenceLine": 160,
     "evidence": "export function guardChatText(text) {"
   },
   {
@@ -1094,7 +1094,7 @@
     "file": "server/tomorrow/chatGate.js",
     "layer": 4,
     "responsibility": "// L4 chat admission gate: per-actor rate limit + daily token budget for /api/chat; reads the usage ledger, no model calls.",
-    "evidenceLine": 35,
+    "evidenceLine": 37,
     "evidence": "export function chatDayStart(now = Date.now()) {"
   },
   {
@@ -2544,7 +2544,7 @@
     "file": "server/tomorrow/workTime.js",
     "layer": "shared-contract",
     "responsibility": "工作域时间解析（2026-12-14 第一轮 + 第二轮，shared-contract 纯函数）：一次性/周期/区间/相对月年/周末/过去时/不支持周期；humanWhen；追问回复 parseFollowupReply（要/提前X/8点半提醒我/不用）与 defaultLeadMinutes。零 IO、零依赖。",
-    "evidenceLine": 262,
+    "evidenceLine": 276,
     "evidence": "export function parseWorkTime(text, { nowMs = Date.now() } = {}) {"
   },
   {
@@ -2558,7 +2558,7 @@
     "file": "server/tomorrow/workArtifactStore.js",
     "layer": 3,
     "responsibility": "工作产物登记表（2026-12-14，L3 owner 域 JSON 存储）：文件锁 + 原子写；按 owner 列/查（requestKey 幂等/挂 projectId/taskId）；只登记元数据，字节在 generate/service 内容寻址目录。",
-    "evidenceLine": 134,
+    "evidenceLine": 160,
     "evidence": "export function registerWorkArtifact(entry, { env = process.env } = {}) {"
   },
   {
@@ -2586,7 +2586,7 @@
     "file": "server/tomorrow/application/workDelivery.js",
     "layer": 4,
     "responsibility": "工作域到点投递（2026-12-14 第二轮 P0-3，L4）：collectDueDeliveries（reminders 到点 + routine lastRun → 幂等记通知，错过补发一次、3h 窗口）；runWorkDeliveryTick（loopScheduler work_delivery 作业调用）。",
-    "evidenceLine": 21,
+    "evidenceLine": 22,
     "evidence": "export function collectDueDeliveries(actor, { nowMs = Date.now(), lookbackMs = null, env = process.env } = {}) {"
   },
   {
@@ -2600,7 +2600,7 @@
     "file": "server/tomorrow/application/memoryAnchors.js",
     "layer": 4,
     "responsibility": "W3 记忆锚点读口聚合（2026-12-14，L4 只读）：本人 fact/版本史/失效原因 + 对话原话事件匹配 + memory-files 反查 + 投影事件 + 关联工作（tasks/runs/work-artifacts）；owner 隔离，无外键处如实标 partial/unknown。",
-      "evidenceLine": 176,
+    "evidenceLine": 176,
     "evidence": "export function memoryAnchorsFor(actor, factId, deps = {}) {"
   },
   {
@@ -2670,8 +2670,8 @@
     "file": "server/tomorrow/application/workMemoryLinks.js",
     "layer": 4,
     "responsibility": "P1-D 记忆↔工作写入侧链接（2026-12-14）：selectRelevantMemoryRefs（与 searchOwnerMemory 词面同口径取 factId topN，仅 active 本人 fact/goal）、任务/项目上下文确定性解析、任务 memoryRefs 落盘 helpers；纯读 + 确定性，零模型；被 chat route/workPipeline/workMemory/tasks 消费。",
-    "evidenceLine": 34,
-    "evidence": "export function selectRelevantMemoryRefs(actor, { query, limit = TASK_MEMORY_REFS_MAX, now = Date.now(), store = null } = {}) {"
+    "evidenceLine": 65,
+    "evidence": "export function selectRelevantMemoryRefs(actor, { query, limit = TASK_MEMORY_REFS_MAX, now = Date.now(), store = null, strict = false } = {}) {"
   },
   {
     "file": "server/tomorrow/application/relationProfile.js",
@@ -2691,7 +2691,7 @@
     "file": "server/tomorrow/application/chatArtifactRegistry.js",
     "layer": 4,
     "responsibility": "第六轮 P0-1 R3：聊天文档/可视化 → work-artifacts 登记 helper（L4）：resolveWorkLink 关联、hash/docId/requestKey 幂等、有界脱敏 sources、复用既有登记表/读口；只增登记、fail-open。",
-    "evidenceLine": 67,
+    "evidenceLine": 129,
     "evidence": "export function registerChatArtifact(input = {}) {"
   },
   {
@@ -2740,7 +2740,7 @@
     "file": "server/tomorrow/localWeather.js",
     "layer": 4,
     "responsibility": "R7.2 首屏授权 · 按用户当场同意的取整坐标查一次本地天气（L4 只读应用服务）：open-meteo 8s 超时、REAL_OBSERVATION 同口径门禁、失败明确 ok:false；不写库、不保存坐标、不追踪；仅由 L5 /api/tomorrow/weather 路由调用。",
-    "evidenceLine": 28,
+    "evidenceLine": 42,
     "evidence": "export async function getWeatherAt(lat, lon) {"
   },
   {
@@ -2754,7 +2754,7 @@
     "file": "server/tomorrow/application/uiViews.js",
     "layer": 4,
     "responsibility": "B1 经典版 4 个只读 View 的读编排 + 纯 builder（L4 只读）：today 合并/排序/tie-break/逾期计数复用 briefLive+rangeFor+listRoutines+listTasks；tasks 复用 R10.3 五组分组与排序；memory 复用 memoryTopicsFor+ownerMemory+memoryFiles+voiceNotes；inbox 包装 collectDueDeliveries+notificationsForActor；不写库、不调模型。",
-    "evidenceLine": 20,
+    "evidenceLine": 21,
     "evidence": "import { createHash } from 'node:crypto';"
   },
   {
@@ -2819,5 +2819,26 @@
     "responsibility": "配置中心 HTTP 入口（L5）：GET 返回只读清单；POST 走 requireAdmin + isSameOriginMutation + parseJsonObject 后调用 L4 updateAdminConfig；错误信封 {object:'error',code,message}、private,no-store。",
     "evidenceLine": 29,
     "evidence": "export function GET(request) {"
+  },
+  {
+    "file": "server/tomorrow/contextReminder.js",
+    "layer": "shared-contract",
+    "responsibility": "R10.0 上下文提醒/例程改时间指代解析：纯函数零 IO，从同会话历史还原日期/标题/提前量；只产出解析结果，不读写存储。",
+    "evidenceLine": 255,
+    "evidence": "export function resolveContextualReminder({ text, history = [], nowMs = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/chat/materialAnalysis.js",
+    "layer": "shared-contract",
+    "responsibility": "材料分析提示：根据附件/任务选材生成 Today 级材料分析指引与标记；纯函数、无 IO/无存储。",
+    "evidenceLine": 50,
+    "evidence": "export function materialAnalysisGuide(attachmentContext) {"
+  },
+  {
+    "file": "server/tomorrow/contracts/chatResearchRegistry.js",
+    "layer": "shared-contract",
+    "responsibility": "R8 材料研究来源的进程内 registry（L2 reply 写、L4 artifact registry 读、L5 修订入口补写）；跨层共享契约，不落盘。",
+    "evidenceLine": 3,
+    "evidence": "export const CHAT_RESEARCH_REGISTRY_KEY = Symbol.for('tomorrow.chatResearchSources.v1');"
   }
 ]

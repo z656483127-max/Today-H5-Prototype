@@ -122,10 +122,10 @@ test('R10.0 接线：intent 路由认上下文提醒→chat/direct；chat 入口
   assert.match(intent, /composer-context-reminder/);
   assert.match(intent, /direct: true, contextual: true/);
   assert.match(intent, /parsed\.body\.conversationId/);
-  assert.match(intent, /createMessageStore\(\)\.list/);
+  assert.match(intent, /recentChatMessages\(\{ actor: session\.actor, conversationId: convId, limit: 12 \}\)/);
   const chat = read('app/api/chat/route.js');
   assert.match(chat, /toolContext\.recentMessages =/);
-  assert.match(chat, /createMessageStore\(\)\.list\(\{ actor: session\.actor, conversationId: conversationId \|\| 'main', limit: 12 \}\)/);
+  assert.match(chat, /recentChatMessages\(\{ actor: session\.actor, conversationId: conversationId \|\| 'main', limit: 12 \}\)/);
   const reply = read('server/tomorrow/chat/reply.js');
   assert.match(reply, /import \{ resolveContextualReminder[^}]*\} from '\.\.\/contextReminder\.js'/);
   assert.match(reply, /resolveContextualReminder\(\{ text: lastUserText, history: toolContext\.recentMessages/);

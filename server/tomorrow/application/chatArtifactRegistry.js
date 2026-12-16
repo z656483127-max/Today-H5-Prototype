@@ -25,6 +25,7 @@
 //   · 旧文档不回填：只在 generate_document / generate_visual_page 新生成成功路径调用；不扫文档库/旧产物。
 // 分层：application(L4) → workArtifactStore(L3) / workMemoryLinks(L4) / authn ownerStore(L3) / projects projectStore(L3)；
 //       route(L5) 调用本文件（L5→L4 相邻）。
+import { CHAT_RESEARCH_REGISTRY_KEY } from '../contracts/chatResearchRegistry.js';
 import { createHash } from 'node:crypto';
 import {
   getWorkArtifact, findWorkArtifactByRequestKey,
@@ -45,7 +46,7 @@ const CONTENT_TEXT_MAX = 200000;
 // R8 材料研究前置（2026-12-15）：真实联网研究来源的登记（additive；不是记忆、不是同 owner 内部实体）。
 // 写端在 chat/reply.js（L2，不能 import 本 L4 模块）：同轮研究后写入进程内 registry（同一 Symbol.for 键），
 // 本函数在 generate_* → registerChatArtifact 时按 actor+turnId（或 actor+conversationId+同 userText）取回。
-export const CHAT_RESEARCH_REGISTRY_KEY = Symbol.for('tomorrow.chatResearchSources.v1');
+export { CHAT_RESEARCH_REGISTRY_KEY };
 const RESEARCH_MATCH_TTL_MS = 30 * 60 * 1000;
 const WEB_SOURCES_MAX = 8;
 
