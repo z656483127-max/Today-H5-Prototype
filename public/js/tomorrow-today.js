@@ -90,6 +90,7 @@
      在明天页顶部显示「我注意到…」。不依赖系统推送，纯 App 内。
      一次只说一件（B1 克制）：最多显示 1 条，其余留队列。 */
   var proactiveBusy = false;
+  var proactiveLastAt = 0;
   /* 后端只有「整队标记已读」（GET 不带 peek 会标掉最近 5 条），没有单条 ack：
      关闭只在本机记下这条 id，下次 peek 时跳过它、显示下一条，不误标没看过的。
      后端若补单条 ack 接口，这里应改走接口并去掉本机名单。 */
@@ -103,7 +104,8 @@
     try { localStorage.setItem("tm-proactive-dismissed", JSON.stringify(ids.slice(-50))); } catch(e){}
   }
   function loadProactiveInbox(){
-    if(proactiveBusy){ return; }
+    if(proactiveBusy || Date.now() - proactiveLastAt < 10000){ return; }
+    proactiveLastAt = Date.now();
     proactiveBusy = true;
     apiSend("POST", "/api/tomorrow/proactive/tick", {}).catch(function(){}).then(function(){
       return apiSend("GET", "/api/tomorrow/proactive/inbox?peek=1");

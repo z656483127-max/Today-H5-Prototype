@@ -61,7 +61,7 @@ quizObserver.observe(memoryRoot, { attributes: true, attributeFilter: ['data-tab
     if (document.querySelector('link[data-tm-lazy-css]')) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/tomorrow-lazy.css';
+    link.href = '/tomorrow-lazy.css?v=' + __LAZY_CSS_REV__;
     link.setAttribute('data-tm-lazy-css', '1');
     document.head.appendChild(link);
   }
@@ -79,7 +79,13 @@ quizObserver.observe(memoryRoot, { attributes: true, attributeFilter: ['data-tab
         document.dispatchEvent(new CustomEvent('tm:lazy-loaded', { detail: { id } }));
       };
       script.onerror = () => {
-        if (lazyState[id] === 'retry') { lazyState[id] = 'failed'; return; }
+        if (lazyState[id] === 'retry') {
+          lazyState[id] = 'failed';
+          try { if (window.TM && TM.telemetry && typeof TM.telemetry.recordError === 'function') TM.telemetry.recordError(new Error('lazy chunk failed: ' + id), { url: node.getAttribute('data-src') || '' }); } catch (_) {}
+          try { if (window.TM && typeof TM.toast === 'function') TM.toast('部分功能暂未加载，请检查网络后刷新。'); } catch (_) {}
+          document.dispatchEvent(new CustomEvent('tm:lazy-load-failed', { detail: { id } }));
+          return;
+        }
         lazyState[id] = 'retry';
         setTimeout(loadLazyPending, 800);
       };
