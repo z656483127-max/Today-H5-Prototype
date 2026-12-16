@@ -28,13 +28,6 @@
   ],
   "entries": [
     {
-      "file": "lib/security-hardening.test.mjs",
-      "name": "sources.getWeather：成功 → 数值就绪；weatherText 失败文案无温度、成功文案含温度",
-      "reason": "天气离线夹具与断言不一致：weatherText 实际返回“天津 …”，测试断言 /上海/；既有失败，非 R11.1/R11.2 改动。",
-      "owner": "安全线（security-hardening）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：sources.getWeather 断言 /上海/ 失败，actual=“天津 多云 18.4°C（今日 13~21°C，降水概率 10%；明日 14~22°C，明日降水概率 20%）”。"
-    },
-    {
       "file": "server/tomorrow/archtest/fiveLayers.test.mjs",
       "name": "聊天、日历、语音与画像的七个 HTTP 入口只依赖入口服务、呈现和公共契约",
       "reason": "既有跨级边 app/api/chat/route.js（L5）→ server/tomorrow/chat/reply.js（L2），违反“HTTP 入口只依赖入口服务/呈现/公共契约”；既有失败。",
@@ -54,13 +47,6 @@
       "reason": "既有 9 个 layer-review 证据过期（stale evidence）：chat/reply.js、chatGate.js、workTime.js、workArtifactStore.js、application/workDelivery.js、application/workMemoryLinks.js、application/chatArtifactRegistry.js、localWeather.js、application/uiViews.js；既有失败。",
       "owner": "架构线（archtest/layerReview）",
       "evidence": "D:\\todaycap\\logs\\p5-r111b.log：stale evidence 列表共 9 项（见 actual 数组）。"
-    },
-    {
-      "file": "server/tomorrow/brief-batch-chain.test.mjs",
-      "name": "batch time zone and invalid zone are explicit and represented in identity",
-      "reason": "批次时区/身份夹具既有失败：UTC 批次夹具返回 batch:null，与测试期望的 batch 身份不一致；既有失败。",
-      "owner": "简报线（brief-batch-chain）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：expected batch 含 \"timeZone\":\"UTC\",\"dayKey\":\"2026-12-16\",\"batch\":null；断言 expected true actual ~。"
     },
     {
       "file": "server/tomorrow/chat-doc-artifact-register.test.mjs",
@@ -124,55 +110,6 @@
       "reason": "接线护栏既有失败：报 6 条跨级边（originalScope/complete 双图：app/api/chat/route.js→chat/reply.js、app/api/chat/route.js→messageStore.js、app/api/tomorrow/intent/route.js→messageStore.js），与 fiveLayers 既有跨级同源。",
       "owner": "架构线（WIRE-E1-6 接线护栏）",
       "evidence": "D:\\todaycap\\logs\\p5-r111b.log：接线新增了跨级边，actual 列出 6 条（originalScope/complete 各 3 条）。"
-    },
-    {
-      "file": "server/tomorrow/env-registry.test.mjs",
-      "name": "源码中使用的每个环境变量都已登记（新增开关必须登记）",
-      "reason": "环境变量登记既有缺口：源码已使用但未登记 TOMORROW_CHAT_QUOTA_GRANTS、TOMORROW_MATERIAL_RESEARCH；既有失败。",
-      "owner": "配置/环境变量线（env-registry）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：未登记的环境变量：TOMORROW_CHAT_QUOTA_GRANTS, TOMORROW_MATERIAL_RESEARCH。"
-    },
-    {
-      "file": "server/tomorrow/env-registry.test.mjs",
-      "name": "登记无陈旧项：登记的变量源码里仍在使用",
-      "reason": "登记陈旧既有项：env-registry 登记了 NEXT_PUBLIC_METRIC_ENDPOINT，但源码已不再使用；既有失败。",
-      "owner": "配置/环境变量线（env-registry）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：登记了但源码已不用：NEXT_PUBLIC_METRIC_ENDPOINT。"
-    },
-    {
-      "file": "server/tomorrow/env-registry.test.mjs",
-      "name": "动态键扫描：env[<非字面量>] 可静态解析出的键必须已登记（挡 env[flag] 绕过登记门）",
-      "reason": "动态键扫描既有缺口：env[非字面量] 可静态解析出 TOMORROW_CHAT_QUOTA_GRANTS、TOMORROW_MATERIAL_RESEARCH 但未登记；与 2163 同源。",
-      "owner": "配置/环境变量线（env-registry）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：动态键解析出但未登记的环境变量：TOMORROW_CHAT_QUOTA_GRANTS, TOMORROW_MATERIAL_RESEARCH。"
-    },
-    {
-      "file": "server/tomorrow/material-research.test.mjs",
-      "name": "⑧ 目标句端到端：多源研究 → 同轮生成可视化页；run-ledger 含 ds_web_tools+generate_visual_page；页面/来源真实；无「做成材料」记忆",
-      "reason": "来源排序断言既有失败：多源研究结果顺序为 AI 直接相关优先，zhidx 与 qbitai 顺序与期望不一致（其余来源顺序一致）；既有失败。",
-      "owner": "材料研究线（material-research）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：来源顺序=AI 直接相关优先，actual 把 zhidx 排在 qbitai 之前，expected 相反。"
-    },
-    {
-      "file": "server/tomorrow/quality-live.test.mjs",
-      "name": "G1 同源：/brief 与 /briefs?timeZone 的卡片数/首卡/待处置 == 今日批次 / 任务同投影，文案数字与 counts 一致",
-      "reason": "G1 同源既有失败：“只有今天创建的任务进入今天批次（旧任务不进）” 断言 0 !== 1（日期/批次投影夹具按运行日变化）；既有失败。",
-      "owner": "质量线（quality-live G1）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：只有今天创建的任务进入今天批次（旧任务不进） 0 !== 1（expected 1 actual 0）。"
-    },
-    {
-      "file": "server/tomorrow/quality-live.test.mjs",
-      "name": "G1 源变重读：改任务/新增今日任务后 counts、文案、dataVersion、asOf 全变（无跨请求旧快照）",
-      "reason": "G1 源变重读既有失败：改任务/新增今日任务后 counts 断言 1 !== 2（与 3823 同源的今日批次夹具问题）；既有失败。",
-      "owner": "质量线（quality-live G1）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：Expected values to be strictly equal: 1 !== 2（expected 2 actual 1）。"
-    },
-    {
-      "file": "server/tomorrow/runtime-registry.test.mjs",
-      "name": "聊天主链接线：开关开时 beginChat 给 toolContext 注入 invokeTool（走注册表），reply 优先走它；开关关 = 原样",
-      "reason": "聊天主链接线既有失败：“不改入口层传进来的对象”断言失败（toolContext/入口对象被改写）；既有失败。",
-      "owner": "运行时线（runtime-registry）",
-      "evidence": "D:\\todaycap\\logs\\p5-r111b.log：不改入口层传进来的对象（ERR_TEST_FAILURE）。"
     }
   ]
 }

@@ -153,10 +153,10 @@ test('G3 事实回溯读口（/api/tomorrow/insights 的包装层）：问句/�
 
 test('G3 重要发现（proactive）：系统结果/测试/问句事实不再生成 nudge，读口也不展示旧脏队列', () => {
   const facts = [
-    { factId: 'f1', text: '我替你办成了：生成了文件《work-timeline.html》', decay: null, createdAt: new Date(Date.now() - 60000).toISOString() },
-    { factId: 'f2', text: 'GA26测试员', decay: null, createdAt: new Date(Date.now() - 60000).toISOString() },
-    { factId: 'f3', text: '你好', decay: null, createdAt: new Date(Date.now() - 60000).toISOString() },
-    { factId: 'f4', text: '我下周要交季度报告', decay: null, createdAt: new Date(Date.now() - 60000).toISOString() },
+    { factId: 'f1', text: '我替你办成了：生成了文件《work-timeline.html》', decay: null, createdAt: new Date().toISOString() },
+    { factId: 'f2', text: 'GA26测试员', decay: null, createdAt: new Date().toISOString() },
+    { factId: 'f3', text: '你好', decay: null, createdAt: new Date().toISOString() },
+    { factId: 'f4', text: '我下周要交季度报告', decay: null, createdAt: new Date().toISOString() },
   ];
   const out = proactive.evaluateProactive({
     actor: 'a5-owner', now: Date.now(), tasks: [], rules: [], quotaUsed: 0,
@@ -192,9 +192,10 @@ function seedTask({ id, name, createdAt, status = 'succeeded', disposition = 'pe
   });
   assert.ok(r && r.ok !== false, 'seed task failed: ' + JSON.stringify(r));
 }
-const NOW = Date.parse('2026-12-14T16:30:00Z'); // Asia/Shanghai 2026-12-15 00:30；PST 2026-12-14 08:30
-const TODAY_ISO = new Date(NOW - 10 * 60000).toISOString(); // 上海 12-15 00:20
-const OLD_ISO = new Date(NOW - 3 * 86400000).toISOString(); // 上海 12-12 00:30
+// 跟随真实时间（Asia/Shanghai 业务日），避免写死日期导致跨日后永久红
+const NOW = Date.now();
+const TODAY_ISO = new Date(NOW).toISOString();
+const OLD_ISO = new Date(NOW - 3 * 86400000).toISOString();
 seedTask({ id: 'task-today', name: '带豆包去洗澡', createdAt: TODAY_ISO });
 seedTask({ id: 'task-old', name: '交季度报告', createdAt: OLD_ISO });
 store.tasks.create({ id: 'task-done', name: '已完成的旧事', taskType: 'plan', status: 'succeeded', createdAt: new Date(NOW - 2 * 86400000).toISOString() });
@@ -251,7 +252,7 @@ test('G1 源变重读：改任务/新增今日任务后 counts、文案、dataVe
   assert.ok(second.liveText.includes('还有 1 件待处置'));
   assert.match(second.evening, /还有 1 件未处理/);
   // 2) 新增一张今天创建的卡片 → 卡片数/首卡/早报/版本同步变化
-  seedTask({ id: 'task-today-2', name: '给豆包买洗护用品', createdAt: new Date(Date.now() - 60000).toISOString() });
+  seedTask({ id: 'task-today-2', name: '给豆包买洗护用品', createdAt: new Date().toISOString() });
   const third = await (await liveBriefRoute.GET(req('/api/tomorrow/brief'))).json();
   assert.equal(third.counts.cards, 2);
   assert.equal(third.counts.firstCard.title, '给豆包买洗护用品');

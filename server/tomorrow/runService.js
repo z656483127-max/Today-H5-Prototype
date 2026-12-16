@@ -133,7 +133,7 @@ export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,w
     if(/用户补充第\d+项说明：/.test(item.sourceQuote||''))item.confirmNeeded=!item.when;
     const unresolvedContact=draft.items.some(i=>/联系|发给|交给|转交|发送|致电|打电话|通知|询价/.test(i.what)&&!/用户补充第\d+项说明：/.test(i.sourceQuote||''));
     if(!unresolvedContact)draft.uncertainties=draft.uncertainties.filter(u=>u!=='涉及联系人/对象信息缺失，未编造，请自行补充');
-    draft.revisedAt=new Date().toISOString();
+    draft.revisedAt=new Date(Date.now()).toISOString();
     if(!taskStore.runs.setDraft({id:runId,expectedVersion:draftVersion,draft,plannerMode:run.plannerMode,providerRequestId:run.providerRequestId,revisionId,revisionHash}).ok)return bad(409,'草案已被其他操作修改');
     resetAccumulated(runId);return readbackRun(taskStore,{runId,actor,memoryStore});
   });
@@ -174,7 +174,7 @@ async function ensureSiblingTasks(taskStore, run, draft, mainTaskId, workerId) {
     ids.push(id);
     if (taskStore.tasks.get(id)) continue;
     const created = taskStore.tasks.create({ id, name: parts[i].title, description: draft.evidence.sourceText, status: 'queued',
-      taskType: 'plan', labels: ['plan-item', mainTaskId], createdAt: new Date().toISOString() });
+      taskType: 'plan', labels: ['plan-item', mainTaskId], createdAt: new Date(Date.now()).toISOString() });
     if (created && created.ok === false) continue;
     const due = earliestDueOf(parts[i]);
     if (due.dueAt !== null) taskStore.tasks.update(id, { dueAt: due.dueAt, duePrecision: due.precision });

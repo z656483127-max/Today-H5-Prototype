@@ -202,7 +202,8 @@ export function withRuntime(input, toolContext, { env = process.env, usage = nul
   // 2026-12-15：与调用方共用同一 toolContext 对象；另用「共享 holder」跨 context.js 的浅拷贝（memoryTools 时 toolContext 会被展开成新对象）。
   // reply.js 研究前置把来源写入 holder；invokeTool 闭包每次 runner 时合并进传给 executeTool 的 ctx，
   // 这样真实联网材料的 HTML 页脚/参考来源兜底都能读到 __researchSources（原来浅拷贝后丢失，页脚仍写旧文案）。
-  const ctx = toolContext;
+    // 返回新对象，不修改入口层传进来的 toolContext；research holder 仍通过浅拷贝共享给 reply/context。
+    const ctx = { ...toolContext };
   const researchShare = { sources: null, state: null };
   try { ctx.__researchShare = researchShare; } catch { /* ignore */ }
   const capUsage = usage || createCapUsage({ env });

@@ -207,7 +207,7 @@ const AI2_URL = 'https://www.qbitai.com/2026/12/12345.html';
 const AI3_URL = 'https://www.zhidx.com/p/2026-12-15-agent.html';
 const AI1 = { url: AI1_URL, title: 'OpenAI 发布新一代多模态大模型，推理成本下降一半', snippet: '机器之心报道：新模型在推理基准上提升明显，API 价格下调。', page_age: '2 hours ago' };
 const AI1_DUP = { url: AI1_URL + '?utm_source=wechat', title: 'OpenAI 发布新一代多模态大模型，推理成本下降一半', snippet: '同一篇文章的追踪链接', page_age: '2 hours ago' };
-const AI2 = { url: AI2_URL, title: 'DeepSeek 开源新一代推理模型，代码能力再提升', snippet: '量子位消息：新模型已在官方仓库开源，支持更长上下文。', page_age: '2026-12-15' };
+const AI2 = { url: AI2_URL, title: 'DeepSeek 开源新一代推理模型，代码能力再提升', snippet: '量子位消息：新模型已在官方仓库开源，支持更长上下文。', page_age: '今天' };
 const AI3 = { url: AI3_URL, title: 'AI 智能体进入企业办公：三家公司发布新工具', snippet: '智东西：智能体产品今日集中发布，主打自动处理文档与表格。', page_age: '今天' };
 const GEN1 = { url: 'https://36kr.com/p/1234567890', title: '今日科技速览：vivo 新机发布，主打影像与续航', snippet: '手机新品发布，主打影像与续航。', page_age: '1 hour ago' };
 const GEN2 = { url: 'https://sspai.com/post/90001', title: '本周效率工具推荐：待办与笔记模板', snippet: '几款效率工具更新。', page_age: '昨天' };

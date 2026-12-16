@@ -449,14 +449,6 @@
       "documented": true
     },
     {
-      "name": "NEXT_PUBLIC_METRIC_ENDPOINT",
-      "category": "runtime",
-      "owner": "ops",
-      "default": null,
-      "description": "工作台可选指标接收路径。构建时公开，仅支持同源绝对路径，留空关闭。不可放入密钥。",
-      "documented": true
-    },
-    {
       "name": "NEXT_RUNTIME",
       "category": "runtime",
       "default": null,
@@ -1247,6 +1239,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CHAT_QUOTA_GRANTS",
+      "category": "storage-path",
+      "default": null,
+      "description": "额外聊天配额 grants 文件路径（{version,grants:[{actor,day,extraTokens,reason,grantedAt}]}）；未设置时使用默认配额文件。",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CHAT_RATE_MAX",
       "category": "tuning",
       "default": "20",
@@ -1551,6 +1550,17 @@
       "since": "2026-12-10",
       "reviewBy": "2027-02-08",
       "description": "运行账按账号分片（F4 存储性能线 2026-12-11）：`run-ledger.json.d/<actorHash>.json`，把每次 append 的全文件重写从 O(总用户) 降到 O(本人)、锁从全员一把变成同一个人一把；开启时旧 run-ledger.json 的行在该账号首次写入时自动搬进分片，读路径合并两处。='1' 开；默认 0（逐字沿用旧单文件格式）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MATERIAL_RESEARCH",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "ga",
+      "owner": "cc",
+      "since": "2026-12-15",
+      "reviewBy": "2027-01-14",
+      "description": "材料研究前置：默认开；TOMORROW_MATERIAL_RESEARCH=0 回到旧路径（不研究、不注入研究块）。",
       "documented": true
     },
     {
@@ -2533,7 +2543,7 @@
   ],
   "governance": {
     "version": 1,
-    "updatedAt": "2026-12-10",
+    "updatedAt": "2026-12-16",
     "stages": {
       "experiment": "实验：默认关，只有实验/白名单能开；不做或已被替代就转 remove 并删代码",
       "beta": "灰度：内测按账号白名单放开，观察通过后转 ga",
