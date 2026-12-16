@@ -18,7 +18,8 @@
 //   node scripts/ops/classic-baseline.mjs --help
 //
 // 依赖：D:\todaycap\wt-muse2\node_modules\playwright + 本机 Edge；不需要其他依赖。
-// 登录：默认用内测账号（beta05 / Tomorrow2026，见 DEFAULTS，可用环境变量或参数覆盖）调
+// 登录：默认账号 beta05（可用 --account / CLASSIC_BASELINE_ACCOUNT 覆盖）；口令必须来自
+//       --password 或环境变量 CLASSIC_BASELINE_PASSWORD（不得把口令写进脚本/文档）调
 //       POST /api/auth/login/password，拿 tomorrow_session 后注入浏览器 context（cookie injection）。
 //       也可用 CLASSIC_BASELINE_COOKIE 直接注入已有会话（脚本不会打印 cookie / token / 密码）。
 //       账号模式关闭（demo）时登录接口 404，脚本会不带会话继续。
@@ -34,12 +35,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const require = createRequire(import.meta.url);
 
-// 内测账号（仅本地基线用；可用参数/环境变量覆盖，不要把生产账号写进这里）。
+// 内测账号（仅本地基线用；可用参数/环境变量覆盖；口令不设默认值）。
 const DEFAULTS = {
   base: 'http://127.0.0.1:3803',
   path: '/tomorrow.html',
   account: 'beta05',
-  password: 'Tomorrow2026',
   // beta05 的 owner id（与 D:\todaycap\shots\pretest\r111-classic-*.cjs 一致；不写入输出）。
   owner: 'own-29f1a908-8be1-4369-844e-5a1c565869ec',
   edge: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -109,7 +109,7 @@ function helpText() {
     '  --base <url>       站点地址（默认 http://127.0.0.1:3803；env CLASSIC_BASELINE_BASE）',
     '  --path <path>      目标页路径（默认 /tomorrow.html）',
     '  --account <name>   登录账号（默认 beta05；env CLASSIC_BASELINE_ACCOUNT）',
-    '  --password <pw>    登录密码（默认内测值；env CLASSIC_BASELINE_PASSWORD；不会输出）',
+    '  --password <pw>    登录密码（必须显式提供；或 env CLASSIC_BASELINE_PASSWORD；不会输出）',
     '  --cookie <raw>     跳过登录，直接注入已有会话（tomorrow_session=... 或裸 token；env CLASSIC_BASELINE_COOKIE）',
     '  --owner <id>       localStorage tm-owner（默认 beta05 的 owner；env CLASSIC_BASELINE_OWNER）',
     '  --edge <exe>       Edge 可执行文件（默认 C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe）',
@@ -209,7 +209,7 @@ async function main() {
   const targetPath = String(values.path || process.env.CLASSIC_BASELINE_PATH || DEFAULTS.path);
   const targetUrl = new URL(targetPath, base + '/').toString();
   const account = values.account || process.env.CLASSIC_BASELINE_ACCOUNT || DEFAULTS.account;
-  const password = values.password || process.env.CLASSIC_BASELINE_PASSWORD || DEFAULTS.password;
+  const password = values.password || process.env.CLASSIC_BASELINE_PASSWORD || '';
   const owner = values.owner || process.env.CLASSIC_BASELINE_OWNER || DEFAULTS.owner;
   const edgePath = values.edge || process.env.CLASSIC_BASELINE_EDGE || DEFAULTS.edge;
   const settleMs = Math.max(0, Number(values.wait || values['wait-ms'] || process.env.CLASSIC_BASELINE_SETTLE || DEFAULTS.waitMs) || 0);
@@ -235,6 +235,7 @@ async function main() {
     token = extractSessionToken(rawCookie);
     auth = 'cookie-env';
   } else {
+    if (!password) throw new Error('缺少登录密码：请用 --password 或 env CLASSIC_BASELINE_PASSWORD（不要把口令写进脚本/文档）');
     const login = await loginByPassword(base, account, password, timeoutMs);
     token = login.token;
     auth = login.auth;

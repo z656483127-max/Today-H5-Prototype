@@ -278,6 +278,6 @@ Write-Host '  本地:  http://127.0.0.1:3803'
 Write-Host '  LAN:   https://192.168.18.4:8443'
 Write-Host ('  公网:  ' + (Resolve-PublicOrigin))
 Write-Host '  日志:  C:\todaycap\logs\start-all.log'
-Write-Host '  账号:  beta01~beta05 / Tomorrow2026 ; admin / admin-2026'
+Write-Host '  账号:  beta01~beta05 / <已轮换，见密码管理器> ; admin / <已轮换，见密码管理器>'
 
 if (-not $rtVerify.Ok) { exit 1 }

@@ -30,7 +30,7 @@ const TEST_WORDS = ['GA26', '验收', '开发者', '我替你办成了', '生成
   try {
     await page.goto(BASE + '/user-login.html', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForTimeout(700);
-    await page.fill('#accountInput', 'beta05'); await page.fill('#passwordInput', 'Tomorrow2026'); await page.click('#loginPwdBtn');
+    await page.fill('#accountInput', 'beta05'); await page.fill('#passwordInput', (process.env.BETA05_PASSWORD || '')); await page.click('#loginPwdBtn');
     await page.waitForURL(/tomorrow\.html/, { timeout: 30000 }); await page.waitForTimeout(1300);
     // 跳过引导（fresh context；先点左侧可见部分，再兜底 JS）
     if (await page.locator('#onboarding').evaluate((el) => !el.hidden).catch(() => false)) {

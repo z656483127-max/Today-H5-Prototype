@@ -82,12 +82,12 @@ const readBody = async (res) => JSON.parse(await res.text());
 const cookieFor = (token) => COOKIE + '=' + token;
 
 const setup = async () => {
-  const beta = await provisionAccount({ username: 'beta05', password: 'Tomorrow2026' });
-  const george = await provisionAccount({ username: 'george', password: 'Tomorrow2026' });
+  const beta = await provisionAccount({ username: 'beta05', password: 'LegacyTestOnly-20261215' });
+  const george = await provisionAccount({ username: 'george', password: 'LegacyTestOnly-20261215' });
   assert.equal(beta.ok, true);
   assert.equal(george.ok, true);
-  const betaLogin = await loginAccount({ username: 'beta05', password: 'Tomorrow2026' });
-  const georgeLogin = await loginAccount({ username: 'george', password: 'Tomorrow2026' });
+  const betaLogin = await loginAccount({ username: 'beta05', password: 'LegacyTestOnly-20261215' });
+  const georgeLogin = await loginAccount({ username: 'george', password: 'LegacyTestOnly-20261215' });
   assert.equal(betaLogin.ok, true);
   assert.equal(georgeLogin.ok, true);
   return {

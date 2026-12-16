@@ -998,7 +998,7 @@
     "server/tomorrow/judgment-span.test.mjs": "ffd98bd039c302a8f07c2fbcad4e32e606186f29e7cbbd7c0737d7274c9c8af4",
     "server/tomorrow/judgment-voice.test.mjs": "3b945af1baedc8d6f1b26e49a46677eb3b82dfa4e63f2369800b6fb49705a697",
     "server/tomorrow/kernel-scheduler.test.mjs": "bbaa18a6a1212d5f7efa5e4062ef768c8f2ba907d0522dae07f99dbd1ba7ed64",
-    "server/tomorrow/legacy-account-scope.test.mjs": "3349210062ec7f778ad47c885f0ae73899b36375cc0006f502f2ec20f20a1ea1",
+    "server/tomorrow/legacy-account-scope.test.mjs": "d78290050cab47f71f1bab38ce33bdfe7fd2842f5824498f0509a01e55df22ba",
     "server/tomorrow/legacy-global-owner-gate.test.mjs": "2b8817445d896422f6fde84320859eb2f98618f8fc9199a5283c005ba76d1134",
     "server/tomorrow/legacyReply.test.mjs": "f9235154c25df34b38ab0f4b0214771cbe1165a8114d2de056b90467ac006401",
     "server/tomorrow/lite-ui.test.mjs": "e051f91e4ffcb175fcce80e237bbd418f6428ef94696c31c0df1f918e60a34ac",

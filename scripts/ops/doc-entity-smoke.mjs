@@ -13,7 +13,7 @@ import fs from 'node:fs';
 
 const base = (process.argv.find((a) => a.startsWith('--base=')) || '--base=http://127.0.0.1:3803').split('=')[1];
 const account = (process.argv.find((a) => a.startsWith('--account=')) || '--account=beta05').split('=')[1];
-const password = (process.argv.find((a) => a.startsWith('--password=')) || '--password=Tomorrow2026').split('=')[1];
+const password = (process.argv.find((a) => a.startsWith('--password=')) || '--password=').split('=')[1];
 const jar = path.join(os.tmpdir(), 'doc-entity-smoke-' + process.pid + '.txt');
 
 function curl(args, timeout = 60) {

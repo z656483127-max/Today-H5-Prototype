@@ -17,7 +17,7 @@ const REPEAT = Number(process.env.R5_REPEAT || 2);
 
 let COOKIE = '';
 async function login() {
-  const r = await fetch(BASE + '/api/tomorrow/authn/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE, referer: BASE + '/login', 'x-requested-with': 'fetch' }, body: JSON.stringify({ username: 'beta05', password: 'Tomorrow2026' }) });
+  const r = await fetch(BASE + '/api/tomorrow/authn/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE, referer: BASE + '/login', 'x-requested-with': 'fetch' }, body: JSON.stringify({ username: 'beta05', password: (process.env.BETA05_PASSWORD || '') }) });
   const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get('set-cookie') || '']; const m = /tomorrow_session=([^;]+)/.exec(sc.join(';')); if (!m) throw new Error('login failed ' + r.status); COOKIE = 'tomorrow_session=' + m[1];
 }
 const H = (e = {}) => ({ cookie: COOKIE, origin: BASE, referer: BASE + '/tomorrow.html', 'x-requested-with': 'fetch', ...e });

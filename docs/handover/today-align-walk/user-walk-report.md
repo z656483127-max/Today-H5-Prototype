@@ -130,7 +130,7 @@ node scripts/today-align/e2e/user-walk.cjs --phase after --base http://127.0.0.1
 ### 4.1 登录页 → 登录 → 引导
 
 - 打开 `/user-login.html`：标题「Tomorrow · 登录」，默认密码面板可见（`#panelPwd`），账号 placeholder「手机号 / 邮箱」。截图 `shots/before/u1/00-login.png`。
-- 填 `beta05` / `Tomorrow2026` 点「登录」→ 200 → `/tomorrow.html`；登录耗时 **12414 ms**（首请求冷启动较慢；复跑 5.4s）；无错误提示。
+- 填 `beta05` / `[已轮换凭据：请用环境变量 BETA05_PASSWORD 或密码管理器获取，不再写入文档]` 点「登录」→ 200 → `/tomorrow.html`；登录耗时 **12414 ms**（首请求冷启动较慢；复跑 5.4s）；无错误提示。
 - 落地是首次引导「认识一下」（步骤 2/3；step 1 演示自动过去）：文案「认识一下，我该怎么叫你？…」+ 4 个身份 chip + 「就这样 →」「这步先跳过」；右上「先逛逛」中心被 `ntf-entry` 铃铛盖住（B-S2-01）。点「先逛逛」左侧 10px 成功跳过（`onboarding.hidden=true`）。截图 `shots/before/u1/02-onboarding.png`、`01-landing.png`。
 
 ### 4.2 Today 首屏（3 秒内看到什么）
@@ -275,7 +275,7 @@ node scripts/today-align/e2e/user-walk.cjs --phase after --base http://127.0.0.1
 
 ### 10.1 环境与方式
 
-- 实例：`http://127.0.0.1:3832`（lead 集成 build：A1/A2/A3/A4/A5/P0 全部修复；after 数据 = `D:\r3tmp\run7\after-data`（A2 curate 后：facts 95→读口 46/48、tasks 63→读口 33、artifacts 3、画像与洞察已清）；authn 副本 `D:\r3tmp\run7\after-authn.sqlite`；beta05 / `Tomorrow2026`）。
+- 实例：`http://127.0.0.1:3832`（lead 集成 build：A1/A2/A3/A4/A5/P0 全部修复；after 数据 = `D:\r3tmp\run7\after-data`（A2 curate 后：facts 95→读口 46/48、tasks 63→读口 33、artifacts 3、画像与洞察已清）；authn 副本 `D:\r3tmp\run7\after-authn.sqlite`；beta05 / `[已轮换凭据：请用环境变量 BETA05_PASSWORD 或密码管理器获取，不再写入文档]`）。
 - 走查：`--phase after --base http://127.0.0.1:3832 --authn-db D:\r3tmp\run7\after-authn.sqlite --mode all --probes all`；**U1 14 条探针全 UI 真发**（含 before 未覆盖的 extra 3 条）+ U2 新号（`walku2-1214205958-8da0` / owner `own-7fd2ccd6-8927-41d9-a945-5ef91e864e17`）+ U3 普通用户 + U4（768/1280/深浅/时区）；共 34 步、339s；**pageerror=0、requestfailed=0、无超时探针**。
 - 产物：`evidence/user-walk-after.json`（1.22MB）、`evidence/artifact-digest-after.json`、`evidence/artifacts-after/*`（下载的 docx/html + 文本抽取）、截图 `shots/after/**`。
 - 走查后做了 live 复测（未改数据）：Today 等 9.5s 仍报简报没读到；Today 动态快捷点选（切换+填输入框、不自动发）；任务页全文 1194 字无“重复/冲突/合并”提示。
@@ -422,7 +422,7 @@ node scripts/today-align/e2e/user-walk.cjs --phase after --base http://127.0.0.1
 ## 12. R7.1 回炉短轮 · E1 Today 快速复验（3835 · prod-like env）
 
 > 背景：R7 验收判定（`C:\todaycap\handover\R7.1-回炉短轮-验收判定与施工单-20261215.md` §1）指出 R7 干净副本缺 `FEED_BATCHES=1` 等生产同款开关，A-S1-01 的“Today 批次缺失/无带豆包卡/hero 23”可能是假红。R7.1 从 `afdb7434` 开新分支 `dsh/ta-v1-r71`（原 `dsh/ta-v1-walk` 的 before/after 证据/R7 报告保留在 `afdb7434` 与旧分支，不丢）。
-> 环境：`http://127.0.0.1:3835`（`start-r71-gate.ps1`：`FEED_BATCHES=1`、`CARD_SCHEMA_V2=1`、`REAL_MODEL_ENABLED=1`、`QUALITY_V1=1`、`AUTO_COMMIT=1`、`SIDE_MEMORY=1`、`EXTRACT_AUTO_APPLY=1`、`TOOL_LOOP=1`、`CHAT_TASK_RULE=1`、`STORE_USAGE` 等 + runtime-switches）；数据 `r71-e1-data`（a2-copy curated）、authn `r71-e1-authn.sqlite`；beta05 / Tomorrow2026；只读。
+> 环境：`http://127.0.0.1:3835`（`start-r71-gate.ps1`：`FEED_BATCHES=1`、`CARD_SCHEMA_V2=1`、`REAL_MODEL_ENABLED=1`、`QUALITY_V1=1`、`AUTO_COMMIT=1`、`SIDE_MEMORY=1`、`EXTRACT_AUTO_APPLY=1`、`TOOL_LOOP=1`、`CHAT_TASK_RULE=1`、`STORE_USAGE` 等 + runtime-switches）；数据 `r71-e1-data`（a2-copy curated）、authn `r71-e1-authn.sqlite`；beta05 / [已轮换凭据：请用环境变量 BETA05_PASSWORD 或密码管理器获取，不再写入文档]；只读。
 > 脚本：`scripts/today-align/e2e/e1-today-recheck.cjs`；证据 `evidence/r71-e1-today.json`；截图 `shots/r71-e1/10-today-390.png`、`11-today-390-full.png`、`40-tasks-390.png`。时间 2026-12-15 05:22–05:24 Asia/Shanghai（UTC 21:22）。
 
 ### 12.1 E1 结论：**A-S1-01 的“批次缺失 / 无带豆包卡 / hero 23”是假红**（env 补齐后消失）
@@ -449,7 +449,7 @@ node scripts/today-align/e2e/user-walk.cjs --phase after --base http://127.0.0.1
 ## 13. R7.1 回炉短轮 · 最终权威复走（3841 · prod-like env · 2026-12-15 05:36–05:41 Asia/Shanghai）——**未完成：外部模型余额阻塞**
 
 > 分支 `dsh/ta-v1-r71`（从 `afdb7434` 开；原 `dsh/ta-v1-walk` 的 R7 before/after 证据保留在 `afdb7434`/旧分支）。本节是 R7.1 的最终复走记录。
-> 最终实例：`http://127.0.0.1:3841`（lead 重建，pid 10840；prod-like env `FEED_BATCHES=1`/`CARD_SCHEMA_V2=1` 等；数据 `D:\r3tmp\run7\r71-final-v1-data`：tasks 21 / facts 97→读口 45 / artifacts 仅照护清单 1；authn `r71-final-v1-authn.sqlite`；beta05/Tomorrow2026）。**注意：3841 是 `final-v1`，不是最终 `final3`**——lead 另做了 `r71-final3-data`（删 `plan-190fecb` GA26 开会 & `plan-94a2` 一分钟后任务、清历史 tck GA26）；3841 上仍可见这两条旧计划任务/旧 TCK，属实例未切 final3（见 §13.4 残余）。
+> 最终实例：`http://127.0.0.1:3841`（lead 重建，pid 10840；prod-like env `FEED_BATCHES=1`/`CARD_SCHEMA_V2=1` 等；数据 `D:\r3tmp\run7\r71-final-v1-data`：tasks 21 / facts 97→读口 45 / artifacts 仅照护清单 1；authn `r71-final-v1-authn.sqlite`；beta05/[已轮换凭据：请用环境变量 BETA05_PASSWORD 或密码管理器获取，不再写入文档]）。**注意：3841 是 `final-v1`，不是最终 `final3`**——lead 另做了 `r71-final3-data`（删 `plan-190fecb` GA26 开会 & `plan-94a2` 一分钟后任务、清历史 tck GA26）；3841 上仍可见这两条旧计划任务/旧 TCK，属实例未切 final3（见 §13.4 残余）。
 > 脚本：`scripts/today-align/e2e/user-walk.cjs --phase r71 --base http://127.0.0.1:3841 --authn-db ...\r71-final-v1-authn.sqlite --mode all --probes all`。证据：`evidence/user-walk-r71.json`（1.16MB、34 步、79 张截图 `shots/r71/**`）、`evidence/r71-final-3841-run.log`、`evidence/r71-final-3841-summary.json`。
 > 走查时间线：21:28 首轮（3836）被重启作废 → 21:32 第二轮（3836 旧 build r71-build1）**14/14 探针真实成功**但 21:34 服务被停、后半段无效（未保存正式 evidence，日志留 `evidence/r71-oldbuild-3836-probes.log` 作补充）→ 21:36–21:41 最终 3841 轮：页面/UI 走查完成，**模型探针从第 1 条起即 DeepSeek 402**（`[llm] provider error: DeepSeek 402: {"error":{"message":"Insufficient Balance …","type":"insufficient_balance_error"}}`，服务端 err 日志确认；非产品 bug，V2 同现；lead 确认无法充值）。**按 lead 指示未再重试模型。**
 
@@ -528,7 +528,7 @@ node scripts/today-align/e2e/user-walk.cjs --phase after --base http://127.0.0.1
 
 ## 14. R7.1 最终模型复验（3844 · final3 · 2026-12-15 07:31–07:37 Asia/Shanghai）——**本轮最终权威结论：S0=0 / S1=0 / 6 项均 ≥4**
 
-> 本节即 lead 口径的「§13.5 最终模型复验（3844）」，替代 §13「最终权威复走未完成（外部 402）」的临时状态：余额已由用户授权解决，lead 在 3844 注入可用 key（运行时 env）。**3844** = 最新 build + 最终干净 `r71-final3-data` 副本（`D:\r3tmp\run7\r71-final4-v1-data`：tasks 39 / facts 97 → 读口 45 / artifacts 仅照护清单 1 / fact-9046 raw 保留；authn `r71-final4-v1-authn.sqlite`；beta05 / Tomorrow2026；prod-like env `FEED_BATCHES=1` 等；V1 专属、不再重启）。
+> 本节即 lead 口径的「§13.5 最终模型复验（3844）」，替代 §13「最终权威复走未完成（外部 402）」的临时状态：余额已由用户授权解决，lead 在 3844 注入可用 key（运行时 env）。**3844** = 最新 build + 最终干净 `r71-final3-data` 副本（`D:\r3tmp\run7\r71-final4-v1-data`：tasks 39 / facts 97 → 读口 45 / artifacts 仅照护清单 1 / fact-9046 raw 保留；authn `r71-final4-v1-authn.sqlite`；beta05 / [已轮换凭据：请用环境变量 BETA05_PASSWORD 或密码管理器获取，不再写入文档]；prod-like env `FEED_BATCHES=1` 等；V1 专属、不再重启）。
 > 命令：`node scripts/today-align/e2e/user-walk.cjs --phase r71final --base http://127.0.0.1:3844 --authn-db D:\r3tmp\run7\r71-final4-v1-authn.sqlite --mode all --probes all`。**342s、34 步、14 条 U1 探针 + 4 条 U2 轮次全部真实模型成功（0 超时/0 402）**；pageerror=0、requestfailed=0；**10 份新产物全部登记（unlisted probe links = 0）**。
 > 证据：`evidence/user-walk-r71-final.json`（1.17MB）、`evidence/artifact-digest-r71-final.json`、`evidence/artifacts-r71-final/*`（11 份下载+正文抽取）、`evidence/r71-final-3841-run.log`（前一轮 402）之外新增 `evidence/r71-oldbuild-*`；截图 **`shots/r71-final/**` 79 张**（`u1/10-today-390.png`、`40-tasks-390.png`、`43-task-detail.png`、`probe-*.png`×14、`sub-*.png`、`responsive/*`、`u2/*`、`u3/admin-390.png`）。
 > U2 新号：`walku2-1214233600-9f26` / owner `own-7dc1d53a-7d2f-4423-bfb3-154dac9fe960`（离线仅写 `r71-final4-v1-authn.sqlite`）。

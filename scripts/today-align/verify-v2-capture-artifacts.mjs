@@ -9,7 +9,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const BASE = String(process.env.V2_BASE || 'http://127.0.0.1:3833').replace(/\/+$/, '');
 const OUT_DIR = path.resolve(ROOT, process.env.V2_OUT_DIR || 'docs/handover/today-align-walk/v2/before/all-artifacts');
 const USER = process.env.V2_USER || 'beta05';
-const PASS = process.env.V2_PASS || 'Tomorrow2026';
+const PASS = process.env.V2_PASS || (process.env.BETA05_PASSWORD || '');
 const PORT = new URL(BASE).port || '80';
 if (!['127.0.0.1', 'localhost'].includes(new URL(BASE).hostname) || ['3803', '3804', '3805'].includes(PORT)) throw new Error('只允许回环非生产端口');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

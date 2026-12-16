@@ -15,7 +15,7 @@ const PHASE = arg('phase', env('WALK_PHASE', 'after'));
 const TAGA = PHASE === 'r71final' ? 'r71-final' : PHASE;
 const BASE = String(arg('base', env('WALK_BASE', PHASE === 'after' ? 'http://127.0.0.1:3832' : PHASE === 'r71final' ? 'http://127.0.0.1:3844' : 'http://127.0.0.1:3831'))).replace(/\/+$/, '');
 const USER = arg('user', env('WALK_U1_USER', 'beta05'));
-const PASS = arg('pass', env('WALK_U1_PASS', 'Tomorrow2026'));
+const PASS = arg('pass', env('WALK_U1_PASS', (process.env.BETA05_PASSWORD || '')));
 const WALK = path.join(ROOT, 'docs', 'handover', 'today-align-walk');
 const OUTDIR = path.join(WALK, 'evidence', 'artifacts-' + TAGA);
 const EVFILE = path.join(WALK, 'evidence', 'user-walk-' + TAGA + '.json');

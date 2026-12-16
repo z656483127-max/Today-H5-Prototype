@@ -39,7 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     await page.goto(BASE + '/user-login.html', { waitUntil: 'domcontentloaded', timeout: 40000 });
     await page.waitForTimeout(800);
-    await page.fill('#accountInput', 'beta05'); await page.fill('#passwordInput', 'Tomorrow2026'); await page.click('#loginPwdBtn');
+    await page.fill('#accountInput', 'beta05'); await page.fill('#passwordInput', (process.env.BETA05_PASSWORD || '')); await page.click('#loginPwdBtn');
     await page.waitForURL(/tomorrow\.html/, { timeout: 30000 });
     await page.waitForTimeout(1400);
     E.login = { url: page.url(), at: new Date().toISOString() };

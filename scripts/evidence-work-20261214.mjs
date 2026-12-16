@@ -21,7 +21,7 @@ const rec = (id, title, ok, detail) => {
 };
 
 let COOKIE = '';
-async function login(username = 'beta05', password = 'Tomorrow2026') {
+async function login(username = 'beta05', password = (process.env.BETA05_PASSWORD || '')) {
   const r = await fetch(BASE + '/api/tomorrow/authn/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: BASE, referer: BASE + '/login', 'x-requested-with': 'fetch' },
@@ -245,7 +245,7 @@ try {
     let otherId = null; let cross = null;
     try {
       const saved = COOKIE;
-      await login('beta04', 'Tomorrow2026');
+      await login('beta04', process.env.BETA04_PASSWORD || '');
       const p4 = (await getJson('/api/tomorrow/projects')).body?.items || [];
       const t4 = (await getJson('/api/tomorrow/tasks?limit=20')).body?.items || [];
       otherId = p4[0]?.id || t4[0]?.id || null;

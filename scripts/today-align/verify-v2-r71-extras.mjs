@@ -53,7 +53,7 @@ function dayKeyOf(ms, tz) { const parts = new Intl.DateTimeFormat('en-CA', { tim
 async function main() {
   assertSafe(); fs.mkdirSync(EVID_DIR, { recursive: true });
   const health = await fetch(BASE + '/api/health'); out.health = { status: health.status, snippet: (await health.text()).slice(0, 200) };
-  const beta = await login('beta05', 'Tomorrow2026');
+  const beta = await login('beta05', (process.env.BETA05_PASSWORD || ''));
 
   // ============ E1 env ============
   {

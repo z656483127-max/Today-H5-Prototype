@@ -4,7 +4,7 @@ const PENDING = process.env.R6_R2_PENDING || 'D:/r3tmp/run6/r2-data/extract-pend
 const OUT = process.env.R6_R2_OUT || 'D:/r3tmp/r6-r2-real.json';
 const ACTOR = 'own-29f1a908-8be1-4369-844e-5a1c565869ec';
 let COOKIE = '';
-{ const r = await fetch(BASE + '/api/tomorrow/authn/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE, referer: BASE + '/login', 'x-requested-with': 'fetch' }, body: JSON.stringify({ username: 'beta05', password: 'Tomorrow2026' }) }); const m = /tomorrow_session=([^;]+)/.exec(r.headers.getSetCookie().join(';')); COOKIE = 'tomorrow_session=' + m[1]; }
+{ const r = await fetch(BASE + '/api/tomorrow/authn/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE, referer: BASE + '/login', 'x-requested-with': 'fetch' }, body: JSON.stringify({ username: 'beta05', password: (process.env.BETA05_PASSWORD || '') }) }); const m = /tomorrow_session=([^;]+)/.exec(r.headers.getSetCookie().join(';')); COOKIE = 'tomorrow_session=' + m[1]; }
 const H = { cookie: COOKIE, origin: BASE, referer: BASE + '/tomorrow.html', 'x-requested-with': 'fetch' };
 const g = async (u) => { const r = await fetch(BASE + u, { headers: H, cache: 'no-store' }); const t = await r.text(); let b = null; try { b = JSON.parse(t); } catch {} return { status: r.status, body: b, text: t }; };
 const facts = async () => { const r = await g('/api/tomorrow/memory?scope=global'); return (r.body && (r.body.items || (r.body.facts && r.body.facts.items))) || []; };

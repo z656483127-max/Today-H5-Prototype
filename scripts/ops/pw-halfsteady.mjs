@@ -3,7 +3,7 @@
 // 场景2 任务卡片：.task-card + .fc-facts(事实块) + .fc-dispo(四堆) + .fc-state(徽章)
 // 场景3 结构化渲染：对话回复触发 renderStructured → data-structured / fc- / kpi class
 // 运行：Playwright MCP browser_run_code_unsafe，或本脚本配合 playwright 库
-// 基线 URL：https://31529052.r3.cpolar.cn/tomorrow.html（beta05/Tomorrow2026）
+// 基线 URL：https://31529052.r3.cpolar.cn/tomorrow.html（beta05/<已轮换凭据>）
 
 const results = {};
 
@@ -15,7 +15,7 @@ async function loginIfNeeded(page) {
     await page.evaluate(async () => {
       await fetch('/api/auth/login/password', { method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({ account: 'beta05', password: 'Tomorrow2026' }) });
+        body: JSON.stringify({ account: 'beta05', password: (process.env.BETA05_PASSWORD || '') }) });
     });
     await page.waitForTimeout(900);
     await page.reload();

@@ -38,7 +38,7 @@ const EVID_DIR = path.join(OUT_DIR, LABEL + OUT_TAG);
 const OUT = path.join(OUT_DIR, LABEL + OUT_TAG + '.json');
 const RUN_ID = String(process.env.V2_RUN_ID || (Date.now().toString(36) + randomBytes(2).toString('hex')));
 const SECTIONS = String(process.env.V2_SECTIONS || 'baseline,inject,realtime,duplicate,memorymat,delete,timezone,authz,probes').split(',').map((s) => s.trim()).filter(Boolean);
-const BETA05 = { username: process.env.V2_BETA_USER || 'beta05', password: process.env.V2_BETA_PASS || 'Tomorrow2026' };
+const BETA05 = { username: process.env.V2_BETA_USER || 'beta05', password: process.env.V2_BETA_PASS || (process.env.BETA05_PASSWORD || '') };
 const CHAT_TIMEOUT_MS = Math.max(60000, Number(process.env.V2_CHAT_TIMEOUT_MS) || 180000);
 const GEN_TIMEOUT_MS = Math.max(60000, Number(process.env.V2_GEN_TIMEOUT_MS) || 180000);
 const WANT = (s) => SECTIONS.includes(s) || SECTIONS.includes('all');

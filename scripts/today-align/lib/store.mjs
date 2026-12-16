@@ -192,7 +192,7 @@ function baseHeaders(base, cookie) {
 
 export async function loginBase(base, env = {}) {
   const username = env.TODAY_ALIGN_USERNAME || env.username || 'beta05';
-  const password = env.TODAY_ALIGN_PASSWORD || env.password || 'Tomorrow2026';
+  const password = env.TODAY_ALIGN_PASSWORD || env.password || (process.env.BETA05_PASSWORD || '');
   try {
     const r = await fetch(base + '/api/tomorrow/authn/login', {
       method: 'POST',

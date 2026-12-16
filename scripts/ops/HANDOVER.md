@@ -12,7 +12,7 @@ Tomorrow = 个人判断管家（内测版，5 人）。不是聊天工具，是*
 
 - 公网：https://31529052.r3.cpolar.cn
 - LAN 兜底：https://192.168.18.4:8443
-- 账号：beta01~beta05 / `Tomorrow2026`；admin / `admin-2026`
+- 账号：beta01~beta05 / `[已轮换凭据：请用环境变量 BETA05_PASSWORD 或密码管理器获取，不再写入文档]`；admin / `<已轮换，见密码管理器>`
 
 ---
 

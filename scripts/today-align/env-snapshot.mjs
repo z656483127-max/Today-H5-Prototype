@@ -141,7 +141,7 @@ export function buildExpected({ root = DEFAULT_ROOT, switchesPath = null } = {})
 
 async function baseLogin(base, env = {}) {
   const username = env.TODAY_ALIGN_USERNAME || 'beta05';
-  const password = env.TODAY_ALIGN_PASSWORD || 'Tomorrow2026';
+  const password = env.TODAY_ALIGN_PASSWORD || (process.env.BETA05_PASSWORD || '');
   try {
     const r = await fetch(base.replace(/\/+$/, '') + '/api/tomorrow/authn/login', {
       method: 'POST', headers: { 'content-type': 'application/json', origin: base.replace(/\/+$/, ''), referer: base.replace(/\/+$/, '') + '/login', 'x-requested-with': 'fetch' },
@@ -247,7 +247,7 @@ export async function checkEnvGate(opts = {}) {
 async function main() {
   const args = parseArgs();
   const root = path.resolve(args.root || DEFAULT_ROOT);
-  const env = { ...process.env, TODAY_ALIGN_USERNAME: process.env.TODAY_ALIGN_USERNAME || 'beta05', TODAY_ALIGN_PASSWORD: process.env.TODAY_ALIGN_PASSWORD || 'Tomorrow2026' };
+  const env = { ...process.env, TODAY_ALIGN_USERNAME: process.env.TODAY_ALIGN_USERNAME || 'beta05', TODAY_ALIGN_PASSWORD: process.env.TODAY_ALIGN_PASSWORD || (process.env.BETA05_PASSWORD || '') };
   const outPath = args.out ? path.resolve(args.out) : null;
   let snap = null, source = null;
   if (args['from-ps1']) { const r = readEnvPs1(path.resolve(args['from-ps1'])); snap = r.keys; source = r.source; }

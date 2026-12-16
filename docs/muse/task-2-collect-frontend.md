@@ -72,7 +72,7 @@ Tomorrow 采集层后端已就绪：14 个数据源注册表（H5 能采 8 个 +
 ```
 · 单文件 HTML（内联 CSS/JS），中文，无外部依赖（不联网）
 · fetch 相对路径 /api/tomorrow/collect/*（同域部署）
-· 鉴权：页面在登录环境里用（beta05/Tomorrow2026 测试），fetch 带 credentials
+· 鉴权：页面在登录环境里用（beta05/[已轮换凭据：请用环境变量 BETA05_PASSWORD 或密码管理器获取，不再写入文档] 测试），fetch 带 credentials
 · 文件命名：collect-sources.html / collect-status.html / health-mock.html
 · 输出：三个文件代码，开头注释任务名+日期+数据来源
 ```

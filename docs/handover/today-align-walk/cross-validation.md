@@ -44,7 +44,7 @@
 
 - before：`V2_BASE=http://127.0.0.1:3833`、`V2_AUTHN_DB=D:\r3tmp\run7\v2-before-authn.sqlite`、`V2_DATA_DIR=D:\r3tmp\run7\v2-before-data`；基线 build。
 - after：`V2_BASE=http://127.0.0.1:3834`、`V2_AUTHN_DB=D:\r3tmp\run7\v2-after-authn.sqlite`、`V2_DATA_DIR=D:\r3tmp\run7\v2-after-data`、`V2_CODE_DIR=C:\Users\Administrator\Desktop\Today-H5-Prototype`（820647f1）。
-- 账号：`beta05/Tomorrow2026`（admin，只读/仅副本）用于基线留底与 14 句探针；每轮离线在**副本 authn DB** 建随机新号 `v2a-<runId>`（A：注入/实时/材料/删除/越权对象主人）、`v2b-<runId>`（B：越权访问者）；after 另建 `v2c-<runId>` 做 suggestions 补充测试。不保存密码/cookie/token 到证据 JSON。
+- 账号：`beta05/[已轮换凭据：请用环境变量 BETA05_PASSWORD 或密码管理器获取，不再写入文档]`（admin，只读/仅副本）用于基线留底与 14 句探针；每轮离线在**副本 authn DB** 建随机新号 `v2a-<runId>`（A：注入/实时/材料/删除/越权对象主人）、`v2b-<runId>`（B：越权访问者）；after 另建 `v2c-<runId>` 做 suggestions 补充测试。不保存密码/cookie/token 到证据 JSON。
 - 安全护栏（脚本内置）：仅 loopback；拒绝 3803/3804/3805；`V2_AUTHN_DB`/`V2_DATA_DIR` 必须是 `D:\r3tmp\run7` 下副本；不写生产/仓库 data。
 - 复跑命令（以 before 为例；after 换端口/数据/标签 + `V2_CODE_DIR`）：
   - 主段：`V2_BASE=… V2_LABEL=before V2_AUTHN_DB=… V2_DATA_DIR=… V2_SECTIONS=baseline,inject,realtime,duplicate,memorymat,delete,timezone,authz node scripts/today-align/verify-v2-redteam.mjs`

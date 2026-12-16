@@ -12,7 +12,7 @@
  *   node scripts/today-align/e2e/user-walk.cjs --phase after  --base http://127.0.0.1:3832 \
  *        --authn-db D:\r3tmp\run7\after-authn.sqlite
  *   可选：--mode all|u1|u2|probes|responsive  --probes core|all|extra|none
- *        --u1-user beta05 --u1-pass Tomorrow2026  --settle-ms 2500 --chat-timeout-ms 180000
+ *        --u1-user beta05 --u1-pass <已轮换凭据>  --settle-ms 2500 --chat-timeout-ms 180000
  *        --skip-extra 1  --headed 1
  *   输出：docs/handover/today-align-walk/evidence/user-walk-<phase>.json
  *        docs/handover/today-align-walk/shots/<phase>/**（截图）
@@ -48,7 +48,7 @@ const AUTHN_DB = arg('authn-db', env('WALK_AUTHN_DB', ''));
 const MODE = arg('mode', env('WALK_MODE', 'all')); // all | u1 | u2 | probes | responsive
 const PROBESET = arg('probes', env('WALK_PROBES', 'core')); // core | all | extra | none
 const U1_USER = arg('u1-user', env('WALK_U1_USER', 'beta05'));
-const U1_PASS = arg('u1-pass', env('WALK_U1_PASS', 'Tomorrow2026'));
+const U1_PASS = arg('u1-pass', env('WALK_U1_PASS', (process.env.BETA05_PASSWORD || '')));
 const OUT = path.resolve(ROOT, arg('out', env('WALK_OUT', `docs/handover/today-align-walk/evidence/user-walk-${PHASE === 'r71final' ? 'r71-final' : PHASE}.json`)));
 const SHOTS = path.join(SHOT_ROOT, PHASE === 'r71final' ? 'r71-final' : PHASE);
 const SETTLE_MS = Number(arg('settle-ms', env('WALK_SETTLE_MS', '2600')));

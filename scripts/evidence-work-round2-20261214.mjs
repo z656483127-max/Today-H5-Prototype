@@ -21,7 +21,7 @@ const tlog = (step, extra = {}) => { evidence.timeline.push({ at: new Date().toI
 const rec = (id, title, ok, detail) => { evidence.cases.push({ id, title, ok, detail }); console.log((ok ? 'PASS' : 'FAIL') + ' ' + id + ' ' + title + (detail && detail.summary ? ' — ' + String(detail.summary).slice(0, 90) : '')); };
 
 let COOKIE = '';
-async function login(username = 'beta05', password = 'Tomorrow2026') {
+async function login(username = 'beta05', password = (process.env.BETA05_PASSWORD || '')) {
   const r = await fetch(BASE + '/api/tomorrow/authn/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE, referer: BASE + '/login', 'x-requested-with': 'fetch' }, body: JSON.stringify({ username, password }) });
   const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get('set-cookie') || ''];
   const m = /tomorrow_session=([^;]+)/.exec(sc.join(';'));

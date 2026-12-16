@@ -13,7 +13,7 @@ const PHRASES=[
  '记个待办：下周二中午和王师傅约看车位',
 ];
 let COOKIE='';
-{const r=await fetch(BASE+'/api/tomorrow/authn/login',{method:'POST',headers:{'content-type':'application/json',origin:BASE,referer:BASE+'/login','x-requested-with':'fetch'},body:JSON.stringify({username:'beta05',password:'Tomorrow2026'})});const sc=r.headers.getSetCookie();const m=/tomorrow_session=([^;]+)/.exec(sc.join(';'));COOKIE='tomorrow_session='+m[1];}
+{const r=await fetch(BASE+'/api/tomorrow/authn/login',{method:'POST',headers:{'content-type':'application/json',origin:BASE,referer:BASE+'/login','x-requested-with':'fetch'},body:JSON.stringify({username:'beta05',password:(process.env.BETA05_PASSWORD || '')})});const sc=r.headers.getSetCookie();const m=/tomorrow_session=([^;]+)/.exec(sc.join(';'));COOKIE='tomorrow_session='+m[1];}
 const H=e=>({cookie:COOKIE,origin:BASE,referer:BASE+'/tomorrow.html','x-requested-with':'fetch',...e});
 async function g(u){const r=await fetch(BASE+u,{headers:H(),cache:'no-store'});const t=await r.text();let b=null;try{b=JSON.parse(t)}catch{};return{status:r.status,body:b,text:t};}
 async function tasks(){const r=await g('/api/tomorrow/tasks?limit=200');const b=r.body||{};return b.items||b.tasks||[];}

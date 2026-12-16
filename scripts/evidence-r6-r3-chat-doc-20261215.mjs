@@ -4,7 +4,7 @@ const BASE = process.env.R6_BASE || 'http://127.0.0.1:3821';
 const OUT = process.env.R6_R3_OUT || 'D:/r3tmp/r6-r3-real.json';
 const DEMO_TASK = process.env.R6_DEMO_TASK || 'task-mxni1e6k-bjt1';
 let COOKIE = '';
-const login = async (u = 'beta05', p = 'Tomorrow2026') => {
+const login = async (u = 'beta05', p = (process.env.BETA05_PASSWORD || '')) => {
   const r = await fetch(BASE + '/api/tomorrow/authn/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE, referer: BASE + '/login', 'x-requested-with': 'fetch' }, body: JSON.stringify({ username: u, password: p }) });
   const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get('set-cookie') || '']; const m = /tomorrow_session=([^;]+)/.exec(sc.join(';')); if (!m) throw new Error('login failed ' + r.status); COOKIE = 'tomorrow_session=' + m[1];
 };
