@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const HTML = path.join(ROOT, 'public', 'tomorrow.html');
-const BUDGET = {
-  initialJsKB: 900,
-  mainKB: 300,
-  chatKB: 300,
-  deferKB: 210,
-  earlyKB: 100,
+  const BUDGET = {
+    initialJsKB: 840,
+    mainKB: 300,
+    chatKB: 280,
+    deferKB: 150,
+    earlyKB: 85,
   coreKB: 32,
   qaKB: 32,
   cssKB: 350,

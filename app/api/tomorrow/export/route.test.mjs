@@ -168,11 +168,14 @@ test('WIRING-1 账号模式可用性 + 前端入口 + PR-03 第三方处理告�
   if (tomorrow.includes(rawExportTag)) {
     assert.equal(tomorrow.split(rawExportTag).length - 1, 1, '导出脚本标签只允许一处');
   } else {
-    const bundleRef = /data-tm-bundle="defer" src="(\/build\/classic\/classic-defer-[^"]+\.js)"/.exec(tomorrow);
-    assert.ok(bundleRef, '导出脚本标签未接线（缺少 defer bundle）');
-    const bundle = fs.readFileSync(path.join(ROOT, 'public', bundleRef[1].replace(/^\//, '')), 'utf8');
+    const bundleRefs = [
+      /data-tm-bundle="defer" src="(\/build\/classic\/classic-defer-[^"]+\.js)"/.exec(tomorrow)?.[1],
+      /data-tm-lazy="defer-lazy" data-src="(\/build\/classic\/classic-defer-lazy-[^"]+\.js)"/.exec(tomorrow)?.[1],
+    ].filter(Boolean);
+    assert.ok(bundleRefs.length, '导出脚本标签未接线（缺少 defer / defer-lazy bundle）');
+    const bundle = bundleRefs.map((ref) => fs.readFileSync(path.join(ROOT, 'public', ref.replace(/^\//, '')), 'utf8')).join('\n');
     assert.ok(bundle.includes('/api/tomorrow/export') && bundle.includes('window.TomorrowExport'),
-      'defer bundle 必须包含 tomorrow-export.js 的导出入口');
+      'defer/defer-lazy bundle 必须包含 tomorrow-export.js 的导出入口');
   }
   const lines = tomorrowHtmlSource().replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
