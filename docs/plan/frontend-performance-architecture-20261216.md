@@ -97,6 +97,11 @@
 - 浏览器验证：注入 2 次网络失败 → banner 出现、failures=2；随后真实 GET 成功 → failures=0、banner 隐藏；`offline` 立即提示、`online` 恢复。
 - 说明：失败请求在浏览器控制台仍会有 “Failed to load resource” 原生日志（非本代码的 console.error）；这属于浏览器行为，后续如需完全可观测可接统一上报端点。
 
+### Phase 3c 已落地（2026-12-16 第六轮）：侧边实时组件接入 views/tasks + views/memory
+- `public/tomorrow-live-widgets.js`（只读侧边组件）优先请求 `GET /api/tomorrow/views/tasks`（sections 展平为任务 items）与 `GET /api/tomorrow/views/memory`（facts 映射为 items）；旧 `/api/tomorrow/tasks?limit=50`、`/api/tomorrow/memory?scope=global` 保留兜底；主任务/记忆页读写链路不变。
+- 浏览器实测（进入 Today）：请求出现 `views/tasks`、`views/memory`；实时组件正常渲染（“接下来 · 任务 / 今日进展 0 完成 / 1 新增记忆”）；console/page error 0。
+- 至此 B1 只读视图 `views/today`（原）、`views/inbox`、`views/tasks`、`views/memory` 均已被经典前端真实消费（前两者为主链路，后两者为只读侧边组件）；主任务/记忆页仍走旧接口，后续如迁移需单独做读写分离与回归。
+
 ### Phase 4：请求层与稳定性
 - 统一 `TomorrowAPI`：超时、Abort、幂等重试、错误映射、并发去重、缓存策略；关键 API 失败要有可见但不打断的降级提示。
 - 错误/性能遥测：前端错误上报（脱敏）、慢请求/长任务、首屏指标；开发/预发可观测，生产按开关。

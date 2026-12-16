@@ -1,6 +1,7 @@
 
 /* ============ 实时组件（Live Widget）：现在/接下来 + 今日进展 ============
-   数据只读真实接口（同源 GET /api/tomorrow/tasks、/api/tomorrow/calendar、/api/tomorrow/memory），不发写请求。
+   数据只读真实接口：任务/记忆优先读 B1 只读视图（GET /api/tomorrow/views/tasks、/views/memory，旧列表接口保留兜底），
+   日历仍走 /api/tomorrow/calendar；不发写请求。
    - 「现在/接下来」每 30 秒原地更新（时钟 + 下一个日程/任务 + 距现在多久）
    - 「今日进展」随同一次拉取（约每 60 秒）更新轻量计数：今天完成 / 今天新增记忆 / 待处置
    - 不重建 DOM，只改 textContent，避免闪屏
@@ -232,15 +233,32 @@
     renderProgress();
     renderStatus();
   }
+  /* B1 读口对齐（只读侧边组件）：优先新视图；映射失败/旧后端时回退原列表接口，保证展示不中断。 */
+  function fetchTasksView(){
+    return apiGet("/api/tomorrow/views/tasks").then(function(v){
+      if (v && Array.isArray(v.sections)) {
+        var items = [];
+        v.sections.forEach(function(sec){ if (sec && Array.isArray(sec.items)) sec.items.forEach(function(t){ items.push(t); }); });
+        return { items: items };
+      }
+      return apiGet("/api/tomorrow/tasks?limit=50");
+    });
+  }
+  function fetchMemoryView(){
+    return apiGet("/api/tomorrow/views/memory").then(function(v){
+      if (v && Array.isArray(v.facts)) { return { items: v.facts }; }
+      return apiGet("/api/tomorrow/memory?scope=global");
+    });
+  }
   function fetchData(){
     if(!ROOT || !connected() || M.busy){ return; }
     if(document.visibilityState === "hidden"){ return; }
     M.busy = true;
     var t0 = now();
     Promise.all([
-      apiGet("/api/tomorrow/tasks?limit=50"),
+      fetchTasksView(),
       apiGet("/api/tomorrow/calendar"),
-      apiGet("/api/tomorrow/memory?scope=global")
+      fetchMemoryView()
     ]).then(function(res){
       M.busy = false;
       var tasksOk = !!(res[0] && Array.isArray(res[0].items));

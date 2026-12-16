@@ -821,6 +821,12 @@ test('B1 路由可用性门禁：middleware SCOPED_APIS 登记 ui-manifest/views
     const bell = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-notifications.js'), 'utf8');
     assert.match(bell, /fetchJson\('\/api\/tomorrow\/views\/inbox\?limit=50'\)/, '铃铛读取必须优先走 views/inbox');
     assert.match(bell, /fetchJson\('\/api\/tomorrow\/notifications\?limit=50'\)/, '旧读口必须保留兜底');
+    // 侧边只读实时组件：任务/记忆优先走 B1 视图，旧接口兜底（不改变主任务/记忆页读写链路）。
+    const live = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-live-widgets.js'), 'utf8');
+    assert.match(live, /apiGet\("\/api\/tomorrow\/views\/tasks"\)/, '实时组件任务必须优先走 views/tasks');
+    assert.match(live, /apiGet\("\/api\/tomorrow\/views\/memory"\)/, '实时组件记忆必须优先走 views/memory');
+    assert.match(live, /apiGet\("\/api\/tomorrow\/tasks\?limit=50"\)/, '任务旧读口必须保留兜底');
+    assert.match(live, /apiGet\("\/api\/tomorrow\/memory\?scope=global"\)/, '记忆旧读口必须保留兜底');
   });
 
 test('B0 工作台旧书签：/tomorrow/workspace 302 到相对路径 /tomorrow.html（不把 0.0.0.0:3803 写进 Location）', async () => {
