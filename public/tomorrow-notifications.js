@@ -1,5 +1,6 @@
-// 到点提醒/通知中心（补位批 P0-A · 2026-12-14）。
-// 接 GET/POST /api/tomorrow/notifications：轮询惰性补收、未读入口+红点、通知中心抽屉、
+// 到点提醒/通知中心（补位批 P0-A · 2026-12-14；2026-12-16 B1 读口对齐）。
+// 读取走 /api/tomorrow/views/inbox（与旧 /api/tomorrow/notifications 同一数据源；旧读口保留兜底），
+// 标记已读仍走 POST /api/tomorrow/notifications：轮询惰性补收、未读入口+红点、通知中心抽屉、
 // 到点 banner（同 id 只提示一次）、点条目标已读并跳转、全部已读。
 // 独立小文件（同 tomorrow-memory-anchors.js 模式）：文本一律 textContent，不拼 HTML；
 // fetch 带 cookie + X-Requested-With + __tmSessionToken 守卫；不改 N5 本地通知开关。
@@ -107,7 +108,11 @@
   function poll() {
     if (inflight || document.hidden) { schedule(); return; }
     inflight = true;
-    fetchJson('/api/tomorrow/notifications?limit=50').then(function (res) {
+    fetchJson('/api/tomorrow/views/inbox?limit=50').then(function (res) {
+      /* B1 对齐：优先新只读视图；旧后端/视图异常时回退原列表接口，不改变铃铛行为。 */
+      if (res.ok && res.data) return res;
+      return fetchJson('/api/tomorrow/notifications?limit=50');
+    }).then(function (res) {
       inflight = false;
       if (res.ok && res.data) { backoffMs = POLL_MS; applyData(res.data); }
       else {

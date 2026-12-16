@@ -85,6 +85,12 @@
 - 效果：classic-baseline 总请求 **90→80**、总传输 1066→992KB、fetch 探测 **69 请求 / 62 唯一**（原 83 / 67），重复 URL 从 16 次降到 7 次；缓存探针验证 并发合并 +1、命中 +0、data-changed 失效 +1；FCP 348ms、LCP 616ms、CLS 0.022、JS 892.1KB、console/page/failed=0。
 - 剩余重复（suggestions/feed/profile/nomemory/summary）来自 1.2s 之后的不同刷新源；后续优先在源模块做事件驱动刷新/共享状态，而不是继续加大 TTL。
 
+### Phase 3b 已落地（2026-12-16 第四轮）：经典铃铛接入 views/inbox
+- `public/tomorrow-notifications.js` 读取从 `/api/tomorrow/notifications` 切到 `GET /api/tomorrow/views/inbox?limit=50`（B1 只读视图真实被前端消费）；旧读口保留兜底（新视图异常/旧后端时自动回退）；标记已读写操作仍走原 `POST /api/tomorrow/notifications`。
+- 浏览器实测：首屏只出现 `GET /api/tomorrow/views/inbox?limit=50`，不再发 GET `/api/tomorrow/notifications`；铃铛未读角标正常（2），console/page error=0。
+- `ui-views.test` 增加静态接线断言防止以后只保留后端/未被消费。
+- 待决策：`views/tasks`、`views/memory` 仍未被经典前端消费（旧接口继续承担读写）；下一步按页面评估接入或明确保留旧接口并标注读口用途，避免无限双轨。
+
 ### Phase 4：请求层与稳定性
 - 统一 `TomorrowAPI`：超时、Abort、幂等重试、错误映射、并发去重、缓存策略；关键 API 失败要有可见但不打断的降级提示。
 - 错误/性能遥测：前端错误上报（脱敏）、慢请求/长任务、首屏指标；开发/预发可观测，生产按开关。

@@ -813,11 +813,15 @@ test('B1 路由可用性门禁：middleware SCOPED_APIS 登记 ui-manifest/views
   assert.ok(scoped, 'SCOPED_APIS 声明存在');
   assert.match(scoped[1], /'ui-manifest'/, "SCOPED_APIS 必须含 'ui-manifest'");
   assert.match(scoped[1], /'views'/, "SCOPED_APIS 必须含 'views'（覆盖 /api/tomorrow/views/*）");
-  for (const rel of ['ui-manifest/route.js', 'views/today/route.js', 'views/tasks/route.js', 'views/memory/route.js', 'views/inbox/route.js']) {
-    const src = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tomorrow', rel), 'utf8');
-    assert.match(src, /readForOwner\(/, rel + ' 必须经 readForOwner 做 owner 鉴权与 private,no-store');
-  }
-});
+    for (const rel of ['ui-manifest/route.js', 'views/today/route.js', 'views/tasks/route.js', 'views/memory/route.js', 'views/inbox/route.js']) {
+      const src = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tomorrow', rel), 'utf8');
+      assert.match(src, /readForOwner\(/, rel + ' 必须经 readForOwner 做 owner 鉴权与 private,no-store');
+    }
+    // 经典铃铛的读取已接入 views/inbox（B1 读口真实被消费）；旧列表接口仅保留兜底，写操作仍走原接口。
+    const bell = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-notifications.js'), 'utf8');
+    assert.match(bell, /fetchJson\('\/api\/tomorrow\/views\/inbox\?limit=50'\)/, '铃铛读取必须优先走 views/inbox');
+    assert.match(bell, /fetchJson\('\/api\/tomorrow\/notifications\?limit=50'\)/, '旧读口必须保留兜底');
+  });
 
 test('B0 工作台旧书签：/tomorrow/workspace 302 到相对路径 /tomorrow.html（不把 0.0.0.0:3803 写进 Location）', async () => {
   const mod = await import(pathToFileURL(path.join(ROOT, 'app', 'tomorrow', 'workspace', 'route.js')).href);
