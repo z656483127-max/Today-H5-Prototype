@@ -28,6 +28,12 @@ const DOC_VERB = '(?:帮我|给我|请|麻烦|生成|做|写|出|整|弄|准备|
 const DOC_RE = new RegExp(DOC_VERB + '[^。！？!?\\n，,]{0,8}' + ARTIFACT, 'u');
 // 可视化页（12-10 对照 Today：要网页/可视化就真生成一张页，不再出固定样板）：产出动词 + 页面词 → 同走文档路由，formatHint=page（generate_visual_page）
 const PAGE_RE = new RegExp(DOC_VERB + '[^。！？!?\\n，,]{0,12}(?:可视化|网页|页面|时间线|图表|看板|仪表盘|对比图|一张图)', 'u');
+// 2026-12-17 审计 F8：「做一份今天的出行攻略 / 做个今天的行程安排」是要一份内容，不是建日程/任务。
+// 只认「真产出动词 + 攻略/行程(安排|表|单)/旅行计划…」（不收「帮我」这类壳，免得「帮我看看攻略」误判）；
+// 显式提醒/待办、疑问句、完成陈述在 guideRequest() 里排除。「帮我订明天的机票」不在此列（订票是到点动作）。
+const GUIDE_NOUN = '(?:攻略|行程(?:安排|表|单|规划)?|(?:旅行|旅游|出行|出游|自驾|度假)(?:计划|规划|方案|清单)|路线规划|游玩路线)';
+const GUIDE_VERB = '(?:做|写|出|列|整理|规划|生成|准备|弄|搞|排|拟|定)';
+const GUIDE_RE = new RegExp(GUIDE_VERB + '[^。！？!?\\n，,]{0,8}' + GUIDE_NOUN + '|' + GUIDE_NOUN + '[^。！？!?\\n，,]{0,4}(?:帮我|给我|你)?(?:做|写|列|出)(?:一下|下|一份|个|出来)?$', 'u');
 // 整句只有制品词（“文档”“PPT”）也按文档请求处理——与前端 wantsDoc 第二分支一致。
 const ARTIFACT_ONLY_RE = /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf|报告|周报|月报|简历|清单|简报)\s*[：:，,]?\s*$/u;
 
@@ -87,6 +93,11 @@ const SKIP_EVENT_RE = /(?:取消|删(?:掉|除|了)|撤销|改到|改成|推迟|
 // 询问/回忆/情绪陈述不是「要建日程」：疑问句（除非显式提醒命令）、过去时、情绪/叹息句都留给聊天/既有链路。
 const SKIP_EVENT_STATEMENT_RE = /(?:昨天|前天|上周|上次|之前|刚才|刚刚|去年)|(?:好无聊|好累|好紧张|好烦|开心|难过|紧张|心情|唉)|又要.{0,8}了/u;
 
+function guideRequest(s) {
+  // 「帮我排一下/规划一下明天的行程」是整理已有安排（ORGANIZE_RE → 聊天直接排），不在此改判
+  return GUIDE_RE.test(s) && !ORGANIZE_RE.test(s) && !TASK_EXPLICIT_RE.test(s) && !QUESTION_RE.test(s) && !doneStatement(s);
+}
+
 function formatOf(text) {
   if (PAGE_RE.test(text) && !/PPT|ppt|幻灯片|表格|Excel|excel|PDF|pdf|Word|word|文档/.test(text)) return 'page';
   if (/PPT|ppt|幻灯片|演示文稿|演示/.test(text)) return 'pptx';
@@ -144,7 +155,7 @@ export function routeIntent(text) {
   // 不是新建提醒，也不是要文档——此前前者直接判成建任务（会反向建出一条任务），后者反问「文档还是提醒」。
   if (RECALL_QUESTION_RE.test(s)) return base({ intent: 'chat', target: 'chat.plain', reasonCode: 'ak7-chat-recall',
     reason: '命中规则 ak7-chat-recall（问以前说过/答应过的事）→ 普通聊天（按记忆与原话回答）' });
-  const doc = DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s) || PAGE_RE.test(s);
+  const doc = DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s) || PAGE_RE.test(s) || guideRequest(s);
   // 输入框与聊天层单一判断（DSH 2026-12-08 P0-4）：聊天层"要不要 task_create"直接采用输入框同一个判定
   // composerRoute 的 plan 结果——同一句话绝不出现"输入框判聊天、聊天层却开 task_create 反向建任务"的
   // 口径分叉（P0 复现：「帮我记一件事。」输入框 chat、聊天层 task）。PLAN_ACTION 长尾（吃饭/聚餐/视频…）
@@ -517,7 +528,7 @@ export function composerRoute(text) {
     /* 2026-12-14 灵感预设修复：文档判定与聊天层 routeIntent 的 doc 判定对齐——必须包含 PAGE_RE（可视化/网页/看板…）。
        原来 composerRoute 只认 DOC_RE||ARTIFACT_ONLY_RE，漏了 PAGE_RE → 「把今天的安排做成可视化页」被时间+安排词抢去 plan 出行动草案；
        而聊天层 routeIntent 用 PAGE_RE 判 document/page —— 输入框分流与聊天层判定自相矛盾。 */
-    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s) || PAGE_RE.test(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : code === 'composer-done' ? doneStatement(s) : re.test(s);
+    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s) || PAGE_RE.test(s) || guideRequest(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : code === 'composer-done' ? doneStatement(s) : re.test(s);
     if (hit) return { route: 'chat', reasonCode: code };
   }
   // 2026-12-12：命中「给内容」动词且不是显式建任务 → 不判 plan（演示翻车修复）

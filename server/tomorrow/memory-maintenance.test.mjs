@@ -69,3 +69,19 @@ test('作废 + 写注 一次调用完成；补注 1 句另计；模型失败不�
   const again = await maintainMemory({ actor, text: '公司统一改签东航了，以后都坐东航', conversationId: 'b', at, env: BIG, transport });
   assert.equal(again.calls, 0);
 });
+
+test('审计 F14：问候/一次性口令轮不拿去判旧事实过时、不抽关系；同样的事实在正常陈述轮照常判', async () => {
+  const actor = 'm-trivial';
+  const mem = createMemoryStore();
+  mem.save(actor, { text: '我出差都坐国航，攒里程', scope: 'global', certainty: 'stated', source: 'x' });
+  const prompts = [];
+  const transport = async ({ messages }) => { prompts.push(messages); return { ok: true, content: JSON.stringify({ outdated: [{ id: 'm1', reason: 'x' }] }) }; };
+  const env = { TOMORROW_MEMORY_GLOSS: '0', TOMORROW_MEMORY_STEWARD: '0', TOMORROW_RELATION_EXTRACT: '1' };
+  const r = await maintainMemory({ actor, text: '做成pdf吧，跟老王说一声', trivialTurn: true, env, transport });
+  assert.equal(r.calls, 0, '口令轮：0 次调用');
+  assert.deepEqual(r.superseded, []);
+  assert.ok(mem.list({ actor, scope: 'global' }).items.some((f) => /国航/.test(f.text) && f.expiresAt == null), '旧事实不动');
+  const normal = await maintainMemory({ actor, text: '公司统一改签东航了，以后都坐东航', env, transport });
+  assert.equal(normal.calls, 1, '正常陈述轮照常判过时');
+  assert.match(prompts[0][0].content, /「过时」/);
+});

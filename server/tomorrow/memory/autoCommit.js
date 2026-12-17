@@ -163,15 +163,19 @@ export function isJunkFact(text) {
 // 一次性的指令/口令碎片：对本轮怎么处理的口头交代，没有关于他的长期信息（「做成pdf吧」「自己看」「默认都」「就这样」）。
 const ONE_OFF_DIRECTIVE_RE = /^(?:那|就|先|还是|直接|都|你|(?:默认|统一)(?:都)?(?:要)?)?(?:做成|弄成|改成|换成|转成|导出|导成|出成|生成|发我|发给我|给我|做个|来个|来一?[份个张]|要)?\s*(?:pdf|PDF|word|Word|docx|ppt|PPT|excel|Excel|表格|文档|图片|页面|网页|长图|文字版?|一页|简版|详细版)?\s*(?:吧|呗|嘛|啊|呀|就行|就好|就可以)?$|^(?:你)?(?:自己|随便|看着|随你)(?:看|定|办|弄|来|选|决定)?(?:着办|吧|就行|呗)?$|^(?:默认|全部|都|统一|照旧|照常|还是老样子|老样子|按默认|用默认)(?:都|吧|就行|就好|的|也行)?(?:要|行|可以|是)?[吧啊呀]?$|^(?:就这样|就这么办|这样就行|可以了|行了|好了|算了|继续|接着|下一个|换一批|再来|重来|不用了|先这样|没事|随便|都行|都可以|都要|都不要|是的|对的|嗯嗯?|好的?|ok|OK)[吧啊呀。！!～~]*$/u;
 
+// 审计 F13：单条事实层漏掉的一次性口令（混在长句里时靠这层挡）：用Word吧 / 用PPT / 改成英文 / 再来一版 / 详细一点 / 用中文 / 就用这个 / 不要了。
+// 只认整条就是这句口令；「以后都用PDF」这类长期偏好不在此列（开头带以后/每次，不匹配）。
+const ONE_OFF_DIRECTIVE_EXTRA_RE = /^(?:就|那|还是|直接|先)?(?:用|改用|换用)(?:pdf|PDF|word|Word|docx|ppt|PPT|excel|Excel|表格|文档|中文|英文|英语|这个|那个|这版|这一版|上一版|第[一二三四五1-5]版)(?:吧|呗|就行|就好|就可以)?$|^(?:改成|换成|翻译成|译成|翻成)(?:中文|英文|英语|日文|日语)(?:吧|呗)?$|^(?:再|重新)(?:来|出|做|写|生成)一?(?:版|份|个|遍|次)(?:吧|呗)?$|^(?:再)?(?:详细|简短|简单|具体|简洁|短|长)(?:一)?点儿?(?:吧|呗)?$|^(?:不要了|不用这个|不要这个|这个不要|这个不用)(?:吧|了)?$/u;
+
 /** 一条文字是不是一次性指令/口令碎片（不进长期记忆、不当建议原料）。 */
 export function isOneOffDirective(text) {
   const s = String(text == null ? '' : text).replace(/〔附件：[^〔〕\n]{1,160}〕/gu, ' ').replace(/\s+/gu, ' ').trim().replace(/[。！!？?～~…，,]+$/gu, '').trim();
   if (!s) return true;
   if (s.length > 16) return false;
-  if (ONE_OFF_DIRECTIVE_RE.test(s)) return true;
+  if (ONE_OFF_DIRECTIVE_RE.test(s) || ONE_OFF_DIRECTIVE_EXTRA_RE.test(s)) return true;
   // 抽取层常见改写：「用户说做成pdf吧」「用户希望默认都」「用户要求自己看」
   const stripped = s.replace(/^(?:用户|他|她)(?:说|希望|要求|表示|想|让)?/u, '');
-  return stripped !== s && stripped.length > 0 && ONE_OFF_DIRECTIVE_RE.test(stripped);
+  return stripped !== s && stripped.length > 0 && (ONE_OFF_DIRECTIVE_RE.test(stripped) || ONE_OFF_DIRECTIVE_EXTRA_RE.test(stripped));
 }
 
 export function splitForCommit(facts, originText = '') {
