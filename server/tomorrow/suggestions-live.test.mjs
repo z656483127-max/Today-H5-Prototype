@@ -257,6 +257,10 @@ test('所有候选（换完所有批次）：覆盖任务时间线/过期任务/
   // 2026-12-17 价值门（任务卡 20261217-01 §4）：「围绕项目/对话列下一步清单」是模板凑数，不再出现。
   assert.ok(!kinds.has('conversation'), '价值门应挡下对话模板，实际: ' + [...kinds].join(','));
   assert.ok(!all.some((i) => i.kind === 'project' && /下一步清单/.test(i.text)), '价值门应挡下项目「下一步清单」模板');
+  // 有未完成任务的项目仍出「进展报告」（有依据的模板不受价值门影响），来源仍指向该项目。
+  const project = all.find((i) => i.kind === 'project');
+  assert.ok(project && /^给「.+」项目出一份进展报告$/.test(project.text), project && project.text);
+  assert.ok(project.sourceRefs.some((r) => r.type === 'project' && r.id === 'p-care'));
   assert.ok(all.length >= 6 && all.length <= 20, '候选数: ' + all.length);
   const memory = all.find((i) => i.kind === 'memory');
   assert.ok(memory && /^围绕「.+」，帮我列个下一步清单$/.test(memory.text), memory && memory.text);

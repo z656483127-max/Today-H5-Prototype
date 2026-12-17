@@ -1176,7 +1176,7 @@
     "server/tomorrow/store-feedback.test.mjs": "370659fbf9b7c13e6d9aa5992e7cd72cb1d7f0ca4345e7d5a3a2f6ed67a708c3",
     "server/tomorrow/store-profile-citations.test.mjs": "e9c5798ccac4948d9291af50a2cad2e43e0b1de8225167603509040837560771",
     "server/tomorrow/store-profile.test.mjs": "297a9ac7a6e01363e28f9245ca26b6539c6dc940f772b3f264a6ca2b7dd0e905",
-    "server/tomorrow/suggestions-live.test.mjs": "a1870a12e7dbfc4a40d7eec8f3c73b42e2b0758084e052688f5be0d32ea302d3",
+    "server/tomorrow/suggestions-live.test.mjs": "dfa2e5c4337fb0458eb86dbcde516bdc8c8b130c31b4c57a85957c0bd0d3b419",
     "server/tomorrow/suppression.test.mjs": "56e8fd15bfd54595c62878775bdb715c8cf1930dfd4c4fc4ad6222f09a5b7872",
     "server/tomorrow/t25-consumers.test.mjs": "c54302cd1f00350e8e64267bdc820615e490e643d35fcffdaaec73c1478a046e",
     "server/tomorrow/t25-producers.test.mjs": "c821cec000a136bb1f27f739ccf5827b091b22f40db9a24dcd87f97a3d94d737",
