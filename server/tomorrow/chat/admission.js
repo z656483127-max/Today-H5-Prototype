@@ -19,6 +19,8 @@ import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { MAX_LABELS_PER_CALL, MAX_REVIEWS_PER_CALL } from '../memory/steward.js';
 import { untopicedFacts } from '../memory/topics.js';
 import { explicitTabooIntent } from '../intentRouter.js';
+// 任务卡 20261217-01：本轮记忆权限上限（ResponsePlan.memory_action，默认 skip）
+import { memoryActionOf } from '../responsePlan.js';
 import { detectStatementConflicts } from '../memory/conflictReconcile.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
@@ -347,10 +349,16 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
   if (explicitTabooIntent(text)) {
     return { ok: true, via: 'explicit_taboo', skipped: true };
   }
+  /* 任务卡 20261217-01 记忆质量门（代码层）：先判本轮 memory_action，默认 skip。
+     skip（问候/应答、「做成pdf吧/自己看/默认都」这类一次性口令、没说自己的事的请求/提问、明说别记）→ 不抽取、不直写、不进待确认、侧聊也不写；
+     candidate（愿望/打算、提问里带了自己的事、拿不准的自述）→ 可以抽，但只进待确认（requireReview）；
+     profile（明说「记住」、稳定自述）→ 照旧（逐条仍过 autoCommitEligible）。不删除/不改动任何已有记忆。 */
+  const memoryGate = memoryActionOf(text);
+  if (memoryGate.action === 'candidate') requireReview = true;
   // 2026-12-12 侧聊→主对话（加性：开关关完全不变）：侧聊里用户说的话写一条带 source=side:<id> 的记忆，
   // 主对话注入按 source 过滤后带出来（见 memory/inject.js 的 sideSummaries 段）。
   // 放在函数最前面：候选管线（admitChatMemory）与 legacy 分支都要覆盖，且不受「是否事实」提前 return 影响。
-  if (process.env.TOMORROW_SIDE_MEMORY === '1' && conversationId && conversationId !== 'main') {
+  if (process.env.TOMORROW_SIDE_MEMORY === '1' && conversationId && conversationId !== 'main' && memoryGate.action !== 'skip') {
     // 2026-12-14 产品修复（对照 Today）：记忆里只放"你说的话"，不把助手回复拼进去。
     // 之前存成「原话 → 回复」整段，记忆页出现长条污染（如「记住：女儿生日… → 记住了…要提醒吗？」）。
     const sideText = String(text || '').trim().slice(0, 120);
@@ -390,6 +398,11 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
     } else {
       maintainInBackground({ actor, text, conversationId, at });
     }
+  }
+  if (memoryGate.action === 'skip') {
+    if (candidatePipelineEnabled()) return Promise.resolve({ ok: true, added: 0, candidateAdmissions: [], memoryAction: 'skip', memoryGateReason: memoryGate.reason });
+    if (!replay && autoCommitEnabled()) return Promise.resolve({ ok: true, via: 'auto', committed: [], pendingAdded: 0, memoryAction: 'skip', memoryGateReason: memoryGate.reason });
+    return null;
   }
   if (candidatePipelineEnabled()) {
     // 候选抽取：即时车道（回复已存，调用方在等回执），内核只管开关/预算/审计；admitChatMemory 自带 5 秒上限与取消

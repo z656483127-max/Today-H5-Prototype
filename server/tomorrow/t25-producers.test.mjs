@@ -271,8 +271,10 @@ test('真实 chat handler在回复完成后发送独立准入回执；失败重�
   const {issueSession}=await import('../p5/auth.js');
   const submit=()=>POST(new Request('http://localhost/api/chat',{method:'POST',
     headers:{'x-p5-session':issueSession('chat-admission')},
-    body:JSON.stringify({text:'以后聊天准入反例',turnId:'admission-turn',conversationId:'main',noTools:true}),
+    body:JSON.stringify({text:'以后我做饭少放点盐',turnId:'admission-turn',conversationId:'main',noTools:true}),
   }));
+  // 2026-12-17 记忆门（ResponsePlan.memoryActionOf）：与用户本人无关的句子整轮 skip、不进候选链；
+  // 这里用一句关于他自己的话（→ candidate）继续覆盖「准入回执 + 失败重放补接线」。
   db.exec("CREATE TRIGGER fail_chat_admission BEFORE INSERT ON tomorrow_route_queue WHEN NEW.actor='chat-admission' BEGIN SELECT RAISE(ABORT,'injected'); END");
   let failed;
   try {failed=await (await submit()).text();} finally {db.exec('DROP TRIGGER fail_chat_admission');}

@@ -8,7 +8,7 @@
 // 要把文件里和他有关的事记下来，走「读进记忆」（memoryFiles.js），是他明确的另一个动作。
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { withFileLock } from '../fileLock.js';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { parseFileToText, decodeBase64 } from '../memory/fileParse.js';
@@ -88,9 +88,11 @@ export async function addChatFile(actor, { name, mime, base64, text } = {}, { en
   if (base64 !== undefined && text !== undefined) return fail('invalid_input', 'text 和 base64 只能传一个');
   let parsed;
   let official = null;
+  let digest = null; // 任务卡 20261217-01：内容指纹（sha256），同一对话里重发同一份文件/图片时判「刚看过、没变化」
   if (base64 !== undefined) {
     const decoded = decodeBase64(base64);
     if (!decoded.ok) return decoded;
+    digest = createHash('sha256').update(decoded.buffer).digest('hex');
     const kind = fileKind({ mime, name: n });
     if (filesEnabled(env)) {
       try { official = await upload({ buffer: decoded.buffer, name: n, mime, purpose: purposeForFile({ format: kind, mime, name: n, vision: true }), env }); }
@@ -114,6 +116,7 @@ export async function addChatFile(actor, { name, mime, base64, text } = {}, { en
     }
   } else {
     const t = String(text ?? '');
+    digest = createHash('sha256').update(t).digest('hex');
     parsed = { ok: true, text: t, format: 'txt', mime: 'text/plain', bytes: Buffer.byteLength(t) };
   }
   const full = String(parsed.text || '').trim();
@@ -126,7 +129,8 @@ export async function addChatFile(actor, { name, mime, base64, text } = {}, { en
     bytes: Number(parsed.bytes) || Buffer.byteLength(full), chars: full.length, truncated: full.length > CHAT_FILE_MAX_CHARS, text: full.slice(0, CHAT_FILE_MAX_CHARS), createdAt: at, conversationId: null, usedAt: null,
     ...(officialOk ? { dsFileId: official.fileId, dsPurpose: official.purpose } : {}),
     ...(official && official.ok === false ? { officialFallback: official.code } : {}),
-    ...(parsed.pages ? { pages: parsed.pages } : {}), ...(parsed.ocr ? { ocr: true } : {}), ...(parsed.billingPages ? { billingPages: parsed.billingPages } : {}) };
+    ...(parsed.pages ? { pages: parsed.pages } : {}), ...(parsed.ocr ? { ocr: true } : {}), ...(parsed.billingPages ? { billingPages: parsed.billingPages } : {}),
+    ...(digest ? { digest } : {}) };
   const w = mutate(chatFilesPath(env), (state) => {
     state.files = state.files.filter((f) => nowMs - Date.parse(f.createdAt) < CHAT_FILE_TTL_MS);
     const mine = state.files.filter((f) => f.actor === actor);
@@ -212,7 +216,16 @@ export function chatFilesContext(actor, conversationId, current = [], { env = pr
     .filter((f) => f.dsFileId).map((f) => ({ fileId: f.dsFileId, name: f.name, ...(f.format === 'image' ? { format: 'image' } : {}) }));
   const localCurrent = current.filter((f) => !f.dsFileId && typeof f.text === 'string' && f.text);
   const docsText = docs.length ? current.filter((f) => f.dsFileId && typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n') : '';
+  // 任务卡 20261217-01：本轮附件与本对话 24h 内发过的完全一样（内容指纹相同；旧记录无指纹时按 名字+字节数+格式 精确相同）→ 标 repeated，
+  // 由 ResponsePlan 决定「简短说刚看过、不复述」。只有全部附件都重复才标；形状加性（不重复时不出现该键）。
+  const sameFile = (a, b) => (a.digest && b.digest ? a.digest === b.digest : (a.name === b.name && Number(a.bytes) === Number(b.bytes) && a.format === b.format));
+  let sentBefore = [];
+  if (current.length && cur.ok) {
+    sentBefore = cur.state.files.filter((f) => f.actor === actor && f.conversationId === conv && !ids.has(f.fileId) && f.usedAt && nowMs - Date.parse(f.usedAt) < FOLLOWUP_MS);
+  }
+  const repeated = current.length > 0 && current.every((f) => sentBefore.some((g) => sameFile(f, g)));
   return {
+    ...(repeated ? { repeated: true } : {}),
     currentText: localCurrent.map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n'),
     earlierText: earlier.length ? '【本对话里他之前发过的文件（接着问时以这里的文字为准；只给了开头的，后面的内容你看不到，要照实说）】\n' + earlier.filter((f) => typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_EARLIER_CHARS)).join('\n\n') : '',
     ...(docs.length ? { currentDocs: docs, currentDocsText: docsText } : {}),

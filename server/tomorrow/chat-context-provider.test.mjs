@@ -208,7 +208,10 @@ test('旧工具链的后续流式请求也保留最新提问、只用一条 syst
   const events = await submit('context-tools',text,{noTools:false});
   assert.ok(event(events,'tool.result')); // task_create is now an allowed owner-scoped tool
   assert.equal(calls.length,2);
-  assert.deepEqual(calls[0].tools.map(t=>t.function.name),(await import('../../lib/tools.js')).TOOLS.map(t=>t.function.name)); // 2026-12-03：TOOLS 增 generate_document + ask_user（3→5）
+  // 2026-12-03：TOOLS 增 generate_document + ask_user（3→5）。
+  // 2026-12-17 ResponsePlan：这句不是交付请求（artifact_allowed=false）→ 代码层摘掉产出类工具，其余工具原样保留。
+  const ARTIFACT_TOOLS = new Set(['generate_document','generate_visual_page','artifact_generate']);
+  assert.deepEqual(calls[0].tools.map(t=>t.function.name),(await import('../../lib/tools.js')).TOOLS.map(t=>t.function.name).filter(name=>!ARTIFACT_TOOLS.has(name)));
   assert.equal(calls[1].stream,true);
   assert.equal(calls[1].tools,undefined);
   for (const body of calls) {
@@ -313,8 +316,9 @@ test('multi-turn natural answers stop repeated questions and complete the checkl
   const calls = capture(t);
   const prompt = () => calls.at(-1).messages[0].content;
   await submit('multiturn-natural', '把客厅装一下吧', { turnId: 'a' });
+  // 2026-12-17 ResponsePlan：一轮只问一个阻塞问题（标准优先），不再一次端出「合格标准 + 谁验收」两问。
   assert.match(prompt(), /什么样才算合格/);
-  assert.match(prompt(), /最后由谁验收/);
+  assert.doesNotMatch(prompt(), /最后由谁验收/);
   await submit('multiturn-natural', '简单弄弄，我自己验收', { turnId: 'b' });
   assert.doesNotMatch(prompt(), /什么样才算合格|最后由谁验收/);
   assert.match(prompt(), /谁负责推进/);
@@ -349,8 +353,9 @@ test('clarifications replace unordered, incomplete or extra provider output befo
   const events = await submit('clarification-contract', '就简单弄弄，我自己验收', { turnId: 'b', noTools: false });
   assert.equal(event(events, 'turn.completed')?.turnId, 'b');
   assert.equal(calls.at(-1).tools, undefined);
+  // 2026-12-17 ResponsePlan：一轮最多一个阻塞问题（标准、执行人优先；受众/问题等可选槽不再成串追问）。
   assert.equal(events.filter(([type]) => type === 'message.delta').map(([, data]) => data.delta).join(''),
-    ['谁负责推进？', '这个结果主要给谁用？', '要解决谁遇到的什么问题？'].join('\n'));
+    '谁负责推进？');
   assert.equal(events.some(([type]) => type.startsWith('tool.')), false);
 });
 

@@ -250,11 +250,14 @@ test('有真实任务/日程/记忆/待确认/材料/项目/对话：每条被�
   }
 });
 
-test('所有候选（换完所有批次）：覆盖任务时间线/过期任务/拆步骤/日程准备/记忆/材料/项目/对话，且无任何非法路由', () => {
+test('所有候选（换完所有批次）：覆盖任务时间线/过期任务/拆步骤/日程准备/记忆/材料，项目/对话模板被价值门挡下，且无任何非法路由', () => {
   const { all } = collectAll(asSignals(richSignals()), { limit: 5 });
   const kinds = new Set(all.map((i) => i.kind));
-  for (const k of ['today', 'task', 'event', 'pending', 'memory', 'artifact', 'project', 'conversation']) assert.ok(kinds.has(k), '候选应覆盖 ' + k + '，实际: ' + [...kinds].join(','));
-  assert.ok(all.length >= 8 && all.length <= 20, '候选数 8–15 左右: ' + all.length);
+  for (const k of ['today', 'task', 'event', 'pending', 'memory', 'artifact']) assert.ok(kinds.has(k), '候选应覆盖 ' + k + '，实际: ' + [...kinds].join(','));
+  // 2026-12-17 价值门（任务卡 20261217-01 §4）：「围绕项目/对话列下一步清单」是模板凑数，不再出现。
+  assert.ok(!kinds.has('conversation'), '价值门应挡下对话模板，实际: ' + [...kinds].join(','));
+  assert.ok(!all.some((i) => i.kind === 'project' && /下一步清单/.test(i.text)), '价值门应挡下项目「下一步清单」模板');
+  assert.ok(all.length >= 6 && all.length <= 20, '候选数: ' + all.length);
   const memory = all.find((i) => i.kind === 'memory');
   assert.ok(memory && /^围绕「.+」，帮我列个下一步清单$/.test(memory.text), memory && memory.text);
   assert.equal(memory.sourceRefs[0].type, 'memory');
@@ -265,12 +268,9 @@ test('所有候选（换完所有批次）：覆盖任务时间线/过期任务/
   assert.equal(event.action, 'document');
   const artifact = all.find((i) => i.kind === 'artifact');
   assert.ok(artifact && /^《.+》还有 1 处缺口，帮我列个补充清单$/.test(artifact.text), artifact && artifact.text);
-  const project = all.find((i) => i.kind === 'project');
-  assert.ok(project && /项目.*进展报告|下一步清单/.test(project.text), project && project.text);
-  assert.ok(project.sourceRefs.some((r) => r.type === 'project' && r.id === 'p-care'));
-  const conv = all.find((i) => i.kind === 'conversation');
-  assert.ok(conv && conv.text.includes('客户提案三块'), conv && conv.text);
-  assert.ok(!conv.text.includes('voice-verify'));
+  // 记忆模板只剩「目标类」记忆（f-ok2）；宠物等普通事实不拿来凑「下一步清单」。
+  assert.equal(memory.sourceRefs[0].id, 'f-ok2');
+  assert.ok(!all.some((i) => i.sourceRefs.some((r) => r.type === 'memory' && r.id === 'f-ok1')), '普通事实不进下一步清单');
   const overdue = all.find((i) => i.kind === 'task' && i.action === 'chat' && /过期/.test(i.text));
   assert.ok(overdue && overdue.sourceRefs[0].id === 't-overdue');
   const breakdown = all.find((i) => i.kind === 'task' && i.action === 'chat' && /拆成待办步骤/.test(i.text));
@@ -653,9 +653,13 @@ test('GET /api/tomorrow/suggestions：未登录 401；登录 200 + 形状/实时
   // 收集所有批次：覆盖任务/日程/记忆/待确认/材料/项目；所有 sourceRefs 必须存在于「本 owner 的合格对象」
   const { all } = await collectRouteAll({ limit: 5 });
   const kinds = new Set(all.map((i) => i.kind));
-  for (const k of ['today', 'task', 'event', 'memory', 'pending', 'artifact', 'project']) assert.ok(kinds.has(k), '集成候选应覆盖 ' + k + '，实际: ' + [...kinds].join(','));
+  for (const k of ['today', 'task', 'event', 'memory', 'pending', 'artifact']) assert.ok(kinds.has(k), '集成候选应覆盖 ' + k + '，实际: ' + [...kinds].join(','));
+  // 2026-12-17 价值门：项目/对话「下一步清单」模板不再出；接口在 dropped.byValue 里说明原因。
+  assert.ok(!kinds.has('conversation'), [...kinds].join(','));
+  assert.ok(!all.some((i) => i.kind === 'project' && /下一步清单/.test(i.text)), '项目「下一步清单」模板不得出现');
+  assert.ok(projectIdOf('照护计划'));
   const allIds = new Set(); for (const it of all) for (const ref of it.sourceRefs) allIds.add(ref.type + ':' + ref.id);
-  for (const must of ['task:it-today', 'task:it-soon', 'task:it-overdue', 'event:' + calIdOf('产品评审会'), 'pending:it-pending-1', 'artifact:it-art-1', 'project:' + projectIdOf('照护计划')]) {
+  for (const must of ['task:it-today', 'task:it-soon', 'task:it-overdue', 'event:' + calIdOf('产品评审会'), 'pending:it-pending-1', 'artifact:it-art-1']) {
     assert.ok(allIds.has(must), '缺少真实来源 ' + must + '；实际: ' + [...allIds].join(','));
   }
   for (const bad of ['it-test', 'it-pending-test', 'it-pending-other', 'it-art-other', 'it-new-task', 'it-never-existed']) {

@@ -571,6 +571,10 @@ additions.set('server/tomorrow/contracts/adminTunables.js', 'shared-contract');
 additions.set('server/tomorrow/runtimeOverrides.js', 3);
 additions.set('server/tomorrow/application/adminConfig.js', 4);
 additions.set('app/api/admin/config/route.js', 5);
+// 2026-12-17 对话门控（任务卡 20261217-01）：ResponsePlan 本轮回应计划 = 纯函数契约（shared-contract）；
+// 只读 intentRouter（shared-contract）与 memory/autoCommit（shared-contract）的判定信号，被 chat/reply(L2)
+// 与 chat/admission(L3) 消费；不落盘、不调模型、不新增跨级边。
+additions.set('server/tomorrow/responsePlan.js', 'shared-contract');
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

@@ -35,6 +35,38 @@ import { conversationItemsForActor } from '../conversationsIndex.js';
 import { isOpenTask } from '../taskOpen.js';
 import { businessDayKey, businessTimeZone } from '../businessDay.js';
 import { composerRoute, routeIntent } from '../intentRouter.js';
+import { isOneOffDirective } from '../memory/autoCommit.js';
+
+/* 任务卡 20261217-01 灵感价值门（show/skip）：候选 → 价值判断 → 程序展示。没有高价值就不出，不凑数。
+   真机反馈：「基于《每天 9:00 推送…》帮我列个更新检查清单」「围绕「车将」…列下一步清单」「围绕「默认都」…列下一步清单」——
+   有库存/有记忆就套模板。口径：
+     · 今天到期/日程、7 天内到期、已过期、无截止的真实任务、7 天内日程、待确认记忆、材料真有缺口、项目有未完成任务 → show（有真实待办信号）；
+     · 普通记忆事实（偏好/状态，如「喜欢法拉利」「豆包很粘人」）→ skip：不是待办，套「下一步清单」是凑数；
+       只有明确的目标（type=goal）且主题不是口令碎片/短到看不出意思 → show；
+     · 材料没有缺口的「更新检查清单」、空项目的「下一步清单」、最近对话标题的「接着往下聊」→ skip（没有此刻要做的理由）。
+   起步句（通用、明示非个性化）保留原契约：只在真实候选不足时补位，不冒充个性化。 */
+export const VALUE_GATE_VERSION = 1;
+const SKIP_TEMPLATES = Object.freeze({
+  'artifact-followup:no-gaps': '材料没有缺口：「更新检查清单」没有此刻要做的理由',
+  'project-next': '空项目：没有真实待办，不套「下一步清单」',
+  'conversation-next': '最近对话标题不是待办信号：不套「接着往下聊」',
+  'memory-next:fact': '普通记忆事实不是待办：不套「下一步清单」',
+  'memory-next:weak-topic': '记忆主题是口令碎片/太短看不出意思',
+});
+/** 单条候选的价值判断：{ action:'show'|'skip', reason }。纯函数。 */
+export function suggestionValueGate(def) {
+  if (!def || typeof def !== 'object') return { action: 'skip', reason: 'invalid' };
+  if (def.action === 'starter' || def.starterKey) return { action: 'show', reason: 'starter' };
+  if (def.template === 'artifact-followup' && !(def.gapsCount > 0)) return { action: 'skip', reason: SKIP_TEMPLATES['artifact-followup:no-gaps'] };
+  if (def.template === 'project-next') return { action: 'skip', reason: SKIP_TEMPLATES['project-next'] };
+  if (def.template === 'conversation-next') return { action: 'skip', reason: SKIP_TEMPLATES['conversation-next'] };
+  if (def.template === 'memory-next') {
+    if (def.factType !== 'goal') return { action: 'skip', reason: SKIP_TEMPLATES['memory-next:fact'] };
+    const topic = String(def.topic || '');
+    if (topic.length < 3 || isOneOffDirective(topic) || isOneOffDirective(def.factText)) return { action: 'skip', reason: SKIP_TEMPLATES['memory-next:weak-topic'] };
+  }
+  return { action: 'show', reason: 'grounded_signal' };
+}
 
 export const SUGGESTIONS_OBJECT = 'suggestions';
 export const DEFAULT_LIMIT = 4;
@@ -104,6 +136,7 @@ export function isEligibleFact(fact) {
   if (META_FACT_RE.test(text)) return false;
   if (SENSITIVE_FACT_RE.test(text)) return false;
   if (isQuestionOrGreeting(text)) return false;
+  if (isOneOffDirective(text)) return false; // 一次性口令（做成pdf吧/默认都）不是关于他的事实，不当灵感原料
   return true;
 }
 
@@ -657,6 +690,7 @@ function generateLiveCandidates(pools, ctx) {
         ? `《${shortTitle(a.title)}》还有 ${a.gapsCount} 处缺口，帮我列个补充清单`
         : `基于《${shortTitle(a.title)}》，帮我列个更新检查清单`,
       reason: `最近生成的材料《${shortTitle(a.title, 24)}》${withGaps ? `还有 ${a.gapsCount} 处缺口` : '可以检查是否要更新'}`,
+      gapsCount: a.gapsCount,
       sourceRefs: [{ type: 'artifact', id: a.id, label: '材料·' + shortTitle(a.title, 24) }],
       topicKey: 'art:' + stableKeyOf(a.title),
     });
@@ -707,6 +741,7 @@ function generateLiveCandidates(pools, ctx) {
       reason: `来自你记下的「${topic}」`,
       sourceRefs: [{ type: 'memory', id: f._id, label: '记忆·' + topic }],
       topicKey: key,
+      factType: String(f.type || 'fact'), topic, factText: cleanText(f.text),
     });
     memoryAdded += 1;
   }
@@ -756,6 +791,11 @@ function finalizeCandidates(defs, ctx) {
   const candidates = [];
   const dropped = [];
   for (const def of defs) {
+    const value = suggestionValueGate(def);
+    if (value.action !== 'show') {
+      dropped.push({ template: def.template, issues: ['value:skip'], valueReason: value.reason });
+      continue;
+    }
     const candidate = makeCandidate(def, ctx);
     if (candidate.starter) {
       candidate.action = 'starter';
@@ -961,7 +1001,8 @@ export function suggestionsFromSignals(signals, opts = {}) {
       projects: pools.projects.length,
       conversations: pools.conversations.length,
     },
-    dropped: { byRoute: dropped.length, byFilter: Math.max(0, pools.filtered.rawFactCount - pools.facts.length), droppedTemplates: dropped.map((d) => d.template) },
+    dropped: { byRoute: dropped.filter((d) => !d.valueReason).length, byValue: dropped.filter((d) => d.valueReason).length, byFilter: Math.max(0, pools.filtered.rawFactCount - pools.facts.length), droppedTemplates: dropped.map((d) => d.template) },
+    valueGate: { version: VALUE_GATE_VERSION, policy: 'show only grounded to-do signals; plain memory facts / artifacts without gaps / empty projects / conversation titles are skipped (no padding with templated next-step lists)' },
     tips: buildTips(pools),
     tipsPolicy: 'state tips only from owner signals (pending/artifact gaps); help tips (attach/nomem) are contextual and shown by composer keyword; no hardcoded TIPS in public',
     routePolicy: 'all suggestions: composerRoute=chat (never plan); organize/chat→intent chat, document→intent document, visual→intent document+formatHint page; legacy static prompts kept only for regression allowlist',

@@ -54,7 +54,7 @@ export function isTaskSupplement(text) {
   return supplement.test(first) || label.test(first);
 }
 
-function isTaskRequest(text) {
+export function isTaskRequest(text) {
   return clauses(text).some(part => {
     const phrase = part.replace(/[？?]+$/u, '').trimEnd();
     if (label.test(phrase) || supplement.test(phrase) || /^(?:请(?:你)?|麻烦你?)\s*(?:别|不要|先别)/u.test(phrase)) return false;
@@ -77,6 +77,9 @@ function isTaskRequest(text) {
     // 「帮我查/调研/对比一下/整理一份攻略」是要信息（主控自己答或派后台任务去查），不是一件要人推进、要验收的活：
     // 不追问验收人/预算（cc 2026-12-08 派活测评抓到：「帮我整理一份成都攻略」被反问「谁负责推进，最后由谁验收」）
     if (/查一?下|查查|查一查|搜一?下|搜搜|调研|研究一下|对比|比较一下|攻略|推荐|评测|了解一下/u.test(phrase)) return false;
+    // 2026-12-17（任务卡 20261217-01）：「我想换辆车」「好想买个相机」是愿望/偏好，不是派活：
+    // 真机「我想换辆车我喜欢法拉利」被弹「合格标准/谁负责/给谁用」三连问。没有「帮我/请」等委托壳的「想…换/买」一律不算任务。
+    if (/^(?:(?:现在|最近|今年|明年|以后)\s*)?(?:我|我们|咱们?)?(?:也|还|真|好|一直|最近|有点|挺)?(?:想|想要|好想|很想|打算|准备|考虑)(?:换|买|入手)/u.test(phrase) && !requestPrefix.test(phrase)) return false;
     return (requestPrefix.test(phrase) && (action.test(phrase) || imperative.test(phrase.replace(requestPrefix, "").trim()))) || decisions.test(phrase) ||
       imperative.test(phrase) || contracted.test(phrase);
   });
