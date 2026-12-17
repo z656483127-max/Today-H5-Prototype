@@ -18,32 +18,112 @@ try { DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync; } cat
 
 export function sqliteAvailable() { return !!DatabaseSync; }
 
+// task-98：多进程冷启动争锁。
+// · busy_timeout 必须在任何会取写锁的 PRAGMA / DDL 之前设置（WAL 切换本身需要排他锁）；
+// · busy handler 并非对每种锁竞争都会等待（如 WAL 模式切换、锁升级），因此对幂等的
+//   PRAGMA / 事务入口再做有界重试；busy_timeout 生效时每次尝试可能已等待数秒，
+//   总时长由 deadline 封顶，避免无限重试。
+const SQLITE_BUSY_TIMEOUT_MS = 3000;
+const BUSY_RETRY_MAX_ATTEMPTS = 100;
+const BUSY_RETRY_BASE_DELAY_MS = 25;
+const BUSY_RETRY_MAX_DELAY_MS = 250;
+const BUSY_RETRY_DEADLINE_MS = 15000;
+
+function isBusyError(error) {
+  if (!error) return false;
+  const code = Number(error.errcode ?? error.errno ?? NaN);
+  if (code === 5 || code === 6) return true; // SQLITE_BUSY / SQLITE_LOCKED
+  return /SQLITE_BUSY|SQLITE_LOCKED|database is locked|database table is locked/i.test(String(error.message || error));
+}
+
+function sleepSync(ms) {
+  try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* ignore */ }
+}
+
+// 有界 busy 重试：仅用于可安全重放的幂等操作（exec 单语句 / 整个 IMMEDIATE 事务 / 幂等 step）。
+function retryBusy(work) {
+  const deadline = Date.now() + BUSY_RETRY_DEADLINE_MS;
+  for (let attempt = 1; ; attempt += 1) {
+    try { return work(); } catch (error) {
+      if (!isBusyError(error) || attempt >= BUSY_RETRY_MAX_ATTEMPTS || Date.now() >= deadline) throw error;
+      sleepSync(Math.min(BUSY_RETRY_BASE_DELAY_MS * attempt, BUSY_RETRY_MAX_DELAY_MS));
+    }
+  }
+}
+
+function execWithBusyRetry(db, sql) { return retryBusy(() => db.exec(sql)); }
+
+// BEGIN IMMEDIATE 写事务：取得写锁后 work 内读到的即最新已提交状态（用于 re-check）；
+// 异常回滚；busy 时回滚整个事务并有界重试（work 只做 DB 读写/纯计算，重试安全）。
+function withImmediateTx(db, work) {
+  return retryBusy(() => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const value = work();
+      db.exec('COMMIT');
+      return value;
+    } catch (error) {
+      try { db.exec('ROLLBACK'); } catch { /* 回滚失败不掩盖原始错误 */ }
+      throw error;
+    }
+  });
+}
+
+// WAL 切换：拿到锁后确认 journal_mode 确为 wal；busy 或未切成功时有界重试。
+function ensureWalMode(db) {
+  const deadline = Date.now() + BUSY_RETRY_DEADLINE_MS;
+  let lastError = null;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      db.exec('PRAGMA journal_mode = WAL');
+      const mode = String(db.prepare('PRAGMA journal_mode').get()?.journal_mode || '').toLowerCase();
+      if (mode === 'wal') return;
+      lastError = new Error('journal_mode not wal: ' + mode);
+    } catch (error) {
+      if (!isBusyError(error)) throw error;
+      lastError = error;
+    }
+    if (attempt >= BUSY_RETRY_MAX_ATTEMPTS || Date.now() >= deadline) throw lastError;
+    sleepSync(Math.min(BUSY_RETRY_BASE_DELAY_MS * attempt, BUSY_RETRY_MAX_DELAY_MS));
+  }
+}
+
 function connect() {
   if (globalThis.__todaySqlite) return globalThis.__todaySqlite;
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const db = new DatabaseSync(DB_PATH);
-  db.exec('PRAGMA journal_mode = WAL');
-  db.exec('PRAGMA synchronous = NORMAL'); // K4：WAL 下 NORMAL——崩溃安全由 WAL 保证，写事务不再逐次 fsync
-  db.exec('PRAGMA busy_timeout = 3000');
-  db.exec('PRAGMA foreign_keys = ON');
+  try {
+    // busy_timeout 必须最先设置：并发冷启动时 WAL 切换争锁，旧顺序会直接抛 database is locked。
+    db.exec('PRAGMA busy_timeout = ' + SQLITE_BUSY_TIMEOUT_MS);
+    ensureWalMode(db);
+    db.exec('PRAGMA synchronous = NORMAL'); // K4：WAL 下 NORMAL——崩溃安全由 WAL 保证，写事务不再逐次 fsync
+    db.exec('PRAGMA foreign_keys = ON');
+  } catch (error) {
+    try { db.close(); } catch { /* ignore */ }
+    throw error;
+  }
   globalThis.__todaySqlite = db;
   return db;
 }
 
 export function migrate(db) {
-  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
-  const applied = new Set(db.prepare('SELECT version FROM schema_migrations').all().map((r) => r.version));
+  // 建表本身取写锁：busy_timeout 已先行设置，这里再用有界重试兜底。
+  execWithBusyRetry(db, 'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
   const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
   for (const f of files) {
-    if (applied.has(f)) continue;
+    const appliedNow = () => !!db.prepare('SELECT 1 AS ok FROM schema_migrations WHERE version = ?').get(f);
+    // 快路径：已应用则跳过（避免已迁移库每次 ensure 都逐条去抢写锁）。
+    if (retryBusy(appliedNow)) continue;
     const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
-    db.exec('BEGIN');
     try {
-      db.exec(sql);
-      db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)').run(f, new Date().toISOString());
-      db.exec('COMMIT');
+      // 并发安全：BEGIN IMMEDIATE 先取写锁，再在事务内重新检查 applied；其他进程已应用同一迁移
+      // 则直接跳过（不再重复执行 SQL，避免 duplicate column / UNIQUE 半状态错误）。
+      withImmediateTx(db, () => {
+        if (appliedNow()) return;
+        db.exec(sql);
+        db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)').run(f, new Date().toISOString());
+      });
     } catch (e) {
-      db.exec('ROLLBACK');
       throw new Error('migration failed: ' + f + ' :: ' + e.message);
     }
   }
@@ -57,9 +137,16 @@ function readFixture(name) {
 // version=内容权威版本（create 默认 1；name/description 变化、result/checkpoint 内容写入时 +1），
 // updated_at=最近一次修改时间（只作元数据，不参与版本语义；读取/心跳不触碰）。
 function ensureTaskVersionColumns(db) {
-  const cols = new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
-  if (!cols.has('version')) db.exec('ALTER TABLE tasks ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
-  if (!cols.has('updated_at')) db.exec('ALTER TABLE tasks ADD COLUMN updated_at TEXT');
+  // 快路径只读：已补齐则直接返回，不把已初始化库的首次 ensure 变成写路径。
+  const present = () => new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
+  const cols = present();
+  if (cols.has('version') && cols.has('updated_at')) return;
+  // 检查与 ALTER 在同一 BEGIN IMMEDIATE 事务内（事务内 re-check）：并发首次 ensure 不会两边同时 ADD COLUMN（duplicate column）。
+  withImmediateTx(db, () => {
+    const latest = present();
+    if (!latest.has('version')) db.exec('ALTER TABLE tasks ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+    if (!latest.has('updated_at')) db.exec('ALTER TABLE tasks ADD COLUMN updated_at TEXT');
+  });
 }
 
 // P0-2：initiator 审计列。migrations 不在本批写域，故同样在 ensure 里幂等补列：
@@ -90,23 +177,33 @@ function backlogCounts(db, ownerId) {
   return { queued, running, backlog: queued + running };
 }
 function ensureTaskSourceKindColumns(db) {
-  const taskCols = new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
-  if (!taskCols.has('source_kind')) db.exec('ALTER TABLE tasks ADD COLUMN source_kind TEXT');
-  // 任务到期时间精度列（精度轴见 taskStatus.TASK_DUE_PRECISIONS）：与 due_at 同写同读；
-  // 只在建任务/改期时写入（用户改期=准时到分），旧行缺失即 NULL（读端不猜精度）。
-  if (!taskCols.has('due_precision')) db.exec('ALTER TABLE tasks ADD COLUMN due_precision TEXT');
-  const rcptCols = new Set(db.prepare("SELECT name FROM pragma_table_info('receipts')").all().map((r) => r.name));
-  if (!rcptCols.has('source_kind')) db.exec('ALTER TABLE receipts ADD COLUMN source_kind TEXT');
+  // 快路径只读：三列都已在则直接返回；缺列才进入 BEGIN IMMEDIATE 并事务内 re-check。
+  const taskColNames = () => new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
+  const rcptColNames = () => new Set(db.prepare("SELECT name FROM pragma_table_info('receipts')").all().map((r) => r.name));
+  const existingTaskCols = taskColNames();
+  if (existingTaskCols.has('source_kind') && existingTaskCols.has('due_precision') && rcptColNames().has('source_kind')) return;
+  withImmediateTx(db, () => {
+    const taskCols = taskColNames();
+    if (!taskCols.has('source_kind')) db.exec('ALTER TABLE tasks ADD COLUMN source_kind TEXT');
+    // 任务到期时间精度列（精度轴见 taskStatus.TASK_DUE_PRECISIONS）：与 due_at 同写同读；
+    // 只在建任务/改期时写入（用户改期=准时到分），旧行缺失即 NULL（读端不猜精度）。
+    if (!taskCols.has('due_precision')) db.exec('ALTER TABLE tasks ADD COLUMN due_precision TEXT');
+    const rcptCols = rcptColNames();
+    if (!rcptCols.has('source_kind')) db.exec('ALTER TABLE receipts ADD COLUMN source_kind TEXT');
+  });
 }
 
 export function seedIfEmpty(db) {
-  const n = db.prepare('SELECT COUNT(*) AS c FROM batches').get().c;
-  if (n > 0) return;
-  const batches = readFixture('batches.json');
-  const insB = db.prepare('INSERT OR REPLACE INTO batches(id,kind,pushed_at,is_read,is_debug,debug_run_id,show_in_feed,title) VALUES (?,?,?,?,?,?,?,?)');
-  const insW = db.prepare('INSERT OR REPLACE INTO widgets(id,batch_id,ord,source,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?,?)');
-  db.exec('BEGIN');
-  try {
+  // 快路径只读：已 seed 的库直接返回（保持原有“非空不 BEGIN”的语义）。
+  if (retryBusy(() => db.prepare('SELECT COUNT(*) AS c FROM batches').get().c > 0)) return;
+  // 计数检查与 seed 写入在同一 BEGIN IMMEDIATE 事务内（事务内 re-check）：并发首次启动只有一个进程真正 seed，
+  // 其余进程拿到写锁后看到 batches 非空直接跳过，不重复写入。
+  withImmediateTx(db, () => {
+    const n = db.prepare('SELECT COUNT(*) AS c FROM batches').get().c;
+    if (n > 0) return;
+    const batches = readFixture('batches.json');
+    const insB = db.prepare('INSERT OR REPLACE INTO batches(id,kind,pushed_at,is_read,is_debug,debug_run_id,show_in_feed,title) VALUES (?,?,?,?,?,?,?,?)');
+    const insW = db.prepare('INSERT OR REPLACE INTO widgets(id,batch_id,ord,source,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?,?)');
     for (const b of batches?.batches || []) {
       insB.run(b.id, b.kind, b.pushedAt, b.isRead ? 1 : 0, b.isDebug ? 1 : 0, b.debugRunId || null, b.showInFeed ? 1 : 0, b.title || null);
       (b.widgets || []).forEach((w, i) => insW.run(w.id, b.id, w.order ?? i, 'history', JSON.stringify(w.manifest || {}), w.bundle?.hash || null, w.bundle?.bytes || 0));
@@ -129,18 +226,16 @@ export function seedIfEmpty(db) {
     for (const f of flags?.data?.items || []) {
       insF.run(f.key, JSON.stringify(f.value), f.valueType, f.source, JSON.stringify(f.defaultValue));
     }
-    db.exec('COMMIT');
-  } catch (e) {
-    db.exec('ROLLBACK');
-    throw e;
-  }
+  });
 }
 
 function seedContent(db) {
-  // 内容表 seed（幂等：按表计数判断）
+  // 快路径只读：三张内容表都非空则直接返回，不把已初始化库的首次 ensure 变成写路径。
   const has = (t) => db.prepare('SELECT COUNT(*) AS c FROM ' + t).get().c > 0;
-  db.exec('BEGIN');
-  try {
+  if (retryBusy(() => has('tasks') && has('diaries') && has('memories'))) return;
+  // 内容表 seed（幂等：按表计数判断；检查与写入同一 BEGIN IMMEDIATE 事务，并发首次启动不会重复 seed，
+  // 也不会把 memories.updated_at 覆盖成第二个进程的时间）。
+  withImmediateTx(db, () => {
     if (!has('tasks')) {
       const tasks = readFixture('tasks.json')?.data || [];
       const ins = db.prepare('INSERT OR REPLACE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
@@ -156,8 +251,7 @@ function seedContent(db) {
       const ins = db.prepare('INSERT OR REPLACE INTO memories(kind,state,full_content,plain_content,updated_at) VALUES (?,?,?,?,?)');
       for (const m of items) ins.run(m.type, m.state || null, m.fullContent || '', m.plainContent || '', new Date().toISOString());
     }
-    db.exec('COMMIT');
-  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  });
 }
 
 // K4：ensure 幂等化——进程内首次调用执行全套（migrate/seedIfEmpty/seedContent/backfill/ingest），
@@ -175,8 +269,10 @@ function ensure() {
     ensureTaskSourceKindColumns(db);
     seedIfEmpty(db);
     seedContent(db);
-    backfillSources(db);
-    ingestEvents(db);
+    // collect.js 的 backfill（UPDATE 同值）与 ingest（INSERT OR IGNORE 确定性 id）本身幂等，但未自行取 IMMEDIATE 锁：
+    // busy 时整步有界重试；重跑安全，不产生重复数据。
+    retryBusy(() => backfillSources(db));
+    retryBusy(() => ingestEvents(db));
     stmtCache.clear();
     initializedDb = db;
   }
