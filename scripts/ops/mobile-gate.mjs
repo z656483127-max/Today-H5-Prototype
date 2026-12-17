@@ -176,6 +176,35 @@ try {
     return box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom <= innerHeight &&
       box.left >= 0 && box.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
   }), '恢复后草稿框完整可见');
+  // 两个独立资源分别模拟持续失败和第二次成功。重复扫描不能重置重试预算。
+  const attemptsById = {broken:0, recovered:0};
+  await page.route('**/fixture-lazy-*.js', route => {
+    const id = route.request().url().split('-').pop().slice(0,-3);
+    if (++attemptsById[id] === 1 || id === 'broken') return route.abort();
+    return route.fulfill({contentType:'text/javascript',body:'void 0'});
+  });
+  await page.evaluate(() => {
+    window.lazyEvents = [];
+    for (const type of ['tm:lazy-loaded','tm:lazy-load-failed']) {
+      document.addEventListener(type, e => {
+        if (['broken','recovered'].includes(e.detail.id)) window.lazyEvents.push(type + '/' + e.detail.id);
+      });
+    }
+    for (const id of ['broken','recovered']) {
+      const node = document.createElement('script');
+      node.dataset.tmLazy = id;
+      node.dataset.src = '/fixture-lazy-' + id + '.js';
+      document.head.appendChild(node);
+    }
+    window.__tmLoadLazy();
+    window.__tmLoadLazy();
+  });
+  await page.waitForFunction(() => window.lazyEvents.length >= 2, null, {timeout:6000});
+  await page.evaluate(() => window.__tmLoadLazy());
+  await wait(1000);
+  assert.deepEqual(attemptsById, {broken:2, recovered:2});
+  assert.deepEqual(await page.evaluate(() => window.lazyEvents.sort()),
+    ['tm:lazy-load-failed/broken','tm:lazy-loaded/recovered']);
   await page.goto(base+'/health-mock.html');
   await page.locator('#metrics > *').first().waitFor({timeout:10000});
   assert.deepEqual(errors, []);
