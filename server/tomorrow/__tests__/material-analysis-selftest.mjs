@@ -124,7 +124,7 @@ test('④ 接线 prepareOwnerReply：本轮附件 → 系统事实段含分析�
   assert.ok(!JSON.stringify(plain).includes(MATERIAL_GUIDE_MARK), '无材料不注入');
 });
 
-test('⑤ 续问（24h 内之前发过的文件走 earlierText）也带指引；不同对话/别人的文件不进上下文', () => {
+test('⑤ 续问（24h 内之前发过的文件走 earlierText）：材料原文仍在、诚实要求仍在，但不再套「结论/事实/风险/下一步」分析结构（审计 F2）', () => {
   const r = prepareOwnerReply({
     actor: 'mat-own-2', text: '刚才那份材料的打样截止是哪天？',
     history: [{ role: 'user', content: '刚才那份材料的打样截止是哪天？' }], replay: false, noTools: true, thinking: false, taskTurns: [],
@@ -132,7 +132,8 @@ test('⑤ 续问（24h 内之前发过的文件走 earlierText）也带指引；
   });
   assert.equal(r.ok, true);
   const sys = String(r.messages[0] && r.messages[0].content || '');
-  assert.ok(sys.includes(MATERIAL_GUIDE_MARK), '续问也带分析结构指引');
+  // 2026-12-17 审计 F2：之前发过的文件不再让后面 24 小时每一轮都被要求按分析结构交付（黄金 5 根因）；只答他问的那一点。
+  assert.ok(!sys.includes(MATERIAL_GUIDE_MARK), '续问不再套分析结构指引');
   assert.match(sys, /会议纪要-12月14日\.txt/);
   assert.match(sys, /只给了开头的|只有开头|看不到/, '续问只给开头时保留“材料有限”的诚实要求');
 });

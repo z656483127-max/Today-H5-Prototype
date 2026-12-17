@@ -1066,7 +1066,7 @@
     "file": "server/tomorrow/chat/reply.js",
     "layer": 2,
     "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
-    "evidenceLine": 160,
+    "evidenceLine": 164,
     "evidence": "export function guardChatText(text) {"
   },
   {
@@ -2726,7 +2726,7 @@
     "file": "server/tomorrow/application/suggestions.js",
     "layer": 4,
     "responsibility": "P1-B A4 动态灵感「此刻可做」应用服务（L4，只读）：按 owner 当前任务/日程/记忆/待确认/材料/项目 + Asia/Shanghai 业务日生成 3–5 条可解释建议；逐条过 composerRoute/routeIntent 校验；确定性 id/version；exclude/refresh；只读不写、owner 隔离。",
-    "evidenceLine": 39,
+    "evidenceLine": 75,
     "evidence": "export const SUGGESTIONS_OBJECT = 'suggestions';"
   },
   {
@@ -2831,7 +2831,7 @@
     "file": "server/tomorrow/chat/materialAnalysis.js",
     "layer": "shared-contract",
     "responsibility": "材料分析提示：根据附件/任务选材生成 Today 级材料分析指引与标记；纯函数、无 IO/无存储。",
-    "evidenceLine": 50,
+    "evidenceLine": 66,
     "evidence": "export function materialAnalysisGuide(attachmentContext) {"
   },
   {
@@ -2847,5 +2847,12 @@
     "responsibility": "修订底稿 owner-scoped 内容存储（L3）：save/read revisionMarkdown，按 owner 哈希目录隔离、hash 文件命名、原子写；让 work-artifacts 保持元数据-only。",
     "evidenceLine": 24,
     "evidence": "export function saveRevisionMarkdown({ actor, hash, markdown, env = process.env } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/responsePlan.js",
+    "layer": "shared-contract",
+    "responsibility": "任务卡 20261217-01 对话门控：统一 ResponsePlan 契约（mode/needs_action/needs_clarification/blocking_question≤1/context_needed/memory_action/suggestion_action/artifact_allowed/confidence/reason）纯函数；routeIntent/gapDetect/materialIntentOf 只作信号，由 chat 主控一次决策；被 chat/reply(L2) 与 chat/admission(L3) 共用。",
+    "evidenceLine": 15,
+    "evidence": "export const RESPONSE_PLAN_VERSION = 1;"
   }
 ]

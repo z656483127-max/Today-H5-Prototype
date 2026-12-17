@@ -157,6 +157,23 @@ export function isJunkFact(text) {
   return false;
 }
 
+// ── 2026-12-17 任务卡 20261217-01：一次性口令不是关于他的事实 ──────────────────────────────────
+// 真机：记忆自测出现「做成pdf吧」「自己看」，灵感出现「围绕「默认都」…」。这些是对本轮怎么处理的口头交代，
+// 不进直写、不进待确认、不当建议原料（ResponsePlan 的 memory_action 也用它判 skip）。
+// 一次性的指令/口令碎片：对本轮怎么处理的口头交代，没有关于他的长期信息（「做成pdf吧」「自己看」「默认都」「就这样」）。
+const ONE_OFF_DIRECTIVE_RE = /^(?:那|就|先|还是|直接|都|你|(?:默认|统一)(?:都)?(?:要)?)?(?:做成|弄成|改成|换成|转成|导出|导成|出成|生成|发我|发给我|给我|做个|来个|来一?[份个张]|要)?\s*(?:pdf|PDF|word|Word|docx|ppt|PPT|excel|Excel|表格|文档|图片|页面|网页|长图|文字版?|一页|简版|详细版)?\s*(?:吧|呗|嘛|啊|呀|就行|就好|就可以)?$|^(?:你)?(?:自己|随便|看着|随你)(?:看|定|办|弄|来|选|决定)?(?:着办|吧|就行|呗)?$|^(?:默认|全部|都|统一|照旧|照常|还是老样子|老样子|按默认|用默认)(?:都|吧|就行|就好|的|也行)?(?:要|行|可以|是)?[吧啊呀]?$|^(?:就这样|就这么办|这样就行|可以了|行了|好了|算了|继续|接着|下一个|换一批|再来|重来|不用了|先这样|没事|随便|都行|都可以|都要|都不要|是的|对的|嗯嗯?|好的?|ok|OK)[吧啊呀。！!～~]*$/u;
+
+/** 一条文字是不是一次性指令/口令碎片（不进长期记忆、不当建议原料）。 */
+export function isOneOffDirective(text) {
+  const s = String(text == null ? '' : text).replace(/〔附件：[^〔〕\n]{1,160}〕/gu, ' ').replace(/\s+/gu, ' ').trim().replace(/[。！!？?～~…，,]+$/gu, '').trim();
+  if (!s) return true;
+  if (s.length > 16) return false;
+  if (ONE_OFF_DIRECTIVE_RE.test(s)) return true;
+  // 抽取层常见改写：「用户说做成pdf吧」「用户希望默认都」「用户要求自己看」
+  const stripped = s.replace(/^(?:用户|他|她)(?:说|希望|要求|表示|想|让)?/u, '');
+  return stripped !== s && stripped.length > 0 && ONE_OFF_DIRECTIVE_RE.test(stripped);
+}
+
 export function splitForCommit(facts, originText = '') {
   const commit = [];
   const pending = [];
@@ -164,6 +181,7 @@ export function splitForCommit(facts, originText = '') {
     if (isReminderTemplate(f)) continue;
     if (ONE_OFF_REQUEST.test(String(f && f.text || ''))) continue;
     if (isJunkFact(f && f.text)) continue;
+    if (isOneOffDirective(f && f.text)) continue; // 一次性口令（做成pdf吧/自己看/默认都）不进直写也不进待确认
     // P0-B：system_outcome / meta_test 不进 facts（也不进待确认——不该被用户「确认」成关于自己的事实）。
     if (!classifyFactKindDetailed(f && f.text, f || {}).eligible) continue;
     (autoCommitEligible(f, originText) ? commit : pending).push(f);

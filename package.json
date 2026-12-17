@@ -553,6 +553,7 @@
     "server/tomorrow/relative-day-note.test.mjs",
     "server/tomorrow/reply-style.test.mjs",
     "server/tomorrow/report-entry.test.mjs",
+    "server/tomorrow/response-plan.test.mjs",
     "server/tomorrow/review/frontend-wiring.test.mjs",
     "server/tomorrow/review/period.test.mjs",
     "server/tomorrow/review/report-service.test.mjs",
