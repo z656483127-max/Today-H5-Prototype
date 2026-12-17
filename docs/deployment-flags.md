@@ -29,6 +29,7 @@
 | TOMORROW_EXTRACT_MODEL | unset | 聊天记忆抽取走真模型（=1 开；关时只有少数固定句式能进候选，「我搬到上海了」这类日常自述抽不到）。**2026-12-09 起受管**（内测=1）。 |
 | TOMORROW_AGENT_TASKS | 0 | 后台任务/任务执行者（主控派活 → 执行者联网查资料 → 结果回原对话；AGENT-ROLES §9）。**2026-12-09 起受管**（内测=1）；关 0 = 主控看不到派活工具、应用层拒绝新建。 |
 | TOMORROW_PROACTIVE_SHADOW | 0 | A2 主动开口影子：=1 时推送巡检后主控模型也判一次「该不该主动说」，只写 `proactive-shadow.json` 不发送。**2026-12-09 起受管**（内测=1）。 |
+| TOMORROW_SEMANTIC_JUDGE | 未设（关） | 任务卡 20261217-02 P1 语义判断影子：`=shadow` 时每个聊天轮并行调 1 次 `chat.judge`（flash 不思考，影子期 3s 超时；报告按 1.2s 生效预算统计超预算比例），只把规则 plan 与语义判断的逐维差异写进 `semantic-shadow.json`（不含原文），不改回复/工具/追问/记忆；每人每日上限 `TOMORROW_SEMANTIC_SHADOW_DAILY_RUNS`（默认 200）。**未经确认不在生产打开。** |
 | TOMORROW_VERIFIER | 0 | A4 检查员：后台任务交卷后抽查报告事实有无依据，只写 `verifier-log.json`。**2026-12-09 起受管**（内测=1）。 |
 | FEED_BATCHES | 0 | Enable date batches after client validation. **2026-12-09 起受管**：进 `scripts/ops/runtime-switches.json`（内测=1），三条重启路径显式注入 + `-Check` 审计；关 0 = 回旧的非批次流。 |
 | CARD_SCHEMA_V2 | 0 | Enable only with matching card renderer. **2026-12-09 起受管**：进受管清单（内测=1）；关 0 = 卡片回 v1 schema（渲染器必须同版本，故与客户端同批发布）。 |

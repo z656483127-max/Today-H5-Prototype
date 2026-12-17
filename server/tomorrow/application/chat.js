@@ -23,6 +23,7 @@ import { createModelFallbackRecorder } from './modelFallback.js';
 import { recordChatTurn, recordVoiceTurn, recordInjectionEvent } from '../../store/eventCommands.js';
 import { injectionSnapshotOf } from '../memory/injectionSnapshot.js';
 import { prefetchSemanticRecall } from '../memory/semanticIndex.js';
+import { startSemanticShadow } from '../readModels/semanticShadow.js'; // 任务卡 20261217-02 P1：语义判断影子期（TOMORROW_SEMANTIC_JUDGE=shadow，默认关）
 
 // 2026-12-14 P0-4（历史回执可重建，additive）：把聊天轮里 generateReply emit 的领域事件收成 receipts，
 // 随 assistant 消息一起落库（旧消息没有该字段照常可读）。只增不改既有 SSE/消息字段；
@@ -317,8 +318,12 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     if (rememberedItems.length) { try { emit('memory.updated', { turnId, conversationId, via: 'explicit', items: rememberedItems }); } catch {} }
     // W1 语义召回预取（2026-12-14）：本轮问句 embedding + 懒同步索引，供 chat/context.js 的 loadOwnerMemories 同步读缓存（retrieve.js R6）。
     // 失败/超时/无 key 全部 fail-open（内部已计数并返回 ok:false，不抛）；不 await 任何模型调用，不改变请求/事件形状。
+    /* 任务卡 20261217-02 P1 影子：语义判断与上下文组装并行发出；只记录、不生效（不改 reply、不发事件、主回复不等它）。
+       开关关 / 重放 / 「这次聊天不记」时返回 null，本轮逐字不变。 */
+    const semanticShadow = startSemanticShadow({ actor, turnId, conversationId, text: turn.text, history: turn.history, replay, noMemory: turn.noMemory });
     if (!replay) { try { await prefetchSemanticRecall({ actor, query: turn.text }); } catch { /* fail-open：回退纯 FTS */ } }
     const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone, remembered });
+    if (semanticShadow) { try { semanticShadow.settle(reply); } catch { /* 影子失败只少一条日志 */ } }
     if (!reply.ok) {
       emit('turn.failed', { turnId, ...reply });
       return;

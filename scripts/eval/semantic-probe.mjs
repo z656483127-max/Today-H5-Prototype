@@ -9,6 +9,8 @@ import { rulePrediction, attachmentContextOf } from './semantic-baseline.mjs';
 import { materialAnalysisGuide } from '../../server/tomorrow/chat/materialAnalysis.js';
 import { routeIntent } from '../../server/tomorrow/intentRouter.js';
 import { parseWorkTime } from '../../server/tomorrow/workTime.js';
+import { SEMANTIC_PROMPT, parseSemanticJudgement, semanticDims, semanticInputOf } from '../../server/tomorrow/judge/semanticJudgement.js';
+import { responsePlanFor } from '../../server/tomorrow/chat/reply.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { cases } = JSON.parse(fs.readFileSync(path.join(root, 'docs/plan/semantic-eval/cases.json'), 'utf8'));
@@ -19,26 +21,13 @@ const BASE = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').repla
 const KEY = process.env.DEEPSEEK_API_KEY || 'proxy-injected';
 const TIMEOUT_MS = Number(opt('--timeout', '8000'));
 
-// 原则，不是词表：每条讲「看什么」，不列触发词。
-export const SEMANTIC_PROMPT = [
-  '你是对话的语义判断器，只判断、不回复用户。根据「当前这句话」和必要的上文，按下面的原则判断，输出 JSON。',
-  '原则：',
-  '1. act：用户是不是要你（助手）现在替他做/推进一件事。他在说自己的打算、愿望、近况、感受、习惯，或问你意见/信息，都是 "none"；要你产出一份可保存或可发送的成品（文档、表格、PPT、页面、清单、攻略、计划、信件等），或接受你上一句提出的「做一份」，是 "deliver"；要你办事/推进/张罗但不是一份成品，是 "do"。问一件事做好了没、进展如何，是 "none"。',
-  '2. is_completion_statement：他在告诉你某件事已经做完了（不是让你做）。',
-  '3. is_question：他在向你提问或征求意见。',
-  '4. is_schedule_request：他要你设提醒/闹钟/定时事项，或告诉你一件未来具体时间要发生、值得记进日程的事（约会、会议、就诊）。陈述日常作息/习惯、模糊的打算，不算。',
-  '5. unknown_term：只有当整句的关键是一个你凭常识和上文都确实无法理解、猜错就会答偏的词时，填这个词；常用词、品牌、网络用语、状态描述、上文解释过的词都填 null。',
-  '6. memory_value：（他要你做的事本身、对你上一句提问的简短回答，都不是关于他的长期信息。）这句话里有没有关于他本人、以后还用得上的信息。稳定的身份/偏好/习惯/健康安全信息 → "profile"；可能有用但不确定的（愿望、打算、近况、对你说话方式的长期要求）→ "candidate"；对本轮怎么做的交代、寒暄、应答、提问、一次性请求 → "skip"。',
-  '7. needs_clarification：只有 act 不是 none、且缺了不问就一定会做错的关键信息时为 true，此时 question 给出唯一一个最关键的问题；unknown_term 不为 null 时也为 true，question 问这个词是什么。其余情况 false，question 为 null。',
-  '8. confidence：0 到 1，你对 act 判断的把握。evidence：支撑判断的原话片段。reason：一句话理由。',
-  '只输出 JSON：{"act":"none|do|deliver","is_completion_statement":bool,"is_question":bool,"is_schedule_request":bool,"unknown_term":string|null,"memory_value":"skip|candidate|profile","needs_clarification":bool,"question":string|null,"confidence":number,"evidence":string,"reason":string}',
-].join('\n');
+// 提示词唯一来源：运行时语义判断模块（线上影子与评测同一版）。
+export { SEMANTIC_PROMPT };
 
-const strip = (s) => String(s || '').replace(/〔附件：[^〔〕\n]{1,160}〕/g, '〔附件〕').slice(0, 200);
 export function semanticInput(c) {
-  const recent = (c.history || []).slice(-4).map((m) => ({ role: m.role === 'assistant' ? '助手' : '用户', text: strip(m.content) }));
   const att = c.attachment || null;
-  return { recent, current: strip(c.text), attachment: att ? { new_this_turn: att.current || 0, earlier_in_conversation: att.earlier || 0 } : { new_this_turn: /〔附件：/.test(c.text) ? 1 : 0, earlier_in_conversation: 0 } };
+  return semanticInputOf({ text: c.text, history: c.history || [],
+    attachment: att ? { new_this_turn: att.current || 0, earlier_in_conversation: att.earlier || 0 } : null });
 }
 
 async function judge(c) {
@@ -76,23 +65,21 @@ function scheduleAsk(c, rule) {
 // 程序把关（硬边界）：模型只给判断；问题最多 1 个、只在行动/未知词时；确定性动作链与附件事实由程序给。
 export function enforce(c, j) {
   const rule = rulePrediction(c);
-  if (!j || !j.out) return { ...rule, fallback: true }; // 失败回退：当前规则（安全默认）
-  const o = j.out;
-  const act = ['none', 'do', 'deliver'].includes(o.act) ? o.act : 'none';
-  const unknown = typeof o.unknown_term === 'string' && o.unknown_term.trim() ? o.unknown_term.trim() : null;
-  const lowConf = typeof o.confidence === 'number' && o.confidence < 0.5;
+  const parsed = j && j.out ? parseSemanticJudgement(j.out) : null;
+  if (!parsed) return { ...rule, fallback: true }; // 失败回退：当前规则（安全默认）
+  // 合并口径与线上影子同一函数（judge/semanticJudgement.semanticDims）；规则 plan 只提供程序事实（修订/接受提议/明说别记）
+  const history = [...(c.history || []), { role: 'user', content: c.text }];
   const intent = routeIntent(String(c.text).replace(/〔附件：[^〔〕\n]{1,160}〕/g, ' ').trim());
-  const ask = !!o.needs_clarification && (act !== 'none' || !!unknown);
+  const plan = responsePlanFor({ history, intent, lastUser: history[history.length - 1], lastUserText: c.text, attachmentContext: attachmentContextOf(c) });
+  const d = semanticDims(parsed, { text: c.text, rulePlan: plan, nowMs: Date.now() });
   const scheduleFast = ['event', 'routine', 'task'].includes(intent.intent) || intent.reasonCode === 'ak7-ask-date';
   return {
-    action: act !== 'none' && !(lowConf && act === 'do'),
-    artifact: act === 'deliver' && !lowConf,
-    ask: o.is_schedule_request ? scheduleAsk(c, rule) : ask,
-    unknown: !!unknown,
-    memory: ['skip', 'candidate', 'profile'].includes(o.memory_value) ? (o.memory_value === 'profile' && lowConf ? 'candidate' : o.memory_value) : 'skip',
+    action: d.action, artifact: d.artifact,
+    ask: parsed.is_schedule_request ? scheduleAsk(c, rule) : d.ask,
+    unknown: d.unknown, memory: d.memory,
     repeat: rule.repeat, material_guide: !!materialAnalysisGuide(attachmentContextOf(c)),
-    det_intent: o.is_schedule_request ? scheduleIntent(c, rule) : (scheduleFast ? 'chat' : rule.det_intent),
-    raw: o,
+    det_intent: parsed.is_schedule_request ? scheduleIntent(c, rule) : (scheduleFast ? 'chat' : rule.det_intent),
+    raw: j.out,
   };
 }
 

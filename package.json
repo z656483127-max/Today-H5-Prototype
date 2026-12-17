@@ -521,6 +521,7 @@
     "server/tomorrow/priorityOf.test.mjs",
     "server/tomorrow/privacy-nomemory.test.mjs",
     "server/tomorrow/proactive-shadow.test.mjs",
+    "server/tomorrow/semantic-shadow.test.mjs",
     "server/tomorrow/proactiveAsk.test.mjs",
     "server/tomorrow/proactiveScheduler.test.mjs",
     "server/tomorrow/prompt-fence.test.mjs",

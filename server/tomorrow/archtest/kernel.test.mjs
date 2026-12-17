@@ -27,6 +27,7 @@ export const MODEL_CALLERS = Object.freeze({
   'server/tomorrow/readModels/capabilities.js': 'status',
   'app/api/state/route.js': 'status',
   'server/tomorrow/chat/reply.js': 'chat',
+  'server/tomorrow/judge/semanticJudgement.js': 'chat', // 任务卡 20261217-02：主控·语义判断子任务（聊天回合内，P1 影子期只记录）
   'server/tomorrow/skills/engine.js': 'chat',
   'server/tomorrow/chat/admission.js': 'memory.extract|memory.maintain|memory.reconcile|memory.gloss',
   'server/tomorrow/memoryExtract.js': 'memory.extract',

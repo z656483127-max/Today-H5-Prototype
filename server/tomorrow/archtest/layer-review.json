@@ -2177,6 +2177,13 @@
     "evidence": "export async function judgeProactive(inputs, { env = process.env, complete = null, now = Date.now(), signal } = {}) {"
   },
   {
+    "file": "server/tomorrow/readModels/semanticShadow.js",
+    "layer": 3,
+    "responsibility": "语义判断影子：经 L2 语义判断模块判一次 + 与规则 plan 逐维比对 + 影子日志存储（只记录不生效）",
+    "evidenceLine": 100,
+    "evidence": "export function startSemanticShadow({ actor, turnId, conversationId, text, history, replay = null, noMemory = false }, { env = process.env, deps = {} } = {}) {"
+  },
+  {
     "file": "server/tomorrow/readModels/profile.js",
     "layer": 3,
     "responsibility": "// 早期偏好可使用任意 id；按文本前缀识别，写入仍使用两个固定 id。 // MANAGE_BYPASS=1：资料写口与偏好写口同源，统一提交到新管理 CAS 权威 // （expectedVersion + expectedHash + operationId，缺 operationId → 409 version_required）。",

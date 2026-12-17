@@ -1,6 +1,6 @@
 # 语义判断去硬编码：审计与设计（任务卡 20261217-02 · Phase 0/1）
 
-> 状态：**只有审计、设计和评测工具，没有改运行时行为**。没删旧规则，没接入新模型调用，也没改 P5（manifest 仍是 4988）。
+> 状态：P0 审计与设计已交付；**P1 影子已实现（2026-12-17，用户批准）**，默认关，开关 `TOMORROW_SEMANTIC_JUDGE=shadow`。影子只记录、不改任何行为；没删旧规则，P2 生效未开始。实现记录见 §7。
 > 基线：master `93c46b7b`（代码同 `2cc05c6a`，与生产一致）。
 > 评测工具：`scripts/eval/`（不进 P5，不被运行时引用）。评测集：`docs/plan/semantic-eval/`。
 
@@ -319,7 +319,7 @@ NODE_USE_ENV_PROXY=1 node scripts/eval/semantic-probe.mjs --md /tmp/after.md
 | 期 | 内容 | 开关 | 进入下一期的条件 |
 |---|---|---|---|
 | P0（本卡） | 审计 + 设计 + 评测集 + before 基线 + 原型探针 | — | Lead / 用户确认 §6 |
-| P1 影子 | 接入 `chat.judge`（每轮 1 次，并行，1200 ms 超时）；只写影子日志（字段 + reason，不含原文，原文是否保留见 §6）；规则 plan 照常生效 | `TOMORROW_SEMANTIC_JUDGE=shadow` | 两周或 N 轮后：各维度不一致样本抽检里语义层更好的 ≥80%；首字延迟增加 ≤300 ms；超时率 <2% |
+| P1 影子（**已实现**，见 §7） | 接入 `chat.judge`（每轮 1 次，与上下文组装并行；影子期超时 3 s 以看清分布，报告按 1200 ms 预算算超预算比例）；只写影子日志（枚举字段 + 哈希 + turnId，不含原文和模型 reason）；规则 plan 照常生效 | `TOMORROW_SEMANTIC_JUDGE=shadow` | 两周或 N 轮后：各维度不一致样本抽检里语义层更好的 ≥80%；首字延迟增加 ≤300 ms；超时率 <2% |
 | P2 逐维生效 | 每个维度单独打开，顺序按「证据强 × 伤害大」：① unknown_term ② act（替换缺件触发 S1–S5）③ is_completion_statement ④ artifact（S11–S13）⑤ is_schedule_request 否决（作息陈述不建例程，S7）⑥ memory 上限（S20） | `TOMORROW_SEMANTIC_ENFORCE=unknown,act,done,artifact,schedule,memory` | 每打开一维都跑一次真实模型评测，并看影子指标不退化 |
 | P3 退役与后台 | 记忆抽取改成原则版（S21–S24）；灵感批量价值判断（S26–S28）；问句检测统一（S16）；旧规则只留作失败回退 | 各自开关 | 稳定两周后才删旧规则代码 |
 | 独立 H 修复（可以先做） | H5 重试时的分析指引；H6「半小时后」解析；灵感首屏允许为空（看 §6 拍板） | 不需要开关（修的是确定性缺口） | 各自补测试 |
@@ -340,3 +340,58 @@ NODE_USE_ENV_PROXY=1 node scripts/eval/semantic-probe.mjs --md /tmp/after.md
 6. **陈述式日程**：「明天下午三点开会」这种陈述现在会自动建日程（属于保护项），是否保留？「我每天早上六点起」这类作息陈述改为不建例程，是否同意？
 7. **独立 H 修复**：H5 重试指引、H6「半小时后」解析，是否先单独开小 PR？
 8. **模型与评测归属**：判断用 flash 还是 pro；真实模型评测是否进定期任务（要用 Key，不进 CI）；评测集由谁维护扩充。
+
+---
+
+## 7. P1 影子实现记录（2026-12-17）
+
+用户批准「P1 shadow」。§6 中与 P1 直接相关的三项，在没有另行拍板前按**最保守**的口径实现；其余各项留到 P2 前再定。
+
+| §6 项 | P1 采用的口径 | 以后怎么改 |
+|---|---|---|
+| 1 成本与延迟 | 每个聊天轮最多 1 次 flash 非思考调用。**影子期超时 3 s**：只为看清真实延迟分布，因为 12-17 当天实测网络下 p50 约 0.9–1.0 s，比评测日的 0.45 s 慢，用 1.2 s 会把慢的样本截掉。报告按 1.2 s 预算统计「超预算比例」。每人每业务日最多 200 次（`TOMORROW_SEMANTIC_SHADOW_DAILY_RUNS`）。不计入用户的聊天 token 预算。 | P2 生效时按影子数据定超时 |
+| 3 影子日志隐私 | **不存**：原文、模型 evidence、question、未知词本身、模型 reason。实测 reason 会转述原话，例如「要一份三亚五天行程攻略」。**只存**：turnId / conversationId 引用、原文哈希与长度、规则和语义两边的维度、模型各字段的枚举/布尔值和置信度、耗时、token。「这次聊天不记」的轮次不判。删号时由 ownerPurge 按 actor 剥除。 | 要保留原文样本，需另行拍板（保留期、谁能看） |
+| 8 模型 | `chat.judge` = deepseek-flash，不思考，stage=observing | `TOMORROW_ROLE_MODELS` 可覆盖 |
+
+**代码**
+
+- `server/tomorrow/judge/semanticJudgement.js`（L2，登记为主控 chat 回合内的模型调用）包含：
+  - 提示词：唯一来源，评测探针也从这里取，所以线上和评测是同一版；
+  - 最小输入 `semanticInputOf`；
+  - 严格解析 `parseSemanticJudgement`：字段不合 schema 就算失败；
+  - `judgeSemantic`：熔断不是 closed 时不外呼，把半开探针名额留给主回复；
+  - 硬边界合并 `semanticDims`（H1 问题只在行动或未知词时保留；H2 低置信或完成陈述不放开产出，修订和接受提议照常放开；H3/H8 明说别记永远 skip、profile 低置信降为 candidate；H6 日程由 `parseWorkTime` 定）；
+  - 规则维度 `ruleDims` 和逐维差异 `diffDims`。
+- `server/tomorrow/readModels/semanticShadow.js`（L3）负责开关、每日上限、影子日志 `semantic-shadow.json`（每人 500 条），以及汇总函数 `summarizeSemanticShadow`。
+- 接线只有一处：`application/chat.js`。上下文组装前发出判断，回复组装好后在后台比对并落盘。主回复不等影子结果，不改 reply、不发 SSE。重放的轮次不判。
+- 确定性快速路径（H7）那一轮也会记录，但只比日程一维，用来看「作息陈述被建成例程」这类分歧。
+
+**验证**
+
+- 新测试 `server/tomorrow/semantic-shadow.test.mjs` 共 17 例，覆盖：
+  - 开关关时零调用；
+  - reply 不被改动；
+  - 日志里不含原文和模型转述；
+  - H1/H2/H3/H6/H8 的合并规则；
+  - 失败、mock、超时的处理；
+  - 每日上限；
+  - 接线顺序；
+  - 汇总统计。
+- 评测探针已改为调用运行时模块（同一提示词、同一合并函数）。重跑 162 条：总准确率 **94.4%**，holdout2 94.6%，误派活、漏派活、过度生成、漏交付、未知词误报/漏报都是 0%，p50 440 ms。结果落在原型两次运行（93.8% / 96.3%）之间，说明运行时模块复现了评测结论（`semantic-eval/results-after-run3-runtime.md`）。
+- 真实模型端到端冒烟：走 lib/llm → roleComplete → 影子日志，6 句。日志里有维度差异，没有原文。差异是审计里列过的那几类：作息或打算被快速路径建成例程/任务、「半小时后叫我收衣服」漏提醒、要一份攻略却没放开产出、完成陈述。
+
+**怎么开、怎么看**
+
+- 开：在内测环境设 `TOMORROW_SEMANTIC_JUDGE=shadow`（还需要 `REAL_MODEL_ENABLED=1` 和真实 Key；没有 Key 时判断返回 mock，不落日志）。**未经确认不在生产打开。**
+- 看：在服务器上运行 `node scripts/eval/semantic-shadow-report.mjs --file <STORE_DATA_DIR>/semantic-shadow.json`。报告给出：
+  - 逐维不一致率，以及「规则→语义」的取值对；
+  - 失败率和超时率；
+  - 若按 1.2 s 生效、会回退到规则的比例；
+  - 判断耗时，以及若生效首字要多等的时间；
+  - 平均 token；
+  - 需要抽检的 turnId（到消息库按权限查原话）。
+- 关：去掉开关即可，立刻零调用。日志可以直接删。
+- 已知副作用：开关打开时，每轮会多一次真实模型 HTTP 调用。用脚本化 fetch 替身逐次喂模型回复的测试（例如 `chat-tool-loop.test.mjs`）在开关打开时会被这次调用多消耗一条替身回复，所以这类测试只能在开关关（默认）时跑。CI 不设这个开关。
+
+**P1 → P2 门槛**（同 §5）：抽检里语义层更好的比例 ≥80%；若生效，首字 p90 多等 ≤300 ms；按 1.2 s 预算的回退率 <2%。报告直接给出后两项。
+
