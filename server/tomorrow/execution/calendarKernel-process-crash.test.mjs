@@ -1,8 +1,9 @@
-// calendarKernel-process-crash.test.mjs —— P0 证据：060 原子 effect 的真实子进程恢复测试（task-94 强杀 + task-95 TTL 慢执行竞态）。
+// calendarKernel-process-crash.test.mjs —— P0 证据：060 原子 effect 的真实子进程恢复测试（task-94 强杀 + task-95 TTL 慢执行竞态 + task-96 同 key 多进程并发）。
 //
 // 目标：不注入 fake 假崩溃，而是真正 spawn 子进程、真实 temp SQLite、真实迁移 058/059/060/061 及 060 触发器、
 // 真实 eventStore / calendarKernel / operationLedger；场景 1–5 在关键时点用 SIGKILL 强制终止子进程，场景 6 为
-// 「慢执行者在 TTL 超时核实后才迟到提交」竞态（不 kill）；均由父进程用全新 SQLite 连接 / 全新验证子进程检查恢复结果。
+// 「慢执行者在 TTL 超时核实后才迟到提交」竞态（不 kill）；场景 7 为 N 个真实子进程对同一 actor/opId/key/input
+// 同时调用 createCalendarItem 的同 key 并发（不 kill，等统一 GO 放行）；均由父进程用全新 SQLite 连接检查恢复/最终结果。
 //
 // 真实进程退出（场景 1–5 证明的事实）：
 //   · 每个场景独立 mkdtemp 临时目录；STORE_DATA_DIR 指向该目录，绝不触仓库 data/、生产数据或网络。
@@ -19,6 +20,18 @@
 //     放行；子进程用固定 deps.clock NOW（exec2 合法）继续真实 insert→业务+effect 提交，因 ledger 已是 unknown 终态，
 //     kernel 返回 OPERATION_UNKNOWN 409（terminal_conflict，绝不假成功）；父进程再用 NOW+45s reconcile→confirmed_committed
 //     覆盖旧核实（仍 1 行），ledger 保持 unknown/OPERATION_EXPIRED 不变。
+//   · 场景 7（非强杀；真实多进程同 key 并发）：先用独立初始化子进程在 temp SQLite 上完成真实迁移/seed；再逐个 spawn
+//     N 个真实子进程并等待各自 READY。每个 child 在 READY 前先在自己的真实连接上 ensureSqlite 预热（migrate/seed/
+//     backfill/ingest）——实测若由 GO 后首个 beginOperation 懒初始化或同时冷启动，会先因每进程首次 ensure 写 /
+//     sqlite.js connect() 的 `PRAGMA journal_mode=WAL`（在 busy_timeout 之前）争锁而出现 STORAGE_BUSY 503 / database is
+//     locked（与同 key 并发本身无关，属冷启动观察；本测试选择在 READY 前预热以聚焦 create 并发窗口，未放宽断言）。
+//     全部 child 同时存活并轮询同一 GO 文件；父确认 READY 且存活后原子写 GO 同时放行（Atomics.wait 小轮询+超时），
+//     固定 deps.clock NOW 同时调用真实 createCalendarItem。每个 child 把完整 create 结果写结果文件后正常退出。
+//     断言只发生一次真实写入：event=1、effect=1、ledger=1 succeeded；所有 ok:true 回执同一 entityId/version=1 且
+//     恰有 1 个 replay:false；任何非 OPERATION_PENDING 的失败（UNKNOWN/STORAGE_ERROR/STORAGE_BUSY 等）都如实让测试
+//     失败并在诊断中给出分布，绝不放宽；OPERATION_PENDING 409 retryable:true 的 child 之后逐个（全新子进程）同 key
+//     重试应收敛为 success replay:true 且不新写；最终再同 key 重试同样 replay 同一 entityId/version，同 opId 新 key
+//     →OPERATION_CONFLICT 不写。
 //   · 各阶段之后的 getCalendarOperation / reconcileCalendarOperation / 同 key 重试均在「全新子进程 + 全新连接」里执行，
 //     时钟为受控可信 deps.clock；父进程在每次子进程之后用新的 DatabaseSync 连接逐字段核对 DB。
 //
@@ -123,6 +136,14 @@ const crashChildSource = [
   '  }',
   '}',
   'async function main() {',
+  "  if (spec.mode === 'init-db') {",
+  '    // 场景 7 预初始化：由独立子进程在 temp SQLite 上完成真实迁移/seed（不把首次迁移竞争混入同 key 并发口径）。',
+  '    const { ensureSqlite } = await import(SQLITE_URL);',
+  '    const db = ensureSqlite();',
+  "    const migrations = Number(db.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get().c);",
+  '    fs.writeFileSync(spec.resultFile, JSON.stringify({ phase: "init-db-done", pid: process.pid, migrations }));',
+  '    process.exit(0);',
+  '  }',
   "  if (spec.mode === 'uncommitted-tx') {",
   '    // 真实 SQLite + 真实 060 AFTER INSERT 触发器：BEGIN IMMEDIATE 内裸 INSERT（不经 eventStore 的 effect 兜底）。',
   '    const { ensureSqlite } = await import(SQLITE_URL);',
@@ -187,6 +208,21 @@ const crashChildSource = [
   '    const result = kernel.createCalendarItem({ actor: spec.actor, operationId: spec.operationId, idempotencyKey: spec.idempotencyKey, input: spec.input, now: spec.nowIso }, deps);',
   '    // 迟到提交完成：把 kernel 最终返回与真实插入结果回传父进程（退出码 0 正常退出，非 kill）。',
   '    fs.writeFileSync(spec.resultFile, JSON.stringify({ phase: "slow-child-finished", pid: process.pid, result, inserted: realInserted ? { id: realInserted.id, version: realInserted.version, title: realInserted.title } : null }));',
+  '    process.exit(0);',
+  '  }',
+  "  if (spec.mode === 'concurrent-create') {",
+  '    // 同 key 多进程并发（task-96；非强杀）：先在各自的真实 SQLite 连接上完成 ensureSqlite 预热（migrate/seed/backfill/ingest），',
+  '    // 避免把「每进程首次懒初始化写」混入 create 并发口径（否则 beginOperation 内的首次 ensure 写入会先互相争锁）；',
+  '    // 预热只发生在 READY 之前，GO 之后才同时进入真实 createCalendarItem（ledger/eventStore/060 触发器）。',
+  '    const { ensureSqlite } = await import(SQLITE_URL);',
+  '    const db = ensureSqlite();',
+  '    const warm = { journalMode: db.prepare("PRAGMA journal_mode").get().journal_mode, migrations: Number(db.prepare("SELECT COUNT(*) AS c FROM schema_migrations").get().c) };',
+  '    publish({ phase: "concurrent-ready", operationId: spec.operationId, index: spec.index, warm });',
+  '    waitForGo();',
+  '    const startedAt = Date.now();',
+  '    const result = kernel.createCalendarItem({ actor: spec.actor, operationId: spec.operationId, idempotencyKey: spec.idempotencyKey, input: spec.input, now: spec.nowIso }, baseDeps);',
+  '    // 完整 create 结果落文件后正常退出（不 kill）；父进程按实际结果分类断言。',
+  '    fs.writeFileSync(spec.resultFile, JSON.stringify({ phase: "concurrent-finished", pid: process.pid, index: spec.index, warm, startedAt, finishedAt: Date.now(), result }));',
   '    process.exit(0);',
   '  }',
   "  if (spec.mode === 'update-after-write' || spec.mode === 'cancel-after-write') {",
@@ -261,6 +297,11 @@ const verifyChildSource = [
   '    const retryAfter = buildRetry(spec.idempotencyKey, spec.afterMs);',
   "    const retryOtherKey = buildRetry(spec.idempotencyKey + '-other', spec.afterMs);",
   "    payload = { phase: 'reconcile', pid: process.pid, reconcile, getAfter, retryAfter, retryOtherKey };",
+  "  } else if (spec.phase === 'retry-create') {",
+  '    // 场景 7：并发结束后（或某个 pending 结果之后）用全新进程顺序重试：同 key 应命中账本重放，同 opId 新 key 应冲突。',
+  '    const retrySameKey = buildRetry(spec.idempotencyKey, spec.afterMs);',
+  "    const retryOtherKey = buildRetry(spec.idempotencyKey + '-other', spec.afterMs);",
+  "    payload = { phase: 'retry-create', pid: process.pid, retrySameKey, retryOtherKey };",
   '  } else {',
   "    throw new Error('unknown verify phase: ' + spec.phase);",
   '  }',
@@ -444,6 +485,26 @@ function releaseSlowChild(goFile) {
   // 场景 6 放行信号：原子写 GO 文件（临时文件 + rename），child 同步轮询看到后继续真实 insert；绝不 kill。
   fs.writeFileSync(goFile + '.tmp', JSON.stringify({ go: true, at: new Date().toISOString() }));
   fs.renameSync(goFile + '.tmp', goFile);
+}
+
+async function initializeTempStore(scenarioDir, storeDir, label) {
+  // 场景 7 预初始化：独立子进程执行真实 ensureSqlite()（migrate + seed），避免 N 个并发子进程把首次迁移竞争带入同 key 并发。
+  const specPath = path.join(scenarioDir, 'init-spec.json');
+  const resultFile = path.join(scenarioDir, 'init-result.json');
+  fs.writeFileSync(specPath, JSON.stringify({ mode: 'init-db', resultFile }));
+  const state = spawnChild(CRASH_SCRIPT, specPath, storeDir, `${label}·初始化子进程`);
+  try {
+    const exitInfo = await waitForExit(state, 30000, `${label}·初始化子进程`);
+    assert.equal(exitInfo.code, 0, `${label}: 初始化 temp SQLite 子进程失败（code=${exitInfo.code}, signal=${exitInfo.signal}）；${childDiagnostics(state)}`);
+    assert.ok(fs.existsSync(resultFile), `${label}: 初始化子进程未写结果文件；${childDiagnostics(state)}`);
+    const payload = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
+    assert.equal(payload.phase, 'init-db-done');
+    assert.equal(payload.pid, state.child.pid);
+    return payload;
+  } catch (error) {
+    terminateStray(state);
+    throw error;
+  }
 }
 
 // ===========================================================================
@@ -1455,6 +1516,243 @@ test('场景6 真实慢执行者 TTL 竞态（非强杀）：暂停中 get→unk
     });
   } finally {
     terminateStray(state);
+    cleanupScenario(scenario);
+  }
+});
+
+// ===========================================================================
+// 场景 7（task-96）：真实多进程同 key 并发 create —— N 个 child 各自 READY，等统一 GO 同时放行（非强杀）
+// ===========================================================================
+test('场景7 真实多进程同 key 并发 create（N=4，统一 GO 同时放行）：最终仅 1 event/1 effect/1 succeeded ledger，全部成功回执同一 entityId/version=1；OPERATION_PENDING 逐个同 key 重试收敛且不新写，非可重试失败如实失败', { timeout: 120000 }, async (t) => {
+  const scenario = prepareScenario('s7-concurrent-same-key');
+  const label = '场景7';
+  const N = 4;
+  const actor = 'crash-s7-actor';
+  const opId = 'op-crash-s7-concurrent';
+  const key = 'key-crash-s7-concurrent';
+  const title = '同 key 多进程并发 create';
+  const input = { title, start: START };
+  const goFile = path.join(scenario.dir, 'go.flag');
+  const states = [];
+  try {
+    // 先用独立子进程完成 temp SQLite 的真实迁移/seed（migrate 058/059/060/061 + 060 触发器），
+    // 避免把「首次建库迁移」竞争混入同 key 并发口径；真正被测并发是 N 个进程同时调用真实 createCalendarItem。
+    const initPayload = await initializeTempStore(scenario.dir, scenario.storeDir, label);
+    assert.ok(initPayload.migrations >= 61, `${label}: 预初始化应完成真实迁移（含 060/061），实际 migrations=${initPayload.migrations}`);
+
+    // 启动 N 个真实子进程：为避免把 sqlite.js connect() 的 `PRAGMA journal_mode=WAL`（在 busy_timeout 之前执行）
+    // 并发启动争锁混入同 key 并发口径，父进程逐个 spawn 并等待其 READY（各自真实连接 + ensure 预热完成）。
+    // 全部 READY 后它们同时存活并轮询同一 GO；随后 GO 原子放行，N 个进程同时进入真实 createCalendarItem（被测并发窗口）。
+    const childSpecs = [];
+    const readyPayloads = [];
+    for (let i = 0; i < N; i += 1) {
+      const readyFile = path.join(scenario.dir, `child-${i}-ready.json`);
+      const resultFile = path.join(scenario.dir, `child-${i}-result.json`);
+      const specPath = path.join(scenario.dir, `child-${i}-spec.json`);
+      fs.writeFileSync(specPath, JSON.stringify({
+        mode: 'concurrent-create', index: i, actor, operationId: opId, idempotencyKey: key, input,
+        nowIso: NOW, nowMs: NOW_MS, readyFile, goFile, resultFile, waitTimeoutMs: 60000,
+      }));
+      childSpecs.push({ index: i, readyFile, resultFile });
+      states.push(spawnChild(CRASH_SCRIPT, specPath, scenario.storeDir, `${label}·child#${i + 1}`));
+      readyPayloads.push(await waitForMarker(states[i], readyFile, `${label}·child#${i + 1} READY`, 30000));
+    }
+    for (let i = 0; i < N; i += 1) {
+      assert.equal(readyPayloads[i].pid, states[i].child.pid, `${label}: child#${i + 1} READY 必须由对应子进程写出`);
+      assert.equal(readyPayloads[i].phase, 'concurrent-ready', `${label}: child#${i + 1} 必须在调用 createCalendarItem 之前 READY`);
+      assert.equal(readyPayloads[i].index, i);
+      assert.equal(readyPayloads[i].operationId, opId);
+      assert.equal(readyPayloads[i].warm && readyPayloads[i].warm.journalMode, 'wal', `${label}: child#${i + 1} 真实连接应处于 WAL 模式`);
+      assert.ok(readyPayloads[i].warm && readyPayloads[i].warm.migrations >= 61, `${label}: child#${i + 1} 真实连接应已完成迁移（含 060/061）`);
+      assert.equal(states[i].child.exitCode, null, `${label}: child#${i + 1} READY 后必须仍存活等待统一 GO`);
+      assert.equal(states[i].child.signalCode, null, `${label}: child#${i + 1} READY 后不得被信号终止`);
+    }
+    assert.equal(fs.existsSync(goFile), false, `${label}: 放行前 GO 文件不得存在`);
+
+    // 父确认全部 READY 且存活后，原子写 GO 同时放行全部 child（不 kill）；各 child 正常退出并写完整结果文件。
+    releaseSlowChild(goFile);
+    const exitInfos = await Promise.all(states.map((state, i) => waitForExit(state, 30000, `${label}·child#${i + 1} exit`)));
+    const outcomes = [];
+    for (let i = 0; i < N; i += 1) {
+      assert.equal(exitInfos[i].signal, null, `${label}: child#${i + 1} 应正常退出而非被 kill，实际 signal=${exitInfos[i].signal}；${childDiagnostics(states[i])}`);
+      assert.equal(exitInfos[i].code, 0, `${label}: child#${i + 1} 正常退出码应为 0，实际 code=${exitInfos[i].code}；${childDiagnostics(states[i])}`);
+      assert.ok(fs.existsSync(childSpecs[i].resultFile), `${label}: child#${i + 1} 未写结果文件；${childDiagnostics(states[i])}`);
+      const payload = JSON.parse(fs.readFileSync(childSpecs[i].resultFile, 'utf8'));
+      assert.equal(payload.pid, states[i].child.pid, `${label}: 结果文件必须由对应 child#${i + 1} 写出`);
+      assert.equal(payload.index, i);
+      assert.equal(payload.phase, 'concurrent-finished');
+      assert.ok(payload.result && typeof payload.result === 'object', `${label}: child#${i + 1} 结果缺少完整 create result`);
+      outcomes.push({ index: i, result: payload.result });
+    }
+
+    // ── 按真实返回分类断言：不假设分布；任何 UNKNOWN/STORAGE_ERROR/STORAGE_BUSY/SQLITE_BUSY 等一律如实失败，不掩盖 ──
+    const describeOutcome = (o) => {
+      const r = o.result || {};
+      if (r.ok === true) return `#${o.index + 1}:succeeded(replay=${r.replay === true})`;
+      return `#${o.index + 1}:${String(r.code)}/${String(r.status)}/retryable=${String(r.retryable)}`;
+    };
+    const distribution = () => outcomes.map(describeOutcome).join(', ');
+    const successes = outcomes.filter((o) => o.result.ok === true);
+    const pendings = outcomes.filter((o) => o.result.ok === false && o.result.code === 'OPERATION_PENDING');
+    const unexpected = outcomes.filter((o) => !(o.result.ok === true) && !(o.result.ok === false && o.result.code === 'OPERATION_PENDING' && o.result.status === 409 && o.result.retryable === true && Object.keys(o.result).sort().join(',') === FAILURE_KEYS.join(',')));
+    if (unexpected.length > 0) {
+      assert.fail(`${label}: 并发出现非预期/非可重试结果（不放宽，如实失败）。分布=[${distribution()}]；异常结果=${JSON.stringify(unexpected.map((o) => ({ index: o.index + 1, result: o.result }))).slice(0, 4000)}`);
+    }
+    assert.ok(successes.length >= 1, `${label}: 并发后必须至少有 1 个真实成功者，实际分布=[${distribution()}]`);
+    for (const o of pendings) {
+      assertFailureShape(o.result, { code: 'OPERATION_PENDING', status: 409, retryable: true }, `${label}: child#${o.index + 1} pending 结果`);
+    }
+    assert.equal(successes.length + pendings.length, N, `${label}: 每个 child 结果必须归入 success 或 OPERATION_PENDING，实际分布=[${distribution()}]`);
+
+    // 所有 ok:true 回执必须指向同一 entityId/version=1；恰好一个 replay:false（真实执行者），其余成功均为账本重放。
+    const receiptEntityIds = new Set();
+    for (const o of successes) {
+      const r = o.result;
+      assert.equal(r.ok, true);
+      assert.equal(r.status, 'succeeded', `${label}: child#${o.index + 1} 成功状态`);
+      assert.equal(typeof r.replay, 'boolean', `${label}: child#${o.index + 1} replay 必须为布尔`);
+      assert.ok(r.receipt && typeof r.receipt === 'object', `${label}: child#${o.index + 1} 缺少 receipt`);
+      assert.ok(r.event && typeof r.event === 'object', `${label}: child#${o.index + 1} 缺少 event`);
+      assert.equal(r.receipt.operationId, opId);
+      assert.equal(r.receipt.action, 'create');
+      assert.equal(r.receipt.version, 1, `${label}: child#${o.index + 1} receipt.version 必须为 1`);
+      assert.equal(r.receipt.state, 'succeeded');
+      assert.equal(r.receipt.at, NOW, `${label}: child#${o.index + 1} receipt.at 必须为固定 NOW`);
+      assert.equal(r.receipt.title, title);
+      assert.equal(r.event.version, 1, `${label}: child#${o.index + 1} event.version 必须为 1`);
+      assert.equal(r.event.title, title);
+      assert.equal(r.event.start, START_ISO, `${label}: child#${o.index + 1} event.start`);
+      assert.equal(r.event.id, r.receipt.entityId, `${label}: child#${o.index + 1} event.id 必须等于 receipt.entityId`);
+      receiptEntityIds.add(r.receipt.entityId);
+    }
+    assert.equal(receiptEntityIds.size, 1, `${label}: 所有 ok:true 回执必须指向同一 entityId，实际=${JSON.stringify([...receiptEntityIds])}`);
+    const entityId = [...receiptEntityIds][0];
+    assert.equal(typeof entityId, 'string');
+    assert.ok(entityId.length > 0);
+    const nonReplay = successes.filter((o) => o.result.replay === false);
+    const replaySuccesses = successes.filter((o) => o.result.replay === true);
+    assert.equal(nonReplay.length, 1, `${label}: 同 key 并发只允许 1 个 replay:false 的真实执行者，实际分布=[${distribution()}]`);
+    assert.equal(replaySuccesses.length, successes.length - 1, `${label}: 其余成功必须 replay:true`);
+    for (const o of replaySuccesses) {
+      assert.equal(o.result.receipt.entityId, entityId);
+    }
+
+    const distributionBeforeRetries = {
+      n: N, success: successes.length, replayFalse: nonReplay.length, replayTrue: replaySuccesses.length,
+      pending: pendings.length, pendingIndexes: pendings.map((o) => o.index + 1), unexpected: unexpected.length,
+    };
+    t.diagnostic(`${label} 并发分布（重试前） ${JSON.stringify(distributionBeforeRetries)}`);
+
+    // ── 并发结束后 DB：只发生一次真实写入：event=1、effect=1、ledger=1 succeeded；无第二行、无 verification ──
+    let postConcurrency;
+    withDb(scenario.storeDir, `${label}·并发结束后`, (db) => {
+      assertReal060Schema(db, `${label}·并发结束后`);
+      assertIntegrityOk(db, `${label}·并发结束后`);
+      const events = listEvents(db, actor);
+      assert.equal(events.length, 1, `${label}: 并发同 key 最终必须恰好 1 条 event，实际 ${events.length}`);
+      const ev = events[0];
+      assert.equal(ev.id, entityId, `${label}: DB event.id 必须等于所有成功回执的 entityId`);
+      assert.equal(ev.version, 1, `${label}: event.version 必须为 1`);
+      assert.equal(ev.title, title);
+      assert.equal(ev.start_at, START_ISO);
+      assert.equal(ev.end_at, null);
+      assert.equal(ev.all_day, 0);
+      assert.equal(ev.owner_id, actor);
+      assert.equal(ev.time_zone, 'Asia/Shanghai');
+      assert.equal(ev.operation_id, opId, `${label}: event provenance.operation_id 必须是本 opId`);
+      assert.equal(ev.operation_action, 'create', `${label}: event provenance.operation_action 必须是 create`);
+      assert.equal(ev.created_at, NOW);
+      assert.equal(ev.updated_at, NOW);
+      assert.equal(ev.deleted_at, null);
+      assert.equal(countRows(db, 'tomorrow_schedule_events'), 1, `${label}: 全局不得有第二 event`);
+      const effects = listEffects(db);
+      assert.deepEqual(effects, [{ operation_id: opId, entity_id: entityId, action: 'create', resulting_version: 1, created_at: NOW }], `${label}: 必须恰好 1 条 effect（opId/create/v1）`);
+      assert.equal(countRows(db, 'tomorrow_calendar_operation_effects'), 1, `${label}: 全局不得有第二 effect`);
+      const ledgerAll = listLedger(db);
+      assert.equal(ledgerAll.length, 1, `${label}: ledger 必须恰好 1 行，实际 ${ledgerAll.length}`);
+      const l = ledgerRow(db, opId);
+      assert.ok(l, `${label}: 缺少 ledger 行`);
+      assert.equal(l.id, opId);
+      assert.equal(l.owner_id, actor);
+      assert.equal(l.idempotency_key, key);
+      assert.equal(l.kind, 'calendar.create');
+      assert.equal(l.status, 'succeeded', `${label}: 并发胜者完成后 ledger 必须 succeeded`);
+      assert.equal(l.error_code, null);
+      assert.equal(l.error_message, null);
+      assert.equal(l.attempts, 1, `${label}: 同 key 并发/重放不得增加 attempts`);
+      assert.equal(l.created_at, NOW);
+      assert.equal(l.updated_at, NOW, `${label}: 固定 NOW 下 succeeded 的 updated_at 应为 NOW`);
+      const stored = JSON.parse(l.result_json);
+      assert.equal(stored.ok, true);
+      assert.equal(stored.status, 'succeeded');
+      assert.equal(stored.receipt.operationId, opId);
+      assert.equal(stored.receipt.entityId, entityId);
+      assert.equal(stored.receipt.version, 1);
+      assert.equal(stored.event.id, entityId);
+      assert.equal(stored.event.version, 1);
+      assert.equal(countRows(db, 'tomorrow_operation_verifications'), 0, `${label}: 不应产生 verification`);
+      postConcurrency = { events, effects, ledger: ledgerAll };
+    });
+
+    // ── 顺序重试（每个都是全新子进程）：pending 结果逐个同 key 重试应收敛成功 replay；同 opId 新 key 冲突且不写 ──
+    const runRetry = async (tag) => {
+      const retryPayload = await runVerifyChild({
+        scenarioDir: scenario.dir, storeDir: scenario.storeDir,
+        label: `${label}·${tag} retry-create 验证子进程`, phase: 'retry-create',
+        spec: { actor, operationId: opId, idempotencyKey: key, kind: 'create', input, nowIso: NOW, afterMs: NOW_MS },
+      });
+      assert.equal(retryPayload.phase, 'retry-create');
+      assertFailureShape(retryPayload.retryOtherKey, { code: 'OPERATION_CONFLICT', status: 409, retryable: false }, `${label}·${tag}: 同 opId 新 key`);
+      const retry = retryPayload.retrySameKey;
+      assert.equal(retry.ok, true, `${label}·${tag}: 同 key 重试必须成功，实际 ${JSON.stringify(retry)}`);
+      assert.equal(retry.status, 'succeeded', `${label}·${tag}: 同 key 重试 status`);
+      assert.equal(retry.replay, true, `${label}·${tag}: 同 key 重试必须命中账本重放 replay=true（不重新执行写入）`);
+      assert.equal(retry.receipt.operationId, opId);
+      assert.equal(retry.receipt.entityId, entityId, `${label}·${tag}: 重试必须返回同一 entityId`);
+      assert.equal(retry.receipt.version, 1, `${label}·${tag}: 重试必须返回同一 version=1`);
+      assert.equal(retry.receipt.action, 'create');
+      assert.equal(retry.receipt.at, NOW);
+      assert.equal(retry.event.id, entityId, `${label}·${tag}: 重试 event.id 必须一致`);
+      assert.equal(retry.event.version, 1, `${label}·${tag}: 重试 event.version 必须为 1`);
+      return retry;
+    };
+    const pendingRetryOutcomes = [];
+    for (const o of pendings) {
+      const retry = await runRetry(`pending#${o.index + 1}`);
+      pendingRetryOutcomes.push({ child: o.index + 1, replay: retry.replay, entityId: retry.receipt.entityId, version: retry.receipt.version });
+    }
+    // 无论是否有 pending，并发结束后都再做一次同 key 顺序重试：必须 replay 同一 entityId/version 且不新写。
+    const finalRetry = await runRetry('final');
+    const retrySummary = {
+      pendingRetries: pendingRetryOutcomes.length,
+      pendingRetryOutcomes,
+      finalRetry: { replay: finalRetry.replay, entityId: finalRetry.receipt.entityId, version: finalRetry.receipt.version },
+    };
+    t.diagnostic(`${label} 重试结果 ${JSON.stringify(retrySummary)}`);
+
+    // ── 重试后 DB 与并发结束快照逐字段一致：同 key/新 key 重试均零新增写入 ──
+    withDb(scenario.storeDir, `${label}·重试后`, (db) => {
+      assertReal060Schema(db, `${label}·重试后`);
+      assertIntegrityOk(db, `${label}·重试后`);
+      assert.deepEqual(listEvents(db, actor), postConcurrency.events, `${label}: 同 key 重试与同 opId 新 key 不得新写/改动 event`);
+      assert.deepEqual(listEffects(db), postConcurrency.effects, `${label}: 重试不得产生第二 effect`);
+      assert.deepEqual(listLedger(db), postConcurrency.ledger, `${label}: 重试不得改写/新增 ledger（attempts/updated_at 不变）`);
+      assert.equal(countRows(db, 'tomorrow_schedule_events'), 1, `${label}: 最终 event 仍恰好 1 条`);
+      assert.equal(countRows(db, 'tomorrow_calendar_operation_effects'), 1, `${label}: 最终 effect 仍恰好 1 条`);
+      assert.equal(countRows(db, 'tomorrow_operation_ledger'), 1, `${label}: 最终 ledger 仍恰好 1 条`);
+      assert.equal(countRows(db, 'tomorrow_operation_verifications'), 0, `${label}: 最终仍无 verification`);
+      const ev = eventRow(db, entityId);
+      assert.equal(ev.version, 1, `${label}: 最终 event.version 仍为 1`);
+      assert.equal(ev.operation_id, opId);
+      assert.equal(ev.operation_action, 'create');
+      const l = ledgerRow(db, opId);
+      assert.equal(l.status, 'succeeded');
+      assert.equal(l.attempts, 1);
+      assert.equal(l.updated_at, NOW);
+    });
+    t.diagnostic(`${label} 汇总 ${JSON.stringify({ n: N, preRetry: distributionBeforeRetries, retrySummary, finalCounts: { events: 1, effects: 1, ledger: 1 } })}`);
+  } finally {
+    for (const state of states) terminateStray(state);
     cleanupScenario(scenario);
   }
 });
