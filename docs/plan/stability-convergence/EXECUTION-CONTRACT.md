@@ -3,6 +3,8 @@
 > Phase 0 · task-25。代码读取基线 `593d7ad6`。
 > 本文定义 **Phase 1 要落地的目标契约**：动作从提议到回执的状态、确认绑定、幂等、部分成功、写后回读、回执与红线。
 > **现状并不等于本契约**：当前只有零散的校验 / 回执 / 去重；差距逐条列在 §11。凡是「拟增 / 必须 / 不得」都是目标要求，不是已实现能力。
+>
+> **Phase 1 / 1.5A 边界（task-37 追加；不改上文历史核验）**：Phase 1 kernel 已随 `bddeb2b9` 合入（058 账本、059 version/CAS、`calendarKernel` / `operationLedger` / `timeContract`）；§11 的差距表写于 `593d7ad6`，保留为 Phase 1 前的历史记录。**Phase 1.5A 新增的双时钟（`referenceNow` / `executionNow` / `deps.clock`）、migration 060 + `tomorrow_calendar_operation_effects` 原子凭证、UNKNOWN 独立 verification / `reconcileCalendarOperation`、TTL 30s 竞态与 Phase 1.5B 未完成边界，统一见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md)**；**Phase 1.5A 已实现，待复审 / E2E**（工作树含未提交 060 两表 + `calendarKernel` / `operationLedger` / `eventStore` 最终改动；HEAD 仍 `bddeb2b9`）。**不代表已接入真实聊天；Phase 1.5B 未做**。本文件 §3–§10 的状态机 / 确认 / 幂等 / 回读 / 红线目标仍适用，1.5A 不改变其语义。
 
 ## 1. 目的与一句话原则
 
@@ -224,6 +226,8 @@ AUTHORIZED → EXECUTING → SUCCEEDED / FAILED / UNKNOWN → VERIFIED → RECEI
 
 ## 11. 当前实现差距（截至 `593d7ad6`，逐条有据）
 
+> 历史记录：此表写于 Phase 1 实现前；Phase 1 kernel 已合入 `bddeb2b9`（058/059、`calendarKernel` / `operationLedger` / `timeContract`）。Phase 1.5A 新增的双时钟 / 060 原子 effect / UNKNOWN 核实已实现、待复审 / E2E，见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md)；本表不回改。
+
 | # | 差距 | 现状证据 |
 |---|---|---|
 | 1 | **没有统一操作状态机 / 操作账本**；动作直接执行 | 规则分支 `application/chat.js:325` → `chat/reply.js:1142-1177`（返回 `workAction`）→ `generateReply` `:1745-1801` 调 `toolContext.runWorkAction`；入口在 `app/api/chat/route.js:452-480` 直接 `performWorkAction` / `performEvent` / `applyExplicitTaboo` / `performArtifactFromText` 等；没有 PROPOSED→…→RECEIPTED 记录 |
@@ -245,6 +249,6 @@ AUTHORIZED → EXECUTING → SUCCEEDED / FAILED / UNKNOWN → VERIFIED → RECEI
 1. **操作记录 + 幂等键**：服务端 `operationId`、持久化 before-execute、同键重放 / 冲突、UNKNOWN 对账；覆盖规则链与工具链的统一执行入口（先覆盖日程 / 提醒 / 任务 / 记忆删除）。
 2. **确认绑定**：确认单存储、绑定字段、TTL、单次消费、取消；先用于删除类 / 记忆删除 / 多目标歧义；复用或对齐 `runs` 的 `awaiting_confirm` 语义。
 3. **写后回读**：对新增 / 修改 / 删除按 §7 表回读；回读失败 → UNKNOWN；回执按 VERIFIED 结果生成；失败 / partial / UNKNOWN 也出结构化回执。
-4. **日程 / 提醒工具补齐**：`event_update` / `event_delete` / 提醒增删（见 `CALENDAR-REMINDER-CONTRACT.md` §6），规则链与工具链走同一服务，去掉重复逻辑；修复缺时间 / 过去时间 / 一句两提醒 / 多提醒回执；**全天提前量按已定口径拒绝**（`ALL_DAY_REMINDER_BEFORE_DAY_START`；工作树 `timeContract.js:36-37,298-302` 已有实现，未提交）。
+4. **日程 / 提醒工具补齐**：`event_update` / `event_delete` / 提醒增删（见 `CALENDAR-REMINDER-CONTRACT.md` §6），规则链与工具链走同一服务，去掉重复逻辑；修复缺时间 / 过去时间 / 一句两提醒 / 多提醒回执；**全天提前量按已定口径拒绝**（`ALL_DAY_REMINDER_BEFORE_DAY_START`；已随 `bddeb2b9` 合入的 `timeContract.js:336` 实现）。
 5. **评测观测（Phase 1）**：v1.1 runner 读全量 `memory.json` + `extract-pending.json` + `erasures`，记录候选撤销 / 复活、删除、确认 / 幂等 / 取消；`score.mjs` 补 R1-memory / R5 / R6 自动初判、R2-memory 精确化；k=3 取最差；新报告与旧基线分列。**纯语义 vs 裸模型对照按 SCORECARD §8.4.2 属 Phase 2/3，不参与 Phase 1 门禁**（不列入本 Phase 1 必做）。
 6. **回归**：PR #46–#54 相关测试、P5、archtest、build、perf、mobile gate 不弱化；不切 messages 主存。

@@ -1,7 +1,13 @@
-// operationLedger.test.mjs —— Phase 1 持久化执行账本验收（migration 058 + operationLedger.js）。
-// 覆盖：迁移 058 自动应用/表结构/唯一约束/down 可回滚；旧库（001–057）升级只补 058 且不丢旧数据；
+// operationLedger.test.mjs —— Phase 1 持久化执行账本 + Phase 1.5A 原子凭证/核实记录验收
+// （migration 058/060 + operationLedger.js）。
+// Phase 1 覆盖：迁移 058 自动应用/表结构/唯一约束/down 可回滚；旧库（001–057）升级不丢旧数据；
 //       新请求、重放、幂等冲突、operation 冲突、不同 owner 同 key 隔离、终态不可改、UNKNOWN 保持、
 //       结果 JSON 校验、入参校验、BUSY 不抛且不半写、关闭重开与跨进程重启后持久。
+// Phase 1.5A 追加：迁移 060 自动应用/旧库（001–059）升级/down 回滚重前滚；schedule_events 的
+//       operation_id/operation_action 列；effect 表/触发器：create/update/cancel 同语句/同事务生成、
+//       事务回滚则 effect 回滚、legacy 无 operation 写入不生成、重复 operation 不覆盖、多 operation→同实体；
+//       verification：save/get、owner 隔离、不存在/跨 owner 拒绝、重复保存更新为最新、JSON 校验、
+//       pending→unknown 后独立核实不改 ledger、fail-closed（损坏/存储故障）。
 // 隔离：STORE_DATA_DIR 指向 mkdtemp 临时目录（不碰仓库 data/ 与生产数据）；不启 HTTP、不联网、不调模型。
 // 本模块不持有跨调用状态；测试互不清理对方数据，用独立 owner/operationId/key 前缀隔离。
 import { test } from 'node:test';
@@ -19,7 +25,9 @@ const DB_PATH = path.join(STORE_DIR, 'app.sqlite');
 const MIGRATIONS_DIR = path.join(ROOT, 'server', 'data', 'migrations');
 const LEDGER_PATH = path.join(ROOT, 'server', 'tomorrow', 'execution', 'operationLedger.js');
 const LEDGER_URL = pathToFileURL(LEDGER_PATH).href;
+const SQLITE_URL = pathToFileURL(path.join(ROOT, 'server', 'store', 'sqlite.js')).href;
 const DOWN_PATH = path.join(MIGRATIONS_DIR, 'down', '058_operation_ledger.down.sql');
+const DOWN_PATH_060 = path.join(MIGRATIONS_DIR, 'down', '060_operation_effects.down.sql');
 
 Object.assign(process.env, {
   STORE_BACKEND: 'sqlite',
@@ -36,9 +44,11 @@ fs.mkdirSync(STORE_DIR, { recursive: true });
 const ledger = await import('./operationLedger.js');
 const {
   beginOperation, completeOperation, getOperation, findOperationByIdempotency,
+  getOperationVerification, saveOperationVerification,
   OPERATION_STATUSES, TERMINAL_OPERATION_STATUSES,
+  OPERATION_EFFECTS_TABLE, OPERATION_VERIFICATIONS_TABLE, OPERATION_VERIFICATION_VERDICTS,
 } = ledger;
-const { ensureSqlite } = await import('../../store/sqlite.js');
+const { ensureSqlite, migrate } = await import('../../store/sqlite.js');
 const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
 
 const NOW = '2026-12-17T01:00:00.000Z';
@@ -46,6 +56,8 @@ const at = (seconds) => new Date(Date.parse(NOW) + seconds * 1000).toISOString()
 const liveDb = () => ensureSqlite();
 const rowById = (id) => liveDb().prepare('SELECT * FROM tomorrow_operation_ledger WHERE id = ?').get(id);
 const countOwner = (owner) => liveDb().prepare('SELECT COUNT(*) AS c FROM tomorrow_operation_ledger WHERE owner_id = ?').get(owner).c;
+const effectByOperation = (operationId) => liveDb().prepare('SELECT * FROM tomorrow_calendar_operation_effects WHERE operation_id = ?').get(operationId);
+const verificationRow = (operationId) => liveDb().prepare('SELECT * FROM tomorrow_operation_verifications WHERE operation_id = ?').get(operationId);
 
 // 以子进程（独立 Node 进程 / 独立 sqlite 连接）执行账本操作；子进程用 __LEDGER__ 前缀输出 JSON，避免与警告/日志混在一起。
 function runChild(code, storeDir = STORE_DIR) {
@@ -61,7 +73,7 @@ function runChild(code, storeDir = STORE_DIR) {
   return JSON.parse(line.slice('__LEDGER__'.length));
 }
 
-// 先触发一次 ensureSqlite()：migrate() 自动应用 058，后续测试可直接查原始表。
+// 先触发一次 ensureSqlite()：migrate() 自动应用 058/059/060，后续测试可直接查原始表。
 ensureSqlite();
 
 test.after(() => {
@@ -636,7 +648,7 @@ test('重启后持久：关闭并重置共享连接后记录仍在；同请求�
   assert.equal(countOwner('owner-restart'), 2);
 });
 
-test('旧库升级：只应用过 001–057 的旧库经 migrate() 自动只补 058；旧表数据保留；账本可用', () => {
+test('旧库升级（001–057）：经 migrate() 自动补 058/059/060；旧表数据保留；账本可用', () => {
   const legacyDir = path.join(TMP, 'legacy-store');
   fs.mkdirSync(legacyDir, { recursive: true });
   const legacyDbPath = path.join(legacyDir, 'app.sqlite');
@@ -671,7 +683,7 @@ test('旧库升级：只应用过 001–057 的旧库经 migrate() 自动只补 
     legacy.close();
   }
 
-  // 以旧库目录启动账本（新进程）：ensureSqlite() → migrate() 应自动只补 058 并保留旧行。
+  // 以旧库目录启动账本（新进程）：ensureSqlite() → migrate() 应自动补 058/059/060 并保留旧行。
   const code = [
     'const l = await import(' + JSON.stringify(LEDGER_URL) + ');',
     "const begun = l.beginOperation({ actor: 'owner-legacy', operationId: 'op-legacy-1', idempotencyKey: 'key-legacy-1', kind: 'calendar.create', requestHash: 'hash-legacy-1', now: '2026-12-17T03:00:00.000Z' });",
@@ -688,11 +700,14 @@ test('旧库升级：只应用过 001–057 的旧库经 migrate() 自动只补 
   const after = new DatabaseSync(legacyDbPath);
   try {
     const versions = after.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((r) => r.version);
-    assert.deepEqual(versions, files, '升级后：旧 57 条登记保留 + 仅新增 058');
+    assert.deepEqual(versions, files, '升级后：旧 57 条登记保留 + 新增 058/059/060');
     const oldRow = after.prepare('SELECT * FROM tomorrow_schedule_events WHERE id = ?').get('legacy-ev-1');
     assert.ok(oldRow, '旧业务数据必须保留');
     assert.equal(oldRow.title, '旧库已有日程');
     assert.equal(oldRow.deleted_at, null);
+    assert.equal(oldRow.version, 1, '059：旧行 version 默认 1');
+    assert.equal(oldRow.operation_id, null, '060：旧行 provenance 保持 NULL');
+    assert.equal(oldRow.operation_action, null);
     assert.equal(after.prepare('SELECT COUNT(*) AS c FROM tomorrow_schedule_events').get().c, 1);
     const ledgerRow = after.prepare('SELECT * FROM tomorrow_operation_ledger WHERE id = ?').get('op-legacy-1');
     assert.ok(ledgerRow, '旧库升级后账本表应可用');
@@ -776,4 +791,743 @@ test('多连接并发同 key：4 个独立子进程同时 begin 同一请求 →
   assert.equal(countOwner('owner-race'), 1, '只能落 1 行');
   assert.equal(rowById('op-race-1').status, 'pending');
   assert.equal(getOperation('owner-race', 'op-race-1').requestHash, 'hash-race-1');
+});
+
+// ==================== 11. Phase 1.5A：迁移 060 / 原子操作凭证 / 核实记录 ====================
+
+test('迁移 060 自动应用：schedule_events 增 operation_id/operation_action；effects 表(列/PK/CHECK/索引/触发器) 与 verifications 表(列/PK/CHECK) 齐备；down 在 down/', () => {
+  assert.equal(OPERATION_EFFECTS_TABLE, 'tomorrow_calendar_operation_effects');
+  assert.equal(OPERATION_VERIFICATIONS_TABLE, 'tomorrow_operation_verifications');
+  assert.deepEqual([...OPERATION_VERIFICATION_VERDICTS], ['confirmed_committed', 'confirmed_not_committed']);
+
+  const db = liveDb();
+  const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+  assert.ok(files.includes('060_operation_effects.sql'));
+  const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((r) => r.version);
+  assert.ok(versions.includes('060_operation_effects.sql'), '060 必须记入 schema_migrations');
+  assert.equal(versions.length, files.length, '所有迁移文件（含 060）均已登记');
+
+  // tomorrow_schedule_events：只新增两个可空 TEXT provenance 列。
+  const evCols = db.prepare("SELECT name, type, \"notnull\" FROM pragma_table_info('tomorrow_schedule_events')").all();
+  const evCol = (name) => evCols.find((c) => c.name === name);
+  for (const name of ['operation_id', 'operation_action']) {
+    assert.ok(evCol(name), 'tomorrow_schedule_events 缺列 ' + name);
+    assert.equal(String(evCol(name).type).toUpperCase(), 'TEXT');
+    assert.equal(Number(evCol(name).notnull), 0, name + ' 必须可空（旧行 NULL）');
+  }
+  assert.ok(evCol('version'), '059 的 version 列仍在');
+
+  // tomorrow_calendar_operation_effects：operation_id PK + 列顺序/可空 + CHECK(action)。
+  const effCols = db.prepare("SELECT name, type, \"notnull\", pk FROM pragma_table_info('tomorrow_calendar_operation_effects')").all();
+  assert.deepEqual(effCols.map((c) => c.name), ['operation_id', 'entity_id', 'action', 'resulting_version', 'created_at']);
+  const effCol = (name) => effCols.find((c) => c.name === name);
+  assert.equal(effCol('operation_id').pk, 1, 'effects.operation_id 必须为主键');
+  for (const name of ['entity_id', 'action', 'resulting_version', 'created_at']) assert.equal(Number(effCol(name).notnull), 1, name + ' NOT NULL');
+  assert.equal(String(effCol('action').type).toUpperCase(), 'TEXT');
+  assert.equal(String(effCol('resulting_version').type).toUpperCase(), 'INTEGER');
+  const indexes = db.prepare("PRAGMA index_list('tomorrow_calendar_operation_effects')").all();
+  assert.ok(indexes.some((i) => i.name === 'idx_tomorrow_calendar_operation_effects_entity'), '缺 effect 实体索引');
+
+  // 触发器：AFTER INSERT + AFTER UPDATE OF operation_id；INSERT OR IGNORE；resulting_version=COALESCE(NEW.version,1)。
+  const triggers = db.prepare("SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='tomorrow_schedule_events' ORDER BY name").all();
+  assert.deepEqual(triggers.map((t) => t.name), ['trg_tomorrow_schedule_events_effect_insert', 'trg_tomorrow_schedule_events_effect_update']);
+  const insertTrigger = triggers.find((t) => t.name === 'trg_tomorrow_schedule_events_effect_insert');
+  const updateTrigger = triggers.find((t) => t.name === 'trg_tomorrow_schedule_events_effect_update');
+  assert.match(insertTrigger.sql, /AFTER INSERT ON tomorrow_schedule_events/i);
+  assert.match(updateTrigger.sql, /AFTER UPDATE OF operation_id ON tomorrow_schedule_events/i);
+  for (const trigger of triggers) {
+    assert.match(trigger.sql, /INSERT OR IGNORE INTO tomorrow_calendar_operation_effects/i);
+    assert.match(trigger.sql, /COALESCE\(NEW\.version, 1\)/);
+    assert.match(trigger.sql, /NEW\.operation_action IN \('create', 'update', 'cancel'\)/);
+    assert.match(trigger.sql, /NEW\.operation_id IS NOT NULL/);
+  }
+
+  // tomorrow_operation_verifications：operation_id PK + 列顺序/可空 + CHECK(verdict)。
+  const verCols = db.prepare("SELECT name, type, \"notnull\", pk FROM pragma_table_info('tomorrow_operation_verifications')").all();
+  assert.deepEqual(verCols.map((c) => c.name), [
+    'operation_id', 'owner_id', 'verdict', 'entity_id', 'resulting_version',
+    'current_state', 'current_version', 'verified_at', 'evidence_json',
+  ]);
+  const verCol = (name) => verCols.find((c) => c.name === name);
+  assert.equal(verCol('operation_id').pk, 1, 'verifications.operation_id 必须为主键');
+  for (const name of ['owner_id', 'verdict', 'verified_at', 'evidence_json']) assert.equal(Number(verCol(name).notnull), 1, name + ' NOT NULL');
+  for (const name of ['entity_id', 'resulting_version', 'current_state', 'current_version']) assert.equal(Number(verCol(name).notnull), 0, name + ' 必须可空');
+
+  // CHECK 约束由 DB 强制：非法 action / verdict 直接拒绝（临时 savepoint 回滚，不留脏行）。
+  db.exec('SAVEPOINT sp_060_checks');
+  try {
+    assert.throws(() => db.prepare("INSERT INTO tomorrow_calendar_operation_effects(operation_id, entity_id, action, resulting_version, created_at) VALUES ('bad-action-1', 'ev-x', 'delete', 1, ?)").run(NOW), /CHECK constraint failed/);
+    assert.throws(() => db.prepare("INSERT INTO tomorrow_operation_verifications(operation_id, owner_id, verdict, verified_at, evidence_json) VALUES ('bad-verdict-1', 'owner-x', 'maybe', ?, 'null')").run(NOW), /CHECK constraint failed/);
+  } finally {
+    db.exec('ROLLBACK TO sp_060_checks');
+    db.exec('RELEASE sp_060_checks');
+  }
+  assert.equal(effectByOperation('bad-action-1') ?? null, null);
+  assert.equal(verificationRow('bad-verdict-1') ?? null, null);
+
+  // down 必须在 down/ 子目录（根目录 *.sql 会被 migrate 当正向迁移执行），且覆盖全部回滚步骤。
+  assert.ok(fs.existsSync(DOWN_PATH_060), '缺 060 down 文件');
+  assert.ok(!fs.existsSync(path.join(MIGRATIONS_DIR, '060_operation_effects.down.sql')), 'down 不能放迁移根目录');
+  const downSql = fs.readFileSync(DOWN_PATH_060, 'utf8');
+  for (const pattern of [
+    /DROP TRIGGER IF EXISTS trg_tomorrow_schedule_events_effect_insert/,
+    /DROP TRIGGER IF EXISTS trg_tomorrow_schedule_events_effect_update/,
+    /DROP INDEX IF EXISTS idx_tomorrow_calendar_operation_effects_entity/,
+    /DROP TABLE IF EXISTS tomorrow_calendar_operation_effects/,
+    /DROP TABLE IF EXISTS tomorrow_operation_verifications/,
+    /ALTER TABLE tomorrow_schedule_events DROP COLUMN operation_action/,
+    /ALTER TABLE tomorrow_schedule_events DROP COLUMN operation_id/,
+    /DELETE FROM schema_migrations WHERE version = '060_operation_effects\.sql'/,
+  ]) assert.match(downSql, pattern);
+});
+
+test('060 触发器（create/legacy）：业务 INSERT 同语句生成 effect、同事务可见、回滚一并回滚；legacy/空 op/非法 action 不生成', () => {
+  const db = liveDb();
+  const owner = 'owner-fx-create';
+  const insertSql = `INSERT INTO tomorrow_schedule_events
+    (id, owner_id, title, start_at, reminders_json, created_at, updated_at, version, operation_id, operation_action)
+    VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`;
+
+  // 1) 业务写与 effect 同一事务：未提交时同事务已可见；ROLLBACK 后业务行与 effect 一并消失（原子）。
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(insertSql).run('fx-rollback-1', owner, '回滚的日程', '2026-12-20T09:00:00.000Z', NOW, NOW, 1, 'op-fx-rollback-1', 'create');
+    const inside = effectByOperation('op-fx-rollback-1');
+    assert.ok(inside, '同一事务内触发器已写入 effect（与业务写同一 SQL 语句/同一事务）');
+    assert.equal(inside.entity_id, 'fx-rollback-1');
+    assert.equal(inside.action, 'create');
+    assert.equal(inside.resulting_version, 1);
+    assert.equal(inside.created_at, NOW);
+    db.exec('ROLLBACK');
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+    throw error;
+  }
+  assert.equal(db.prepare("SELECT id FROM tomorrow_schedule_events WHERE id = 'fx-rollback-1'").get() ?? null, null, '回滚后业务行不存在');
+  assert.equal(effectByOperation('op-fx-rollback-1') ?? null, null, '回滚后 effect 必须一并回滚');
+
+  // 2) 自动提交单语句 INSERT(create) → effect 立即存在；version 缺省 = 1。
+  db.prepare(insertSql).run('fx-create-1', owner, '新建日程', '2026-12-20T10:00:00.000Z', NOW, NOW, 1, 'op-fx-create-1', 'create');
+  const created = effectByOperation('op-fx-create-1');
+  assert.ok(created, 'create 必须生成 effect');
+  assert.equal(created.entity_id, 'fx-create-1');
+  assert.equal(created.action, 'create');
+  assert.equal(created.resulting_version, 1);
+  assert.equal(created.created_at, NOW);
+  const evRow = db.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'fx-create-1'").get();
+  assert.equal(evRow.operation_id, 'op-fx-create-1');
+  assert.equal(evRow.operation_action, 'create');
+  assert.equal(evRow.version, 1);
+
+  // 3) 非法 action / 空或空白 operation_id / 缺失 action：业务行可写，但不生成 effect。
+  db.prepare(insertSql).run('fx-bad-action-1', owner, '非法 action', '2026-12-20T10:10:00.000Z', NOW, NOW, 1, 'op-fx-bad-action-1', 'delete');
+  db.prepare(insertSql).run('fx-empty-op-1', owner, '空 operationId', '2026-12-20T10:20:00.000Z', NOW, NOW, 1, '', 'create');
+  db.prepare(insertSql).run('fx-space-op-1', owner, '空白 operationId', '2026-12-20T10:30:00.000Z', NOW, NOW, 1, '   ', 'create');
+  db.prepare(insertSql).run('fx-null-action-1', owner, '缺 action', '2026-12-20T10:40:00.000Z', NOW, NOW, 1, 'op-fx-null-action-1', null);
+  db.prepare(insertSql).run('fx-null-op-1', owner, '缺 operationId', '2026-12-20T10:50:00.000Z', NOW, NOW, 1, null, 'create');
+  assert.equal(effectByOperation('op-fx-bad-action-1') ?? null, null, '非法 action 不生成 effect');
+  assert.equal(effectByOperation('op-fx-null-action-1') ?? null, null, '缺 action 不生成 effect');
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects WHERE entity_id IN ('fx-bad-action-1','fx-empty-op-1','fx-space-op-1','fx-null-action-1','fx-null-op-1')").get().c, 0);
+
+  // 4) legacy 写（完全不写 operation_id/action，含 INSERT / UPDATE / 软删 UPDATE）→ 不生成 effect。
+  const before = db.prepare('SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects').get().c;
+  db.prepare(`INSERT INTO tomorrow_schedule_events(id, owner_id, title, start_at, reminders_json, created_at, updated_at) VALUES (?, ?, ?, ?, '[]', ?, ?)`)
+    .run('fx-legacy-1', owner, 'legacy 日程', '2026-12-20T11:00:00.000Z', NOW, NOW);
+  db.prepare('UPDATE tomorrow_schedule_events SET title = ?, updated_at = ?, version = version + 1 WHERE id = ?').run('legacy 日程改', at(1), 'fx-legacy-1');
+  db.prepare('UPDATE tomorrow_schedule_events SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE id = ?').run(at(2), at(2), 'fx-legacy-1');
+  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects').get().c, before, 'legacy 写（无 operation_id）不得生成 effect');
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects WHERE entity_id = 'fx-legacy-1'").get().c, 0);
+  assert.equal(db.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'fx-legacy-1'").get().version, 3, 'legacy 业务更新仍旧生效');
+});
+
+test('060 触发器（update/cancel）：业务 UPDATE 同语句 SET operation_id/action 才生成 effect；resulting_version=新 version；未命中/旧式 UPDATE 不触发', () => {
+  const db = liveDb();
+  const owner = 'owner-fx-update';
+  db.prepare(`INSERT INTO tomorrow_schedule_events(id, owner_id, title, start_at, reminders_json, created_at, updated_at) VALUES (?, ?, ?, ?, '[]', ?, ?)`)
+    .run('fx-upd-1', owner, '原日程', '2026-12-20T09:00:00.000Z', NOW, NOW);
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects WHERE entity_id = 'fx-upd-1'").get().c, 0);
+
+  // 旧式 UPDATE（SET 列表不含 operation_id）：即使行上以后会有旧 provenance，也不触发。
+  db.prepare('UPDATE tomorrow_schedule_events SET title = ?, version = version + 1, updated_at = ? WHERE id = ?').run('旧式更新', at(1), 'fx-upd-1');
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects WHERE entity_id = 'fx-upd-1'").get().c, 0, 'UPDATE 未包含 operation_id 不得生成 effect');
+
+  // 带 provenance 的业务 update：同一语句 SET title/version/updated_at/operation_id/operation_action。
+  db.prepare(`UPDATE tomorrow_schedule_events SET title = ?, version = ?, updated_at = ?, operation_id = ?, operation_action = ? WHERE id = ? AND version = ?`)
+    .run('新标题', 3, at(2), 'op-fx-update-1', 'update', 'fx-upd-1', 2);
+  const updEffect = effectByOperation('op-fx-update-1');
+  assert.ok(updEffect, 'update 必须生成 effect');
+  assert.equal(updEffect.entity_id, 'fx-upd-1');
+  assert.equal(updEffect.action, 'update');
+  assert.equal(updEffect.resulting_version, 3, 'resulting_version 为写入后的新 version');
+  assert.equal(updEffect.created_at, at(2));
+  const afterUpd = db.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'fx-upd-1'").get();
+  assert.equal(afterUpd.operation_id, 'op-fx-update-1');
+  assert.equal(afterUpd.operation_action, 'update');
+  assert.equal(afterUpd.version, 3);
+
+  // WHERE 未命中（版本冲突）→ 业务行与 effect 都不写。
+  db.prepare(`UPDATE tomorrow_schedule_events SET title = ?, version = ?, updated_at = ?, operation_id = ?, operation_action = ? WHERE id = ? AND version = ?`)
+    .run('冲突写', 4, at(3), 'op-fx-update-conflict', 'update', 'fx-upd-1', 2);
+  assert.equal(effectByOperation('op-fx-update-conflict') ?? null, null, '未命中行的 UPDATE 不生成 effect');
+  assert.equal(db.prepare("SELECT title FROM tomorrow_schedule_events WHERE id = 'fx-upd-1'").get().title, '新标题');
+
+  // SET 含 operation_id 但 action 非法 → 业务行照写、不生成 effect。
+  db.prepare(`UPDATE tomorrow_schedule_events SET title = ?, updated_at = ?, operation_id = ?, operation_action = ? WHERE id = ?`)
+    .run('非法动作', at(4), 'op-fx-update-badaction', 'delete', 'fx-upd-1');
+  assert.equal(effectByOperation('op-fx-update-badaction') ?? null, null);
+
+  // 新 operation 的 update（合法）→ effect(v4)。
+  db.prepare(`UPDATE tomorrow_schedule_events SET version = ?, updated_at = ?, operation_id = ?, operation_action = ? WHERE id = ?`)
+    .run(4, at(5), 'op-fx-update-2', 'update', 'fx-upd-1');
+  const upd2 = effectByOperation('op-fx-update-2');
+  assert.ok(upd2);
+  assert.equal(upd2.action, 'update');
+  assert.equal(upd2.resulting_version, 4);
+  assert.equal(upd2.created_at, at(5));
+
+  // cancel：软删 UPDATE 同一语句 SET deleted_at/version/updated_at/operation_id/operation_action='cancel'。
+  db.prepare(`UPDATE tomorrow_schedule_events SET deleted_at = ?, version = ?, updated_at = ?, operation_id = ?, operation_action = ? WHERE id = ? AND deleted_at IS NULL AND version = ?`)
+    .run(at(6), 5, at(6), 'op-fx-cancel-1', 'cancel', 'fx-upd-1', 4);
+  const cancelEffect = effectByOperation('op-fx-cancel-1');
+  assert.ok(cancelEffect, 'cancel 必须生成 effect');
+  assert.equal(cancelEffect.entity_id, 'fx-upd-1');
+  assert.equal(cancelEffect.action, 'cancel');
+  assert.equal(cancelEffect.resulting_version, 5, 'cancel 的 resulting_version 为软删后新 version');
+  assert.equal(cancelEffect.created_at, at(6));
+  const afterCancel = db.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'fx-upd-1'").get();
+  assert.equal(afterCancel.deleted_at, at(6));
+  assert.equal(afterCancel.version, 5);
+  assert.equal(afterCancel.operation_id, 'op-fx-cancel-1');
+  assert.equal(afterCancel.operation_action, 'cancel');
+
+  // 同一实体先后被多个 operation 写：各自一条 effect（多对一），旧 effect 不被覆盖。
+  assert.equal(effectByOperation('op-fx-update-1').action, 'update');
+  assert.equal(effectByOperation('op-fx-update-2').action, 'update');
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects WHERE entity_id = 'fx-upd-1'").get().c, 3);
+
+  // 重复取消（WHERE deleted_at IS NULL 未命中）→ 不产生新 effect。
+  db.prepare(`UPDATE tomorrow_schedule_events SET deleted_at = ?, version = ?, updated_at = ?, operation_id = ?, operation_action = ? WHERE id = ? AND deleted_at IS NULL`)
+    .run(at(7), 6, at(7), 'op-fx-cancel-again', 'cancel', 'fx-upd-1');
+  assert.equal(effectByOperation('op-fx-cancel-again') ?? null, null);
+
+  // 取消后管理类 UPDATE（不触碰 operation_id）→ 不触发 effect（即使行上已有旧 operation_id）。
+  const beforeCount = db.prepare("SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects WHERE entity_id = 'fx-upd-1'").get().c;
+  db.prepare('UPDATE tomorrow_schedule_events SET title = ?, version = version + 1, updated_at = ? WHERE id = ?').run('取消后管理改标题', at(8), 'fx-upd-1');
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects WHERE entity_id = 'fx-upd-1'").get().c, beforeCount, '不触碰 operation_id 的 UPDATE 不触发 effect');
+});
+
+test('060 重复操作不覆盖：同一 operationId 再次 update/写入其他实体 → effect 保留首次凭证；event 行 provenance 为 last-write', () => {
+  const db = liveDb();
+  const owner = 'owner-fx-dup';
+  db.prepare(`INSERT INTO tomorrow_schedule_events(id, owner_id, title, start_at, reminders_json, created_at, updated_at, operation_id, operation_action) VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?)`)
+    .run('fx-dup-1', owner, '首写', '2026-12-20T09:00:00.000Z', NOW, NOW, 'op-fx-dup-1', 'create');
+  const first = effectByOperation('op-fx-dup-1');
+  assert.deepEqual({ ...first }, { operation_id: 'op-fx-dup-1', entity_id: 'fx-dup-1', action: 'create', resulting_version: 1, created_at: NOW });
+
+  // 同一 operationId 再次 update 同一实体（模拟重复写/重放 bug）：INSERT OR IGNORE → effect 不覆盖。
+  db.prepare(`UPDATE tomorrow_schedule_events SET title = ?, version = ?, updated_at = ?, operation_id = ?, operation_action = ? WHERE id = ?`)
+    .run('重复 update', 2, at(1), 'op-fx-dup-1', 'update', 'fx-dup-1');
+  assert.deepEqual({ ...effectByOperation('op-fx-dup-1') }, { ...first }, '重复 operationId 不得覆盖首条 effect');
+  // event 行是 last-write provenance：同一 op、action=update、version=2、updated_at=at(1)。
+  const ev = db.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'fx-dup-1'").get();
+  assert.equal(ev.operation_id, 'op-fx-dup-1');
+  assert.equal(ev.operation_action, 'update');
+  assert.equal(ev.version, 2);
+  assert.equal(ev.updated_at, at(1));
+
+  // 同一 operationId 又写到另一个实体（违规复用）→ 仍 IGNORE：operationId 仍映射首个实体，只此一行。
+  db.prepare(`INSERT INTO tomorrow_schedule_events(id, owner_id, title, start_at, reminders_json, created_at, updated_at, operation_id, operation_action) VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?)`)
+    .run('fx-dup-2', owner, '另一个实体', '2026-12-20T10:00:00.000Z', at(2), at(2), 'op-fx-dup-1', 'create');
+  assert.equal(effectByOperation('op-fx-dup-1').entity_id, 'fx-dup-1', '同一 operationId 只能映射首个已提交实体');
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects WHERE operation_id = 'op-fx-dup-1'").get().c, 1);
+
+  // 新 operationId 写同一实体 → 正常追加（多对一）；旧 effect 不变。
+  db.prepare(`UPDATE tomorrow_schedule_events SET version = ?, updated_at = ?, operation_id = ?, operation_action = ? WHERE id = ?`)
+    .run(3, at(3), 'op-fx-dup-2', 'update', 'fx-dup-1');
+  const second = effectByOperation('op-fx-dup-2');
+  assert.ok(second);
+  assert.equal(second.entity_id, 'fx-dup-1');
+  assert.equal(second.action, 'update');
+  assert.equal(second.resulting_version, 3);
+  assert.equal(second.created_at, at(3));
+  assert.equal(effectByOperation('op-fx-dup-1').action, 'create', '旧 operation effect 不被后续写改动');
+  assert.equal(effectByOperation('op-fx-dup-1').resulting_version, 1);
+});
+
+test('060 旧库升级（001–059 → 060）：经 migrate() 自动补 060；旧日程保留（version 保留、provenance 为 NULL）；新写生成 effect 且核实 API 可用', () => {
+  const legacyDir = path.join(TMP, 'legacy-store-059');
+  fs.mkdirSync(legacyDir, { recursive: true });
+  const legacyDbPath = path.join(legacyDir, 'app.sqlite');
+  const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+  const before060 = files.filter((f) => f < '060_operation_effects.sql');
+  assert.ok(files.includes('060_operation_effects.sql'));
+  assert.ok(before060.length >= 59 && before060.length < files.length);
+
+  // 原始连接复刻只应用过 001–059 的旧库（含 059 version 列，无 060 列/表/触发器），并写一条旧日程（version=3）。
+  const legacy = new DatabaseSync(legacyDbPath);
+  try {
+    legacy.exec('PRAGMA journal_mode = WAL');
+    legacy.exec('PRAGMA busy_timeout = 3000');
+    legacy.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+    const mark = legacy.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)');
+    for (const file of before060) {
+      const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
+      legacy.exec('BEGIN');
+      try {
+        legacy.exec(sql);
+        mark.run(file, '2026-12-01T00:00:00.000Z');
+        legacy.exec('COMMIT');
+      } catch (error) {
+        try { legacy.exec('ROLLBACK'); } catch { /* ignore */ }
+        throw new Error('旧库(059)构建失败 ' + file + ' :: ' + error.message);
+      }
+    }
+    legacy.prepare('INSERT INTO tomorrow_schedule_events(id, title, start_at, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('legacy-059-ev-1', '旧库 059 日程', '2026-12-20T09:00:00.000Z', 3, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z');
+    const beforeCols = legacy.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().map((c) => c.name);
+    assert.ok(beforeCols.includes('version'));
+    assert.ok(!beforeCols.includes('operation_id'), '升级前旧库无 operation_id 列');
+    assert.ok(!beforeCols.includes('operation_action'), '升级前旧库无 operation_action 列');
+    assert.equal(legacy.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'table' AND name IN ('tomorrow_calendar_operation_effects', 'tomorrow_operation_verifications')").get().c, 0);
+    assert.equal(legacy.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tomorrow_schedule_events'").get().c, 0);
+    assert.equal(legacy.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get().c, before060.length);
+  } finally {
+    legacy.close();
+  }
+
+  // 新进程以旧库目录启动账本：ensureSqlite() → migrate() 自动只补 060；随后新写日程带 provenance → effect；核实 API 可用。
+  const eventInsertSql = `INSERT INTO tomorrow_schedule_events
+    (id, owner_id, title, start_at, reminders_json, created_at, updated_at, version, operation_id, operation_action)
+    VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`;
+  const code = [
+    'const l = await import(' + JSON.stringify(LEDGER_URL) + ');',
+    'const { ensureSqlite } = await import(' + JSON.stringify(SQLITE_URL) + ');',
+    'const db = ensureSqlite();',
+    "const begun = l.beginOperation({ actor: 'owner-upgrade-060', operationId: 'op-upgrade-060', idempotencyKey: 'key-upgrade-060', kind: 'calendar.create', requestHash: 'hash-upgrade-060', now: '2026-12-17T05:00:00.000Z' });",
+    'db.prepare(' + JSON.stringify(eventInsertSql) + ").run('upg-060-ev-1', 'owner-upgrade-060', '升级后新建', '2026-12-20T09:00:00.000Z', '2026-12-17T05:00:01.000Z', '2026-12-17T05:00:01.000Z', 1, 'op-upgrade-060', 'create');",
+    "const effect1 = db.prepare('SELECT * FROM tomorrow_calendar_operation_effects WHERE operation_id = ?').get('op-upgrade-060');",
+    "const completed = l.completeOperation({ actor: 'owner-upgrade-060', operationId: 'op-upgrade-060', status: 'unknown', error: { code: 'WRITE_OUTCOME_UNKNOWN', message: 'simulated' }, now: '2026-12-17T05:00:02.000Z' });",
+    "const saved = l.saveOperationVerification({ actor: 'owner-upgrade-060', operationId: 'op-upgrade-060', verdict: 'confirmed_committed', entityId: 'upg-060-ev-1', resultingVersion: 1, currentState: 'active', currentVersion: 1, verifiedAt: '2026-12-17T05:00:03.000Z', evidence: { source: 'effect', effect: effect1 } });",
+    "const got = l.getOperationVerification('owner-upgrade-060', 'op-upgrade-060');",
+    "process.stdout.write('__LEDGER__' + JSON.stringify({ begun, effect1, completed, saved, got }) + '\\n');",
+  ].join('\n');
+  const child = runChild(code, legacyDir);
+  assert.equal(child.begun.ok, true);
+  assert.equal(child.begun.status, 'started');
+  assert.ok(child.effect1, '升级后 insert 应生成 effect');
+  assert.equal(child.effect1.entity_id, 'upg-060-ev-1');
+  assert.equal(child.effect1.action, 'create');
+  assert.equal(child.effect1.resulting_version, 1);
+  assert.equal(child.completed.ok, true);
+  assert.equal(child.completed.record.status, 'unknown');
+  assert.equal(child.saved.ok, true, JSON.stringify(child.saved));
+  assert.deepEqual(child.got, child.saved.record);
+
+  const after = new DatabaseSync(legacyDbPath);
+  try {
+    const versions = after.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((r) => r.version);
+    assert.deepEqual(versions, files, '升级后：旧 59 条登记保留 + 仅新增 060');
+    // 旧数据保留：title/version 原样，provenance 两列为 NULL（不回溯归属旧写）。
+    const oldRow = after.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'legacy-059-ev-1'").get();
+    assert.ok(oldRow, '旧日程必须保留');
+    assert.equal(oldRow.title, '旧库 059 日程');
+    assert.equal(oldRow.version, 3, '059 version 值不得被 060 改动');
+    assert.equal(oldRow.operation_id, null);
+    assert.equal(oldRow.operation_action, null);
+    assert.equal(after.prepare("SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects WHERE entity_id = 'legacy-059-ev-1'").get().c, 0, '旧行升级不产生凭据');
+    // 升级后新写：provenance + effect 正常。
+    const newRow = after.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'upg-060-ev-1'").get();
+    assert.ok(newRow);
+    assert.equal(newRow.operation_id, 'op-upgrade-060');
+    assert.equal(newRow.operation_action, 'create');
+    assert.equal(newRow.version, 1);
+    const effects = after.prepare("SELECT * FROM tomorrow_calendar_operation_effects ORDER BY operation_id").all();
+    assert.equal(effects.length, 1);
+    assert.deepEqual({ ...effects[0] }, { operation_id: 'op-upgrade-060', entity_id: 'upg-060-ev-1', action: 'create', resulting_version: 1, created_at: '2026-12-17T05:00:01.000Z' });
+    // 核实记录落库 + ledger unknown 保持不变。
+    const ver = after.prepare("SELECT * FROM tomorrow_operation_verifications WHERE operation_id = 'op-upgrade-060'").get();
+    assert.ok(ver);
+    assert.equal(ver.owner_id, 'owner-upgrade-060');
+    assert.equal(ver.verdict, 'confirmed_committed');
+    assert.equal(ver.entity_id, 'upg-060-ev-1');
+    assert.equal(ver.resulting_version, 1);
+    assert.equal(ver.current_state, 'active');
+    assert.equal(ver.current_version, 1);
+    assert.equal(ver.verified_at, '2026-12-17T05:00:03.000Z');
+    assert.deepEqual(JSON.parse(ver.evidence_json), { source: 'effect', effect: { ...child.effect1 } });
+    const ledgerRow = after.prepare("SELECT * FROM tomorrow_operation_ledger WHERE id = 'op-upgrade-060'").get();
+    assert.equal(ledgerRow.status, 'unknown', '独立核实不得改写 ledger 的 unknown 终态');
+    assert.equal(after.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tomorrow_schedule_events'").get().c, 2);
+  } finally {
+    after.close();
+  }
+});
+
+test('060 down 回滚：先删触发器再删列/表/索引/登记行，日程行保留；清登记后 migrate() 可重新前滚 060 并恢复触发器', () => {
+  const scratchPath = path.join(TMP, 'scratch-060-down.sqlite');
+  const scratch = new DatabaseSync(scratchPath);
+  const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+  try {
+    migrate(scratch); // 真实迁移器：001–060 全部应用
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM schema_migrations WHERE version = '060_operation_effects.sql'").get().c, 1);
+    // 造数据：带 provenance 的日程（→ effect）+ 一条核实记录。
+    scratch.prepare(`INSERT INTO tomorrow_schedule_events(id, owner_id, title, start_at, reminders_json, created_at, updated_at, version, operation_id, operation_action) VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`)
+      .run('down-ev-1', 'owner-down', '回滚测试日程', '2026-12-20T09:00:00.000Z', NOW, NOW, 1, 'op-down-060', 'create');
+    assert.ok(scratch.prepare("SELECT * FROM tomorrow_calendar_operation_effects WHERE operation_id = 'op-down-060'").get(), 'down 前 effect 已生成');
+    scratch.prepare(`INSERT INTO tomorrow_operation_verifications(operation_id, owner_id, verdict, entity_id, resulting_version, current_state, current_version, verified_at, evidence_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run('op-down-060', 'owner-down', 'confirmed_committed', 'down-ev-1', 1, 'active', 1, NOW, '{"via":"down-test"}');
+    assert.ok(scratch.prepare("SELECT * FROM tomorrow_operation_verifications WHERE operation_id = 'op-down-060'").get());
+
+    // 手工执行 down（与 059 down 同口径：非幂等，只执行一次）。
+    scratch.exec(fs.readFileSync(DOWN_PATH_060, 'utf8'));
+    if ('isTransaction' in scratch) assert.equal(scratch.isTransaction, false, 'down 整段事务应已 COMMIT 结束（连接不得残留打开事务）');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tomorrow_schedule_events'").get().c, 0, 'down 必须删除两个触发器');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'table' AND name IN ('tomorrow_calendar_operation_effects', 'tomorrow_operation_verifications')").get().c, 0, 'down 必须删除 effects/verifications 表');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'index' AND name = 'idx_tomorrow_calendar_operation_effects_entity'").get().c, 0, 'down 必须删除 effect 索引');
+    const cols = scratch.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().map((c) => c.name);
+    assert.ok(!cols.includes('operation_id'), 'down 后 operation_id 列应移除');
+    assert.ok(!cols.includes('operation_action'), 'down 后 operation_action 列应移除');
+    assert.ok(cols.includes('version'), '060 down 不应回滚 059 的 version 列');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM schema_migrations WHERE version = '060_operation_effects.sql'").get().c, 0, 'down 必须清 060 迁移登记');
+    assert.equal(scratch.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get().c, files.length - 1, '只清 060，其余迁移登记保留');
+    const kept = scratch.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'down-ev-1'").get();
+    assert.ok(kept, 'down 不得丢日程行');
+    assert.equal(kept.title, '回滚测试日程');
+    assert.equal(kept.version, 1);
+    assert.equal(Object.hasOwn(kept, 'operation_id'), false);
+    assert.equal(Object.hasOwn(kept, 'operation_action'), false);
+
+    // 回滚后重新前滚：migrate() 发现 060 未登记 → 只重跑 060，列/表/触发器恢复；旧行 provenance 为 NULL。
+    migrate(scratch);
+    const versionsAfter = scratch.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((r) => r.version);
+    assert.deepEqual(versionsAfter, files, '重新前滚后迁移登记恢复完整');
+    const colsAfter = scratch.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().map((c) => c.name);
+    assert.ok(colsAfter.includes('operation_id') && colsAfter.includes('operation_action'));
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tomorrow_schedule_events'").get().c, 2, '重新前滚后触发器恢复');
+    const restored = scratch.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'down-ev-1'").get();
+    assert.equal(restored.title, '回滚测试日程');
+    assert.equal(restored.operation_id, null, '重加列后旧行 provenance 为 NULL');
+    assert.equal(restored.operation_action, null);
+    // 重新前滚后触发器可用：新写带 provenance 再次生成 effect。
+    scratch.prepare(`INSERT INTO tomorrow_schedule_events(id, owner_id, title, start_at, reminders_json, created_at, updated_at, version, operation_id, operation_action) VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`)
+      .run('down-ev-2', 'owner-down', '重新前滚后新建', '2026-12-20T10:00:00.000Z', at(1), at(1), 1, 'op-down-reapply', 'create');
+    const reapplied = scratch.prepare("SELECT * FROM tomorrow_calendar_operation_effects WHERE operation_id = 'op-down-reapply'").get();
+    assert.ok(reapplied, '重新前滚后触发器必须重新生效');
+    assert.equal(reapplied.entity_id, 'down-ev-2');
+    assert.equal(reapplied.action, 'create');
+    assert.equal(reapplied.resulting_version, 1);
+    assert.equal(reapplied.created_at, at(1));
+    assert.equal(scratch.prepare('SELECT COUNT(*) AS c FROM tomorrow_operation_verifications').get().c, 0, '核实表随 down 清空且重建为空表');
+  } finally {
+    scratch.close();
+  }
+});
+
+test('060 down 原子性（复审 B5）：整段 BEGIN;…COMMIT; 且 8 步顺序固定；注入中途失败后事务未提交、ROLLBACK 全部对象/数据/登记原样恢复，修复后重跑成功', () => {
+  const downSql = fs.readFileSync(DOWN_PATH_060, 'utf8');
+
+  // ---------- 静态结构：去注释按 ; 拆分，确认 BEGIN/COMMIT 恰好包住固定 8 步且无事务外语句 ----------
+  const sqlOnly = downSql.split(/\r?\n/).map((line) => line.replace(/--.*$/, '')).join('\n');
+  const statements = sqlOnly.split(';').map((part) => part.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const expectedSteps = [
+    /^DROP TRIGGER IF EXISTS trg_tomorrow_schedule_events_effect_insert$/i,
+    /^DROP TRIGGER IF EXISTS trg_tomorrow_schedule_events_effect_update$/i,
+    /^DROP INDEX IF EXISTS idx_tomorrow_calendar_operation_effects_entity$/i,
+    /^DROP TABLE IF EXISTS tomorrow_calendar_operation_effects$/i,
+    /^DROP TABLE IF EXISTS tomorrow_operation_verifications$/i,
+    /^ALTER TABLE tomorrow_schedule_events DROP COLUMN operation_action$/i,
+    /^ALTER TABLE tomorrow_schedule_events DROP COLUMN operation_id$/i,
+    /^DELETE FROM schema_migrations WHERE version = '060_operation_effects\.sql'$/i,
+  ];
+  assert.equal(statements[0].toUpperCase(), 'BEGIN', '第一条语句必须是 BEGIN');
+  assert.equal(statements[statements.length - 1].toUpperCase(), 'COMMIT', '最后一条语句必须是 COMMIT');
+  assert.equal(statements.length, expectedSteps.length + 2, 'down 只能含 BEGIN + 固定 8 步回滚 + COMMIT，不得有事务外语句');
+  assert.equal(statements.filter((s) => /^BEGIN$/i.test(s)).length, 1, '只允许一个 BEGIN');
+  assert.equal(statements.filter((s) => /^(COMMIT|END)$/i.test(s)).length, 1, '只允许一个 COMMIT/END');
+  assert.ok(!statements.slice(1, -1).some((s) => /^(BEGIN|COMMIT|ROLLBACK|END|PRAGMA|SAVEPOINT|RELEASE)\b/i.test(s)), '事务内不得嵌套事务控制/PRAGMA/SAVEPOINT');
+  expectedSteps.forEach((pattern, index) => assert.match(statements[index + 1], pattern, 'down 第 ' + (index + 1) + ' 步/顺序不符：' + statements[index + 1]));
+
+  // ---------- 动态：注入一个 060 down 不负责清理的依赖索引，使倒数第 2 步 DROP COLUMN operation_id 必然失败 ----------
+  const scratch = new DatabaseSync(path.join(TMP, 'scratch-060-atomic.sqlite'));
+  try {
+    migrate(scratch); // 真实迁移器：001–060 全部应用
+    scratch.prepare(`INSERT INTO tomorrow_schedule_events(id, owner_id, title, start_at, reminders_json, created_at, updated_at, version, operation_id, operation_action) VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`)
+      .run('atomic-ev-1', 'owner-atomic', '原子回滚测试日程', '2026-12-20T09:00:00.000Z', at(1), at(1), 1, 'op-atomic-060', 'create');
+    scratch.prepare(`INSERT INTO tomorrow_calendar_operation_effects(operation_id, entity_id, action, resulting_version, created_at) VALUES (?, ?, ?, ?, ?)`)
+      .run('op-atomic-manual', 'atomic-ev-1', 'update', 2, at(2));
+    scratch.prepare(`INSERT INTO tomorrow_operation_verifications(operation_id, owner_id, verdict, entity_id, resulting_version, current_state, current_version, verified_at, evidence_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run('op-atomic-060', 'owner-atomic', 'confirmed_committed', 'atomic-ev-1', 1, 'active', 1, at(3), '{"via":"atomic-test"}');
+
+    const snapshot = () => ({
+      schema: scratch.prepare("SELECT type, name, tbl_name FROM sqlite_master WHERE name IN ('tomorrow_calendar_operation_effects','tomorrow_operation_verifications','idx_tomorrow_calendar_operation_effects_entity','trg_tomorrow_schedule_events_effect_insert','trg_tomorrow_schedule_events_effect_update') ORDER BY type, name").all().map((r) => ({ ...r })),
+      columns: scratch.prepare("SELECT name, type, \"notnull\", dflt_value FROM pragma_table_info('tomorrow_schedule_events') ORDER BY cid").all().map((r) => ({ ...r })),
+      events: scratch.prepare('SELECT * FROM tomorrow_schedule_events ORDER BY id').all().map((r) => ({ ...r })),
+      effects: scratch.prepare('SELECT * FROM tomorrow_calendar_operation_effects ORDER BY operation_id').all().map((r) => ({ ...r })),
+      verifications: scratch.prepare('SELECT * FROM tomorrow_operation_verifications ORDER BY operation_id').all().map((r) => ({ ...r })),
+      migrations: scratch.prepare('SELECT version, applied_at FROM schema_migrations ORDER BY version').all().map((r) => ({ ...r })),
+    });
+    const before = snapshot();
+    assert.ok(before.schema.some((row) => row.type === 'trigger' && row.name === 'trg_tomorrow_schedule_events_effect_insert'), '前置：触发器存在');
+    assert.ok(before.schema.some((row) => row.type === 'trigger' && row.name === 'trg_tomorrow_schedule_events_effect_update'), '前置：触发器存在');
+    assert.ok(before.schema.some((row) => row.type === 'table' && row.name === 'tomorrow_calendar_operation_effects'));
+    assert.ok(before.schema.some((row) => row.type === 'table' && row.name === 'tomorrow_operation_verifications'));
+    assert.equal(before.effects.length, 2);
+    assert.equal(before.verifications.length, 1);
+    assert.ok(before.columns.some((c) => c.name === 'operation_id') && before.columns.some((c) => c.name === 'operation_action'));
+    assert.ok(before.migrations.some((m) => m.version === '060_operation_effects.sql'));
+
+    // 注入失败点：新增索引引用 operation_id，且该索引不在 060 down 清理清单内 →
+    // down 会先成功执行 DROP TRIGGER×2 / DROP INDEX / DROP TABLE×2 / DROP COLUMN operation_action，
+    // 然后在 ALTER TABLE ... DROP COLUMN operation_id 处报错（验证前面的步骤确实都在同一事务里、尚未提交）。
+    scratch.exec('CREATE INDEX idx_injected_060_dependency ON tomorrow_schedule_events(operation_id)');
+    assert.throws(() => scratch.exec(downSql), /idx_injected_060_dependency|no such column: operation_id/i, '注入的依赖索引必须让 down 在中途失败');
+    // 失败后事务必须仍未提交（若被隐式提交或隐式回滚，这里会失败）；这是「半回滚不可能」的关键证据。
+    if ('isTransaction' in scratch) assert.equal(scratch.isTransaction, true, 'down 中途失败后事务应保持打开、未提交');
+    scratch.exec('ROLLBACK'); // 调用方回滚（或关闭连接时 SQLite 自动回滚）
+    if ('isTransaction' in scratch) assert.equal(scratch.isTransaction, false, 'ROLLBACK 后事务应关闭');
+    assert.deepEqual(snapshot(), before, '中途失败并 ROLLBACK 后：表/索引/触发器/列/数据/迁移登记必须与 down 前逐项一致（不得半回滚）');
+
+    // 去掉注入依赖后重跑整段 down：一次成功、事务已 COMMIT 关闭，全部步骤生效。
+    scratch.exec('DROP INDEX idx_injected_060_dependency');
+    scratch.exec(downSql);
+    if ('isTransaction' in scratch) assert.equal(scratch.isTransaction, false, 'down 成功后事务应已 COMMIT 关闭');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tomorrow_schedule_events'").get().c, 0, '重跑后触发器删除');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'table' AND name IN ('tomorrow_calendar_operation_effects', 'tomorrow_operation_verifications')").get().c, 0, '重跑后 effects/verifications 表删除');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'index' AND name = 'idx_tomorrow_calendar_operation_effects_entity'").get().c, 0, '重跑后 effect 索引删除');
+    const colsAfter = scratch.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().map((c) => c.name);
+    assert.ok(!colsAfter.includes('operation_id') && !colsAfter.includes('operation_action'), '重跑后 provenance 列删除');
+    assert.ok(colsAfter.includes('version'), '060 down 不应回滚 059 version 列');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM schema_migrations WHERE version = '060_operation_effects.sql'").get().c, 0, '重跑后 060 登记行删除');
+    const kept = scratch.prepare("SELECT * FROM tomorrow_schedule_events WHERE id = 'atomic-ev-1'").get();
+    assert.ok(kept, 'down 后日程行必须保留');
+    assert.equal(kept.title, '原子回滚测试日程');
+    assert.equal(Object.hasOwn(kept, 'operation_id'), false);
+
+    // 再次 migrate()：只补 060，触发器/表恢复且核实表为空；证明失败回滚/成功 down 之后迁移器状态一致。
+    migrate(scratch);
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tomorrow_schedule_events'").get().c, 2, '重新前滚后触发器恢复');
+    assert.equal(scratch.prepare('SELECT COUNT(*) AS c FROM tomorrow_operation_verifications').get().c, 0, '重新前滚后核实表为空');
+  } finally {
+    scratch.close();
+  }
+});
+
+test('核实记录：save/get 基本形状、真实证据 JSON 往返；unknown 后独立核实不改 ledger；owner 隔离与 nonexistent/跨 owner 拒绝', () => {
+  const actorA = 'owner-verify-a';
+  const actorB = 'owner-verify-b';
+  assert.equal(beginOperation({ actor: actorA, operationId: 'op-verify-a1', idempotencyKey: 'key-verify-a1', kind: 'calendar.create', requestHash: 'hash-verify-a1', now: NOW }).status, 'started');
+  assert.equal(beginOperation({ actor: actorB, operationId: 'op-verify-b1', idempotencyKey: 'key-verify-b1', kind: 'calendar.create', requestHash: 'hash-verify-b1', now: NOW }).status, 'started');
+  // 未核实 → null
+  assert.equal(getOperationVerification(actorA, 'op-verify-a1'), null);
+
+  // A 的账本标 unknown（写后结果未知）→ 独立核实 confirmed_committed（核实不改 ledger）。
+  const unknown = completeOperation({ actor: actorA, operationId: 'op-verify-a1', status: 'unknown', error: { code: 'OPERATION_UNKNOWN', message: 'outcome unknown' }, now: at(1) });
+  assert.equal(unknown.ok, true);
+  const evidence = {
+    effect: { operationId: 'op-verify-a1', entityId: 'ev-verify-a1', action: 'create', resultingVersion: 1 },
+    readBack: { state: 'active', version: 1 },
+    note: '独立核实：effect 已证实提交',
+    at: at(2),
+  };
+  const saved = saveOperationVerification({
+    actor: actorA, operationId: 'op-verify-a1', verdict: 'confirmed_committed',
+    entityId: 'ev-verify-a1', resultingVersion: 1, currentState: 'active', currentVersion: 1,
+    verifiedAt: at(2), evidence,
+  });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  const rec = saved.record;
+  assert.deepEqual(Object.keys(rec).sort(), [
+    'actor', 'currentState', 'currentVersion', 'entityId', 'evidence', 'id', 'operationId',
+    'ownerId', 'resultingVersion', 'verdict', 'verifiedAt',
+  ]);
+  assert.equal(rec.id, 'op-verify-a1');
+  assert.equal(rec.operationId, 'op-verify-a1');
+  assert.equal(rec.actor, actorA);
+  assert.equal(rec.ownerId, actorA);
+  assert.equal(rec.verdict, 'confirmed_committed');
+  assert.equal(rec.entityId, 'ev-verify-a1');
+  assert.equal(rec.resultingVersion, 1);
+  assert.equal(rec.currentState, 'active');
+  assert.equal(rec.currentVersion, 1);
+  assert.equal(rec.verifiedAt, at(2));
+  assert.deepEqual(rec.evidence, evidence);
+
+  // 原始列核对
+  const raw = verificationRow('op-verify-a1');
+  assert.equal(raw.owner_id, actorA);
+  assert.equal(raw.verdict, 'confirmed_committed');
+  assert.equal(raw.entity_id, 'ev-verify-a1');
+  assert.equal(raw.resulting_version, 1);
+  assert.equal(raw.current_state, 'active');
+  assert.equal(raw.current_version, 1);
+  assert.equal(raw.verified_at, at(2));
+  assert.equal(raw.evidence_json, JSON.stringify(evidence));
+  assert.deepEqual(getOperationVerification(actorA, 'op-verify-a1'), rec);
+
+  // 独立核实不修改 ledger：unknown 保持、result/error/updatedAt 不变。
+  const ledgerAfter = getOperation(actorA, 'op-verify-a1');
+  assert.equal(ledgerAfter.status, 'unknown');
+  assert.equal(ledgerAfter.updatedAt, at(1));
+  assert.equal(ledgerAfter.result, null);
+  assert.deepEqual(ledgerAfter.error, { code: 'OPERATION_UNKNOWN', message: 'outcome unknown' });
+
+  // owner 隔离：B 读 A 的核实 → null；B 写 A 的 op → not_found（不泄漏/不覆盖）。
+  assert.equal(getOperationVerification(actorB, 'op-verify-a1'), null, 'B 不得读 A 的核实记录');
+  const hijack = saveOperationVerification({ actor: actorB, operationId: 'op-verify-a1', verdict: 'confirmed_not_committed', entityId: null, verifiedAt: at(3), evidence: { attempt: 'hijack' } });
+  assert.equal(hijack.ok, false);
+  assert.equal(hijack.code, 'not_found');
+  assert.deepEqual(getOperationVerification(actorA, 'op-verify-a1'), rec, '跨 owner 保存不得改动 A 的核实');
+  assert.equal(verificationRow('op-verify-a1').owner_id, actorA);
+
+  // B 给自己的 pending op 保存 confirmed_not_committed（核实不要求 ledger 已 unknown；存在即可），可空字段 null。
+  const savedB = saveOperationVerification({ actor: actorB, operationId: 'op-verify-b1', verdict: 'confirmed_not_committed', verifiedAt: Date.parse(at(3)), evidence: null });
+  assert.equal(savedB.ok, true, JSON.stringify(savedB));
+  assert.equal(savedB.record.verdict, 'confirmed_not_committed');
+  assert.equal(savedB.record.entityId, null);
+  assert.equal(savedB.record.resultingVersion, null);
+  assert.equal(savedB.record.currentState, null);
+  assert.equal(savedB.record.currentVersion, null);
+  assert.equal(savedB.record.verifiedAt, at(3), 'epoch ms verifiedAt 归一为 ISO');
+  assert.equal(savedB.record.evidence, null);
+  assert.equal(verificationRow('op-verify-b1').evidence_json, 'null');
+  assert.deepEqual(getOperationVerification(actorB, 'op-verify-b1'), savedB.record);
+  assert.equal(getOperationVerification(actorA, 'op-verify-b1'), null, 'A 读 B 的核实 → null');
+  assert.equal(getOperation(actorB, 'op-verify-b1').status, 'pending', '保存核实不改变 ledger 状态');
+
+  // nonexistent：本 owner 无此账本记录 → not_found，不创建核实行。
+  const missing = saveOperationVerification({ actor: actorA, operationId: 'op-verify-missing', verdict: 'confirmed_committed', verifiedAt: at(4), evidence: { x: 1 } });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.code, 'not_found');
+  assert.equal(verificationRow('op-verify-missing') ?? null, null);
+  // 账本记录存在但属于别人（A 尝试核实 B 的 op）→ not_found，不泄漏/不改 B。
+  const otherOwnerOp = saveOperationVerification({ actor: actorA, operationId: 'op-verify-b1', verdict: 'confirmed_committed', verifiedAt: at(4), evidence: {} });
+  assert.equal(otherOwnerOp.ok, false);
+  assert.equal(otherOwnerOp.code, 'not_found');
+  assert.deepEqual(getOperationVerification(actorB, 'op-verify-b1'), savedB.record);
+
+  // 读接口非法入参/不存在 → null。
+  assert.equal(getOperationVerification(), null);
+  assert.equal(getOperationVerification(actorA, ''), null);
+  assert.equal(getOperationVerification(actorA, '   '), null);
+  assert.equal(getOperationVerification(null, 'op-verify-a1'), null);
+  assert.equal(getOperationVerification('   ', 'op-verify-a1'), null);
+  assert.equal(getOperationVerification(actorA, 'op-verify-none'), null);
+});
+
+test('核实记录重复保存：同一 operation 覆盖为最新（仍 1 行）；verifiedAt 接受 ISO/ms/Date 并归一；evidence JSON 校验与非法字段拒绝不改库', () => {
+  const actor = 'owner-verify-upd';
+  assert.equal(beginOperation({ actor, operationId: 'op-verify-upd-1', idempotencyKey: 'key-verify-upd-1', kind: 'calendar.cancel', requestHash: 'hash-verify-upd-1', now: NOW }).status, 'started');
+
+  const first = saveOperationVerification({ actor, operationId: 'op-verify-upd-1', verdict: 'confirmed_not_committed', entityId: 'ev-u1', resultingVersion: 2, currentState: 'deleted', currentVersion: 2, verifiedAt: NOW, evidence: { round: 1, effect: null } });
+  assert.equal(first.ok, true);
+  assert.equal(first.record.verifiedAt, NOW);
+  const secondAt = '2026-12-17T06:30:00.000Z';
+  const second = saveOperationVerification({ actor, operationId: 'op-verify-upd-1', verdict: 'confirmed_committed', entityId: 'ev-u2', resultingVersion: 3, currentState: 'active', currentVersion: 4, verifiedAt: Date.parse(secondAt), evidence: { round: 2, effect: { entityId: 'ev-u2' }, tags: ['a', 1, null] } });
+  assert.equal(second.ok, true, JSON.stringify(second));
+  assert.equal(second.record.verdict, 'confirmed_committed');
+  assert.equal(second.record.entityId, 'ev-u2');
+  assert.equal(second.record.resultingVersion, 3);
+  assert.equal(second.record.currentState, 'active');
+  assert.equal(second.record.currentVersion, 4);
+  assert.equal(second.record.verifiedAt, secondAt);
+  assert.deepEqual(second.record.evidence, { round: 2, effect: { entityId: 'ev-u2' }, tags: ['a', 1, null] });
+  assert.equal(liveDb().prepare("SELECT COUNT(*) AS c FROM tomorrow_operation_verifications WHERE operation_id = 'op-verify-upd-1'").get().c, 1, '同一 operation 只保留最新一行');
+  assert.deepEqual(getOperationVerification(actor, 'op-verify-upd-1'), second.record);
+  assert.equal(verificationRow('op-verify-upd-1').evidence_json, JSON.stringify({ round: 2, effect: { entityId: 'ev-u2' }, tags: ['a', 1, null] }));
+
+  // verifiedAt：带偏移 ISO → 归一 UTC；Date 实例 → ISO。
+  const tzSaved = saveOperationVerification({ actor, operationId: 'op-verify-upd-1', verdict: 'confirmed_committed', verifiedAt: '2026-12-17T14:30:00+08:00', evidence: { tz: '+08:00' } });
+  assert.equal(tzSaved.ok, true);
+  assert.equal(tzSaved.record.verifiedAt, '2026-12-17T06:30:00.000Z');
+  const dateSaved = saveOperationVerification({ actor, operationId: 'op-verify-upd-1', verdict: 'confirmed_committed', verifiedAt: new Date('2026-12-17T07:00:00.000Z'), evidence: { via: 'Date' } });
+  assert.equal(dateSaved.ok, true);
+  assert.equal(dateSaved.record.verifiedAt, '2026-12-17T07:00:00.000Z');
+  assert.equal(dateSaved.record.entityId, null, '未提供的可空字段保存为 null');
+  assert.equal(dateSaved.record.resultingVersion, null);
+  assert.equal(dateSaved.record.currentState, null);
+  assert.equal(dateSaved.record.currentVersion, null);
+  assert.equal(liveDb().prepare("SELECT COUNT(*) AS c FROM tomorrow_operation_verifications WHERE operation_id = 'op-verify-upd-1'").get().c, 1);
+
+  // evidence 不可 JSON 序列化 → invalid_evidence；之前保存的核实不得改动。
+  const before = verificationRow('op-verify-upd-1');
+  const circular = { label: '循环' };
+  circular.self = circular;
+  for (const evidence of [circular, { n: 10n }, { n: NaN }, { n: Infinity }, { f: () => 1 }, { s: Symbol('x') }, 10n, () => 1, Symbol('x'), new Number(NaN)]) {
+    const bad = saveOperationVerification({ actor, operationId: 'op-verify-upd-1', verdict: 'confirmed_not_committed', verifiedAt: at(9), evidence });
+    assert.equal(bad.ok, false, 'evidence 应被拒绝：' + Object.prototype.toString.call(evidence));
+    assert.equal(bad.code, 'invalid_evidence');
+  }
+  assert.deepEqual(verificationRow('op-verify-upd-1'), before, 'invalid_evidence 不得改动已有核实');
+
+  // evidence 省略/null → evidence null（evidence_json='null'）；合法 JSON 对象/数组/字符串原样往返。
+  const noEvidence = saveOperationVerification({ actor, operationId: 'op-verify-upd-1', verdict: 'confirmed_committed', verifiedAt: at(9) });
+  assert.equal(noEvidence.ok, true);
+  assert.equal(noEvidence.record.evidence, null);
+  assert.equal(verificationRow('op-verify-upd-1').evidence_json, 'null');
+  const arrayEvidence = saveOperationVerification({ actor, operationId: 'op-verify-upd-1', verdict: 'confirmed_committed', verifiedAt: at(9), evidence: [{ effect: 'create', version: 1 }, 'ok', null, true, 3.5] });
+  assert.equal(arrayEvidence.ok, true);
+  assert.deepEqual(arrayEvidence.record.evidence, [{ effect: 'create', version: 1 }, 'ok', null, true, 3.5]);
+  assert.equal(verificationRow('op-verify-upd-1').evidence_json, JSON.stringify([{ effect: 'create', version: 1 }, 'ok', null, true, 3.5]));
+
+  // 各种非法入参：逐项拒绝且不改动已有核实 / 不新增行。
+  const valid = {
+    actor, operationId: 'op-verify-upd-1', verdict: 'confirmed_committed', entityId: 'ev-final',
+    resultingVersion: 1, currentState: 'active', currentVersion: 1, verifiedAt: at(10), evidence: { valid: true },
+  };
+  const baseBefore = verificationRow('op-verify-upd-1');
+  const cases = [
+    [{ ...valid, actor: undefined }, 'invalid_actor'], [{ ...valid, actor: '' }, 'invalid_actor'], [{ ...valid, actor: '   ' }, 'invalid_actor'], [{ ...valid, actor: 12 }, 'invalid_actor'],
+    [{ ...valid, operationId: '' }, 'invalid_operation_id'], [{ ...valid, operationId: '  ' }, 'invalid_operation_id'], [{ ...valid, operationId: 5 }, 'invalid_operation_id'],
+    [{ ...valid, verdict: 'confirmed' }, 'invalid_verdict'], [{ ...valid, verdict: 'CONFIRMED_COMMITTED' }, 'invalid_verdict'], [{ ...valid, verdict: undefined }, 'invalid_verdict'], [{ ...valid, verdict: null }, 'invalid_verdict'], [{ ...valid, verdict: 1 }, 'invalid_verdict'],
+    [{ ...valid, verifiedAt: undefined }, 'invalid_verified_at'], [{ ...valid, verifiedAt: null }, 'invalid_verified_at'], [{ ...valid, verifiedAt: '' }, 'invalid_verified_at'], [{ ...valid, verifiedAt: 'not-a-date' }, 'invalid_verified_at'], [{ ...valid, verifiedAt: NaN }, 'invalid_verified_at'], [{ ...valid, verifiedAt: Infinity }, 'invalid_verified_at'], [{ ...valid, verifiedAt: {} }, 'invalid_verified_at'],
+    [{ ...valid, entityId: '' }, 'invalid_entity_id'], [{ ...valid, entityId: '   ' }, 'invalid_entity_id'], [{ ...valid, entityId: 42 }, 'invalid_entity_id'],
+    [{ ...valid, resultingVersion: -1 }, 'invalid_resulting_version'], [{ ...valid, resultingVersion: 1.5 }, 'invalid_resulting_version'], [{ ...valid, resultingVersion: '2' }, 'invalid_resulting_version'], [{ ...valid, resultingVersion: Infinity }, 'invalid_resulting_version'],
+    [{ ...valid, currentState: '' }, 'invalid_current_state'], [{ ...valid, currentState: '  ' }, 'invalid_current_state'], [{ ...valid, currentState: 7 }, 'invalid_current_state'],
+    [{ ...valid, currentVersion: -1 }, 'invalid_current_version'], [{ ...valid, currentVersion: 1.2 }, 'invalid_current_version'], [{ ...valid, currentVersion: '1' }, 'invalid_current_version'],
+  ];
+  for (const [input, code] of cases) {
+    const bad = saveOperationVerification(input);
+    assert.equal(bad.ok, false, JSON.stringify({ ...input, evidence: 'x' }));
+    assert.equal(bad.code, code, JSON.stringify({ actor: input.actor, operationId: input.operationId, verdict: input.verdict, verifiedAt: String(input.verifiedAt), entityId: input.entityId, resultingVersion: input.resultingVersion, currentState: input.currentState, currentVersion: input.currentVersion }));
+  }
+  assert.equal(saveOperationVerification().code, 'invalid_actor');
+  assert.equal(saveOperationVerification(null).code, 'invalid_input');
+  assert.equal(saveOperationVerification([]).code, 'invalid_input');
+  assert.deepEqual(verificationRow('op-verify-upd-1'), baseBefore, '非法入参不得改动已有核实');
+  assert.equal(liveDb().prepare("SELECT COUNT(*) AS c FROM tomorrow_operation_verifications WHERE operation_id = 'op-verify-upd-1'").get().c, 1);
+});
+
+test('核实记录 fail-closed：evidence_json 损坏时 get 抛错、save 可覆盖修复；核实表不可用时 get 抛错、save 返回 storage_error 且不半写', () => {
+  const actor = 'owner-verify-fc';
+  assert.equal(beginOperation({ actor, operationId: 'op-verify-fc-1', idempotencyKey: 'key-verify-fc-1', kind: 'calendar.create', requestHash: 'hash-verify-fc-1', now: NOW }).status, 'started');
+  const saved = saveOperationVerification({ actor, operationId: 'op-verify-fc-1', verdict: 'confirmed_committed', entityId: 'ev-fc-1', resultingVersion: 1, currentState: 'active', currentVersion: 1, verifiedAt: at(1), evidence: { ok: true } });
+  assert.equal(saved.ok, true);
+  const db = liveDb();
+
+  // 1) evidence_json 损坏 → get 抛错（fail-closed，不是 null）；再次 save 覆盖修复为最新核实。
+  db.prepare("UPDATE tomorrow_operation_verifications SET evidence_json = '{broken' WHERE operation_id = 'op-verify-fc-1'").run();
+  assert.throws(() => getOperationVerification(actor, 'op-verify-fc-1'), /operation_verification_corrupt_evidence/);
+  const repaired = saveOperationVerification({ actor, operationId: 'op-verify-fc-1', verdict: 'confirmed_committed', entityId: 'ev-fc-1', resultingVersion: 1, currentState: 'active', currentVersion: 1, verifiedAt: at(2), evidence: { repaired: true } });
+  assert.equal(repaired.ok, true);
+  assert.deepEqual(repaired.record.evidence, { repaired: true });
+  assert.deepEqual(getOperationVerification(actor, 'op-verify-fc-1'), repaired.record);
+
+  // 2) 存储故障：临时把核实表改名模拟不可用 → get 抛错；save 返回 storage_error（不抛、不写半条）。
+  db.exec('ALTER TABLE tomorrow_operation_verifications RENAME TO tomorrow_operation_verifications_bak');
+  try {
+    assert.throws(() => getOperationVerification(actor, 'op-verify-fc-1'), '核实表不可用时 get 必须 fail-closed 抛出');
+    const failed = saveOperationVerification({ actor, operationId: 'op-verify-fc-1', verdict: 'confirmed_not_committed', entityId: null, verifiedAt: at(3), evidence: { shouldNotLand: true } });
+    assert.equal(failed.ok, false);
+    assert.equal(failed.code, 'storage_error');
+    assert.equal(typeof failed.message, 'string');
+    // 故障期间 ledger 不受影响（核实写失败已回滚）。
+    assert.equal(getOperation(actor, 'op-verify-fc-1').status, 'pending');
+  } finally {
+    db.exec('ALTER TABLE tomorrow_operation_verifications_bak RENAME TO tomorrow_operation_verifications');
+  }
+  // 恢复后：原核实仍在，故障期间提交的 confirmed_not_committed 未落库。
+  const afterRestore = getOperationVerification(actor, 'op-verify-fc-1');
+  assert.deepEqual(afterRestore, repaired.record);
+  assert.equal(verificationRow('op-verify-fc-1').verdict, 'confirmed_committed');
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM tomorrow_operation_verifications WHERE operation_id = 'op-verify-fc-1'").get().c, 1);
 });

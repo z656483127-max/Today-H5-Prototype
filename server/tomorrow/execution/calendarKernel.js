@@ -2,37 +2,39 @@
 // 位置：L4 执行/编排层（server/tomorrow/execution）——不直接碰 SQLite：校验/存储经 calendar/eventContract、
 // calendar/timeContract、calendar/eventStore；幂等/重放/终态经 execution/operationLedger。零模型调用、零自然语言解析。
 //
+// Phase 1.5A 双时钟（2026-12-17）：
+//   · executionNow：服务端可信执行时钟，只来自 deps.clock（函数 / {nowMs} / 旧 deps.now 函数；生产默认系统 Date.now()）。
+//     用于：账本 createdAt/updatedAt、pending TTL 计龄、eventStore created_at/updated_at、receipt.at、verification.verifiedAt、
+//     reconcile.verifiedAt，以及全部 start>now / fireAt>now 合法性裁决（timeContract 为唯一裁决）。
+//   · referenceNow / 兼容 input.now：仅业务参考（只做形状校验；非法 NOW_INVALID/TIMEZONE_INVALID 在 begin 前拒绝），
+//     绝不决定 TTL、账本/事件时间戳、receipt.at，也不决定 start/fireAt 合法性（本内核无自然语言相对时间解析）。
+//   · deps.pendingTtlMs 仅服务端/测试可覆盖 TTL（默认 PENDING_TTL_MS=30s）；请求 input.pendingTtlMs / rawAction.pendingTtlMs 忽略。
+//
 // 一次写操作的确定性流程（create / update / cancel）：
-//   1) 信封校验：actor / operationId / idempotencyKey / now（缺失 → INVALID_INPUT；now 非法或超出 Date 范围 → NOW_INVALID；
-//      timeZone 非法 → TIMEZONE_INVALID；均在写账本前拒绝）。now 的字符串形态同样只由 timeContract.resolveNowInstant 解析
-//      （显式 timeZone、拒绝宿主 TZ 兜底；旧版 timeContract 无该导出时用 validateNewSchedule 解析路径兜底）。
+//   1) 信封校验 + 采样 exec1=deps.clock()；校验 timeZone / 业务参考 now 形状（均在写账本前拒绝）。
 //   2) requestHash = SHA-256(canonical {v, kind, actor, 目标 id / 原始 input|patch / expectedVersion / timeZone})。
-//      只含「请求身份」：不含 now / pendingTtlMs / deps；对象键序无关；原始参数任何不同（包括显式写默认值）视为不同请求。
-//   3) beginOperation：新请求 → pending；同 key 同 hash 同 op 同 kind → replay（直接返回原结果，不再校验/不再写）。
-//      · replay 记录为 pending 时按 updatedAt 做 TTL（PENDING_TTL_MS=30s，可用 input.pendingTtlMs 覆盖）收敛：
-//        未过期 → OPERATION_PENDING(409, retryable:true)；已过期 → completeOperation(unknown, error.code='OPERATION_EXPIRED')
-//        并返回 OPERATION_UNKNOWN(409, retryable:false)，绝不重新执行写入。
-//        complete 返回非 ok（如并发下已被落成 succeeded/failed 的 terminal_conflict）时先重读账本，按真实终态重放/返回，
-//        避免把已成功/已失败误报成 UNKNOWN。
-//   4) 校验与写入（仅在 started 后执行）——时间裁决严格以 timeContract 为先：
-//        a) reminders 形状/上限/去重：kernel `sanitizeReminders`（0..10080、最多 5 条、{minutesBefore}→数字、幂等去重升序，
-//           错误码与 timeContract 对齐：REMINDER_TOO_MANY / REMINDER_OUT_OF_RANGE / REMINDER_INVALID），再交 timeContract 复核；
+//      只含「请求身份」：不含 now / referenceNow / pendingTtlMs / deps；对象键序无关；原始参数任何不同视为不同请求。
+//   3) beginOperation（now=exec1.iso）：新请求 → pending；同 key 同 hash 同 op 同 kind → replay（直接返回原结果，不校验/不写）。
+//      · replay pending 按 updatedAt 用可信 exec1.ms 计龄（TTL 30s，deps.pendingTtlMs 可覆盖）：
+//        未过期 → OPERATION_PENDING(409, retryable:true)；已过期 → completeOperation(unknown, OPERATION_EXPIRED, now=exec1.iso)
+//        → OPERATION_UNKNOWN(409, retryable:false)，绝不重新执行写入；complete 非 ok 时重读账本按真实终态重放/返回。
+//   4) 校验与写入（仅 started 后）——时间裁决严格以 timeContract 为先，初始 now=exec1.ms：
+//        a) reminders 形状/上限/去重：kernel sanitizeReminders（0..10080、≤5、{minutesBefore}→数字、幂等去重升序），再交 timeContract 复核；
 //        b) timeContract.validateNewSchedule / validateSchedulePatch 直接吃【原始】start/end/allDay/reminders/now/timeZone：
-//           非法日历日期（2027-02-30）、斜杠等非契约格式、宿主时区歧义一律由它裁决；落库 start/end/allDay/reminders
-//           完全采用它返回的 startIso/endIso/allDay/reminders/startMs（America/New_York 等非默认时区的 naive/date-only/allDay/now 一致）。
-//           start 必须严格晚于 now：start <= now（含 start === now）→ TIME_IN_PAST（timeContract 最终裁决；内核另有兜底）。
-//           提醒 fireAt = startMs - minutesBefore*60000 必须严格 > now，否则 REMINDER_FIRE_TIME_PAST；因 start<=now 已先被
-//           TIME_IN_PAST 拒绝，过期/等于 now 的 start 无论是否带提醒都不会进入写入。
-//        c) fireAt 校验（B1）：create 对最终全部 reminders 校验；update 仅当 patch 触及 start/startAt/reminders/allDay 时，
-//           按合并后的最终 startMs/reminders 校验；fireAt <= now → REMINDER_FIRE_TIME_PAST（400，不写库）。
-//        d) eventContract 只负责非时间字段（title/location/repeat/未知字段/空 patch）：喂给它的 start/end/allDay/reminders
-//           已是 timeContract 归一后的 ISO Z/布尔/升序数字数组，它不再有机会滚动日期或按宿主 TZ 重解析原始时间。
-//        e) update/cancel 先 getScheduleEvent（owner 限定，active）→ NOT_FOUND；再写前比对 expectedVersion → VERSION_CONFLICT；
-//        f) → eventStore（insert/update/softDelete，带 expectedVersion 原子 CAS）
-//        g) → 写后只读回读 scheduleEventState（cancel 另读 getScheduleEvent 必须为 null）：核对 state/version/目标字段。
+//           非法日历日期/斜杠等非契约格式/宿主时区歧义一律由它裁决；落库 start/end/allDay/reminders 完全采用其归一返回值；
+//           start<=now → TIME_IN_PAST；fireAt=startMs-minutesBefore*60000 必须 >now，否则 REMINDER_FIRE_TIME_PAST；
+//           update 仅 patch 触及 start/startAt/reminders/allDay 时按合并最终态重验 start/fireAt；
+//        c) eventContract 只负责非时间字段（title/location/repeat/未知字段/空 patch），喂入的已是 timeContract 归一值；
+//        d) update/cancel 先 getScheduleEvent（owner 限定、active）→ NOT_FOUND；写前版本比对 → VERSION_CONFLICT；写事务内 CAS；
+//        e) 提交前新鲜 exec2=deps.clock()：create/update 用原始时间字段再跑 timeContract（迟到执行 start 已过 / fireAt 已过 →
+//           TIME_IN_PAST / REMINDER_FIRE_TIME_PAST，不写库、不产生 effect，账本记 failed，updatedAt=exec2.iso）；写库 now=exec2.iso；
+//        f) eventStore 同一 SQL 写 operation_id/operation_action（create/update/cancel），060 触发器同事务写 effect；
+//           写后只读回读 scheduleEventState 核对 state/version/字段，并回读 getScheduleOperationEffect 核对
+//           entityId/action/resultingVersion 一致，否则 UNKNOWN（不谎报成功）；cancel 另读 getScheduleEvent 必须为 null；
+//        g) 回执 at / completeOperation now 均用 exec2.iso。
 //   5) completeOperation：成功 succeeded（result=完整成功响应，供重放原样返回）；
 //        确定性失败（校验/404/409）→ failed（result=失败响应，error={code,message}）；
-//        写入抛错 / 写后回读抛错或与意图不一致 / 账本未能记录成功 → unknown（终态，不自动重试）。
+//        写入抛错 / 写后回读抛错或与意图不一致 / effect 缺失或不一致 / 账本未能记录成功 → unknown（终态，不自动重试）。
 //   6) 任何分支都不向调用方抛异常；所有返回为普通对象。
 //
 // 返回形状（固定）：
@@ -52,17 +54,21 @@
 //     重放不再做时间校验（原结果冻结：start 已过期也照原样重放原成功/原失败）。
 //   读操作：{ ok:true, status:'ok', event } / { ok:true, status:'ok', items, total }；失败同固定 5 键形状（NOT_FOUND 404 / STORAGE_ERROR 503）。
 //   findCalendarTargets 额外带 truncated：扫描 store 上限 500 行达到上限即 true（可能还有更多候选，调用方需缩小查询）。
-//   getCalendarOperation：{ ok:true, status:<ledger status>, operationId, receipt, result, record }；无记录/非本 owner → NOT_FOUND 404。
-//     · 读到 pending 且 updatedAt 已超过 TTL（now 默认 Date.now()，可传 input.now / deps.now）：与写路径同样收敛为 unknown
-//       （completeOperation unknown + error.code='OPERATION_EXPIRED'，再读回最新记录；返回 status:'unknown'）。
-//     · 显式传入的 input.now / input.timeZone 非法时返回 400 NOW_INVALID / TIMEZONE_INVALID，绝不静默回落 Date.now() 触发收敛。
+//   getCalendarOperation：{ ok:true, status:<ledger status>, operationId, receipt, result, record, verification }；
+//     verification = 最新独立核实记录（tomorrow_operation_verifications）或 null；不改写/不伪装 ledger 的 status。
+//     无记录/非本 owner → NOT_FOUND 404；pending 且可信执行时钟计龄超 TTL（input.now/timeZone/pendingTtlMs 一律忽略）→
+//     收敛 unknown(OPERATION_EXPIRED) 后返回（record 为账本最新记录；verification 照常返回）。
+//   reconcileCalendarOperation({actor, operationId}, deps?)：只读业务 + 写 verification；绝不重试/不写业务/不改写 ledger 的
+//     status/result/error。有 effect → confirmed_committed（entityId/resultingVersion/currentState/currentVersion/evidence；
+//     实体后改/后删/缺失仍 committed）；unknown 无 effect → confirmed_not_committed；pending 未到期 → OPERATION_PENDING 409；
+//     过期 pending 先按可信时钟收敛 unknown 再核实；非 unknown 不产生新核实；跨 owner/不存在 → NOT_FOUND 404；失败 fail-closed。
 //   executeCalendarActions（批量）：每项独立 operationId/idempotencyKey、独立账本记录、独立回执；前项成功不回滚。
 //     · 全部成功：{ ok:true, status:'succeeded', receipt(聚合), items:[逐项结果], replay }
 //     · 部分成功（无未知项）：{ ok:false, status:'partial', code:'PARTIAL_FAILURE', message, retryable:false, receipt, items, replay }
 //     · 全部已知失败：{ ok:false, status:'failed', code:'BATCH_FAILED', message, retryable:false, receipt, items, replay }
 //     · 含未知/未定项：{ ok:false, status:'unknown', code:'OPERATION_UNKNOWN', message, retryable:false, receipt, items, replay }
 //       （聚合结论看 status / receipt.state；只有 succeeded 才代表全部成功；partial 时 receipt.partial=true）
-//     · 批级信封错误（actor 缺失 / actions 非数组 / 批级 now 非法）：严格固定 5 键失败形状，不执行任何项。
+//     · 批级信封错误（actor 缺失 / actions 非数组 / 批级 timeZone/referenceNow(now) 形状非法）：严格固定 5 键失败形状，不执行任何项。
 //     · 批级操作键：顶层 operationId / idempotencyKey 可单独或同时提供；每项自带键优先。派生规则（index 从 0 起）：
 //         operationId = 项.operationId || (顶层 operationId ? `${顶层operationId}#${index}` :
 //                       (顶层 idempotencyKey ? `op-${sha256(actor + '\0' + 顶层idempotencyKey).slice(0,32)}#${index}` : null))
@@ -74,17 +80,19 @@
 //       两者都没有且项也未自带 → 该项 INVALID_INPUT（不写账本）。
 //
 // 依赖注入（仅测试/对账用）：所有导出函数接受可选第二参数 deps（或入参里的 deps 字段），可覆盖
-//   { ledger:{beginOperation,completeOperation,getOperation,findOperationByIdempotency},
-//     store:{getScheduleEvent,listScheduleEvents,insertScheduleEvent,updateScheduleEvent,softDeleteScheduleEvent,scheduleEventState},
-//     now:()=>number }
-//   或顶层直接给同名函数（如 { insertScheduleEvent }）。生产默认使用真实 operationLedger / eventStore。
-//   deps 不进入 requestHash；重放路径不会触碰 store。
+//   { ledger:{beginOperation,completeOperation,getOperation,findOperationByIdempotency,getOperationVerification,saveOperationVerification},
+//     store:{getScheduleEvent,listScheduleEvents,insertScheduleEvent,updateScheduleEvent,softDeleteScheduleEvent,scheduleEventState,getScheduleOperationEffect},
+//     clock:()=>number|Date|ISO字符串（或 {nowMs}/{now}/{nowIso}；兼容旧 now:()=>number），pendingTtlMs?:number }
+//   或顶层直接给同名函数（如 { insertScheduleEvent }）。生产默认使用真实 operationLedger / eventStore / 系统时钟。
+//   deps 不进入 requestHash；重放路径不会触碰 store；reconcile 不触碰写 store。
 import { createHash } from 'node:crypto';
 import {
   beginOperation as ledgerBeginOperation,
   completeOperation as ledgerCompleteOperation,
   getOperation as ledgerGetOperation,
   findOperationByIdempotency as ledgerFindOperation,
+  getOperationVerification as ledgerGetOperationVerification,
+  saveOperationVerification as ledgerSaveOperationVerification,
 } from './operationLedger.js';
 import {
   getScheduleEvent,
@@ -93,6 +101,7 @@ import {
   updateScheduleEvent,
   softDeleteScheduleEvent,
   scheduleEventState,
+  getScheduleOperationEffect,
 } from '../calendar/eventStore.js';
 import {
   normalizeEventInput,
@@ -104,7 +113,9 @@ const { DEFAULT_TIME_ZONE } = timeContract;
 
 export const CALENDAR_KERNEL_VERSION = 1;
 
-// pending 记录超过 TTL 未收尾 → 收敛为 unknown（OPERATION_EXPIRED）；可用 input.pendingTtlMs 覆盖（须为 >=0 的有限数）。
+// pending 记录超过 TTL 未收尾 → 收敛为 unknown（OPERATION_EXPIRED）。
+// Phase 1.5A：TTL 固定 30s，只用可信执行时钟（deps.clock）计龄；input.pendingTtlMs 请求参数不再生效，
+// 仅服务端/测试可通过 deps.pendingTtlMs 覆盖（见 resolvePendingTtl）。
 export const PENDING_TTL_MS = 30_000;
 
 // 内核错误码（timeContract 的 code 原样透传，不在此表内）。
@@ -157,6 +168,8 @@ const DEFAULT_LEDGER = Object.freeze({
   completeOperation: ledgerCompleteOperation,
   getOperation: ledgerGetOperation,
   findOperationByIdempotency: ledgerFindOperation,
+  getOperationVerification: ledgerGetOperationVerification,
+  saveOperationVerification: ledgerSaveOperationVerification,
 });
 
 const DEFAULT_STORE = Object.freeze({
@@ -166,6 +179,7 @@ const DEFAULT_STORE = Object.freeze({
   updateScheduleEvent,
   softDeleteScheduleEvent,
   scheduleEventState,
+  getScheduleOperationEffect,
 });
 
 // ---------------------------------------------------------------------------
@@ -236,7 +250,20 @@ function resolveDeps(input, override) {
       if (typeof raw.store[key] === 'function') store[key] = raw.store[key];
     }
   }
-  return { ledger, store, now: typeof raw.now === 'function' ? raw.now : null };
+  // 可信执行时钟（Phase 1.5A）：deps.clock（函数 / {nowMs} / {now} / {nowIso}）；兼容旧 deps.now 函数（仍只作可信时钟）。
+  // 绝不从 input.now / input.referenceNow / input.executionNow / input.pendingTtlMs 读取执行时钟或 TTL。
+  let clock = null;
+  if (typeof raw.clock === 'function') clock = raw.clock;
+  else if (isPlainObject(raw.clock)) {
+    if (typeof raw.clock.nowMs === 'function') clock = () => raw.clock.nowMs();
+    else if (typeof raw.clock.now === 'function') clock = () => raw.clock.now();
+    else if (typeof raw.clock.nowIso === 'function') clock = () => raw.clock.nowIso();
+  }
+  if (!clock && typeof raw.now === 'function') clock = raw.now;
+  // TTL 覆盖仅接受服务端/测试依赖注入（deps.pendingTtlMs）；请求体 input.pendingTtlMs / rawAction.pendingTtlMs 被忽略。
+  const ttlCandidate = raw.pendingTtlMs === undefined || raw.pendingTtlMs === null ? NaN : Number(raw.pendingTtlMs);
+  const pendingTtlMs = Number.isFinite(ttlCandidate) && ttlCandidate >= 0 ? ttlCandidate : null;
+  return { ledger, store, clock, pendingTtlMs };
 }
 
 // 请求指纹用的 canonical JSON：对象键排序、数组保序、undefined/函数/symbol 省略、Date → ISO；
@@ -292,14 +319,13 @@ function inDateRange(ms) {
   return Number.isFinite(ms) && Math.abs(ms) <= MAX_DATE_MS;
 }
 
-// now 的严格归一（B2）：字符串形态只交给 timeContract 解析（显式 timeZone；拒绝非法日历日/斜杠等非契约格式/宿主 TZ 兜底）；
+// 单个时刻值的严格归一（B2）：字符串形态只交给 timeContract 解析（显式 timeZone；拒绝非法日历日/斜杠等非契约格式/宿主 TZ 兜底）；
 // 数字 / Date 做 Date 可表示范围检查（超出 → NOW_INVALID，而不是让 toISOString() 抛 RangeError 变成 UNKNOWN）。
-// 返回 {ok:true, ms, iso} 或 {ok:false, message}。账本、eventStore 的 created_at/updated_at、回执 at 共用同一时刻。
-// 优先调用 timeContract.resolveNowInstant（time-dev 新增的精确助手；接受有限毫秒数/Date/时间字符串/省略）；
-// 若该导出尚不存在（旧版 timeContract），退化为用 validateNewSchedule 的解析路径提取 now 的毫秒值
-// （start=rawNow、now=足够早的 MIN_NOW_MS；startMs/startIso 即 timeContract 对 rawNow 的裁决结果）。
-function resolveNowStrict(rawNow, timeZone, deps) {
-  let raw = rawNow !== undefined ? rawNow : (deps && deps.now ? deps.now() : undefined);
+// 返回 {ok:true, ms, iso} 或 {ok:false, code, message}。
+// 用于：① 业务参考 now（input.referenceNow / 兼容 input.now）的合法性校验；② 可信时钟返回值解析（sampleExecutionNow）。
+// 优先调用 timeContract.resolveNowInstant（time-dev 精确助手）；若不存在（旧版 timeContract），退化为 validateNewSchedule 解析路径。
+function resolveNowStrict(rawNow, timeZone) {
+  const raw = rawNow;
   if (typeof timeContract.resolveNowInstant === 'function') {
     const resolved = timeContract.resolveNowInstant(raw, { timeZone });
     if (resolved && resolved.ok === true && inDateRange(resolved.ms) && typeof resolved.iso === 'string') {
@@ -332,13 +358,45 @@ function resolveNowStrict(rawNow, timeZone, deps) {
   return { ok: false, code: 'NOW_INVALID', message: 'now 必须是毫秒时间戳、Date 或合法时间字符串' };
 }
 
-// pending TTL 覆盖：缺省/非法 → PENDING_TTL_MS；仅用于收敛 pending 记录，不进入 requestHash。
-function resolvePendingTtl(input) {
-  if (isPlainObject(input) && input.pendingTtlMs !== undefined && input.pendingTtlMs !== null) {
-    const value = Number(input.pendingTtlMs);
-    if (Number.isFinite(value) && value >= 0) return value;
+// 可信执行时钟采样（Phase 1.5A）：只来自 deps.clock（或兼容旧 deps.now 函数）；生产默认系统时钟 Date.now()。
+// 绝不读取 input.now / input.referenceNow / input.executionNow / input.pendingTtlMs。
+// 返回 {ok:true, ms, iso} 或 {ok:false, message}。每次调用采一次新鲜值（写前新鲜重校验用第二次采样）。
+function sampleExecutionNow(deps) {
+  let raw;
+  try {
+    raw = deps && typeof deps.clock === 'function' ? deps.clock() : Date.now();
+  } catch (error) {
+    return { ok: false, message: '可信执行时钟抛出异常：' + errText(error) };
   }
-  return PENDING_TTL_MS;
+  const resolved = resolveNowStrict(raw, undefined);
+  if (!resolved.ok) return { ok: false, message: resolved.message || '可信执行时钟返回值非法' };
+  return resolved;
+}
+
+// 校验 timeZone（若显式传入）：用可信时刻作为一个合法值调用 timeContract 的时区校验路径；非法 → TIMEZONE_INVALID。
+function validateTimeZoneStrict(timeZone, execNowMs) {
+  if (timeZone === undefined || timeZone === null) return { ok: true };
+  const check = resolveNowStrict(execNowMs, timeZone);
+  if (!check.ok) return { ok: false, code: check.code || 'TIMEZONE_INVALID', message: check.message };
+  return { ok: true };
+}
+
+// 业务参考 now：input.referenceNow 优先，兼容旧 input.now；仅做形状合法性校验（非法 → NOW_INVALID / TIMEZONE_INVALID），
+// **不参与** start/fireAt 合法性判定、TTL、账本 createdAt/updatedAt、eventStore 时间戳、receipt.at、verification.verifiedAt。
+// 未传 → {ok:true, provided:false}。
+function resolveReferenceNow(input, timeZone) {
+  const raw = input && input.referenceNow !== undefined
+    ? input.referenceNow
+    : (input ? input.now : undefined);
+  if (raw === undefined) return { ok: true, provided: false };
+  const resolved = resolveNowStrict(raw, timeZone);
+  if (!resolved.ok) return { ok: false, code: resolved.code || 'NOW_INVALID', message: resolved.message };
+  return { ok: true, provided: true, ms: resolved.ms, iso: resolved.iso };
+}
+
+// pending TTL：固定 30s；仅服务端/测试依赖 deps.pendingTtlMs 可覆盖（resolveDeps 已收窄）；请求 input.pendingTtlMs 忽略。
+function resolvePendingTtl(deps) {
+  return deps && Number.isFinite(deps.pendingTtlMs) && deps.pendingTtlMs >= 0 ? deps.pendingTtlMs : PENDING_TTL_MS;
 }
 
 // pending 是否已超过 TTL：按账本 updatedAt 判定（更新时间无法解析视为无法证明存活 → 已过期）。
@@ -726,14 +784,38 @@ export function findCalendarTargets(input = {}, depsOverride) {
   }
 }
 
+// 写后回读原子操作凭证：必须存在且 entityId / action / resultingVersion 与本操作预期一致；否则返回 UNKNOWN 原因。
+// effect 表无 owner 列，但 operationId 来自本 owner 的账本记录（全局主键），读取本身不涉及跨 owner 泄漏。
+function readAndVerifyEffect({ operationId, entityId, action, resultingVersion, deps }) {
+  let effect;
+  try { effect = deps.store.getScheduleOperationEffect(operationId); }
+  catch (error) {
+    return { ok: false, cause: 'READBACK_EFFECT_THREW', message: '写入后回读操作凭证异常，结果未知，不自动重试：' + errText(error) };
+  }
+  if (!isPlainObject(effect)) {
+    return { ok: false, cause: 'READBACK_EFFECT_MISSING', message: '写入后回读未找到 operationId=' + operationId + ' 的原子凭证（effect），无法确认业务已提交，结果未知，不自动重试' };
+  }
+  if (effect.entityId !== entityId) {
+    return { ok: false, cause: 'READBACK_EFFECT_MISMATCH', message: '原子凭证 entityId 与预期不一致（effect=' + String(effect.entityId) + '，expected=' + entityId + '），结果未知，不自动重试' };
+  }
+  if (effect.action !== action) {
+    return { ok: false, cause: 'READBACK_EFFECT_MISMATCH', message: '原子凭证 action 与预期不一致（effect=' + String(effect.action) + '，expected=' + action + '），结果未知，不自动重试' };
+  }
+  if (Number(effect.resultingVersion) !== resultingVersion) {
+    return { ok: false, cause: 'READBACK_EFFECT_MISMATCH', message: '原子凭证 resultingVersion 与预期不一致（effect=' + String(effect.resultingVersion) + '，expected=' + resultingVersion + '），结果未知，不自动重试' };
+  }
+  return { ok: true, effect };
+}
+
 // 读取一次操作账本记录（owner 限定）：status 即账本状态（pending/succeeded/failed/unknown/cancelled）；
-// receipt = 成功回执（若有）；result = 落账的完整结果（成功响应或失败响应）；record = 账本原始记录（含 error/attempts/时间）。
+// receipt = 成功回执（若有）；result = 落账的完整结果（成功响应或失败响应）；record = 账本原始记录（含 error/attempts/时间）；
+// verification = 最新独立核实记录（tomorrow_operation_verifications）或 null（Phase 1.5A；不改变 ledger 的 status）。
 // 无记录 / 非本 owner → NOT_FOUND 404。
-// B3：读到 pending 且 updatedAt 已超过 TTL 时，与写路径同样收敛：completeOperation(unknown, OPERATION_EXPIRED) → 再读回，
+// B3 + Phase 1.5A：读到 pending 且 updatedAt 已超过 TTL 时，与写路径同样收敛：completeOperation(unknown, OPERATION_EXPIRED) → 再读回，
 //     返回 status:'unknown'（record.status='unknown'、errorCode='OPERATION_EXPIRED'）；未过期才返回 status:'pending'。
-//     now/timeZone 缺省用 deps.now()/Date.now()；显式传入 input.now/input.timeZone 时由 timeContract 严格解析：
-//     非法或超大有限 now → NOW_INVALID 400、非法 timeZone → TIMEZONE_INVALID 400（**不静默回落 Date.now()、不触发收敛**）。
-function operationView(record) {
+//     **TTL / 过期判断只用可信执行时钟（deps.clock / 旧 deps.now）**；input.now / input.referenceNow / input.pendingTtlMs 一律忽略，
+//     既不能提前也不能延后 pending 过期，也不参与任何时间戳。
+function operationView(record, verification = null) {
   const result = record.result === undefined ? null : record.result;
   const receipt = isPlainObject(result) && isPlainObject(result.receipt) ? result.receipt : null;
   return {
@@ -743,7 +825,17 @@ function operationView(record) {
     receipt,
     result,
     record,
+    verification: verification === undefined ? null : verification,
   };
+}
+
+function readVerificationSafe(deps, actor, operationId) {
+  try {
+    const value = deps.ledger.getOperationVerification(actor, operationId);
+    return { ok: true, verification: value === undefined ? null : value };
+  } catch (error) {
+    return { ok: false, error };
+  }
 }
 
 export function getCalendarOperation(input = {}, depsOverride) {
@@ -752,28 +844,19 @@ export function getCalendarOperation(input = {}, depsOverride) {
     if (!isPlainObject(input)) return failure('INVALID_INPUT', '入参必须是对象', 400, false);
     if (!nonEmptyString(input.actor)) return failure('INVALID_INPUT', 'actor 必填', 400, false);
     if (!nonEmptyString(input.operationId)) return failure('INVALID_INPUT', 'operationId 必填', 400, false);
-    // B4 顺手修：显式 now / timeZone 必须合法；非法时返回 400 错误，绝不静默回落 Date.now() 去判定 pending 是否过期/触发收敛。
-    // （两者都未传时才用 deps.now()/Date.now() 取当前时刻；timeZone 显式传入即使 now 省略也会被校验。）
-    let explicitNow = null;
-    if (input.now !== undefined || input.timeZone !== undefined) {
-      explicitNow = resolveNowStrict(input.now, input.timeZone, deps);
-      if (!explicitNow.ok) return failure(explicitNow.code || 'NOW_INVALID', explicitNow.message, 400, false);
-    }
     let record;
     try { record = deps.ledger.getOperation(input.actor, input.operationId); }
     catch (error) { return failure('STORAGE_ERROR', '读取操作账本失败：' + errText(error), 503, true); }
     if (!record) return failure('NOT_FOUND', '操作记录不存在或不属于当前账号', 404, false);
+    let finalRecord = record;
+    let logicalUnknown = false;
     if (isPlainObject(record) && record.status === 'pending') {
-      const ttlMs = resolvePendingTtl(input);
-      let nowInfo = explicitNow;
-      if (!nowInfo) {
-        // 未显式传 now/timeZone：当前时刻（deps.now() 可注入）；若注入值非法则同样失败而非静默回退。
-        nowInfo = resolveNowStrict(undefined, undefined, deps);
-        if (!nowInfo.ok) return failure(nowInfo.code || 'NOW_INVALID', nowInfo.message, 400, false);
-      }
-      const nowMs = nowInfo.ms;
-      if (pendingAgeExpired(record, nowMs, ttlMs)) {
-        const nowIso = nowInfo.iso;
+      // 可信执行时钟：只由 deps.clock（或旧 deps.now）决定；input.now / input.pendingTtlMs 不参与。
+      const exec = sampleExecutionNow(deps);
+      if (!exec.ok) return failure('STORAGE_ERROR', '可信执行时钟不可用：' + exec.message, 503, true);
+      const ttlMs = resolvePendingTtl(deps);
+      if (pendingAgeExpired(record, exec.ms, ttlMs)) {
+        const nowIso = exec.iso;
         const message = pendingExpiredMessage(ttlMs);
         // 收敛：pending → unknown（OPERATION_EXPIRED）。即使账本写失败也不把 pending 当可执行/可重试来重放。
         try {
@@ -788,21 +871,215 @@ export function getCalendarOperation(input = {}, depsOverride) {
         } catch { /* 账本不可用：下面重读仍为 pending，则按过期 unknown 视图返回 */ }
         let latest = null;
         try { latest = deps.ledger.getOperation(input.actor, input.operationId); } catch { latest = null; }
-        if (isPlainObject(latest) && latest.status !== 'pending') return operationView(latest);
-        // 账本未能落 unknown（仍 pending）：逻辑视图按过期 unknown 返回；原记录保留，后续调用会继续尝试收敛。
-        return {
-          ok: true,
-          status: 'unknown',
-          operationId: input.operationId,
-          receipt: null,
-          result: { ok: false, code: 'OPERATION_UNKNOWN', cause: 'OPERATION_EXPIRED' },
-          record: isPlainObject(latest) ? latest : record,
-        };
+        if (isPlainObject(latest) && latest.status !== 'pending') finalRecord = latest;
+        else {
+          // 账本未能落 unknown（仍 pending）：逻辑视图按过期 unknown 返回；原记录保留，后续调用会继续尝试收敛。
+          finalRecord = isPlainObject(latest) ? latest : record;
+          logicalUnknown = true;
+        }
       }
     }
-    return operationView(record);
+    const v = readVerificationSafe(deps, input.actor, input.operationId);
+    if (!v.ok) return failure('STORAGE_ERROR', '读取核实记录失败：' + errText(v.error), 503, true);
+    if (logicalUnknown) {
+      return {
+        ok: true,
+        status: 'unknown',
+        operationId: input.operationId,
+        receipt: null,
+        result: { ok: false, code: 'OPERATION_UNKNOWN', cause: 'OPERATION_EXPIRED' },
+        record: finalRecord,
+        verification: v.verification,
+      };
+    }
+    return operationView(finalRecord, v.verification);
   } catch (error) {
     return failure('STORAGE_ERROR', '读取操作账本出现未预期异常：' + errText(error), 503, true);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1.5A：UNKNOWN 核实（reconcileCalendarOperation）
+// ---------------------------------------------------------------------------
+
+function verificationSaveFailure(saved) {
+  const code = saved && saved.code;
+  if (code === 'not_found') return failure('NOT_FOUND', '操作记录不存在或不属于当前账号', 404, false);
+  if (code === 'storage_busy') return failure('STORAGE_BUSY', '账本繁忙，核实记录未保存，请稍后重试', 503, true);
+  return failure('STORAGE_ERROR', '核实记录保存失败：' + errText(saved && (saved.message || code)), 503, true);
+}
+
+function reconcileResultView({ record, verification, verdict }) {
+  const result = record.result === undefined ? null : record.result;
+  const receipt = isPlainObject(result) && isPlainObject(result.receipt) ? result.receipt : null;
+  return {
+    ok: true,
+    status: record.status,
+    operationId: record.operationId,
+    verdict: verdict === undefined ? (verification ? verification.verdict : null) : verdict,
+    receipt,
+    result,
+    verification: verification === undefined ? null : verification,
+    record,
+  };
+}
+
+// 只读业务 + 写独立核实记录（verification）；**绝不调用写 store / 不重试业务写 / 不改写 ledger 的 status/result/error**。
+// 允许的写只有：① saveOperationVerification；② pending 超过 TTL 时与 getCalendarOperation 相同的 pending→unknown 收敛。
+// 入参仅 { actor, operationId }（+ 可选 deps）；不读取 input.now / input.referenceNow / input.pendingTtlMs，
+// 所有计龄与 verifiedAt 只用可信执行时钟 deps.clock（旧 deps.now 兼容）。
+// 返回：
+//   · 非 pending 且非 unknown：{ok:true,status,operationId,verdict,receipt,result,verification,record}（不产生新核实；已有 verification 原样返回或 null；verdict 取其 verdict 或 null）
+//   · unknown（含过期 pending 收敛后）：同上，verdict = 最新核实结论；verification = 保存后的最新记录；record 保持 ledger unknown；
+//       · 有 effect → confirmed_committed（entityId/resultingVersion/currentState/currentVersion/evidence；即使实体后改/后删/缺失仍 committed）
+//       · 无 effect → confirmed_not_committed（entityId/resultingVersion/currentState/currentVersion = null；evidence.type='no_effect'）
+//   · pending 未过期 → 固定 5 键失败 OPERATION_PENDING 409 retryable:true（不判 not_committed、不写核实）
+//   · 无记录/非本 owner → NOT_FOUND 404；账本/凭证读失败、核实写入失败 → STORAGE_ERROR/STORAGE_BUSY 503（fail-closed，不凭读不到判 not_committed）
+export function reconcileCalendarOperation(input = {}, depsOverride) {
+  try {
+    const deps = resolveDeps(input, depsOverride);
+    if (!isPlainObject(input)) return failure('INVALID_INPUT', '入参必须是对象', 400, false);
+    if (!nonEmptyString(input.actor)) return failure('INVALID_INPUT', 'actor 必填', 400, false);
+    if (!nonEmptyString(input.operationId)) return failure('INVALID_INPUT', 'operationId 必填', 400, false);
+    const actor = input.actor;
+    const operationId = input.operationId;
+    // 可信执行时钟：reconcile 不接受 input.now / pendingTtlMs 作为执行时钟或 TTL。
+    const exec = sampleExecutionNow(deps);
+    if (!exec.ok) return failure('STORAGE_ERROR', '可信执行时钟不可用：' + exec.message, 503, true);
+    const ttlMs = resolvePendingTtl(deps);
+
+    const readRecord = () => {
+      try { return { ok: true, record: deps.ledger.getOperation(actor, operationId) }; }
+      catch (error) { return { ok: false, error }; }
+    };
+    let led = readRecord();
+    if (!led.ok) return failure('STORAGE_ERROR', '读取操作账本失败：' + errText(led.error), 503, true);
+    let record = led.record;
+    if (!record) return failure('NOT_FOUND', '操作记录不存在或不属于当前账号', 404, false);
+
+    // pending：未过期不判 not_committed；已过期先按可信时钟收敛 pending→unknown（唯一允许的 ledger 写），再进入核实。
+    if (isPlainObject(record) && record.status === 'pending') {
+      if (!pendingAgeExpired(record, exec.ms, ttlMs)) {
+        return failure('OPERATION_PENDING', '操作仍在进行或上次执行中断未收尾（未超过 TTL ' + ttlMs + 'ms）；未完成核实（不判 not_committed），请稍后重试', 409, true);
+      }
+      const message = pendingExpiredMessage(ttlMs);
+      try {
+        deps.ledger.completeOperation({
+          actor,
+          operationId,
+          status: 'unknown',
+          result: { ok: false, code: 'OPERATION_UNKNOWN', cause: 'OPERATION_EXPIRED' },
+          error: { code: 'OPERATION_EXPIRED', message },
+          now: exec.iso,
+        });
+      } catch { /* 下面重读；仍 pending 则无法核实，fail-closed */ }
+      led = readRecord();
+      if (!led.ok) return failure('STORAGE_ERROR', '读取操作账本失败：' + errText(led.error), 503, true);
+      record = led.record;
+      if (!record) return failure('NOT_FOUND', '操作记录不存在或不属于当前账号', 404, false);
+      if (record.status === 'pending') {
+        // 过期 pending 收敛未成功：不能凭「读不到 unknown/effect」判 not_committed，也不改写任何东西。
+        return failure('STORAGE_ERROR', 'pending 记录超过 TTL 但未能收敛为 unknown，未判 not_committed；请稍后重试', 503, true);
+      }
+    }
+
+    // 非 unknown（succeeded / failed / cancelled）：不产生新核实，不读 effect 判断提交；已有 verification 原样返回或 null。
+    if (record.status !== 'unknown') {
+      const v = readVerificationSafe(deps, actor, operationId);
+      if (!v.ok) return failure('STORAGE_ERROR', '读取核实记录失败：' + errText(v.error), 503, true);
+      return reconcileResultView({ record, verification: v.verification });
+    }
+
+    // unknown：按原子凭证 effect 判定（只读 effect + 只读业务现状）；任何读失败都 fail-closed，不凭读不到判 not_committed。
+    let effect;
+    try { effect = deps.store.getScheduleOperationEffect(operationId); }
+    catch (error) { return failure('STORAGE_ERROR', '读取原子操作凭证失败，未写核实：' + errText(error), 503, true); }
+
+    let verdict;
+    let entityId = null;
+    let resultingVersion = null;
+    let currentState = null;
+    let currentVersion = null;
+    let evidence;
+    if (isPlainObject(effect)) {
+      verdict = 'confirmed_committed';
+      entityId = typeof effect.entityId === 'string' && effect.entityId ? effect.entityId : null;
+      const effectVersion = Number(effect.resultingVersion);
+      resultingVersion = Number.isSafeInteger(effectVersion) && effectVersion >= 0 ? effectVersion : null;
+      // 实体现状只读：即使实体后来被改 / 被软删 / 已缺失 / 读失败，也只影响 currentState/currentVersion，不降级 verdict。
+      let state = null;
+      let stateReadError = null;
+      if (entityId) {
+        try { state = deps.store.scheduleEventState(actor, entityId); }
+        catch (error) { stateReadError = errText(error); }
+      }
+      if (isPlainObject(state)) {
+        currentState = typeof state.state === 'string' ? state.state : null;
+        if (isPlainObject(state.event)) currentVersion = eventVersionOf(state.event);
+      }
+      const entityMissing = currentState === 'missing' || currentState === null;
+      const currentChanged = currentVersion !== null && resultingVersion !== null && currentVersion !== resultingVersion;
+      const note = entityMissing
+        ? '原子凭证存在，证明该 operation 的业务写入已提交；当前实体缺失/状态不可读，不影响 confirmed_committed'
+        : currentState === 'deleted' && !currentChanged
+          ? '原子凭证存在；实体当前已软删（deleted，版本与 resultingVersion 相同），不影响 confirmed_committed'
+          : currentChanged
+            ? '原子凭证存在；实体后续已被修改/删除（resultingVersion≠currentVersion），不影响 confirmed_committed'
+            : '原子凭证存在，当前实体 active 且版本与 resultingVersion 一致';
+      evidence = {
+        type: 'operation_effect',
+        source: 'tomorrow_calendar_operation_effects',
+        operationId,
+        // 同时给出扁平字段（entityId/action/resultingVersion/createdAt）与嵌套 effect 快照，便于调用方/审计直接读取。
+        entityId,
+        action: effect.action ?? null,
+        resultingVersion,
+        createdAt: effect.createdAt ?? null,
+        effect: {
+          entityId: effect.entityId ?? null,
+          action: effect.action ?? null,
+          resultingVersion,
+          createdAt: effect.createdAt ?? null,
+        },
+        currentState,
+        currentVersion,
+        currentChanged,
+        entityMissing,
+        ...(stateReadError ? { currentStateReadError: stateReadError } : {}),
+        note,
+      };
+    } else {
+      verdict = 'confirmed_not_committed';
+      evidence = {
+        type: 'no_effect',
+        source: 'tomorrow_calendar_operation_effects',
+        operationId,
+        checkedAt: exec.iso,
+        note: '截至 verifiedAt，该 operationId 在原子凭证表无记录（无 effect）；按同事务原子凭证语义判定该 operation 的业务写入未提交；不推断 legacy 写入，不自动重试',
+      };
+    }
+
+    let saved;
+    try {
+      saved = deps.ledger.saveOperationVerification({
+        actor,
+        operationId,
+        verdict,
+        entityId,
+        resultingVersion,
+        currentState,
+        currentVersion,
+        verifiedAt: exec.iso,
+        evidence,
+      });
+    } catch (error) {
+      saved = { ok: false, code: 'exception', message: errText(error) };
+    }
+    if (!isPlainObject(saved) || saved.ok !== true || !isPlainObject(saved.record)) return verificationSaveFailure(saved);
+    // 原始 ledger 的 unknown 终态保持不变（不调用 completeOperation succeeded/failed）；返回最新 verification 与 ledger 原记录。
+    return reconcileResultView({ record, verification: saved.record, verdict });
+  } catch (error) {
+    return failure('STORAGE_ERROR', '核实操作出现未预期异常：' + errText(error), 503, true);
   }
 }
 
@@ -825,9 +1102,14 @@ function createCalendarItemInner(input, depsOverride) {
   if (!nonEmptyString(actor)) return failure('INVALID_INPUT', 'actor 必填', 400, false);
   if (!nonEmptyString(operationId)) return failure('INVALID_INPUT', 'operationId 必填', 400, false);
   if (!nonEmptyString(idempotencyKey)) return failure('INVALID_INPUT', 'idempotencyKey 必填', 400, false);
-  const nowInfo = resolveNowStrict(input.now, input.timeZone, deps);
-  if (!nowInfo.ok) return failure(nowInfo.code || 'NOW_INVALID', nowInfo.message, 400, false);
-  const pendingTtl = resolvePendingTtl(input);
+  // 双时钟：exec1 = 首次可信执行时钟（begin/初始业务校验）；input.now/referenceNow 只作业务参考（仅形状校验）。
+  const exec1 = sampleExecutionNow(deps);
+  if (!exec1.ok) return failure('STORAGE_ERROR', '可信执行时钟不可用：' + exec1.message, 503, true);
+  const tzCheck = validateTimeZoneStrict(input.timeZone, exec1.ms);
+  if (!tzCheck.ok) return failure(tzCheck.code, tzCheck.message, 400, false);
+  const refCheck = resolveReferenceNow(input, input.timeZone);
+  if (!refCheck.ok) return failure(refCheck.code, refCheck.message, 400, false);
+  const pendingTtl = resolvePendingTtl(deps);
 
   const rawInput = input.input === undefined ? null : input.input;
   const hashed = requestHashOf({
@@ -841,18 +1123,20 @@ function createCalendarItemInner(input, depsOverride) {
 
   const begun = beginWrite({
     actor, operationId, idempotencyKey, kind: KINDS.create, requestHash: hashed.hash,
-    nowIso: nowInfo.iso, nowMs: nowInfo.ms, ttlMs: pendingTtl, deps,
+    nowIso: exec1.iso, nowMs: exec1.ms, ttlMs: pendingTtl, deps,
   });
   if (begun.done) return begun.result;
 
-  const fail = (code, message) => completeFailed({
+  // stampIso：写前用 exec1；提交前新鲜复核后切换为 exec2（可信）——账本 complete、回执、写入时间戳统一用它。
+  let stampIso = exec1.iso;
+  const fail = (code, message, opts = {}) => completeFailed({
     actor,
     operationId,
-    failurePayload: failure(code, message, statusForCode(code), false),
-    nowIso: nowInfo.iso,
+    failurePayload: failure(code, message, statusForCode(code), opts.retryable === true),
+    nowIso: stampIso,
     deps,
   });
-  const unknown = (causeCode, message) => completeUnknown({ actor, operationId, causeCode, message, nowIso: nowInfo.iso, deps });
+  const unknown = (causeCode, message) => completeUnknown({ actor, operationId, causeCode, message, nowIso: stampIso, deps });
 
   if (!isPlainObject(rawInput)) return fail('INVALID_INPUT', 'input 必须是 JSON 对象');
   const rawStart = rawInput.start !== undefined ? rawInput.start : rawInput.startAt;
@@ -877,19 +1161,19 @@ function createCalendarItemInner(input, depsOverride) {
     end: rawEnd,
     allDay: rawInput.allDay,
     reminders: remindersPrep.reminders,
-    now: nowInfo.ms,
+    now: exec1.ms,
     timeZone: input.timeZone,
   });
   if (!checked.ok) return fail(checked.code, checked.message);
   // 与 timeContract 契约一致的防御性二次确认：start 必须严格晚于 now（start === now 也拒绝）。
   // timeContract 已在 validateNewSchedule 内按「start <= now → TIME_IN_PAST」裁决；这里保留同口径守卫防止回归。
-  if (checked.startMs <= nowInfo.ms) {
+  if (checked.startMs <= exec1.ms) {
     return fail('TIME_IN_PAST', 'start 必须晚于当前时间（start <= now 视为过去）');
   }
 
   // 3) 【B1】create：最终全部 reminders 的 fireAt 都必须 > now（fireAt <= now 含等于 → REMINDER_FIRE_TIME_PAST）。
   //    新版 timeContract 已内嵌同样检查；这里再经 timeContract.validateReminderFireTimes（或同公式兜底）确认一次。
-  const fireCheck = checkReminderFireTimes({ startMs: checked.startMs, reminders: checked.reminders, nowMs: nowInfo.ms });
+  const fireCheck = checkReminderFireTimes({ startMs: checked.startMs, reminders: checked.reminders, nowMs: exec1.ms });
   if (!fireCheck.ok) return fail(fireCheck.code, fireCheck.message);
 
   // 4) eventContract 只校验非时间字段（title/location/repeat/未知字段/来源字段）。
@@ -912,10 +1196,36 @@ function createCalendarItemInner(input, depsOverride) {
     reminders: checked.reminders,
   };
 
-  // 6) 写库（插入异常 → UNKNOWN，不重试）。
+  // 6) 提交前新鲜可信时钟重校验（Phase 1.5A）：临写前再采一次 deps.clock；迟到执行（start/fireAt 已过）不得写入。
+  const exec2 = sampleExecutionNow(deps);
+  if (!exec2.ok) return fail('STORAGE_ERROR', '可信执行时钟不可用：' + exec2.message, { retryable: true });
+  stampIso = exec2.iso;
+  const fresh = timeContract.validateNewSchedule({
+    start: rawStart,
+    end: rawEnd,
+    allDay: rawInput.allDay,
+    reminders: remindersPrep.reminders,
+    now: exec2.ms,
+    timeZone: input.timeZone,
+  });
+  if (!fresh.ok) return fail(fresh.code, fresh.message);
+  if (fresh.startMs <= exec2.ms) return fail('TIME_IN_PAST', 'start 必须晚于当前时间（提交前可信时钟复核：start <= now 视为过去）');
+  const freshFire = checkReminderFireTimes({ startMs: fresh.startMs, reminders: fresh.reminders, nowMs: exec2.ms });
+  if (!freshFire.ok) return fail(freshFire.code, freshFire.message);
+  // 以新鲜裁决后的最终值落库（正常与 checked 相同）。
+  const writeValue = {
+    ...value,
+    start: fresh.startIso,
+    end: fresh.endIso,
+    allDay: fresh.allDay,
+    reminders: fresh.reminders,
+  };
+
+  // 7) 写库（插入异常 → UNKNOWN，不重试）：同 SQL 写 provenance；060 触发器同事务写 effect。
+  //    event created_at/updated_at = 可信 exec2.iso；operation = {id: operationId, action:'create'}。
   let inserted;
   try {
-    inserted = deps.store.insertScheduleEvent(actor, value, { now: nowInfo.iso });
+    inserted = deps.store.insertScheduleEvent(actor, writeValue, { now: exec2.iso, operation: { id: operationId, action: CALENDAR_ACTIONS.CREATE } });
   } catch (error) {
     return unknown('WRITE_THREW', '写入日程时发生异常，结果未知，不自动重试：' + errText(error));
   }
@@ -938,19 +1248,22 @@ function createCalendarItemInner(input, depsOverride) {
   if (eventVersionOf(event) !== 1) {
     return unknown('READBACK_VERSION_MISMATCH', '新建日程回读版本为 ' + eventVersionOf(event) + '，期望 1，结果未知，不自动重试');
   }
-  const badField = mismatchField(event, value);
+  const badField = mismatchField(event, writeValue);
   if (badField) {
     return unknown('READBACK_MISMATCH', '新建日程回读字段与意图不一致（' + badField + '），结果未知，不自动重试');
   }
+  // 8) 原子凭证回读：effect 必须存在且 entityId/action/resultingVersion 与本操作一致；否则 UNKNOWN（不谎报成功）。
+  const effectCheck = readAndVerifyEffect({ operationId, entityId, action: CALENDAR_ACTIONS.CREATE, resultingVersion: 1, deps });
+  if (!effectCheck.ok) return unknown(effectCheck.cause, effectCheck.message);
 
-  // 6) 回执 + 落账 succeeded。
+  // 9) 回执 + 落账 succeeded：receipt.at / ledger complete 的 now 均为可信 exec2.iso。
   const receipt = {
     operationId,
     action: CALENDAR_ACTIONS.CREATE,
     entityId,
     version: eventVersionOf(event),
     state: 'succeeded',
-    at: nowInfo.iso,
+    at: exec2.iso,
     title: event.title,
     start: event.start,
     end: event.end,
@@ -958,7 +1271,7 @@ function createCalendarItemInner(input, depsOverride) {
     reminders: Array.isArray(event.reminders) ? event.reminders.slice() : [],
   };
   const payload = { ok: true, status: 'succeeded', receipt, event, replay: false };
-  return completeSucceeded({ actor, operationId, payload, nowIso: nowInfo.iso, deps });
+  return completeSucceeded({ actor, operationId, payload, nowIso: exec2.iso, deps });
 }
 
 // ---------------------------------------------------------------------------
@@ -980,9 +1293,14 @@ function updateCalendarItemInner(input, depsOverride) {
   if (!nonEmptyString(actor)) return failure('INVALID_INPUT', 'actor 必填', 400, false);
   if (!nonEmptyString(operationId)) return failure('INVALID_INPUT', 'operationId 必填', 400, false);
   if (!nonEmptyString(idempotencyKey)) return failure('INVALID_INPUT', 'idempotencyKey 必填', 400, false);
-  const nowInfo = resolveNowStrict(input.now, input.timeZone, deps);
-  if (!nowInfo.ok) return failure(nowInfo.code || 'NOW_INVALID', nowInfo.message, 400, false);
-  const pendingTtl = resolvePendingTtl(input);
+  // 双时钟（Phase 1.5A）：exec1 = 首次可信执行时钟；input.now/referenceNow 只作业务参考并仅做形状校验。
+  const exec1 = sampleExecutionNow(deps);
+  if (!exec1.ok) return failure('STORAGE_ERROR', '可信执行时钟不可用：' + exec1.message, 503, true);
+  const tzCheck = validateTimeZoneStrict(input.timeZone, exec1.ms);
+  if (!tzCheck.ok) return failure(tzCheck.code, tzCheck.message, 400, false);
+  const refCheck = resolveReferenceNow(input, input.timeZone);
+  if (!refCheck.ok) return failure(refCheck.code, refCheck.message, 400, false);
+  const pendingTtl = resolvePendingTtl(deps);
 
   const hashed = requestHashOf({
     v: CALENDAR_KERNEL_VERSION,
@@ -997,18 +1315,19 @@ function updateCalendarItemInner(input, depsOverride) {
 
   const begun = beginWrite({
     actor, operationId, idempotencyKey, kind: KINDS.update, requestHash: hashed.hash,
-    nowIso: nowInfo.iso, nowMs: nowInfo.ms, ttlMs: pendingTtl, deps,
+    nowIso: exec1.iso, nowMs: exec1.ms, ttlMs: pendingTtl, deps,
   });
   if (begun.done) return begun.result;
 
-  const fail = (code, message) => completeFailed({
+  let stampIso = exec1.iso;
+  const fail = (code, message, opts = {}) => completeFailed({
     actor,
     operationId,
-    failurePayload: failure(code, message, statusForCode(code), false),
-    nowIso: nowInfo.iso,
+    failurePayload: failure(code, message, statusForCode(code), opts.retryable === true),
+    nowIso: stampIso,
     deps,
   });
-  const unknown = (causeCode, message) => completeUnknown({ actor, operationId, causeCode, message, nowIso: nowInfo.iso, deps });
+  const unknown = (causeCode, message) => completeUnknown({ actor, operationId, causeCode, message, nowIso: stampIso, deps });
 
   if (!nonEmptyString(id)) return fail('INVALID_INPUT', 'id 必填');
   if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
@@ -1051,7 +1370,7 @@ function updateCalendarItemInner(input, depsOverride) {
   const checked = timeContract.validateSchedulePatch({
     patch: timePatch,
     existing: current,
-    now: nowInfo.ms,
+    now: exec1.ms,
     timeZone: input.timeZone,
   });
   if (!checked.ok) return fail(checked.code, checked.message);
@@ -1062,11 +1381,11 @@ function updateCalendarItemInner(input, depsOverride) {
   //     · patch 触及 start/startAt/reminders/allDay 时，合并最终态的每个 fireAt 必须 > now → REMINDER_FIRE_TIME_PAST。
   //       （仅 title/location/repeat/end 的过期事件不触发；最终 reminders 为空 → 无 fireAt → 通过。）
   const touchedFire = hasStart || hasReminders || hasAllDay;
-  if (hasStart && checked.startMs <= nowInfo.ms) {
+  if (hasStart && checked.startMs <= exec1.ms) {
     return fail('TIME_IN_PAST', 'start 必须晚于当前时间（start <= now 视为过去）');
   }
   if (touchedFire) {
-    const fireCheck = checkReminderFireTimes({ startMs: checked.startMs, reminders: checked.reminders, nowMs: nowInfo.ms });
+    const fireCheck = checkReminderFireTimes({ startMs: checked.startMs, reminders: checked.reminders, nowMs: exec1.ms });
     if (!fireCheck.ok) return fail(fireCheck.code, fireCheck.message);
   }
 
@@ -1101,10 +1420,46 @@ function updateCalendarItemInner(input, depsOverride) {
     return fail('VERSION_CONFLICT', '日程已被修改：期望版本 ' + expectedVersion + '，当前版本 ' + currentVersion + '，请重新读取后再改');
   }
 
-  // 7) 原子 CAS 写入（eventStore 在写事务内再次比对 expectedVersion）。
+  // 6b) 提交前新鲜可信时钟重校验（Phase 1.5A）：临写前再采一次 deps.clock；迟到执行（patch 涉及的时间已过）不得写入。
+  //     仅当 patch 触及 start/startAt/reminders/allDay 时 timeContract.validateSchedulePatch 才会重验 start/fireAt；
+  //     仅 title/location/repeat/end 的过期事件仍允许（不触发任何时间校验），与既有语义一致。
+  const exec2 = sampleExecutionNow(deps);
+  if (!exec2.ok) return fail('STORAGE_ERROR', '可信执行时钟不可用：' + exec2.message, { retryable: true });
+  stampIso = exec2.iso;
+  const fresh = timeContract.validateSchedulePatch({
+    patch: timePatch,
+    existing: current,
+    now: exec2.ms,
+    timeZone: input.timeZone,
+  });
+  if (!fresh.ok) return fail(fresh.code, fresh.message);
+  if (hasStart && fresh.startMs <= exec2.ms) {
+    return fail('TIME_IN_PAST', 'start 必须晚于当前时间（提交前可信时钟复核：start <= now 视为过去）');
+  }
+  if (touchedFire) {
+    const freshFire = checkReminderFireTimes({ startMs: fresh.startMs, reminders: fresh.reminders, nowMs: exec2.ms });
+    if (!freshFire.ok) return fail(freshFire.code, freshFire.message);
+  }
+  // 以新鲜裁决后的最终值落库（正常与 checked 相同）。
+  const writePatch = {};
+  for (const key of STORED_FIELDS) {
+    if (key === 'title' || key === 'location' || key === 'repeat') {
+      if (Object.hasOwn(normalized.patch, key) && normalized.patch[key] !== undefined) writePatch[key] = normalized.patch[key];
+    } else if (Object.hasOwn(fresh.patch, key) && fresh.patch[key] !== undefined) {
+      writePatch[key] = fresh.patch[key];
+    }
+  }
+
+  // 7) 原子 CAS 写入（eventStore 在写事务内再次比对 expectedVersion）：
+  //    同一条 UPDATE 显式 SET operation_id + operation_action='update'（060 触发器据此写 effect）；
+  //    event updated_at = 可信 exec2.iso；operation = {id: operationId, action:'update'}。
   let result;
   try {
-    result = deps.store.updateScheduleEvent(actor, id, finalPatch, { now: nowInfo.iso, expectedVersion });
+    result = deps.store.updateScheduleEvent(actor, id, writePatch, {
+      now: exec2.iso,
+      expectedVersion,
+      operation: { id: operationId, action: CALENDAR_ACTIONS.UPDATE },
+    });
   } catch (error) {
     return unknown('WRITE_THREW', '更新日程时发生异常，结果未知，不自动重试：' + errText(error));
   }
@@ -1134,19 +1489,24 @@ function updateCalendarItemInner(input, depsOverride) {
   if (eventVersionOf(event) !== expectedNextVersion) {
     return unknown('READBACK_VERSION_MISMATCH', '更新后回读版本为 ' + eventVersionOf(event) + '，期望 ' + expectedNextVersion + '，结果未知，不自动重试');
   }
-  const badField = mismatchField(event, finalPatch);
+  const badField = mismatchField(event, writePatch);
   if (badField) {
     return unknown('READBACK_MISMATCH', '更新后回读字段与意图不一致（' + badField + '），结果未知，不自动重试');
   }
+  // 原子凭证回读：effect 必须存在且 entityId=id / action='update' / resultingVersion=expectedVersion+1；否则 UNKNOWN。
+  const effectCheck = readAndVerifyEffect({
+    operationId, entityId: id, action: CALENDAR_ACTIONS.UPDATE, resultingVersion: expectedNextVersion, deps,
+  });
+  if (!effectCheck.ok) return unknown(effectCheck.cause, effectCheck.message);
 
-  // 8) 回执 + 落账 succeeded。
+  // 8) 回执 + 落账 succeeded：receipt.at / ledger complete 的 now 均为可信 exec2.iso。
   const receipt = {
     operationId,
     action: CALENDAR_ACTIONS.UPDATE,
     entityId: id,
     version: eventVersionOf(event),
     state: 'succeeded',
-    at: nowInfo.iso,
+    at: exec2.iso,
     title: event.title,
     start: event.start,
     end: event.end,
@@ -1155,7 +1515,7 @@ function updateCalendarItemInner(input, depsOverride) {
     changedFields,
   };
   const payload = { ok: true, status: 'succeeded', receipt, event, replay: false };
-  return completeSucceeded({ actor, operationId, payload, nowIso: nowInfo.iso, deps });
+  return completeSucceeded({ actor, operationId, payload, nowIso: exec2.iso, deps });
 }
 
 // ---------------------------------------------------------------------------
@@ -1177,9 +1537,14 @@ function cancelCalendarItemInner(input, depsOverride) {
   if (!nonEmptyString(actor)) return failure('INVALID_INPUT', 'actor 必填', 400, false);
   if (!nonEmptyString(operationId)) return failure('INVALID_INPUT', 'operationId 必填', 400, false);
   if (!nonEmptyString(idempotencyKey)) return failure('INVALID_INPUT', 'idempotencyKey 必填', 400, false);
-  const nowInfo = resolveNowStrict(input.now, input.timeZone, deps);
-  if (!nowInfo.ok) return failure(nowInfo.code || 'NOW_INVALID', nowInfo.message, 400, false);
-  const pendingTtl = resolvePendingTtl(input);
+  // 双时钟（Phase 1.5A）：exec1 = 首次可信执行时钟；input.now/referenceNow 只作业务参考并仅做形状校验。
+  const exec1 = sampleExecutionNow(deps);
+  if (!exec1.ok) return failure('STORAGE_ERROR', '可信执行时钟不可用：' + exec1.message, 503, true);
+  const tzCheck = validateTimeZoneStrict(input.timeZone, exec1.ms);
+  if (!tzCheck.ok) return failure(tzCheck.code, tzCheck.message, 400, false);
+  const refCheck = resolveReferenceNow(input, input.timeZone);
+  if (!refCheck.ok) return failure(refCheck.code, refCheck.message, 400, false);
+  const pendingTtl = resolvePendingTtl(deps);
 
   const hashed = requestHashOf({
     v: CALENDAR_KERNEL_VERSION,
@@ -1192,18 +1557,19 @@ function cancelCalendarItemInner(input, depsOverride) {
 
   const begun = beginWrite({
     actor, operationId, idempotencyKey, kind: KINDS.cancel, requestHash: hashed.hash,
-    nowIso: nowInfo.iso, nowMs: nowInfo.ms, ttlMs: pendingTtl, deps,
+    nowIso: exec1.iso, nowMs: exec1.ms, ttlMs: pendingTtl, deps,
   });
   if (begun.done) return begun.result;
 
-  const fail = (code, message) => completeFailed({
+  let stampIso = exec1.iso;
+  const fail = (code, message, opts = {}) => completeFailed({
     actor,
     operationId,
-    failurePayload: failure(code, message, statusForCode(code), false),
-    nowIso: nowInfo.iso,
+    failurePayload: failure(code, message, statusForCode(code), opts.retryable === true),
+    nowIso: stampIso,
     deps,
   });
-  const unknown = (causeCode, message) => completeUnknown({ actor, operationId, causeCode, message, nowIso: nowInfo.iso, deps });
+  const unknown = (causeCode, message) => completeUnknown({ actor, operationId, causeCode, message, nowIso: stampIso, deps });
 
   if (!nonEmptyString(id)) return fail('INVALID_INPUT', 'id 必填');
   if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
@@ -1225,10 +1591,20 @@ function cancelCalendarItemInner(input, depsOverride) {
     return fail('VERSION_CONFLICT', '日程已被修改：期望版本 ' + expectedVersion + '，当前版本 ' + currentVersion + '，请重新读取后再取消');
   }
 
-  // 3) 原子 CAS 软删（eventStore 在写事务内再次比对 expectedVersion）。
+  // 2b) 提交前新鲜可信时钟（Phase 1.5A）：取消没有 start/fireAt 合法性约束，但写库/回执/账本统一用新鲜 exec2.iso。
+  const exec2 = sampleExecutionNow(deps);
+  if (!exec2.ok) return fail('STORAGE_ERROR', '可信执行时钟不可用：' + exec2.message, { retryable: true });
+  stampIso = exec2.iso;
+
+  // 3) 原子 CAS 软删（eventStore 在写事务内再次比对 expectedVersion）：
+  //    同一条 UPDATE 显式 SET deleted_at + updated_at + version + operation_id + operation_action='cancel'（060 触发器写 effect）。
   let result;
   try {
-    result = deps.store.softDeleteScheduleEvent(actor, id, { now: nowInfo.iso, expectedVersion });
+    result = deps.store.softDeleteScheduleEvent(actor, id, {
+      now: exec2.iso,
+      expectedVersion,
+      operation: { id: operationId, action: CALENDAR_ACTIONS.CANCEL },
+    });
   } catch (error) {
     return unknown('WRITE_THREW', '取消日程时发生异常，结果未知，不自动重试：' + errText(error));
   }
@@ -1267,20 +1643,25 @@ function cancelCalendarItemInner(input, depsOverride) {
   if (eventVersionOf(deletedEvent) !== expectedNextVersion) {
     return unknown('READBACK_VERSION_MISMATCH', '取消后回读版本为 ' + eventVersionOf(deletedEvent) + '，期望 ' + expectedNextVersion + '，结果未知，不自动重试');
   }
+  // 原子凭证回读：effect 必须存在且 entityId=id / action='cancel' / resultingVersion=expectedVersion+1；否则 UNKNOWN。
+  const effectCheck = readAndVerifyEffect({
+    operationId, entityId: id, action: CALENDAR_ACTIONS.CANCEL, resultingVersion: expectedNextVersion, deps,
+  });
+  if (!effectCheck.ok) return unknown(effectCheck.cause, effectCheck.message);
 
-  // 5) 回执 + 落账 succeeded（cancel 不返回 event：实体已软删；回执带 deletedAt 与最终版本）。
+  // 5) 回执 + 落账 succeeded（cancel 不返回 event：实体已软删；回执带 deletedAt 与最终版本；at/now = 可信 exec2.iso）。
   const receipt = {
     operationId,
     action: CALENDAR_ACTIONS.CANCEL,
     entityId: id,
     version: eventVersionOf(deletedEvent),
     state: 'succeeded',
-    at: nowInfo.iso,
+    at: exec2.iso,
     title: deletedEvent.title,
-    deletedAt: state.deletedAt || nowInfo.iso,
+    deletedAt: state.deletedAt || exec2.iso,
   };
   const payload = { ok: true, status: 'succeeded', receipt, replay: false };
-  return completeSucceeded({ actor, operationId, payload, nowIso: nowInfo.iso, deps });
+  return completeSucceeded({ actor, operationId, payload, nowIso: exec2.iso, deps });
 }
 
 // ---------------------------------------------------------------------------
@@ -1305,8 +1686,16 @@ function executeCalendarActionsInner(input, depsOverride) {
   const { actor } = input;
   if (!nonEmptyString(actor)) return failure('INVALID_INPUT', 'actor 必填', 400, false);
   if (!Array.isArray(input.actions)) return failure('INVALID_INPUT', 'actions 必须是数组', 400, false);
-  const nowInfo = resolveNowStrict(input.now, input.timeZone, deps);
-  if (!nowInfo.ok) return failure(nowInfo.code || 'NOW_INVALID', nowInfo.message, 400, false);
+  // Phase 1.5A：批级执行时间戳 / 各单项 TTL 只用可信执行时钟（deps.clock）；顶层 now/referenceNow 仅作业务参考并做形状校验。
+  const clockProbe = sampleExecutionNow(deps);
+  if (!clockProbe.ok) return failure('STORAGE_ERROR', '可信执行时钟不可用：' + clockProbe.message, 503, true);
+  const tzCheck = validateTimeZoneStrict(input.timeZone, clockProbe.ms);
+  if (!tzCheck.ok) return failure(tzCheck.code, tzCheck.message, 400, false);
+  const topReference = input.referenceNow !== undefined ? input.referenceNow : input.now;
+  if (topReference !== undefined) {
+    const refCheck = resolveNowStrict(topReference, input.timeZone);
+    if (!refCheck.ok) return failure(refCheck.code || 'NOW_INVALID', refCheck.message, 400, false);
+  }
 
   const batchOperationId = nonEmptyString(input.operationId) ? input.operationId : null;
   const batchKeyPrefix = nonEmptyString(input.idempotencyKey) ? input.idempotencyKey : null;
@@ -1342,15 +1731,18 @@ function executeCalendarActionsInner(input, depsOverride) {
         } else if (actionKind !== CALENDAR_ACTIONS.CREATE && actionKind !== CALENDAR_ACTIONS.UPDATE && actionKind !== CALENDAR_ACTIONS.CANCEL) {
           itemResult = batchItemFailure(index, 'INVALID_INPUT', '不支持的动作：' + String(rawAction.action) + '（仅支持 create/update/cancel）');
         } else {
-          const itemNow = rawAction.now !== undefined ? rawAction.now : (input.now !== undefined ? input.now : nowInfo.iso);
+          // 项级业务参考（referenceNow 优先，兼容 now）；缺省沿用顶层参考；都没有则不传（单项不做参考形状校验）。
+          // 它绝不参与 TTL / 账本 / 时间戳 / start-fireAt 合法性（那些只用 deps.clock）。
+          const itemRef = rawAction.referenceNow !== undefined
+            ? rawAction.referenceNow
+            : (rawAction.now !== undefined ? rawAction.now : topReference);
           const itemTimeZone = rawAction.timeZone !== undefined ? rawAction.timeZone : batchTimeZone;
           const common = {
             actor,
             operationId: itemOperationId,
             idempotencyKey: itemKey,
-            now: itemNow,
             timeZone: itemTimeZone,
-            pendingTtlMs: rawAction.pendingTtlMs !== undefined ? rawAction.pendingTtlMs : input.pendingTtlMs,
+            ...(itemRef !== undefined ? { referenceNow: itemRef } : {}),
           };
           if (actionKind === CALENDAR_ACTIONS.CREATE) {
             itemResult = createCalendarItem({ ...common, input: rawAction.input }, deps);
@@ -1413,7 +1805,7 @@ function executeCalendarActionsInner(input, depsOverride) {
     entityId: null,
     version: null,
     state: status,
-    at: nowInfo.iso,
+    at: clockProbe.iso,
     partial,
     total: items.length,
     succeeded: okCount,

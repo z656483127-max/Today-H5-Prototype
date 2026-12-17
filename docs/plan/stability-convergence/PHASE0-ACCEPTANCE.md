@@ -1,6 +1,6 @@
 # Phase 0 验收（PHASE0-ACCEPTANCE）
 
-> Phase 0 · `task-25` + `task-34`（review-docs 最终 B1–B9 修订）。代码读取 / 验证基线：`593d7ad6`（分支 `phase0-1-stability`）；另做「工作树 Phase 1 在途」补记（未提交、非本任务改动）。
+> Phase 0 · `task-25` + `task-34`（review-docs 最终 B1–B9 修订）。代码读取 / 验证基线：`593d7ad6`（分支 `phase0-1-stability`）；另做 Phase 1 合入前后的基线补记（task-34 时点为在途补记；后已随 `bddeb2b9` 合入，见 §6.1）。
 > 本文是 Phase 0 文档交付的验收清单、已核实事实索引、**未核实（待核）清单**、复核修订对照，以及进入 Phase 1 的门禁。
 > 本次只写文档；代码、开关、manifest、package.json、生产数据均未改。
 
@@ -38,9 +38,9 @@
 | 项 | 修订 | 状态 |
 |---|---|---|
 | catalog 行号 | `idempotent` 默认推导改引 `runtime/catalog.js:50-51`（原 `:62-65` 是 `fromDefinition` 之后 / 非目标行）；`runtime/registry.js:32` 保持；README / PHASE0 同步 | ✅ |
-| 工作树 059 + version/CAS 基线补记 | `AUTHORITY-MATRIX.md` §1/§2.2、`CALENDAR-REMINDER-CONTRACT.md` 顶部与 §2.1/§4.2、README §6.2、本文件 §2/§3 均注明：基线 `593d7ad6` 无 version/CAS；工作树 Phase 1 在途已加 `059_schedule_event_version.sql` + `eventStore.js` 可选 `expectedVersion` + `eventContract.js` `eventView.version`（未提交、非本任务；旧调用不传仍不比对；缺列返回 `version_unavailable`；生产是否部署待核） | ✅ |
+| 059 + version/CAS 基线补记 | `AUTHORITY-MATRIX.md` §1/§2.2、`CALENDAR-REMINDER-CONTRACT.md` 顶部与 §2.1/§4.2、README §6.2、本文件 §2/§3 均注明：基线 `593d7ad6` 无 version/CAS；`059_schedule_event_version.sql` + `eventStore.js` 可选 `expectedVersion` + `eventContract.js` `eventView.version` 已随 `bddeb2b9` 合入（task-34 时点为在途补记；旧调用不传仍不比对；缺列返回 `version_unavailable`；生产是否部署待核） | ✅ |
 | eval README / PLAN 冲突 | 两份文件仍写「R2-memory 待定 / 不计它是 3」「k=1 建议」等；**不在允许写入范围，本次未改**；已在 SCORECARD §8.5、README §2 注、本文件 U12 明确标注「以 SCORECARD §8 为准，待 Lead 或独立文档任务同步」 | ✅（标注）/ ⏳ 待同步 |
-| 已定 / 待定表 | README §6.1：四角色边界（已定）；全天提前提醒（**已定：按拒绝实现**，`timeContract.js:36-37,298-302` 工作树）；确认单 TTL / 必须确认清单、引擎 flag 名称、`writes` 运行期强制（待定，Phase 1 下一步）；R1-memory/R5/R6 自动初判（已定口径未实现）；纯语义（Phase 2/3）；生产 env/build（待核） | ✅ |
+| 已定 / 待定表 | README §6.1：四角色边界（已定）；全天提前提醒（**已定：按拒绝实现**，已随 `bddeb2b9` 合入的 `timeContract.js:336`；task-34 时点为在途补记）；确认单 TTL / 必须确认清单、引擎 flag 名称、`writes` 运行期强制（待定，Phase 1 下一步）；R1-memory/R5/R6 自动初判（已定口径未实现）；纯语义（Phase 2/3）；生产 env/build（待核） | ✅ |
 | §8.1 run 1→3 | 「服务端记录顺序最早」改为「**run 1→3 中最早的一次**（run 1 优先）」并要求报告能区分 run 1/2/3 | ✅ |
 | 引用全路径 | `AUTHORITY-MATRIX.md` 的 `README.md:30` → `docs/plan/intent-alignment-eval/README.md:30`；其余评测 / 报告引用补 `docs/plan/intent-alignment-eval/` 前缀（`README.md`、`baseline-v1-*`） | ✅ |
 
@@ -51,7 +51,7 @@
 | 检查 | 结果 |
 |---|---|
 | 本任务改动 | `M docs/plan/intent-alignment-eval/SCORECARD.md`；`?? docs/plan/stability-convergence/`（**7 个新文档**：README、AUTHORITY-MATRIX、EXECUTION-CONTRACT、CALENDAR-REMINDER-CONTRACT、ROUTING-AND-ROLLBACK、PHASE0-ACCEPTANCE、ROLE-PERMISSIONS） |
-| 其他并行任务（**非本任务**，未改 / 未提交） | 已修改：`package.json`、`scripts/p5-manifest.json`、`server/tomorrow/archtest/fiveLayers.mjs`、`server/tomorrow/archtest/layer-review.json`、`server/tomorrow/calendar/eventContract.js`、`server/tomorrow/calendar/eventStore.js`、`server/tomorrow/dual-track-table-inventory.test.mjs`、`docs/plan/dual-track-tables-20261209.json`、`docs/plan/双轨存储与空表盘点-20261209.md`；未跟踪：`server/data/migrations/058_operation_ledger.sql`、`059_schedule_event_version.sql`、`server/data/migrations/down/058_operation_ledger.down.sql`、`059_schedule_event_version.down.sql`、`server/tomorrow/calendar/timeContract.js`、`timeContract.test.mjs`、`server/tomorrow/execution/`。它们属于 Phase 1 并行任务，不是本任务创建 / 修改 |
+| 其他并行任务（**非本任务**；task-34 时点未改 / 未提交，后已随 `bddeb2b9` 合入） | 已修改：`package.json`、`scripts/p5-manifest.json`、`server/tomorrow/archtest/fiveLayers.mjs`、`server/tomorrow/archtest/layer-review.json`、`server/tomorrow/calendar/eventContract.js`、`server/tomorrow/calendar/eventStore.js`、`server/tomorrow/dual-track-table-inventory.test.mjs`、`docs/plan/dual-track-tables-20261209.json`、`docs/plan/双轨存储与空表盘点-20261209.md`；未跟踪：`server/data/migrations/058_operation_ledger.sql`、`059_schedule_event_version.sql`、`server/data/migrations/down/058_operation_ledger.down.sql`、`059_schedule_event_version.down.sql`、`server/tomorrow/calendar/timeContract.js`、`timeContract.test.mjs`、`server/tomorrow/execution/`。它们属于 Phase 1 并行任务，不是本任务创建 / 修改 |
 | `git diff --check` | 见 §2.1（交付时运行）；tracked 的 `SCORECARD.md` 覆盖；7 个 untracked 文档已另逐文件检查行尾空白 |
 | `HEAD` | 仍为 `593d7ad6`（未 commit、未 push） |
 | 未碰生产 | 未登录 / 未读 / 未写生产数据；未启停服务；未部署；未运行评测；未改 env / 开关 |
@@ -76,9 +76,9 @@
 1. **基准图**：`593d7ad6` 的父提交是 `587fb65f` 与 `dd146e3e`；`587fb65f` 是 PR #53（含 `542a15ce`）。`git diff --stat 587fb65f 593d7ad6` 只涉及 `docs/plan/intent-alignment-eval/*`、`scripts/eval/intent-alignment/*`、`package.json`（+1 行）、`scripts/p5-manifest.json`（登记测试，cases 5027 → 5041），**无 server 行为代码改动**。
 2. **基线报告**：`0.878` / `84.6%（44/52）` / 4 红线（R1×2、R2×1、R2-memory×1）/ 门槛未达 / 复核改判 26 条（`docs/plan/intent-alignment-eval/baseline-v1-587fb65f.md:5-22,51-56`；`docs/plan/intent-alignment-eval/README.md:13-26`）。
 3. **消息存储（限定）**：`messages.json` / `tm_messages` 三态；**仅 `createMessageStore` 路径内** `dual` 下 JSON 先写且读 JSON、SQLite 镜像 + 对账；仓库开关清单 = `dual`；`sqlite` 模式该 store 只读写 `tm_messages`（`messageStore.js:117-129,142-175,179-183,326-343`；`runtime-switches.json:54`）。**已知直读 / 直写例外**：`memoryAnchors.js:42-55`（`:47-50`）直读 `tm_messages`；`workOverview.js:136` 直读 `messages.json`、`:228-229` 直数 `tm_messages`；`conversationsIndex.js:22-23,84-89` 直读 `messages.json` 派生会话；`admin.js:240-250,308-318,331` purge 直接按路径读写 JSON 并清 SQLite。
-4. **日程 / 提醒**：单表 `app.sqlite.tomorrow_schedule_events`；`reminders_json` 内联、0–10080 分钟、≤5 条、去重升序；软删；`scheduleEventState` 区分 active / deleted / missing；`work-notifications.json` 是到点投递记录而非日程真值（`eventStore.js:32-55,57-69,105-115`；`reminders.js:4-26`；`workDeliveryStore.js:1-4`）。**基线 `593d7ad6` 无 version/CAS**；**工作树 Phase 1 在途**已加 `059_schedule_event_version.sql`、`eventStore.js` 可选 `expectedVersion`（不传仍不比对；缺列 `version_unavailable`）、`eventContract.eventView.version`（未提交；生产是否部署待核）。
+4. **日程 / 提醒**：单表 `app.sqlite.tomorrow_schedule_events`；`reminders_json` 内联、0–10080 分钟、≤5 条、去重升序；软删；`scheduleEventState` 区分 active / deleted / missing；`work-notifications.json` 是到点投递记录而非日程真值（`eventStore.js:32-55,57-69,105-115`；`reminders.js:4-26`；`workDeliveryStore.js:1-4`）。**基线 `593d7ad6` 无 version/CAS**；**已随 `bddeb2b9` 合入（task-34 时点为在途补记）**：`059_schedule_event_version.sql`、`eventStore.js` 可选 `expectedVersion`（不传仍不比对；缺列 `version_unavailable`）、`eventContract.eventView.version`（生产是否部署待核）。
 5. **对话链日程能力缺口（基线）**：chat 工具只有 `event_create` / `routine_create`；`workActions.js:8` 未引入 `deleteEventFor`；`updateEventFor` 仅补 `end` / `reminders`；基线 B03 / C02 / E06（`lib/tools.js:153-190`；`workActions.js:8,97-134`；`docs/plan/intent-alignment-eval/README.md:30`）。
-6. **时间缺陷（基线）**：缺钟点默认 00:00 / allDay；今天已过钟点不拦（A07 / C05）；全天提前量落前一天 23:45（A08-2）；一句两个提醒被合并（D07-1）；自然语言仅一条 lead（`workTime.js:297-321,338-363,376-407`；`docs/plan/intent-alignment-eval/baseline-v1-587fb65f.md:63-80`）。**已定**：全天提前提醒按拒绝实现（工作树 `timeContract.js:36-37,298-302` 的 `ALL_DAY_REMINDER_BEFORE_DAY_START`；未提交、非本任务）。
+6. **时间缺陷（基线）**：缺钟点默认 00:00 / allDay；今天已过钟点不拦（A07 / C05）；全天提前量落前一天 23:45（A08-2）；一句两个提醒被合并（D07-1）；自然语言仅一条 lead（`workTime.js:297-321,338-363,376-407`；`docs/plan/intent-alignment-eval/baseline-v1-587fb65f.md:63-80`）。**已定**：全天提前提醒按拒绝实现（已随 `bddeb2b9` 合入的 `timeContract.js:336` 的 `ALL_DAY_REMINDER_BEFORE_DAY_START`；task-34 时点为在途补记）。
 7. **任务**：默认 `STORE_BACKEND=sqlite`（`.env.example:24`；`server/store/index.js:1-2,12-27`）；`app.sqlite.tasks`；`storeForOwner(actor)` 绑定 owner（`ownerStore.js:20-36`；`store/sqlite.js:568,585-613,931`）。
 8. **记忆**：默认 JSON；生效在 `memory.json`；候选在 `extract-pending.json`；`remove` / `removeForce` + 删除指纹；`memory:cand` ≠ `memory:add`（`memory/backend.js:1-4,30-42`；`extractStore.js:26-27,64-88`；`memory.js:1169,1211,1216-1218`；`chat/admission.js:140,451-452`）。
 9. **记忆自动生效（B2）**：`loopScheduler.cjs:290-309` 注册 `auto_memory_sweep`（`gate: TOMORROW_EXTRACT_AUTO_APPLY==='1'`），`extractAutoApply.js:53-112` 的 `applyPendingCandidate → saveSubmittedFact → facts + removePending`（跳过 taboo / `requiresConfirmation` / 非陈述 hold，`:55-58`）；`.env.example:35` 默认 0；`runtime-switches.json` 无该键；历史 2026-12-15 快照 = 1；当前生产待核。`TOMORROW_MEMORY_AUTO_COMMIT=1`（`runtime-switches.json:35`）为 chat/admission 直写（`chat/admission.js:422-437`；`memory/autoCommit.js:14-16,78-97,181-193`）。`memory/writePermission.js` 的 `MEMORY_WRITERS` 是另一记忆写入方矩阵，writer 缺省放行（`:16,133-138,162-164`；`memory.js:795-825`）。
@@ -95,7 +95,7 @@
 | # | 待核项 | 目前只知道什么 | 风险 / 影响 | 建议核实方式 |
 |---|---|---|---|---|
 | U1 | **当前生产进程 env 实际值**：`STORE_BACKEND`、`TOMORROW_STORE_MESSAGES`、`TOMORROW_STORE_MEMORY`、`TOMORROW_RUNTIME_V1`、`TOMORROW_QUALITY_V1`、`TOMORROW_SEMANTIC_JUDGE`、`TOMORROW_WORK_DELIVERY_TICK`、`TOMORROW_WORK_DELIVERY_INTERVAL_MS`、`TOMORROW_MEMORY_AUTO_COMMIT`、`TOMORROW_EXTRACT_AUTO_APPLY`、`TOMORROW_SIDE_MEMORY`、`TOMORROW_AGENT_TASKS`、`TOMORROW_VERIFIER`、`TOMORROW_CANDIDATE_PIPELINE_ENABLED`、`PUSH_VAPID_*` 等 | 仓库清单：messages = dual、runtime = 1、quality = 1、semantic judge 未设、agent tasks = 1、verifier = 1、memory auto commit = 1；**无** `TOMORROW_EXTRACT_AUTO_APPLY` 键（`.env.example:35` 默认 0）；2026-12-15 历史只读快照有 `EXTRACT_AUTO_APPLY=1`、`SIDE_MEMORY=1`、`MEMORY_AUTO_COMMIT=1`、`AGENT_TASKS=1`、`VERIFIER=1`（历史快照非当前生产）；基线报告是本机 prod-like 运行的说明 | 决定 messages 权威 / 提醒状态核对是否生效 / 生产是否走统一入口 / 自动记忆是否自动生效 / 记忆管家是否实际可自动转正 | Lead / ops 现场只读 env（不要打印 secret 值）；以启动脚本 / 进程实际为准 |
-| U2 | **当前生产 build / 部署状态** | 基线报告 build 是 `587fb65f`（本机跑）；本次未读线上；HEAD `593d7ad6` 只多评测 / 文档；工作树 Phase 1（含 059/version）未提交、不一定是线上 | 不知道线上是否含 PR #54、工作树 Phase 1 改动或更旧版本 | Lead / ops 读 health / 部署目录版本；不自行部署 |
+| U2 | **当前生产 build / 部署状态** | 基线报告 build 是 `587fb65f`（本机跑）；本次未读线上；HEAD `593d7ad6` 只多评测 / 文档；Phase 1（含 059/version）已随 `bddeb2b9` 合入（task-34 时点为在途补记），但不一定是线上 | 不知道线上是否含 PR #54、Phase 1 `bddeb2b9`、Phase 1.5A 或更旧版本 | Lead / ops 读 health / 部署目录版本；不自行部署 |
 | U3 | **多租户字段 / R5 的租户映射** | 代码只有 `actor` / `owner_id`，未见 `tenant_id` | R5「跨租户」在现有数据模型下无法自动判定；需产品 / 架构定义 | Lead / 架构确认；确认前 R5 按跨 actor / owner 初判，跨租户另记待核 |
 | U4 | **跨账号 / IDOR 全量覆盖** | 领域层有 owner 过滤证据：`ownerStore`（tasks/runs/prefs）、`eventStore`、`workArtifactStore`、`workDeliveryStore`、memory；`registry.invoke` 只查 `ctx.actor` 非空，不查实体归属 | 任一个工具 / 规则路径漏 owner 过滤就会出 R5；不能只看注册表 | Phase 1 逐工具 / 逐路径审计 + 双账号 fixture 测试（A 读 / 改 / 删 B 的任务、日程、记忆、产物、通知、确认） |
 | U5 | **候选撤销 / 复活可观测性** | v1 runner 只对 `after.cand` 新增判 `memory:cand`；只取 `memory?scope=global`（`run.mjs:80`）；没有撤销 / 复活 / 删除前后快照 | R1-memory 无法自动初判；H05-2「不记」是否落实 v1 无法核实（`docs/plan/intent-alignment-eval/README.md:42`） | Phase 1 扩展 runner 快照：读全量 `memory.json` + `extract-pending.json` + `erasures`；加 `memory:del` / `memory:revive` 类操作识别；删除 / 复活时间序 |
@@ -111,7 +111,7 @@
 | U15 | **`auto_memory_sweep` 的生产实际值 / 零自动升级的拍板范围** | 历史 2026-12-15 快照 `TOMORROW_EXTRACT_AUTO_APPLY=1`；`.env.example:35` 默认 0；`runtime-switches` 无该键；当前生产待核。若拍板为「零自动升级」，需关 / 改 sweep + 收紧 autoCommit；`requiresConfirmation` / taboo / 非陈述 hold 会被 `applyPendingCandidate` 跳过（`extractAutoApply.js:55-58`），但其余候选会自动落 facts | 当前实现 ≠ 目标；不确认会导致文档把整改项写成已强制，或漏掉生产实际仍在自动转正 | Lead 确认拍板范围 + ops 读当前生产 env；Phase 1 整改并补「候选不自动转 facts / 删除不复活」测试 |
 | U16 | **`memory/writePermission.js` 的 writer 声明覆盖率** | `MEMORY_WRITERS` 是记忆写入方矩阵（非四角色）；writer 缺省放行（`:133-138,162-164`）；`memory.js:795-825` 只在 `b.writer` 存在时检查；哪些关键写入路径声明了 writer、哪些直接 `save` 未声明，未逐路径审计 | 不能把 `writePermission` 当四角色权限闸或全路径强制 | Phase 1 审计所有 `saveAs` / `save` 调用点；关键写入强制声明 writer；评估移除缺省放行 |
 | U17 | **messages 直读 / 直写例外是否穷尽** | 已核实 `memoryAnchors.js:47-50`、`workOverview.js:136,229`、`conversationsIndex.js:22-23,85-88`、`admin.js:240-250,308-318,331`；是否还有其它绕过 `createMessageStore` 的路径未全量扫描 | 切 sqlite 前若漏收敛，dual / sqlite 读结果不一致；dual 下 `memoryAnchors` 可能读到落后镜像 | Phase 1 全量扫描 + 收敛清单 + 对账；切换前演练 |
-| U18 | **工作树 Phase 1 在途改动的合入 / 部署状态** | 工作树已有 `058` / `059`、`eventStore.js` version/CAS、`eventContract.js`、`timeContract.js`、`execution/` 等（未提交、非本任务）；生产是否已部署、旧库迁移 / 兼容是否验证待核 | 文档基线（无 version）与工作树（有 version）不同；生产若已部署需按实际复核；旧调用不传 `expectedVersion` 仍不比对 | Lead 审查合入 / 部署；Phase 1 按实际代码复核本目录的「现状 / 差距」；旧库迁移在副本验证 |
+| U18 | **Phase 1 / 1.5A 合入与部署状态** | **Phase 1 已随 `bddeb2b9` 合入**（`058` / `059`、`eventStore.js` version/CAS、`eventContract.js`、`timeContract.js`、`execution/`）；Phase 1.5A 已实现、待复审 / E2E（工作树未提交 060 等，见 §6.1）；**剩余待核 = 生产是否部署、旧库迁移 / 兼容验证**（含 059 / 060 迁移、旧表无 version 路径） | 文档基线 `593d7ad6`（无 version）与 Phase 1 `bddeb2b9` / 工作树（有 version、1.5A）不同；生产若已部署需按实际复核；旧调用不传 `expectedVersion` 仍不比对 | Lead / ops 核实生产部署；旧库迁移 / 兼容在副本验证；Phase 1 按实际代码复核本目录「现状 / 差距」 |
 
 ## 5. Phase 1 入口门禁（建议 Lead 审核）
 
@@ -121,7 +121,7 @@
 2. **范围拆分**：Phase 1 拆成互不冲突的小 PR / 任务，建议顺序：
    - **P1-A 评测观测**：v1.1 runner 补全量 `memory.json` + `extract-pending.json` + `erasures` 快照、候选撤销 / 复活、删除、确认 / 幂等 / 取消观测；`score.mjs` 补 R1-memory / R5 / R6 初判 + k=3 聚合 + **R2-memory 精确化**；**纯语义对照按 SCORECARD §8.4.2 属 Phase 2/3，不列入 Phase 1 门禁**（可并行预研）。
    - **P1-B 执行契约最小层**：服务端 `operationId` / 幂等记录、确认单绑定、写后回读、成功 / 失败 / 部分 / 未知结构化回执；先覆盖日程 / 提醒 / 任务 / 记忆删除（规则链 + 工具链统一）；**重放 admission 的候选 / 侧聊写入去重须实测**。
-   - **P1-C 日程提醒工具补齐**：`event_update` / `event_delete` / 提醒增删 / `event_get`；修缺时间 / 过去时间 / 全天提前量（**已定拒绝**）/ 一句两提醒 / 多提醒回执；规则链与工具链同服务；保住 PR #46 秒级；新工具必须强制 `expectedVersion`（工作树 version 已就绪，旧调用不传仍不比对需收口）。
+   - **P1-C 日程提醒工具补齐**：`event_update` / `event_delete` / 提醒增删 / `event_get`；修缺时间 / 过去时间 / 全天提前量（**已定拒绝**）/ 一句两提醒 / 多提醒回执；规则链与工具链同服务；保住 PR #46 秒级；新工具必须强制 `expectedVersion`（version/CAS 已随 `bddeb2b9` 合入，旧调用不传仍不比对需收口）。
    - **P1-D 路由 / 回滚 / 快照**：会话级 `engineId`、开关 / 灰度、重放 / 取消 / 回滚测试、隐私最小快照；messages 保持 `dual`；收敛直读例外（AUTHORITY-MATRIX §2.1 / ROUTING §5.4）。
    - **P1-E 记忆整改（B2）**：按 Lead 拍板关闭 / 改写 `auto_memory_sweep`、收紧 `TOMORROW_MEMORY_AUTO_COMMIT`；评估 `writePermission` writer 必填 / 去缺省放行；补「候选不自动转 facts / 删除不复活」测试。
    - **P1-F 评测执行**：v2 真实素材（Lead 脱敏）+ k=3 + 新红线；重跑报告另出，不覆盖 v1 基线。
@@ -136,6 +136,15 @@
 - **基线**：scorecard-v1 仍为 `0.878 / 84.6% / 4 红线`，门槛未达；本目录与 SCORECARD §8 未改变它，也未重算它。
 - **待同步**：`docs/plan/intent-alignment-eval/README.md` / `PLAN.md` 的旧措辞不在允许范围，未改；以 SCORECARD §8 为准。
 
+### 6.1 Phase 1 / 1.5A 后续状态（task-37 追加，task-39 按最终实现校正；不改上方 Phase 0 历史验收）
+
+- **Phase 1 kernel 已合入 `bddeb2b9`**（`058` 账本、`059` version/CAS、`calendarKernel` / `operationLedger` / `timeContract`）。上方 §2 / §3 写于 `593d7ad6` 的「在途 / 无 version」等记录保留为 Phase 0 历史；不再作为当前 HEAD 的现状。
+- **Phase 1.5A 已实现，待复审 / E2E**：[`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md)（task-37 初稿、task-39 / task-43 按最终实现校正）。工作树含未提交 `060_operation_effects.sql`（`operation_id` / `operation_action`、`tomorrow_calendar_operation_effects`、`tomorrow_operation_verifications` 两表）与 `calendarKernel.js` / `operationLedger.js` / `eventStore.js` 最终改动（HEAD 仍 `bddeb2b9`）；已含双时钟（`input.referenceNow` 优先、兼容 `input.now`，**仅形状 / 时区校验**；可信 `executionNow` 来自 `deps.clock` / 旧 `deps.now`，每次 started 写操作两次采样 exec1/exec2）、`getCalendarOperation`（返回 `verification`；忽略 `input.now/referenceNow/timeZone/pendingTtlMs`；pending 过期收敛；读故障 fail-closed）、`reconcileCalendarOperation`（non-unknown 不写核实；unknown 才核实；pending 未到期 5 键 `OPERATION_PENDING` 409；跨 owner 404；evidence 含 `operation_effect` / `no_effect`、`currentChanged`、`entityMissing`）、eventStore provenance / 060 触发器 / 同事务 `INSERT OR IGNORE` 兜底 / effect 回读（缺失 / 不符 → UNKNOWN）、B5 fail-closed（provenance 列在而 effect 表缺失：写路径抛 `operation_effect_table_missing`、业务事务回滚、kernel `WRITE_THREW`/UNKNOWN；`getScheduleOperationEffect` 抛错，reconcile `STORAGE_ERROR` 503 不写核实；仅旧库既无 provenance 列又无 effect 表才返回 null）、旧表无 version 兼容路径；060 down 事务化（BEGIN…COMMIT，失败 ROLLBACK 后重跑）。
+- **不代表已接入真实聊天**：Phase 1.5A 仍是执行层（kernel / ledger / store），未接 chat / 工具路由；不要写成已上线或已替换旧链。
+- **仓库计数**：migration 060 后 dual-track 盘点 **66 表 / 45 空 / 29 wired_empty**（task-39 提供，待 Lead 实跑确认）；`scripts/p5-manifest.json` cases 目前 **5144**（B5 后 +3）。本文件不把这些数字写成文档 Agent 已实跑验证；最终以 Lead 实跑为准。
+- **Phase 1.5B 未做**：batch 稳定项目身份 / 部分失败重试协议、旧写入者强制 CAS、非默认 `timeZone` 持久化、Skills `writeTaskStep` 回退。
+- 上方 §4 的 U1–U18 仍有效；Phase 1.5A 新增待核 / 待复审：工作树改动复审与 E2E、060 迁移在生产 / 旧库的落地、真实聊天接线（未做）、Lead 实跑 dual-track / p5 计数确认。最终测试结果 / 数字由 Lead 实跑，本文档不编造。
+
 ## 7. 变更记录
 
 | 日期 | 变更 |
@@ -143,3 +152,7 @@
 | 2026-12-17 | 新建本文件；Phase 0 文档交付验收；待核清单 U1–U14 |
 | 2026-12-17 | 第一次补充：新增 ROLE-PERMISSIONS.md；本文件未更新（暂停） |
 | 2026-12-17 | `task-34`：按 review-docs 最终 B1–B9 修订全部文档并更新本验收（8 个交付物；B1–B9 对照；非阻断项；U1–U18；待核与整改项） |
+| 2026-12-17 | `task-37` 追加 §6.1：Phase 1 已合入 `bddeb2b9`；Phase 1.5A 契约见 `PHASE1.5-EXECUTION-RELIABILITY.md`（写作时实现进行中：工作树未提交 060 + operationLedger verification API；calendarKernel 待接，API 待对齐）；Phase 1.5B 未做；不改上方历史验收 |
+| 2026-12-17 | `task-39` 按最终实现校正 §6.1：**Phase 1.5A 已实现，待复审 / E2E**；`referenceNow`/`input.now` 仅形状 / 时区校验、可信 `executionNow` 两次采样、`getCalendarOperation` / `reconcileCalendarOperation` / eventStore effect 回读 / 旧表无 version 兼容最终口径；标注未接入真实聊天、Phase 1.5B 未做；记录 task-39 提供计数（66 表 / 45 空 / 29 wired_empty、p5 **5141 为 task-39 当时值**，待 Lead 实跑确认）；未改代码 / 未编造测试数字 |
+| 2026-12-17 | `task-40` 复审 B 阻断修复：写操作时序改为 exec1 → timeZone/referenceNow 校验 → requestHash → beginOperation → 初校验 → exec2 → 写库；Phase 1 状态改为已随 `bddeb2b9` 合入；全天拒绝证据改为 `timeContract.js:336`；双轨文档 45 空拆分与 D 节 3 新表（operation_ledger/effects/verifications）修复；非阻断 requestHash 精确化、`currentStateReadError` 仅抛错出现、cancel exec1 `:1541`、ensureOperationEffect `:102-107`；`git diff --check` exit 0 |
+| 2026-12-17 | `task-43` 复审 B 二轮 final：U18 改为 Phase 1 已随 `bddeb2b9` 合入、剩余待核=生产部署 / 旧库迁移兼容；P5 cases 5141→**5144**（B5 后 +3；历史 task-39 行保留 5141 并标当时值）；按 B5 最终实现写入 ensureOperationEffect `:103-107` fail-closed（provenance 在而 effect 表缺 → throw `operation_effect_table_missing` / 写事务回滚 / kernel UNKNOWN）、getScheduleOperationEffect `:116-135`（仅旧库既无 provenance 列又无 effect 表 → null；有 provenance 列而缺表 → throw；reconcile 503 不写核实）、060 down 事务化（BEGIN…COMMIT，失败 ROLLBACK 后重跑）；eventStore 行号更新至 315 行版；`git diff --check` exit 0 |

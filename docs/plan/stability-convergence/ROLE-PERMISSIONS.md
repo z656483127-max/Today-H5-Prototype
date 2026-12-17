@@ -1,7 +1,7 @@
 # 四角色写权限矩阵（ROLE-PERMISSIONS）
 
 > Phase 0 · task-25 / task-34 修订版（回应 review-docs 最终 B1、B2 及第一条补充）。
-> 代码读取基线：`593d7ad6`；工作树中 2026-12-17 Phase 1 在途改动（如 `058_operation_ledger`、`059_schedule_event_version`、`eventStore`/`eventContract` 的 version/CAS）不是本矩阵的现状来源，已在 README / PHASE0-ACCEPTANCE 另做基线补记。
+> 代码读取基线：`593d7ad6`；2026-12-17 Phase 1 改动（如 `058_operation_ledger`、`059_schedule_event_version`、`eventStore`/`eventContract` 的 version/CAS）已随 `bddeb2b9` 合入（task-34 时点为在途补记），不是本矩阵（四角色）的现状来源，已在 README / PHASE0-ACCEPTANCE 另做基线补记。
 > **性质**：本文件写的是 **Lead 2026-12-17 已拍板的目标权限边界**，并逐角色列出**当前实现事实**与 gap。**目标规则 ≠ 已强制执行**；凡「当前实现事实」都以 `file:line` 为准，不把整改项写成现状。
 
 ## 0. 角色来源、两类矩阵与「对外」口径

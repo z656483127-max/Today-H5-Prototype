@@ -21,7 +21,7 @@
 | 域 | 当前权威源（写入 + 读取核对） | 关键证据 | 不是权威 / 容易误用 | 本期状态 / 备注 |
 |---|---|---|---|---|
 | 对话消息正文 | **`messages.json`**（`STORE_DATA_DIR/messages.json`，`TOMORROW_MESSAGES_PATH` 可覆盖）在 `json` / `dual` 模式，**仅限 `createMessageStore` 路径**；仅 `sqlite` 模式为 `tomorrow.sqlite` 的 `tm_messages`。已知直读 / 直写例外见 §2.1 | `server/tomorrow/messageStore.js:117-129,142-175,420-451`；`scripts/ops/runtime-switches.json:54`；例外：`memoryAnchors.js:47-50`、`workOverview.js:136,229`、`conversationsIndex.js:22-23,85-88`、`admin.js:240-250,308-318,331` | 模型正文、SSE 增量、`convos.json` 派生索引 | 当前清单 `dual`：**在 createMessageStore 路径内** JSON 为权威、`tm_messages` 为对账镜像；**不是**「唯一真相 / 所有读写都经 store」（已知直读例外）；切换前须收敛，**本期不切主存** |
-| 日程 / 提醒 | **`app.sqlite` 的 `tomorrow_schedule_events`**（单表；提醒内联在 `reminders_json`）；软删看 `deleted_at` | `server/tomorrow/calendar/eventStore.js:1-4,32-55,57-69,105-115`；`server/data/migrations/053_schedule_events.sql:1-25`、`057_schedule_events_source.sql` | `work-notifications.json`（投递记录）、`work-followups.json`（待回复追问）、replies 文案、`receipts` | 基线 `593d7ad6`：对话可建 / 查 / 改（只补 end/reminders）/ 跟进，**没有删除入口；无 version/CAS**。**工作树 Phase 1 在途补记**：新增 `059_schedule_event_version.sql`，`eventStore.js` 的 update/softDelete 支持可选 `expectedVersion`（不传仍不比对；缺列返回 `version_unavailable`），`eventContract.eventView` 附 `version`（未提交、非本任务改动；生产是否部署待核） |
+| 日程 / 提醒 | **`app.sqlite` 的 `tomorrow_schedule_events`**（单表；提醒内联在 `reminders_json`）；软删看 `deleted_at` | `server/tomorrow/calendar/eventStore.js:1-4,32-55,57-69,105-115`；`server/data/migrations/053_schedule_events.sql:1-25`、`057_schedule_events_source.sql` | `work-notifications.json`（投递记录）、`work-followups.json`（待回复追问）、replies 文案、`receipts` | 基线 `593d7ad6`：对话可建 / 查 / 改（只补 end/reminders）/ 跟进，**没有删除入口；无 version/CAS**。**已随 `bddeb2b9` 合入（task-34 时点为在途补记）**：新增 `059_schedule_event_version.sql`，`eventStore.js` 的 update/softDelete 支持可选 `expectedVersion`（不传仍不比对；缺列返回 `version_unavailable`），`eventContract.eventView` 附 `version`（生产是否部署待核；1.5A 的 060 `operation_id` / `operation_action` 见 §2.10） |
 | 任务 | **`app.sqlite` 的 `tasks` 表**（默认 `STORE_BACKEND=sqlite`；`.env.example` 亦为 sqlite） | `server/store/index.js:1-2,12-27`；`server/store/sqlite.js:11,249,568,585-613,931`；`server/tomorrow/authn/ownerStore.js:20-36`；`server/data/migrations/002_tasks_diaries_memories.sql:3-15`、`052_task_projects_board.sql:14-24` | `runs` / `receipts` / `task_attempts` / `task_events`（执行账本）；`run-ledger.json`；任务注入文本 | owner 过滤由 `storeForOwner(actor)` 与 SQL `owner_id IS ?` 承担；JSON `tasks.json` 只在 `STORE_BACKEND=json` 回退 |
 | 例程 | **`routines.json`**（`STORE_DATA_DIR`，`TOMORROW_ROUTINES_PATH` 可覆盖） | `server/tomorrow/routines/store.js:1,29-30,115`；`server/tomorrow/routines/service.js:86-132` | `work-notifications.json` 的 `kind=routine` 行（只有执行后的通知）；回执文案 | 当前工具链只有 `routine_create`（`lib/tools.js:174`）；改时间有规则路径 `contextRoutine` → `updateRoutine`（`app/api/chat/route.js:456-463`） |
 | 记忆（生效） | **`memory.json`**（`facts` / `histories` / `profiles` / `erasures` / `archive` 等集合）；代码默认 `json` | `server/tomorrow/memory/backend.js:1-4,30-42`；`server/tomorrow/memory.js:438,779,1169,1211,1216-1218` | `tm_memory`（仅 dual/sqlite 镜像）；message 上的 `memory` / `taboo` 回执；注入文本 | `TOMORROW_STORE_MEMORY` 未在仓库开关清单里出现 → 按默认 `json`；当前生产 env 待核 |
@@ -149,6 +149,18 @@
 - 现状重点（B2）：`memory_steward` **不能宣称「已不能自动转正候选」**——`auto_memory_sweep` 与 `TOMORROW_MEMORY_AUTO_COMMIT` 是两条现存自动生效路径（详见 [`ROLE-PERMISSIONS.md`](./ROLE-PERMISSIONS.md) §4、§5）。
 - "chat 唯一对外"仅指 LLM 角色层；系统本身仍发通知 / 回执 / 系统模板消息（`workDelivery`、`application/chat` 回执落库、`agentTasks` 的 `deliver` / `ask`），不算其它角色对外发言。
 
+### 2.10 Phase 1.5A 执行证据分层（ledger / effect / verification / 当前实体）
+
+> 实现状态：Phase 1.5A **已实现，待复审 / E2E**（工作树含未提交 060 + `calendarKernel` / `operationLedger` / `eventStore` 改动；HEAD `bddeb2b9`）；**未接入真实聊天**。完整口径见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md) §4–§6。
+
+| 证据 | 位置 | 说明 / 判定 |
+|---|---|---|
+| 操作账本 | `tomorrow_operation_ledger`（058） | 记录一次操作的请求身份 / 状态 / 结果；`unknown` 终态不可变；**不是「业务已提交」的独立证明**（可能已提交但 complete 失败） |
+| 原子操作凭证 | `tomorrow_calendar_operation_effects`（060） | **业务已提交的独立证据**：与事件行业务写同一 SQL 事务由触发器写入（eventStore 同事务 `INSERT OR IGNORE` 兜底）；`operation_id` 主键、`entityId/action/resultingVersion/createdAt`；**一操作一 effect、首写生效**；无 `owner_id`（先由 owner 限定 ledger 确定归属，再按 operationId 读）；legacy 无 operation 写入不产生；不随后续改删消失 |
+| 独立核实 | `tomorrow_operation_verifications`（060） | 只对 `unknown` 的核实结论：`confirmed_committed`（有 effect；即使实体后改 / 删 / missing，仍 committed，附 `currentState/currentVersion/currentChanged/entityMissing`）或 `confirmed_not_committed`（无 effect）；每 op 一条**最新覆盖**（不保留旧核实历史）；不修改 ledger 的 `unknown`；写入 API `saveOperationVerification`，读取 `getOperationVerification` |
+| 当前实体状态 | `tomorrow_schedule_events` | 只读当前事实：`active` / `deleted` / `missing`；`currentState` 与 `verdict` 分离——实体后改 / 删不把 committed 降级，也不能因「现在没看到对象」把无 effect 的 unknown 说成已提交 |
+| 读口径 | `getCalendarOperation` / `reconcileCalendarOperation` / `getScheduleOperationEffect` | `getCalendarOperation` = ledger 视图 + 最新 `verification`；`reconcileCalendarOperation` = 只读业务 / effect + 写 verification（唯一 ledger 写是 pending→unknown TTL 收敛；不重试 / 不写 store）；`getScheduleOperationEffect` 只读 effect；`unknown` 原始 ledger 字段保持，不被核实覆盖 |
+
 ---
 
 ## 3. 判定规则（给评测 / 复核用）
@@ -180,5 +192,5 @@
 9. **`delivery_states` / `deliveryJournal` 与站内通知 / 推送的对应**：`deliveryJournal` 注释说「048 加列」，实际迁移是 `050_delivery_outcome_ledger.sql`（`016` 建表）；以迁移文件为准。哪些 tick 在写、行与 `work-notifications` 的映射，未逐条核。
 10. **独立 GPT 审查原文**：仓库内未找到独立的 GPT 审查结论文件；本目录按 Lead 在 `task-25` 中的转述与现有基线报告落文档，未引用未见的 GPT 原文。若后续拿到原文，应逐条对照补缺。
 11. **`auto_memory_sweep` 与记忆自动生效**：代码事实是 `TOMORROW_EXTRACT_AUTO_APPLY==='1'` 时 `loopScheduler.cjs:290-309` 注册的 `auto_memory_sweep` 会 `applyPendingCandidate → saveSubmittedFact → facts + removePending`（`extractAutoApply.js:53-112`）；历史 2026-12-15 快照该键 = 1，`.env.example:35` 默认 0，`runtime-switches.json` 无此键；**当前生产实际值待核**。另 `TOMORROW_MEMORY_AUTO_COMMIT=1`（`runtime-switches.json:35`）是 chat/admission 直写路径（`chat/admission.js:422-437`）。是否按「零自动升级」整改、以及 `writePermission.js` 的 writer 缺省放行是否收紧，属 Phase 1 / 后续决定与代码整改项，本目录只登记不宣称已强制。
-12. **Phase 1 在途 version/CAS 的生产落地**：工作树已有 `059_schedule_event_version.sql` 与 `eventStore.js` / `eventContract.js` 改动（未提交、非本任务改动）；生产是否已部署、是否有旧数据 / 兼容问题待核。基线 `593d7ad6` 的行号与「无 version」表述仍适用于基线；工作树补记见 §1 与日历契约。
+12. **Phase 1 version/CAS 的生产落地**：`059_schedule_event_version.sql` 与 `eventStore.js` / `eventContract.js` 的 version/CAS 改动**已随 `bddeb2b9` 合入**（task-34 时点为在途补记；见 §1 与日历契约）；生产是否已部署、是否有旧数据 / 兼容问题待核。基线 `593d7ad6` 的行号与「无 version」表述仍适用于基线。
 13. **已知直读 / 直写例外的收敛**：`memoryAnchors.js:47-50`（直读 `tm_messages`）、`workOverview.js:136,229`（直读 JSON / 直数 tm_messages）、`conversationsIndex.js:22-23,85-88`（直读 JSON）、`admin.js:240-250,308-318,331`（purge 直接读写）已核实；还有无其他绕过 `createMessageStore` 的读写在切换 sqlite 前需全量扫描（待核）。

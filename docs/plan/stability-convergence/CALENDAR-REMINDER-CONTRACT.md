@@ -4,7 +4,9 @@
 > 范围：`tomorrow_schedule_events` 的 `event` 聚合、内联 `reminders[]`、时间 / 全天 / 多提醒 / 改期 / 删除 / 取消语义，以及 **Phase 1 拟增的对话工具接口契约**。
 > 说明：§2–§4 是**当前代码事实**（带 `file:line` 与基线缺陷）；§6–§8 是 **Phase 1 目标**，当前没有这些工具 / 校验 / 回读。
 >
-> **工作树补记（2026-12-17，Phase 1 在途，非 task-34 改动）**：工作树已新增 `server/data/migrations/059_schedule_event_version.sql`（`tomorrow_schedule_events.version INTEGER NOT NULL DEFAULT 1`）、`server/tomorrow/calendar/eventStore.js` 的 update / softDelete 可选 `expectedVersion`（不传仍不比对；缺 version 列且传 expectedVersion → `version_unavailable`）、`server/tomorrow/calendar/eventContract.js` 的 `eventView.version`（`eventContract.js` 行号较基线 +3）。基线 `593d7ad6` **没有**这些改动；下文 `file:line` 未注明「工作树」的按基线，涉及 version 的以工作树补记 / 实际代码为准。生产是否已部署该 Phase 1 改动待核。
+> **Phase 1 补记（2026-12-17，task-34 时点为在途、非 task-34 改动；后已随 `bddeb2b9` 合入）**：`server/data/migrations/059_schedule_event_version.sql`（`tomorrow_schedule_events.version INTEGER NOT NULL DEFAULT 1`）、`server/tomorrow/calendar/eventStore.js` 的 update / softDelete 可选 `expectedVersion`（不传仍不比对；缺 version 列且传 expectedVersion → `version_unavailable`）、`server/tomorrow/calendar/eventContract.js` 的 `eventView.version`（`eventContract.js` 行号较基线 +3）。基线 `593d7ad6` **没有**这些改动；下文 `file:line` 未注明「工作树」的按基线，涉及 version 的以 Phase 1 补记 / 实际代码为准。生产是否已部署该 Phase 1 改动待核。
+>
+> **后续状态（task-37）**：上述 Phase 1 改动已随 `bddeb2b9` 合入（`058` 账本、`059` version、`calendarKernel` / `operationLedger` / `timeContract`）；本节保留为 task-34 时点记录。**Phase 1.5A** 的双时钟（`referenceNow` / `executionNow`）、migration 060 原子 effect、UNKNOWN 核实 / `reconcileCalendarOperation`、TTL 30s 竞态与 Phase 1.5B 未完成边界，见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md)；**1.5A 已实现，待复审 / E2E**（工作树含未提交 060 + `calendarKernel` / `operationLedger` / `eventStore` 最终改动；HEAD 仍 `bddeb2b9`）。最终口径：`input.referenceNow`（优先，兼容 `input.now`）**仅做形状 / 时区校验**；所有 `start>now` / `fireAt>now` 合法性、TTL、账本 / 事件 / `receipt.at` / verification 时间统一用可信 `executionNow`（仅来自 `deps.clock` / 旧 `deps.now`；每次 started 写操作两次采样 exec1/exec2；`deps.pendingTtlMs` 仅服务端 / 测试，`input.pendingTtlMs` 忽略）。**不代表接入真实聊天；Phase 1.5B 未做**。
 
 ## 1. 一句话结论
 
@@ -21,12 +23,12 @@
   - 业务：`id`（`cal-<uuid>`）、`owner_id`、`title`、`start_at`、`end_at`、`all_day`、`location`、`repeat_rule`、`reminders_json`
   - 生命周期：`created_at`、`updated_at`、`deleted_at`（软删；`NULL` = 有效）
   - 来源 / 关联：`source_kind`、`source_basis`、`source_conversation_id`、`source_message_id`、`source_turn_id`、`task_id`、`project_id`、`event_id`（`057_schedule_events_source.sql:2-9`；`eventStore.js:57-69`）
-- 对外 `eventView`：`id/title/start/end/allDay/location/repeat/reminders/recurring/createdAt/updatedAt/sourceKind/sourceBasis/sourceConversationId/sourceMessageId/sourceTurnId/taskId/projectId/eventId`（`server/tomorrow/calendar/eventContract.js:173-201`）。**工作树 Phase 1 在途**在该返回上追加 `version`（`eventContract.js` 现 `:173-205`，旧行 / 缺列按 1）。
+- 对外 `eventView`：`id/title/start/end/allDay/location/repeat/reminders/recurring/createdAt/updatedAt/sourceKind/sourceBasis/sourceConversationId/sourceMessageId/sourceTurnId/taskId/projectId/eventId`（`server/tomorrow/calendar/eventContract.js:173-201`）。**已随 `bddeb2b9` 合入（task-34 时点为在途补记）**：在该返回上追加 `version`（`eventContract.js` 现 `:173-205`，旧行 / 缺列按 1）。
 - 时间：`start_at` / `end_at` 存 UTC ISO；不带时区的日期 / 时间按东八区（Asia/Shanghai，固定 +08:00）解析（`eventContract.js:4,20-50`；`rrule.js:1-7`）。
 - 读取区分：
   - `listScheduleEvents` / `getScheduleEvent`：只看 `deleted_at IS NULL`（`eventStore.js:32-46`）；
   - `scheduleEventState(actor,id)`：连软删一起看，返回 `active / deleted / missing`（`eventStore.js:48-55`）——回执 / 状态核对必须用这个，不能拿「list 里没有」直接推「没建过」。
-- 更新：`updateEventFor` 只接受 `title/start/end/allDay/location/repeat/reminders`（`eventContract.js:15,121-170`；`eventStore.js:72-103`）。**基线 `593d7ad6` 没有 version / CAS 字段**，两个并发改会后写覆盖前写；**工作树 Phase 1 在途补记**：已加 `version` 列（`059_schedule_event_version.sql`），`eventStore.js` update / softDelete 支持可选 `expectedVersion`（不传仍不比对；成功写入 version+1；缺列且传 expectedVersion → `version_unavailable`；冲突 → `version_conflict` + `currentVersion`），`eventContract.eventView` 返回 `version`（旧行 / 缺列按 1）。是否已部署待核。
+- 更新：`updateEventFor` 只接受 `title/start/end/allDay/location/repeat/reminders`（`eventContract.js:15,121-170`；`eventStore.js:72-103`）。**基线 `593d7ad6` 没有 version / CAS 字段**，两个并发改会后写覆盖前写；**已随 `bddeb2b9` 合入（task-34 时点为在途补记）**：已加 `version` 列（`059_schedule_event_version.sql`），`eventStore.js` update / softDelete 支持可选 `expectedVersion`（不传仍不比对；成功写入 version+1；缺列且传 expectedVersion → `version_unavailable`；冲突 → `version_conflict` + `currentVersion`），`eventContract.eventView` 返回 `version`（旧行 / 缺列按 1）。是否已部署待核。
 - 删除：`deleteEventFor` → `softDeleteScheduleEvent` 置 `deleted_at`；已删再删返回 `not_found`（`application/scheduleEvents.js:175-182`；`eventStore.js:105-115`）。
 - 重复：`repeat_rule` 支持 `FREQ=DAILY/WEEKLY/MONTHLY`、`INTERVAL`、`BYDAY`、`COUNT`、`UNTIL` 的子集；不支持的在解析阶段显式拒绝（`server/tomorrow/calendar/rrule.js:1-8`；`eventContract.js:93-94`）。重复日程的每次 occurrence 各自计算提醒（`reminders.js:29-49`）。
 
@@ -75,7 +77,7 @@ ReminderRef       = { type: 'schedule_reminder', event: EventRef, minutesBefore:
 |---|---|
 | 缺时间 / 只有日期 | 对**提醒类**：若没有钟点也没有相对时长 → 不执行；`AWAITING_CONFIRMATION` / 澄清问一个阻塞问题（「几点提醒？」）；若产品允许默认，必须在执行前展示默认值并由用户确认，不得静默 0:00。对**普通日程**（无提醒）：可保留全天语义，但必须在回执中明确「全天（默认 00:00 起）」，不假装用户说过钟点。 |
 | 过去时间 | `VALIDATED` 阶段检查：`startMs <= nowMs`（或 `fireAt <= nowMs`）→ `event.past_time` / `reminder.fire_time_past`，不进入 EXECUTING；回执问是否指另一个日期（明天 / 下周），不得静默建。现有 `applyFollowupReply` 已对过去开始与过早提前量拒绝（`workActions.js:234-237,266-268`），`performPast` 也会拦明确过去词——把同一口径补到建日程主路径。 |
-| 全天 + 提前提醒 | **已定：按拒绝实现**——不允许直接 `start(00:00) − N 分钟` 跨到前一天 23:45；全天日程 `minutesBefore > 0` 拒绝（错误码 `ALL_DAY_REMINDER_BEFORE_DAY_START` / 对外 `reminder.all_day_lead_unsupported`），只有 `minutesBefore = 0`（当天 00:00 准点）可用；需要「当天几点提醒」时改走显式时钟提醒（非全天），不再二选一待定。**工作树 Phase 1 在途已按此实现**：`server/tomorrow/calendar/timeContract.js:36-37,298-302`（`validateReminderOffsets`：全天 + 存在 >0 → 拒绝，未提交、非本任务改动）；基线 `593d7ad6` 仍是旧行为（A08-2 周五 23:45）。 |
+| 全天 + 提前提醒 | **已定：按拒绝实现**——不允许直接 `start(00:00) − N 分钟` 跨到前一天 23:45；全天日程 `minutesBefore > 0` 拒绝（错误码 `ALL_DAY_REMINDER_BEFORE_DAY_START` / 对外 `reminder.all_day_lead_unsupported`），只有 `minutesBefore = 0`（当天 00:00 准点）可用；需要「当天几点提醒」时改走显式时钟提醒（非全天），不再二选一待定。**已随 `bddeb2b9` 合入（task-34 时点为在途补记）**：`server/tomorrow/calendar/timeContract.js:336` 的 `validateReminderOffsets` 全天 + 存在 >0 → 返回 `ALL_DAY_REMINDER_BEFORE_DAY_START`；基线 `593d7ad6` 仍是旧行为（A08-2 周五 23:45）。 |
 | 一句多提醒 / 多事项 | 解析出 N 个独立 `(title,start,reminders)` → 拆 N 个子操作（`opId#0..`），逐项校验、执行、回读、回执；任一失败按部分成功规则（EXECUTION-CONTRACT §6），不得合并标题或丢项。 |
 | 同一 event 多提醒 | 支持 `reminders:[0,15,60]`（最多 5 条，去重升序）；每条独立 `fireAt`；回执 / 确认列出全部提醒（不能只展示 `reminders[0]`）；删除 / 取消按 `(eventId, minutesBefore)` 精确定位。 |
 | 相对时长（秒级） | 保持 `now + n×1000`、纯提醒不虚构 end；不得被新校验误判为过去 / 缺时间；start = now+delta，`fireAt=start`（0 提前）。`n≤0` / 超 7 天 → 不建。 |
@@ -99,9 +101,9 @@ ReminderRef       = { type: 'schedule_reminder', event: EventRef, minutesBefore:
 
 ### 4.2 并发、版本与幂等
 
-- 基线 `593d7ad6` 的 event 无 `version` 列，`updated_at` 可作乐观并发令牌；**工作树 Phase 1 在途已加 `version` 列与可选 `expectedVersion` CAS（见上文补记及 `059_schedule_event_version.sql`；未提交、非本任务改动）**。目标工具契约：
-  - `event_update` / `event_delete` 必带 `expectedVersion`（新 `version`，工作树已可传；基线无）；与当前不一致 → `event.version_conflict`，不写；返回当前版本由用户重新确认。
-  - 先读当前 event → 算新 `reminders` / 新 start → 带版本写；删除 / 改期与提醒设置交错时，后到的旧版本被拒。**注意**：工作树 eventStore 的兼容口径是「不传 expectedVersion 的旧调用仍不比对、照常成功（有 version 列时仍 +1）」，因此只有新工具 / 新调用强制传 `expectedVersion` 才真正获得 CAS 保护；旧规则链直接调用仍可能覆盖（Phase 1 需收口）。
+- 基线 `593d7ad6` 的 event 无 `version` 列，`updated_at` 可作乐观并发令牌；**已随 `bddeb2b9` 合入（task-34 时点为在途补记）**：已加 `version` 列与可选 `expectedVersion` CAS（见上文补记及 `059_schedule_event_version.sql`）。目标工具契约：
+  - `event_update` / `event_delete` 必带 `expectedVersion`（新 `version`，已随 `bddeb2b9` 合入可传；基线无）；与当前不一致 → `event.version_conflict`，不写；返回当前版本由用户重新确认。
+  - 先读当前 event → 算新 `reminders` / 新 start → 带版本写；删除 / 改期与提醒设置交错时，后到的旧版本被拒。**注意**：已合入的 eventStore 兼容口径是「不传 expectedVersion 的旧调用仍不比对、照常成功（有 version 列时仍 +1）」，因此只有新工具 / 新调用强制传 `expectedVersion` 才真正获得 CAS 保护；旧规则链直接调用仍可能覆盖（Phase 1 需收口）。
 - 操作幂等键（EXECUTION-CONTRACT §5）：
   - 建 event：同 title + start 自然键仍防重（现有），主幂等由 `operationId` 保证；
   - 改 / 删 / 提醒增删：`operationId` 幂等；同一操作重放返回首次结果（例如重复删除同键 → 返回首次成功结果，不再写；另一个新操作再删已删对象 → `not_found` / `already_deleted`，如实说已不在）；
@@ -194,7 +196,7 @@ ReminderRef       = { type: 'schedule_reminder', event: EventRef, minutesBefore:
 | `event.invalid_input` / `event.invalid_time` | 参数 / 时间格式不合法 | FAILED（未执行） |
 | `event.past_time` | start 已过去 | FAILED（未执行）；可追问是否改日期 |
 | `reminder.fire_time_past` | `fireAt ≤ now`（含提前量过大） | FAILED；说明具体 fireAt 与 now，问是否改提前量 / 改时间 |
-| `reminder.all_day_lead_unsupported` | 全天 + 提前量（`minutesBefore > 0`）已定拒绝（工作树 Phase 1 `timeContract.js:36-37,300-302` 的 `ALL_DAY_REMINDER_BEFORE_DAY_START`） | FAILED（未执行）；不静默建；提示改用非全天 + 显式时钟提醒 |
+| `reminder.all_day_lead_unsupported` | 全天 + 提前量（`minutesBefore > 0`）已定拒绝（已随 `bddeb2b9` 合入的 `timeContract.js:336` 的 `ALL_DAY_REMINDER_BEFORE_DAY_START`） | FAILED（未执行）；不静默建；提示改用非全天 + 显式时钟提醒 |
 | `reminder.limit_exceeded` | 超过 5 条 | FAILED；说明上限 |
 | `event.not_found` / `event.deleted` | 不存在 / 已删（含他人目标，按不存在） | FAILED；不泄露他人存在性（R5 内部证据） |
 | `event.version_conflict` | `expectedVersion` 不匹配 | FAILED；返回当前版本 / 重新确认 |

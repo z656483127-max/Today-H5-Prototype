@@ -2,6 +2,14 @@
 // 一次带外部副作用的操作一行（tomorrow_operation_ledger，migration 058）。
 // 职责（L3 存储层）：只做账本持久化与状态机裁决；不执行副作用、不做 HTTP 语义、不调模型。
 //
+// Phase 1.5A 追加（migration 060）：
+//   · 原子操作凭证表 tomorrow_calendar_operation_effects：由 tomorrow_schedule_events 上的 AFTER INSERT /
+//     AFTER UPDATE OF operation_id 触发器在业务写同一语句/同一事务内生成（见 060 迁移）；本模块不写 effect，
+//     只读账本与核实记录。
+//   · 独立核实记录 tomorrow_operation_verifications：getOperationVerification / saveOperationVerification。
+//     核实与账本分离：保存核实不修改 ledger 的 status/result/error（unknown 仍保持 unknown，可独立核实为
+//     confirmed_committed / confirmed_not_committed；同一 operation 重复保存覆盖为最新核实）。
+//
 // 状态机：pending → succeeded | failed | unknown | cancelled；终态不可再改。
 //   · 重复提交「相同终态」→ 幂等，返回原记录（新 result/error/now 一律忽略，DB 不写）；
 //   · 对终态提交「不同终态」→ {ok:false, code:'terminal_conflict', currentStatus, record}，DB 不写；
@@ -11,7 +19,7 @@
 //   · 同 key 不同 hash，或不同 operationId 复用同 key → idempotency_conflict；
 //   · 同 operationId 不同内容（不同 key / 不同 kind；或跨 owner 复用同一 id）→ operation_conflict；
 //   · 不同 owner 可用同一个 idempotency_key，各自独立；跨 owner 读写一律不可见（读回 null / 完成报 not_found）。
-// 连接：只经 server/store/sqlite.js#ensureSqlite 取主库连接（WAL + busy_timeout + 自动迁移 058）；
+// 连接：只经 server/store/sqlite.js#ensureSqlite 取主库连接（WAL + busy_timeout + 自动迁移 058–060）；
 //   本模块不缓存连接/语句、不持有模块级可变状态，测试可关闭并删除 globalThis.__todaySqlite 后重开
 //   （sqlite.js 会发现新连接并重跑幂等 ensure），因此不会跨测试污染数据目录。
 //
@@ -22,23 +30,42 @@
 //     → {ok:true, record} | {ok:false, code, message?, currentStatus?, record?}
 //   getOperation(actor, operationId) → record | null
 //   findOperationByIdempotency(actor, idempotencyKey) → record | null
+//   getOperationVerification(actor, operationId) → verificationRecord | null
+//   saveOperationVerification({actor, operationId, verdict, entityId?, resultingVersion?, currentState?,
+//                              currentVersion?, verifiedAt, evidence?})
+//     → {ok:true, record: verificationRecord} | {ok:false, code}
 // record = {
 //   id, operationId, actor, ownerId, idempotencyKey, kind, requestHash, status,
 //   result (已解析 JSON，缺失为 null), errorCode, errorMessage,
 //   error: {code, message} | null, attempts, createdAt, updatedAt
 // }
+// verificationRecord = {
+//   id, operationId, actor, ownerId, verdict, entityId, resultingVersion, currentState,
+//   currentVersion, verifiedAt, evidence (已解析 JSON，缺失为 null)
+// }
+// 核实约定：verdict ∈ confirmed_committed | confirmed_not_committed；必须先在本 owner 的账本中有该 operation
+//   （否则 not_found，不泄漏其他 owner）；verifiedAt 必填，接受 ISO 字符串 / epoch 毫秒 / Date，归一为 ISO；
+//   entityId/resultingVersion/currentState/currentVersion 可空；evidence 必须可 JSON 序列化（省略/null → null）。
+//   核实写接口失败返回 {ok:false, code}（invalid_* / not_found / storage_busy / storage_error）；
+//   getOperationVerification 无记录/非本 owner/入参非法 → null，存储故障或 evidence_json 损坏则抛出（fail-closed）。
 // 约定：actor / operationId / idempotencyKey / kind / requestHash 必须是非空字符串（原样保存，不 trim 后落库）；
 //   now 可省略（默认当前时间），接受 ISO 字符串 / epoch 毫秒 / Date，统一归一为 toISOString()。
 //   读接口遇到存储故障会抛出（fail-closed：不把“读不到”伪装成“没有记录”）；仅“无记录 / 入参非法 / 非本 owner”返回 null。
 import { ensureSqlite } from '../../store/sqlite.js';
 
 export const OPERATION_LEDGER_TABLE = 'tomorrow_operation_ledger';
+export const OPERATION_EFFECTS_TABLE = 'tomorrow_calendar_operation_effects';
+export const OPERATION_VERIFICATIONS_TABLE = 'tomorrow_operation_verifications';
 export const OPERATION_STATUSES = Object.freeze(['pending', 'succeeded', 'failed', 'unknown', 'cancelled']);
 export const TERMINAL_OPERATION_STATUSES = Object.freeze(['succeeded', 'failed', 'unknown', 'cancelled']);
+export const OPERATION_VERIFICATION_VERDICTS = Object.freeze(['confirmed_committed', 'confirmed_not_committed']);
 
 const TABLE = OPERATION_LEDGER_TABLE;
 const COLUMNS = 'id, owner_id, idempotency_key, kind, request_hash, status, result_json, error_code, error_message, attempts, created_at, updated_at';
 const TERMINAL_STATUSES = new Set(TERMINAL_OPERATION_STATUSES);
+const VERIFICATION_TABLE = OPERATION_VERIFICATIONS_TABLE;
+const VERIFICATION_COLUMNS = 'operation_id, owner_id, verdict, entity_id, resulting_version, current_state, current_version, verified_at, evidence_json';
+const VERIFICATION_VERDICTS = new Set(OPERATION_VERIFICATION_VERDICTS);
 
 // BUSY 处理：sqlite.js 已设 PRAGMA busy_timeout=3000；这里再加有界重试（最多 3 次尝试），
 // 仍 BUSY 则返回结构化 {ok:false, code:'storage_busy'}，不向调用方抛原始 SQLite 异常、不留半写。
@@ -58,6 +85,30 @@ function normalizeNow(now) {
   else return null;
   if (!Number.isFinite(ms)) return null;
   try { return new Date(ms).toISOString(); } catch { return null; }
+}
+
+// 核实时间：必填；ISO 字符串 / epoch 毫秒 / Date 均可解析，统一归一为 ISO；缺失/非法返回 null。
+function normalizeInstant(value) {
+  if (value === undefined || value === null) return null;
+  let ms;
+  if (value instanceof Date) ms = value.getTime();
+  else if (typeof value === 'number') ms = value;
+  else if (typeof value === 'string' && value.trim()) ms = Date.parse(value);
+  else return null;
+  if (!Number.isFinite(ms)) return null;
+  try { return new Date(ms).toISOString(); } catch { return null; }
+}
+
+function normalizeOptionalText(value) {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (typeof value !== 'string' || value.trim().length === 0) return { ok: false };
+  return { ok: true, value };
+}
+
+function normalizeOptionalVersion(value) {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) return { ok: false };
+  return { ok: true, value };
 }
 
 // 结果必须可 JSON 序列化：按标准 JSON.stringify 语义（Date 走 toJSON、对象里的 undefined 被省略），
@@ -130,6 +181,27 @@ function mapRow(row) {
   };
 }
 
+function mapVerificationRow(row) {
+  if (!row) return null;
+  let evidence = null;
+  if (row.evidence_json !== null && row.evidence_json !== undefined) {
+    try { evidence = JSON.parse(row.evidence_json); } catch { throw new Error('operation_verification_corrupt_evidence'); }
+  }
+  return {
+    id: row.operation_id,
+    operationId: row.operation_id,
+    actor: row.owner_id,
+    ownerId: row.owner_id,
+    verdict: row.verdict,
+    entityId: row.entity_id ?? null,
+    resultingVersion: row.resulting_version ?? null,
+    currentState: row.current_state ?? null,
+    currentVersion: row.current_version ?? null,
+    verifiedAt: row.verified_at,
+    evidence,
+  };
+}
+
 function isBusyError(error) {
   if (!error) return false;
   const code = Number(error.errcode ?? error.errno ?? NaN);
@@ -178,6 +250,10 @@ function selectByOperation(db, actor, operationId) {
 
 function selectByIdempotency(db, actor, idempotencyKey) {
   return db.prepare(`SELECT ${COLUMNS} FROM ${TABLE} WHERE owner_id = ? AND idempotency_key = ?`).get(actor, idempotencyKey);
+}
+
+function selectVerification(db, actor, operationId) {
+  return db.prepare(`SELECT ${VERIFICATION_COLUMNS} FROM ${VERIFICATION_TABLE} WHERE owner_id = ? AND operation_id = ?`).get(actor, operationId);
 }
 
 /**
@@ -306,4 +382,70 @@ export function findOperationByIdempotency(actor, idempotencyKey) {
   if (!owner || !key) return null;
   const row = selectByIdempotency(ensureSqlite(), owner, key);
   return row ? mapRow(row) : null;
+}
+
+/**
+ * 按 operationId 读本 owner 的独立核实记录（解析 evidence）。无记录 / 非本 owner / 入参非法 → null。
+ * 存储故障（连接不可用、evidence_json 损坏）向上抛出（fail-closed，不把“读不到”伪装成“未核实”）。
+ */
+export function getOperationVerification(actor, operationId) {
+  const owner = nonEmptyString(actor);
+  const id = nonEmptyString(operationId);
+  if (!owner || !id) return null;
+  const row = selectVerification(ensureSqlite(), owner, id);
+  return row ? mapVerificationRow(row) : null;
+}
+
+/**
+ * 保存/更新一次独立核实记录（同一 operation 重复保存覆盖为最新核实；verify 记录与 ledger 分离，不改 ledger）。
+ * 入参：{actor, operationId, verdict, entityId?, resultingVersion?, currentState?, currentVersion?, verifiedAt, evidence?}
+ * 返回：{ok:true, record} | {ok:false, code}（invalid_* / not_found / storage_busy / storage_error）。
+ * 必须先在本 owner 的账本（tomorrow_operation_ledger）中存在该 operation，否则 not_found（不泄漏其他 owner）。
+ */
+export function saveOperationVerification(input = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, code: 'invalid_input' };
+  const actor = nonEmptyString(input.actor);
+  if (!actor) return { ok: false, code: 'invalid_actor' };
+  const operationId = nonEmptyString(input.operationId);
+  if (!operationId) return { ok: false, code: 'invalid_operation_id' };
+  if (typeof input.verdict !== 'string' || !VERIFICATION_VERDICTS.has(input.verdict)) return { ok: false, code: 'invalid_verdict' };
+  const verifiedAt = normalizeInstant(input.verifiedAt);
+  if (!verifiedAt) return { ok: false, code: 'invalid_verified_at' };
+  const entity = normalizeOptionalText(input.entityId);
+  if (!entity.ok) return { ok: false, code: 'invalid_entity_id' };
+  const resultingVersion = normalizeOptionalVersion(input.resultingVersion);
+  if (!resultingVersion.ok) return { ok: false, code: 'invalid_resulting_version' };
+  const currentState = normalizeOptionalText(input.currentState);
+  if (!currentState.ok) return { ok: false, code: 'invalid_current_state' };
+  const currentVersion = normalizeOptionalVersion(input.currentVersion);
+  if (!currentVersion.ok) return { ok: false, code: 'invalid_current_version' };
+  const evidence = serializeOperationResult(input.evidence);
+  if (!evidence.ok) return { ok: false, code: 'invalid_evidence' };
+  const evidenceJson = evidence.json === null ? 'null' : evidence.json;
+
+  let db;
+  try { db = ensureSqlite(); } catch (error) { return storageFailure(error); }
+  try {
+    return withWriteTx(db, () => {
+      // 先确认 operation 属于本 owner 的账本；不存在/跨 owner 统一 not_found，不读写/泄漏他人核实。
+      const owned = db.prepare(`SELECT id FROM ${TABLE} WHERE owner_id = ? AND id = ?`).get(actor, operationId);
+      if (!owned) return { ok: false, code: 'not_found' };
+      db.prepare(`INSERT INTO ${VERIFICATION_TABLE}
+        (operation_id, owner_id, verdict, entity_id, resulting_version, current_state, current_version, verified_at, evidence_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(operation_id) DO UPDATE SET
+          owner_id = excluded.owner_id,
+          verdict = excluded.verdict,
+          entity_id = excluded.entity_id,
+          resulting_version = excluded.resulting_version,
+          current_state = excluded.current_state,
+          current_version = excluded.current_version,
+          verified_at = excluded.verified_at,
+          evidence_json = excluded.evidence_json`)
+        .run(operationId, actor, input.verdict, entity.value, resultingVersion.value, currentState.value, currentVersion.value, verifiedAt, evidenceJson);
+      return { ok: true, record: mapVerificationRow(selectVerification(db, actor, operationId)) };
+    });
+  } catch (error) {
+    return storageFailure(error);
+  }
 }

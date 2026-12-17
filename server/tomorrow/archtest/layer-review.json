@@ -989,7 +989,7 @@
     "file": "server/tomorrow/calendar/eventStore.js",
     "layer": 3,
     "responsibility": "日程存储（tomorrow_schedule_events）：owner 分区 CRUD + 软删 + 按开始时间列表；不做业务裁决，SQLite 真实落库",
-    "evidenceLine": 21,
+    "evidenceLine": 33,
     "evidence": "export const SCHEDULE_EVENT_LIMIT = 500;"
   },
   {
@@ -2880,14 +2880,14 @@
     "file": "server/tomorrow/execution/operationLedger.js",
     "layer": 3,
     "responsibility": "Phase 1 持久化执行账本：owner 隔离的幂等/重放/冲突、终态状态机和 UNKNOWN 保持，基于 SQLite",
-    "evidenceLine": 35,
+    "evidenceLine": 56,
     "evidence": "export const OPERATION_LEDGER_TABLE = 'tomorrow_operation_ledger';"
   },
   {
     "file": "server/tomorrow/execution/calendarKernel.js",
     "layer": 4,
     "responsibility": "Phase 1 日历/提醒确定性执行内核：幂等、版本 CAS、写后回读、UNKNOWN、部分成功、owner 隔离，复用 registry 以外的领域服务；待 Phase 2 接入主链",
-    "evidenceLine": 105,
+    "evidenceLine": 114,
     "evidence": "export const CALENDAR_KERNEL_VERSION = 1;"
   }
 ]
