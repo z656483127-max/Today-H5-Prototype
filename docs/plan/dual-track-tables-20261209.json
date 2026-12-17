@@ -9,13 +9,13 @@
     "auditBaseline": "infoflow-归属存储 §B1：48 表 / 26 张 0 行（本仓 46 个迁移文件 / 47 张表；线上计数含 sqlite_sequence 等内部对象，差 1 见文档口径说明）"
   },
   "summary": {
-    "tables": 63,
-    "observedEmpty": 42,
+    "tables": 64,
+    "observedEmpty": 43,
     "reserved_empty": 15,
     "legacy_global": 8,
     "legacy_archive": 1,
     "in_use": 13,
-    "wired_empty": 26
+    "wired_empty": 27
   },
   "statusLegend": {
     "in_use": "运行时读写（权威存储），保留",
@@ -886,7 +886,7 @@
       ],
       "status": "wired_empty",
       "jsonAuthority": null,
-      "note": "P0 日程/日历实体（2026-12-12）：CRUD + range 已接线，开关 TOMORROW_CALENDAR_EVENTS 默认开；快照时 0 行",
+      "note": "P0 日程/日历实体（2026-12-12）：CRUD + range 已接线，开关 TOMORROW_CALENDAR_EVENTS 默认开；快照时 0 行；2026-12-17 migration 059 加 version 乐观锁",
       "recommendation": "keep"
     },
     {
@@ -934,6 +934,20 @@
       "status": "wired_empty",
       "jsonAuthority": null,
       "note": "sqlite wsTicket.create 已接线；票据短时效，快照时无在途票据",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_operation_ledger",
+      "migrations": [
+        "058_operation_ledger.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/execution/operationLedger.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "2026-12-17 Phase1 持久化执行账本（幂等/重放/UNKNOWN/终态），migration 058；快照时 0 行，代码已接线",
       "recommendation": "keep"
     }
   ]

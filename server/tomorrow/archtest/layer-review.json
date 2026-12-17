@@ -989,8 +989,8 @@
     "file": "server/tomorrow/calendar/eventStore.js",
     "layer": 3,
     "responsibility": "日程存储（tomorrow_schedule_events）：owner 分区 CRUD + 软删 + 按开始时间列表；不做业务裁决，SQLite 真实落库",
-    "evidenceLine": 5,
-    "evidence": "import { randomUUID } from 'node:crypto';"
+    "evidenceLine": 21,
+    "evidence": "export const SCHEDULE_EVENT_LIMIT = 500;"
   },
   {
     "file": "server/tomorrow/calendar/reminders.js",
@@ -2868,5 +2868,26 @@
     "responsibility": "任务卡 20261217-01 对话门控：统一 ResponsePlan 契约（mode/needs_action/needs_clarification/blocking_question≤1/context_needed/memory_action/suggestion_action/artifact_allowed/confidence/reason）纯函数；routeIntent/gapDetect/materialIntentOf 只作信号，由 chat 主控一次决策；被 chat/reply(L2) 与 chat/admission(L3) 共用。",
     "evidenceLine": 15,
     "evidence": "export const RESPONSE_PLAN_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/calendar/timeContract.js",
+    "layer": "shared-contract",
+    "responsibility": "Phase 1 确定性日程时间契约：新建/局部更新的时间、全天与提醒偏移校验（纯函数零 IO，显式 Asia/Shanghai 时区，不解析自然语言、不调模型）",
+    "evidenceLine": 17,
+    "evidence": "export const DEFAULT_TIME_ZONE = 'Asia/Shanghai';"
+  },
+  {
+    "file": "server/tomorrow/execution/operationLedger.js",
+    "layer": 3,
+    "responsibility": "Phase 1 持久化执行账本：owner 隔离的幂等/重放/冲突、终态状态机和 UNKNOWN 保持，基于 SQLite",
+    "evidenceLine": 35,
+    "evidence": "export const OPERATION_LEDGER_TABLE = 'tomorrow_operation_ledger';"
+  },
+  {
+    "file": "server/tomorrow/execution/calendarKernel.js",
+    "layer": 4,
+    "responsibility": "Phase 1 日历/提醒确定性执行内核：幂等、版本 CAS、写后回读、UNKNOWN、部分成功、owner 隔离，复用 registry 以外的领域服务；待 Phase 2 接入主链",
+    "evidenceLine": 105,
+    "evidence": "export const CALENDAR_KERNEL_VERSION = 1;"
   }
 ]

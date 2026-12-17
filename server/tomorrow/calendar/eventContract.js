@@ -170,6 +170,7 @@ export function normalizeEventPatch(body) {
 }
 
 // 存储行 → 对外事件视图（id/title/start/end/allDay/location/repeat/reminders[]）。
+// Phase 1：附乐观锁版本 version（migration 059；旧行/手工建表无 version 列时按 1 读取，不破坏旧测试）。
 export function eventView(row) {
   if (!row) return null;
   let reminders = [];
@@ -177,6 +178,7 @@ export function eventView(row) {
     const parsed = JSON.parse(row.reminders_json || '[]');
     if (Array.isArray(parsed)) reminders = parsed.filter((minutes) => Number.isInteger(minutes)).sort((a, b) => a - b);
   } catch { reminders = []; }
+  const rawVersion = Number(row.version);
   return {
     id: row.id,
     title: row.title,
@@ -189,6 +191,7 @@ export function eventView(row) {
     recurring: !!row.repeat_rule,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    version: Number.isSafeInteger(rawVersion) && rawVersion >= 1 ? rawVersion : 1,
     sourceKind: row.source_kind || null,
     sourceBasis: row.source_basis || null,
     sourceConversationId: row.source_conversation_id || null,

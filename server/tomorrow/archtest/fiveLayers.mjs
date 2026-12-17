@@ -510,9 +510,12 @@ additions.set('app/api/tomorrow/tasks/board/route.js', 5);
 //   · 三个新增 HTTP 端点由下方统一规则强制 L5，不继承域层。
 additions.set('server/tomorrow/calendar/rrule.js', 'shared-contract');
 additions.set('server/tomorrow/calendar/reminders.js', 'shared-contract');
-additions.set('server/tomorrow/calendar/eventContract.js', 'shared-contract');
-additions.set('server/tomorrow/calendar/eventStore.js', 3);
-additions.set('server/tomorrow/application/scheduleEvents.js', 4);
+  additions.set('server/tomorrow/calendar/eventContract.js', 'shared-contract');
+  additions.set('server/tomorrow/calendar/eventStore.js', 3);
+  additions.set('server/tomorrow/calendar/timeContract.js', 'shared-contract');
+  additions.set('server/tomorrow/execution/operationLedger.js', 3);
+  additions.set('server/tomorrow/execution/calendarKernel.js', 4);
+  additions.set('server/tomorrow/application/scheduleEvents.js', 4);
 additions.set('server/tomorrow/application/injectionAudit.js', 4); // P1-5 注入审计读口门面（2026-12-13）：L5 health 经此读 L3 事件，只读只查本人
 additions.set('server/tomorrow/memory/tuning.js', 'shared-contract'); // 动态调配底座（2026-12-13）：注入阈值运行时配置（纯函数零 IO，只被 L2 inject 读）
 additions.set('server/tomorrow/memory/memoryTools.js', 2); // 批次 C 模型写工具（2026-12-13）：update/forget 逐字 quote + 版本 CAS，复用 L2 记忆 store
