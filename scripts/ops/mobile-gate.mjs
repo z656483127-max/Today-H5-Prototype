@@ -89,6 +89,7 @@ try {
   assert.equal(requests.get(base+'/api/tomorrow/session'),1);
   assert.equal(requests.get(base+'/api/tomorrow/ui-manifest'),1);
   assert.ok(metrics.js > 0 && metrics.js <= 900*1024);
+  assert.ok(metrics.js <= 800*1024, 'classic 初始脚本超过 800 KiB 目标');
   assert.ok(metrics.cls <= 0.022);
   assert.ok(metrics.overflow <= 0);
   assert.equal(await page.locator('#tmnQuizOpen').count(),0);
