@@ -921,9 +921,28 @@ export function clampAskArgs(name, args) {
 function repeatAttachmentTurn(attachmentContext, lastUserText, history) {
   if (!attachmentContext || attachmentContext.repeated !== true) return false;
   const strip = (v) => String(v || '').replace(/〔附件：[^〔〕\n]{1,160}〕/g, ' ').replace(/\s+/g, ' ').trim();
+  // 审计 F10：上一次发同一份附件后，必须真的有一条助手回复（看过、答过）才算「刚看过」；
+  // 上次失败/没回复（历史里那条用户消息后面没有助手消息）→ 这次是重试，按正常附件处理。
+  const list = Array.isArray(history) ? history : [];
+  const markers = String(lastUserText || '').match(/〔附件：[^〔〕\n]{1,160}〕/g) || [];
+  if (markers.length) {
+    let lastIdx = -1;
+    for (let i = list.length - 1; i >= 0; i -= 1) if (list[i] && list[i].role === 'user') { lastIdx = i; break; }
+    let answered = false;
+    for (let i = lastIdx - 1; i >= 0 && !answered; i -= 1) {
+      const m = list[i];
+      if (!m || m.role !== 'user') continue;
+      const text = messageText(m.content);
+      if (!markers.every((mk) => text.includes(mk))) continue;
+      const next = list[i + 1];
+      answered = !!(next && next.role === 'assistant' && messageText(next.content).trim());
+      break;
+    }
+    if (!answered) return false;
+  }
   const now = strip(lastUserText);
   if (!now || now === '帮我看看这份文件') return true;
-  const users = (Array.isArray(history) ? history : []).filter((m) => m && m.role === 'user');
+  const users = list.filter((m) => m && m.role === 'user');
   const prev = users.length >= 2 ? strip(messageText(users[users.length - 2].content)) : '';
   return !!prev && prev === now;
 }

@@ -24,6 +24,8 @@ export const MAX_ATTACH_PER_TURN = 3;
 export const MAX_CHAT_FILES = 30;
 export const CHAT_FILE_TTL_MS = 7 * 86400e3; // 副本留 7 天（之后对话里只剩那行附件标记）
 export const FOLLOWUP_MS = 24 * 3600e3;
+// 审计 F10：「同一份又发了一次」只在短时间内成立（隔久了多半是想重新看/上次没看成），超过就按正常附件处理。
+export const REPEAT_WINDOW_MS = 30 * 60e3;
 const NAME_RE = /^[^\\/\u0000-\u001f]{1,80}$/u;
 const ID_RE = /^cf-[0-9a-f-]{36}$/;
 const MEMORY_ID_RE = /^mf-[0-9a-f-]{36}$/;
@@ -219,10 +221,12 @@ export function chatFilesContext(actor, conversationId, current = [], { env = pr
   const docsText = docs.length ? current.filter((f) => f.dsFileId && typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n') : '';
   // 任务卡 20261217-01：本轮附件与本对话 24h 内发过的完全一样（内容指纹相同；旧记录无指纹时按 名字+字节数+格式 精确相同）→ 标 repeated，
   // 由 ResponsePlan 决定「简短说刚看过、不复述」。只有全部附件都重复才标；形状加性（不重复时不出现该键）。
-  const sameFile = (a, b) => (a.digest && b.digest ? a.digest === b.digest : (a.name === b.name && Number(a.bytes) === Number(b.bytes) && a.format === b.format));
+  // 有指纹就只认指纹；只有两边都没有指纹（旧记录）才退回 名字+字节数+格式；一边有一边没有 → 不判重复（宁可再看一遍）。
+  const sameFile = (a, b) => (a.digest && b.digest ? a.digest === b.digest
+    : (!a.digest && !b.digest && a.name === b.name && Number(a.bytes) === Number(b.bytes) && a.format === b.format));
   let sentBefore = [];
   if (current.length && cur.ok) {
-    sentBefore = cur.state.files.filter((f) => f.actor === actor && f.conversationId === conv && !ids.has(f.fileId) && f.usedAt && nowMs - Date.parse(f.usedAt) < FOLLOWUP_MS);
+    sentBefore = cur.state.files.filter((f) => f.actor === actor && f.conversationId === conv && !ids.has(f.fileId) && f.usedAt && nowMs - Date.parse(f.usedAt) < REPEAT_WINDOW_MS);
   }
   const repeated = current.length > 0 && current.every((f) => sentBefore.some((g) => sameFile(f, g)));
   return {

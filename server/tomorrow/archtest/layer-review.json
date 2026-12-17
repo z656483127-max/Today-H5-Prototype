@@ -2726,7 +2726,7 @@
     "file": "server/tomorrow/application/suggestions.js",
     "layer": 4,
     "responsibility": "P1-B A4 动态灵感「此刻可做」应用服务（L4，只读）：按 owner 当前任务/日程/记忆/待确认/材料/项目 + Asia/Shanghai 业务日生成 3–5 条可解释建议；逐条过 composerRoute/routeIntent 校验；确定性 id/version；exclude/refresh；只读不写、owner 隔离。",
-    "evidenceLine": 75,
+    "evidenceLine": 89,
     "evidence": "export const SUGGESTIONS_OBJECT = 'suggestions';"
   },
   {

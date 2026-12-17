@@ -54,13 +54,27 @@ const SKIP_TEMPLATES = Object.freeze({
   'memory-next:fact': '普通记忆事实不是待办：不套「下一步清单」',
   'memory-next:weak-topic': '记忆主题是口令碎片/太短看不出意思',
   'memory-next:wish': '愿望/打算是此刻的想法，不是要推进的事：不套「下一步清单」',
+  'event-prep:not-meeting': '不是会议/评审类日程（吃饭/生日/复诊…）：不套「会前清单」',
+  'task-timeline:trivial': '日常小事（买牛奶/带狗洗澡…）：不需要「准备时间线」',
+  'task-breakdown:trivial': '一步就能做完的小事/看不出意思的标题：不套「拆成待办步骤」',
+  'today-visual:too-few': '今天只有 1 项安排：不值得做成可视化页',
 });
+// 审计 F7：库存模板只在「这件事确实需要准备/拆解」时出，不对每条任务/日程机械套句。
+const MEETING_LIKE_RE = /(?:会|评审|面试|汇报|答辩|路演|讲座|培训|发布|演讲|洽谈|拜访|谈判|签约|述职|提案|复盘|宣讲|分享)/u;
+const PREP_WORTHY_RE = /(?:报告|方案|提案|评审|交付|项目|上线|发布|考试|答辩|汇报|材料|申请|装修|搬家|旅行|旅游|婚礼|活动|计划|规划|整理|准备|筹备|复盘|总结|简历|面试|合同|预算|论文|课程|培训|结项|验收|季度|年度|述职|路演|搬迁|签证|体检报告)/u;
 /** 单条候选的价值判断：{ action:'show'|'skip', reason }。纯函数。 */
 export function suggestionValueGate(def) {
   if (!def || typeof def !== 'object') return { action: 'skip', reason: 'invalid' };
   if (def.action === 'starter' || def.starterKey) return { action: 'show', reason: 'starter' };
   if (def.template === 'artifact-followup' && !(def.gapsCount > 0)) return { action: 'skip', reason: SKIP_TEMPLATES['artifact-followup:no-gaps'] };
   if (def.template === 'project-next') return { action: 'skip', reason: SKIP_TEMPLATES['project-next'] };
+  if (def.template === 'event-prep' && !MEETING_LIKE_RE.test(String(def.subjectTitle || ''))) return { action: 'skip', reason: SKIP_TEMPLATES['event-prep:not-meeting'] };
+  if (def.template === 'task-timeline' && !PREP_WORTHY_RE.test(String(def.subjectTitle || ''))) return { action: 'skip', reason: SKIP_TEMPLATES['task-timeline:trivial'] };
+  if (def.template === 'task-breakdown') {
+    const title = String(def.subjectTitle || '');
+    if (!PREP_WORTHY_RE.test(title) || isOneOffDirective(title)) return { action: 'skip', reason: SKIP_TEMPLATES['task-breakdown:trivial'] };
+  }
+  if (def.template === 'today-visual' && !(def.itemCount >= 2)) return { action: 'skip', reason: SKIP_TEMPLATES['today-visual:too-few'] };
   if (def.template === 'conversation-next') return { action: 'skip', reason: SKIP_TEMPLATES['conversation-next'] };
   if (def.template === 'memory-next') {
     if (def.factType !== 'goal') return { action: 'skip', reason: SKIP_TEMPLATES['memory-next:fact'] };
@@ -618,7 +632,7 @@ function generateLiveCandidates(pools, ctx) {
     });
     // A2. 只有今天确有安排/到期任务时才出可视化页（visual → chat + document/page）
     add({
-      kind: 'today', action: 'visual', template: 'today-visual', score: 92,
+      kind: 'today', action: 'visual', template: 'today-visual', score: 92, itemCount: dueToday.length + todayEvents.length,
       text: `把今天的 ${dueToday.length + todayEvents.length} 项安排做成可视化页`,
       reason: `来自今天的 ${dueToday.length} 件到期任务和 ${todayEvents.length} 个日程`,
       sourceRefs: refs.map((r) => ({ ...r })),
@@ -630,7 +644,7 @@ function generateLiveCandidates(pools, ctx) {
     const d = diffOf(t.dueAt);
     if (d == null || d < 1) continue;
     add({
-      kind: 'task', action: 'visual', template: 'task-timeline', score: 86 - d,
+      kind: 'task', action: 'visual', template: 'task-timeline', score: 86 - d, subjectTitle: t.title,
       text: `离「${shortTitle(t.title)}」还有 ${d} 天，做一条准备时间线`,
       reason: `任务「${shortTitle(t.title, 24)}」将在 ${d} 天后到期`,
       sourceRefs: [{ type: 'task', id: t.id, label: '任务·' + shortTitle(t.title, 24) }],
@@ -654,7 +668,7 @@ function generateLiveCandidates(pools, ctx) {
   for (const t of fallbackTasks.slice(0, 3)) {
     if (usedTopicKeys.has('topic:' + stableKeyOf(t.title))) continue;
     add({
-      kind: 'task', action: 'chat', template: 'task-breakdown', score: 64,
+      kind: 'task', action: 'chat', template: 'task-breakdown', score: 64, subjectTitle: t.title,
       text: `把「${shortTitle(t.title)}」拆成待办步骤`,
       reason: `来自你未完成的任务「${shortTitle(t.title, 24)}」`,
       sourceRefs: [{ type: 'task', id: t.id, label: '任务·' + shortTitle(t.title, 24) }],
@@ -667,7 +681,7 @@ function generateLiveCandidates(pools, ctx) {
     const d = diffOf(e.startMs);
     if (d == null || d < 1) continue;
     add({
-      kind: 'event', action: 'document', template: 'event-prep', score: 78 - d,
+      kind: 'event', action: 'document', template: 'event-prep', score: 78 - d, subjectTitle: e.title,
       text: `给「${shortTitle(e.title)}」准备一份会前清单`,
       reason: `日程「${shortTitle(e.title, 24)}」在 ${d} 天后`,
       sourceRefs: [{ type: 'event', id: e.id, label: '日程·' + shortTitle(e.title, 24) }],

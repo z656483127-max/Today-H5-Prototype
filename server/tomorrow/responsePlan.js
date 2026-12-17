@@ -66,6 +66,8 @@ export function memoryActionOf(text) {
 // —— 交付物信号 ——
 // 明确要一份「东西」：产出动词 + 交付物名词（不收「安排/行程」这类也可以只是问一句的词）。
 const DELIVER_NOUN = '(?:报告|周报|月报|日报|文档|材料|PPT|ppt|幻灯片|演示文稿|表格|Excel|excel|PDF|pdf|Word|word|docx|清单|方案|计划书|攻略|总结|纪要|简报|提案|大纲|页面|网页|可视化|时间线|看板|图表|长图|一页纸)';
+// 审计 F9：宾语前置的交付请求（「今天的日报帮我写一下」「周报你帮我弄一下」「会议纪要整理一下」）。
+const DELIVER_OBJECT_FIRST_RE = new RegExp(DELIVER_NOUN + '[^。！？!?\\n，,]{0,6}?(?:帮我|给我|替我|你帮我|你给我|你)?(?:写|做|出|整理|列|拟|起草|弄|整|汇总|画)(?:一下|下|一份|个|份|出来|好)?(?:吧|呗|啊|呀)?$', 'u');
 const DELIVER_RE = new RegExp('(?:生成|做|写|出|整理|列|拟|起草|导出|转成|准备|弄|整|汇总|画|来|给我)[^。！？!?\\n，,]{0,8}' + DELIVER_NOUN + '|(?:做成|整理成|写成|列成|改成|换成|转成|导成|弄成)', 'u');
 const OFFER_RE = /(?:要不要|需要|要我|我可以|我来|帮你)[^。！？!?\n]{0,16}(?:做|生成|整理|写|出|导出|列)[^。！？!?\n]{0,12}(?:文档|文件|PDF|pdf|PPT|ppt|表格|清单|报告|页面|材料|方案|攻略)/u;
 const AFFIRM_RE = /^(?:好|好的|行|可以|要|嗯|对|做吧|生成吧|做|生成|来吧|来一份|整一份|出一份|那就做|那就生成|麻烦了|弄吧|就这么做)[吧啊呀的。！!～~]*$/u;
@@ -208,7 +210,9 @@ export function planResponse(input = {}) {
   // ② 交付：明确要一份东西（文档路由 / 产出动词+交付物 / 修订上一版 / 接住刚才的交付提议）。
   const question = isQuestionLike(body);
   const docRouted = !!(intent && intent.ok !== false && intent.intent === 'document');
-  const explicitDeliver = DELIVER_RE.test(body);
+  // 「周报不用写 / 报告别做了」：明说不要，不是交付请求。
+  const declined = /(?:不用|不要|别|不必|甭|免了|没必要)[^，。！!？?]{0,4}(?:写|做|出|整理|生成|弄|列)|(?:写|做|出|整理|生成|弄|列)[^，。！!？?]{0,2}(?:不用|不要)了?/u.test(body);
+  const explicitDeliver = !declined && (DELIVER_RE.test(body) || DELIVER_OBJECT_FIRST_RE.test(body));
   const revision = !!input.revisionContext && isMaterialRevisionText(body);
   // 「周报做好了 / 方案我自己写好了 / 我刚写完一份报告」是在说做完了，不是要一份东西：不进交付（审计 F3）。
   const doneSaid = !question && safeDone(body);
@@ -219,7 +223,7 @@ export function planResponse(input = {}) {
     const m = question ? null : materialSignal(body.replace(FALSE_OUT_VERB_RE, ' '), intent);
     material = m && m.material ? m : null;
   }
-  if (!doneSaid && (docRouted || explicitDeliver || revision || acceptOffer || material)) {
+  if (!doneSaid && !declined && (docRouted || explicitDeliver || revision || acceptOffer || material)) {
     return finish(set({
       mode: 'deliver', needs_action: true, artifact_allowed: true, confidence: docRouted || explicitDeliver || revision ? 'high' : 'medium',
       reason: docRouted ? 'document_route' : explicitDeliver ? 'explicit_deliverable' : revision ? 'revise_prior_material' : acceptOffer ? 'accept_offer' : 'material_request',
