@@ -206,6 +206,25 @@ try {
   assert.deepEqual(attemptsById, {broken:2, recovered:2});
   assert.deepEqual(await page.evaluate(() => window.lazyEvents.sort()),
     ['tm:lazy-load-failed/broken','tm:lazy-loaded/recovered']);
+  // 同一份草稿跨页保留，点子只追加、不发送。
+  await input.blur();
+  await page.locator('.tab[data-tab=mine]').click();
+  assert.equal(await page.locator('#page-mine #exportMyData').count(), 1);
+  assert.equal(await page.locator('#notifySettings #v4TimingRow').count(), 1);
+  await page.locator('#personalSettings > summary').press('Enter');
+  await page.locator('#profileOpen').click();
+  await page.locator('#profileName').waitFor({state:'visible',timeout:5000});
+  assert.equal(await page.locator('#personalSettings #dimList > *').count(), 6);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.locator('.tab[data-tab=chat]').click();
+  const library = page.locator('#tmInspPanel [data-sub=ideas]');
+  if (!await library.isVisible()) await page.locator('#tmInspToggle').click();
+  await library.click({timeout:5000});
+  const suggestion = page.locator('#ideaQuickList button').first();
+  const ideaText = await suggestion.innerText({timeout:5000});
+  await suggestion.click();
+  assert.equal(await input.inputValue(), draft + '\n' + ideaText);
+  assert.ok(await input.isVisible());
   await page.goto(base+'/health-mock.html');
   await page.locator('#metrics > *').first().waitFor({timeout:10000});
   assert.deepEqual(errors, []);

@@ -416,14 +416,14 @@
   function renderAtlas(){
     var box = $("#atlasList"); if(!box){ return; }
     var at = sysData("atlas");
-    if(!at.layers || !at.layers.length){
+    var observed = (at.layers || []).filter(function(layer){
+      return layer.state !== "null" && Number(layer.obs) > 0;
+    });
+    if(!observed.length){
       box.innerHTML = '<p class="empty-note">还没有足够的记录，这里先空着。</p>';
       return;
     }
-    box.innerHTML = at.layers.map(function(L){
-      if(L.state === "null"){
-        return '<div class="sys-row"><span class="tag tag-mute">' + esc(L.name) + '</span><div class="tx"><b>' + esc(L.title) + '</b><p class="shadow-note">还不够了解（只有 ' + L.obs + ' 条记录）——先空着，不瞎猜。</p></div></div>';
-      }
+    box.innerHTML = observed.map(function(L){
       return '<div class="sys-row"><span class="tag tag-brief">' + esc(L.name) + '</span><div class="tx"><b>' + esc(L.title) + '</b><p>' + esc(L.desc) + '</p><p class="obs">' + L.obs + ' 条记录 · 更新于 ' + esc(at.updated) + '</p></div></div>';
     }).join("");
   }

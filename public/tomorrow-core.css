@@ -2068,3 +2068,15 @@ html .page-chat .chat-head:has(> #nomemBtn[hidden])::after {
   content: "";
   flex: 0 0 44px;
 }
+
+/* 我的与更多设置：默认只展示分组，详情仍用原表单和按钮。 */
+.mine-fold{min-width:0;margin:0 0 12px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:var(--radius-lg);color:var(--color-ink-1)}
+.mine-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;min-height:56px;cursor:pointer;font-size:var(--text-base);font-weight:500;list-style:none}
+.mine-fold>summary::-webkit-details-marker{display:none}
+.mine-fold>summary::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid var(--color-ink-3);border-bottom:2px solid var(--color-ink-3);transform:rotate(-45deg)}
+.mine-fold[open]>summary::after{transform:rotate(45deg)}
+.mine-fold>summary:focus-visible{outline:2px solid var(--color-brand);border-radius:inherit}
+.mine-fold>.card{margin:0;border:0;border-top:1px solid var(--color-line);border-radius:0;background:transparent;box-shadow:none}
+.mine-fold>.sec-title,.mine-fold>.tier-lab{padding-inline:20px}
+#ideaQuickList .mine-row{overflow-wrap:anywhere;text-align:left}
+#page-mine #schedCard .sched-tab.on{background:var(--color-ink-1);color:var(--color-surface)}

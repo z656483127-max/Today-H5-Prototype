@@ -471,6 +471,21 @@
     bar.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
   // P0-5 「认识我」全没填时收成一行，点开再填
+  // 形象页也能跳到资料表单。外层折叠时同步展开，避免表单在屏外。
+  var profileToggle = $('profileOpen'), profileFormCard = $('profilePanel');
+  if (profileToggle && profileFormCard) {
+    var syncProfile = function () {
+      profileToggle.setAttribute('aria-expanded', String(!profileFormCard.hidden));
+      if (!profileFormCard.hidden) $('personalSettings').open = true;
+    };
+    new MutationObserver(syncProfile).observe(profileFormCard, { attributes:true, attributeFilter:['hidden'] });
+    syncProfile();
+  }
+  var editProfile = $('apProfileBtn');
+  if (editProfile) editProfile.addEventListener('click', function () {
+    var group = $('personalSettings');
+    if (group) { group.open = true; group.scrollIntoView({block:'start'}); }
+  });
   function mineTidy() {
     /* 复盘卡默认收起（整卡 1000px+ 会把设置族全顶出首屏）：钳高+展开按钮，重渲染后补回 */
     var rc = $('reviewCard');
@@ -497,18 +512,6 @@
         if (sht) mp.insertBefore(sht, rc);
         mp.insertBefore(sc, rc);
       }
-    }
-    var dl = $('dimList'); if (!dl || !dl.children.length) return;
-    var card = dl.closest('.card'), title = card && card.previousElementSibling;
-    var rows = dl.children.length, unset = (dl.textContent.match(/未设置/g) || []).length;
-    var fold = $('v4DimFold');
-    if (unset >= rows && !fold && card) {
-      fold = document.createElement('details');
-      fold.id = 'v4DimFold'; fold.className = 'card v4-dim';
-      fold.innerHTML = '<summary><b>让我更懂你</b><span>' + rows + ' 项，都可以不填</span></summary>';
-      card.parentNode.insertBefore(fold, card);
-      fold.appendChild(card);
-      if (title && title.classList.contains('sec-title')) title.hidden = true;
     }
   }
   // P0-8 第一次建带时间的任务、还没开推送：弹一次怎么收提醒
@@ -1712,7 +1715,9 @@
     row.type = 'button'; row.className = 'mine-row'; row.id = 'v4TimingRow';
     row.innerHTML = '<span class="t">提醒时机</span>' + (more.querySelector('svg.chev') ? more.querySelector('svg.chev').outerHTML : '');
     row.addEventListener('click', timingSheet);
-    more.parentNode.insertBefore(row, more);
+    var card = $('notifyCard');
+    if (card) card.insertBefore(row, card.querySelector('.pref-row'));
+    else more.parentNode.insertBefore(row, more);
   }
 
   /* ---------- ④ 照见结局写回服务端 ---------- */

@@ -124,7 +124,7 @@
 
   function insertEntry() {
     if (document.getElementById('exportMyData')) return; // 幂等：重复注入不重复
-    var anchor = document.getElementById('mineMore');
+    var anchor = document.querySelector('#page-mine [data-sub="usage"]') || document.getElementById('mineMore');
     var card = anchor && anchor.parentNode;
     if (!card) return; // 只在「我的」页注入；锚点不在就不出现
     var btn = document.createElement('button');
@@ -162,7 +162,7 @@
         btn.removeAttribute('aria-busy');
       });
     });
-    card.insertBefore(btn, anchor);
+    card.insertBefore(btn, anchor.id === 'mineMore' ? anchor : anchor.nextSibling);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', insertEntry);
