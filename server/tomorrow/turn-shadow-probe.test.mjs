@@ -248,7 +248,7 @@ test('runTurnShadowProbe：成功只读一轮 → 安全 report 含 content/roun
     snapshot([evt('e1', '周会', { owner: secretActor, internalNote: secretExtra }), evt('e2', secretTitle)]),
   );
   const model = makeModel(
-    { ok: true, content: null, toolCalls: [toolCall('get_calendar_state', {})] },
+    { ok: true, content: null, toolCalls: [toolCall('get_calendar_state', {}), toolCall('get_task_state', {})] },
     {
       ok: true,
       content: '今天有 2 条日程。',
@@ -259,9 +259,10 @@ test('runTurnShadowProbe：成功只读一轮 → 安全 report 含 content/roun
     },
   );
 
+  const taskReaderLocal = makeTaskReader(taskSnapshot([taskItem('t1', '写周报')]));
   const report = await runTurnShadowProbe(
     { actor: secretActor, text: '今天有什么安排？', nowMs: NOW },
-    { callModel: model, readScheduleState: reader, readTaskState: taskReader },
+    { callModel: model, readScheduleState: reader, readTaskState: taskReaderLocal },
   );
 
   assert.deepEqual(report, {
@@ -271,9 +272,12 @@ test('runTurnShadowProbe：成功只读一轮 → 安全 report 含 content/roun
     ok: true,
     content: '今天有 2 条日程。',
     rounds: 1,
-    reads: 1,
+    reads: 2,
     modelCalls: 2,
-    toolCalls: [{ name: 'get_calendar_state', args: {}, ok: true }],
+    toolCalls: [
+      { name: 'get_calendar_state', args: {}, ok: true },
+      { name: 'get_task_state', args: {}, ok: true },
+    ],
   });
   assert.deepEqual(Object.keys(report).sort(), [
     'content',
@@ -290,6 +294,8 @@ test('runTurnShadowProbe：成功只读一轮 → 安全 report 含 content/roun
   // 注入契约：reader 只被调用一次，actor/nowMs 来自调用方上下文，limit 固定 50。
   assert.equal(reader.calls.length, 1);
   assert.deepEqual(reader.calls[0], { actor: secretActor, opts: { nowMs: NOW, limit: 50 } });
+  assert.equal(taskReaderLocal.calls.length, 1);
+  assert.deepEqual(taskReaderLocal.calls[0], { actor: secretActor, opts: { nowMs: NOW, limit: 50 } });
   // 注入契约：callModel 只收到 loop 定义的四个字段；首轮 required、后续 auto、temperature 0、两个只读工具。
   assert.equal(model.calls.length, 2);
   assert.deepEqual(Object.keys(model.calls[0]).sort(), ['messages', 'temperature', 'toolChoice', 'tools']);
@@ -318,22 +324,32 @@ test('runTurnShadowProbe：工具参数 query/limit 生效；report 仅含工具
   );
   const model = makeModel(
     // 与真实 lib/llm.js complete 成功响应一致：不带 ok 字段（仅 undefined/true 可继续）。
-    { content: '', toolCalls: [toolCall('get_calendar_state', { query: '周会', limit: 1 }, 'tc-1')] },
-    () => ({ content: '找到 1 条周会日程。', toolCalls: [] }),
+    { content: '', toolCalls: [
+      toolCall('get_calendar_state', { query: '周会', limit: 1 }, 'tc-1'),
+      toolCall('get_task_state', { limit: 2 }, 'tc-task-1'),
+    ] },
+    () => ({ content: '找到 1 条周会日程，另有 2 条任务。', toolCalls: [] }),
   );
+  const taskReaderLocal = makeTaskReader(taskSnapshot([taskItem('t1', '写周报'), taskItem('t2', '整理资料')]));
 
   const report = await runTurnShadowProbe(
     { actor: 'actor-1', text: '下周会有哪些？', nowMs: NOW },
-    { callModel: model, readScheduleState: reader, readTaskState: taskReader },
+    { callModel: model, readScheduleState: reader, readTaskState: taskReaderLocal },
   );
 
   assert.equal(report.ok, true);
-  assert.equal(report.content, '找到 1 条周会日程。');
-  assert.deepEqual(report.toolCalls, [{ name: 'get_calendar_state', args: { query: '周会', limit: 1 }, ok: true }]);
-  assert.deepEqual({ rounds: report.rounds, reads: report.reads, modelCalls: report.modelCalls }, { rounds: 1, reads: 1, modelCalls: 2 });
+  assert.equal(report.content, '找到 1 条周会日程，另有 2 条任务。');
+  assert.deepEqual(report.toolCalls, [
+    { name: 'get_calendar_state', args: { query: '周会', limit: 1 }, ok: true },
+    { name: 'get_task_state', args: { limit: 2 }, ok: true },
+  ]);
+  assert.deepEqual({ rounds: report.rounds, reads: report.reads, modelCalls: report.modelCalls }, { rounds: 1, reads: 2, modelCalls: 2 });
+  assert.equal(reader.calls.length, 1);
+  assert.equal(taskReaderLocal.calls.length, 1);
+  assert.deepEqual(taskReaderLocal.calls[0], { actor: 'actor-1', opts: { nowMs: NOW, limit: 50 } });
 
   // 回填给模型的 tool 消息（不进入 report）只含过滤+截断后的白名单事件：1 条周会 A，无 owner/privateNote。
-  const toolMessage = model.calls[1].messages.find((message) => message.role === 'tool');
+  const toolMessage = model.calls[1].messages.find((message) => message.role === 'tool' && message.tool_call_id === 'tc-1');
   assert.ok(toolMessage, '第二轮模型请求应包含 tool 回填消息');
   const toolResult = JSON.parse(toolMessage.content);
   assert.equal(toolResult.ok, true);
@@ -343,18 +359,25 @@ test('runTurnShadowProbe：工具参数 query/limit 生效；report 仅含工具
   assert.equal(toolResult.hasMore, true);
   assert.equal('owner' in toolResult.events[0], false);
   assert.equal('privateNote' in toolResult.events[0], false);
+  const taskToolMessage = model.calls[1].messages.find((message) => message.role === 'tool' && message.tool_call_id === 'tc-task-1');
+  assert.ok(taskToolMessage, '第二轮模型请求应包含任务 tool 回填消息');
+  const taskToolResult = JSON.parse(taskToolMessage.content);
+  assert.equal(taskToolResult.ok, true);
+  assert.equal(taskToolResult.tasks.length, 2);
+  assert.deepEqual(taskToolResult.tasks.map((t) => t.id), ['t1', 't2']);
 
   const serialized = JSON.stringify(report);
-  for (const secret of ['周会 A', '周会 B', '其他日程', 'SECRET_OWNER_A', 'SECRET_NOTE_A', 'SECRET_NOTE_B', 'SECRET_OWNER_C']) {
+  for (const secret of ['周会 A', '周会 B', '其他日程', 'SECRET_OWNER_A', 'SECRET_NOTE_A', 'SECRET_NOTE_B', 'SECRET_OWNER_C', '写周报', '整理资料']) {
     assert.equal(serialized.includes(secret), false, 'report 不应包含日程/内部字段：' + secret);
   }
   assert.equal('events' in report, false);
 });
 
-test('runTurnShadowProbe：只调 get_task_state 的只读一轮 → 安全 report 形状不变；任务 reader 收到上下文 actor/nowMs/limit:50，日程 reader 0 次', async () => {
+test('runTurnShadowProbe(Phase2C-2): 任务域先读 → 第二次请求对象 toolChoice 强制补读 get_calendar_state → 两域齐后 auto final；report 形状不变、不泄漏任务/日程全量', async () => {
   const secretActor = 'actor-TASK-SECRET-OWNER-5521';
   const secretTitle = 'SECRET_TASK_TITLE_881';
-  const reader = makeReader(snapshot([evt('e1', '不应读到的日程')]));
+  const secretScheduleTitle = 'SECRET_SCHEDULE_TITLE_882';
+  const reader = makeReader(snapshot([evt('e1', secretScheduleTitle), evt('e2', '评审会')]));
   const taskReaderLocal = makeTaskReader(
     taskSnapshot([
       taskItem('t1', '写周报', { description: 'SECRET_TASK_DESCRIPTION', result: { big: 'SECRET_RESULT' } }),
@@ -362,9 +385,20 @@ test('runTurnShadowProbe：只调 get_task_state 的只读一轮 → 安全 repo
       taskItem('t3', '写周报（补充）'),
     ]),
   );
+  const rawTaskCall = toolCall('get_task_state', { query: '写周报', limit: 1 }, 'tc-task-1');
+  const rawCalCall = toolCall('get_calendar_state', {}, 'tc-cal-1');
   const model = makeModel(
-    { ok: true, content: null, toolCalls: [toolCall('get_task_state', { query: '写周报', limit: 1 }, 'tc-task-1')] },
-    () => ({ content: '你有两条写周报相关任务。', toolCalls: [] }),
+    { ok: true, content: null, toolCalls: [rawTaskCall] },
+    (req, n) => {
+      assert.equal(n, 2);
+      assert.deepEqual(req.toolChoice, { type: 'function', function: { name: 'get_calendar_state' } });
+      return { ok: true, content: null, toolCalls: [rawCalCall] };
+    },
+    (req, n) => {
+      assert.equal(n, 3);
+      assert.equal(req.toolChoice, 'auto');
+      return { content: '你有两条写周报相关任务。', toolCalls: [] };
+    },
   );
 
   const report = await runTurnShadowProbe(
@@ -378,10 +412,13 @@ test('runTurnShadowProbe：只调 get_task_state 的只读一轮 → 安全 repo
     readOnly: true,
     ok: true,
     content: '你有两条写周报相关任务。',
-    rounds: 1,
-    reads: 1,
-    modelCalls: 2,
-    toolCalls: [{ name: 'get_task_state', args: { query: '写周报', limit: 1 }, ok: true }],
+    rounds: 2,
+    reads: 2,
+    modelCalls: 3,
+    toolCalls: [
+      { name: 'get_task_state', args: { query: '写周报', limit: 1 }, ok: true },
+      { name: 'get_calendar_state', args: {}, ok: true },
+    ],
   });
   assert.deepEqual(Object.keys(report).sort(), [
     'content',
@@ -395,33 +432,42 @@ test('runTurnShadowProbe：只调 get_task_state 的只读一轮 → 安全 repo
     'toolCalls',
   ]);
 
-  // 注入契约：仅任务 reader 被调用一次；actor/nowMs 来自调用方上下文，limit 固定 50；日程 reader 0 次。
-  assert.equal(reader.calls.length, 0);
+  // 注入契约：两个 reader 各调用一次；actor/nowMs 来自调用方上下文，limit 固定 50。
   assert.equal(taskReaderLocal.calls.length, 1);
   assert.deepEqual(taskReaderLocal.calls[0], { actor: secretActor, opts: { nowMs: NOW, limit: 50 } });
-  assert.equal(model.calls.length, 2);
-  assert.equal(model.calls[0].toolChoice, 'required');
-  assert.equal(model.calls[1].toolChoice, 'auto');
+  assert.equal(reader.calls.length, 1);
+  assert.deepEqual(reader.calls[0], { actor: secretActor, opts: { nowMs: NOW, limit: 50 } });
+  assert.equal(model.calls.length, 3);
+  assert.deepEqual(model.calls.map((c) => c.toolChoice), [
+    'required',
+    { type: 'function', function: { name: 'get_calendar_state' } },
+    'auto',
+  ]);
   assert.deepEqual(model.calls[0].tools.map((t) => t.function.name), ['get_calendar_state', 'get_task_state']);
 
-  // 回填给模型的 tool 结果只含过滤/截断后的任务白名单字段（1 条），无 description/result 等大字段。
-  const toolMessage = model.calls[1].messages.find((message) => message.role === 'tool');
-  assert.ok(toolMessage, '第二轮模型请求应包含 tool 回填消息');
-  const toolResult = JSON.parse(toolMessage.content);
-  assert.equal(toolResult.ok, true);
-  assert.equal(toolResult.returned, 1);
-  assert.equal(toolResult.tasks.length, 1);
-  assert.equal(toolResult.tasks[0].id, 't1');
-  assert.equal(toolResult.tasks[0].title, '写周报');
-  assert.equal(toolResult.hasMore, true);
-  assert.equal('description' in toolResult.tasks[0], false);
-  assert.equal('result' in toolResult.tasks[0], false);
-  assert.equal('events' in toolResult, false);
+  // 回填给模型的 tool 结果只含过滤/截断后的白名单字段（任务 1 条 + 日程 2 条）。
+  const toolMessages = model.calls[2].messages.filter((m) => m.role === 'tool');
+  assert.equal(toolMessages.length, 2);
+  assert.equal(toolMessages[0].tool_call_id, 'tc-task-1');
+  assert.equal(toolMessages[1].tool_call_id, 'tc-cal-1');
+  const taskResult = JSON.parse(toolMessages[0].content);
+  assert.equal(taskResult.ok, true);
+  assert.equal(taskResult.returned, 1);
+  assert.equal(taskResult.tasks.length, 1);
+  assert.equal(taskResult.tasks[0].id, 't1');
+  assert.equal(taskResult.tasks[0].title, '写周报');
+  assert.equal(taskResult.hasMore, true);
+  assert.equal('description' in taskResult.tasks[0], false);
+  assert.equal('result' in taskResult.tasks[0], false);
+  assert.equal('events' in taskResult, false);
+  const calResult = JSON.parse(toolMessages[1].content);
+  assert.equal(calResult.ok, true);
+  assert.deepEqual(calResult.events.map((e) => e.title), [secretScheduleTitle, '评审会']);
 
-  // report 不含 actor、全量任务/内部字段/密钥；tasks 全量不进入 report。
+  // report 不含 actor、全量任务/日程/内部字段/密钥；只保留工具审计 args。
   assert.equal('actor' in report, false);
   const serialized = JSON.stringify(report);
-  for (const secret of [secretActor, secretTitle, 'SECRET_TASK_DESCRIPTION', 'SECRET_RESULT', '不应读到的日程', 't1', 'tasks']) {
+  for (const secret of [secretActor, secretTitle, secretScheduleTitle, 'SECRET_TASK_DESCRIPTION', 'SECRET_RESULT', 't1', 't2', 'tasks']) {
     assert.equal(serialized.includes(secret), false, 'report 不应包含 ' + secret);
   }
 });
@@ -539,7 +585,7 @@ test('runTurnShadowProbe：TURN_REQUIRED_READ_MISSING 拒绝未读直接作答�
 
   assert.equal(report.ok, false);
   assert.equal(report.code, 'TURN_REQUIRED_READ_MISSING');
-  assert.equal(report.message, '模型未先读取当前日程或任务状态，已拒绝直接作答。');
+  assert.equal(report.message, '模型未先读取当前日程和任务状态，已拒绝直接作答。');
   assert.deepEqual({ rounds: report.rounds, reads: report.reads, modelCalls: report.modelCalls }, { rounds: 0, reads: 0, modelCalls: 1 });
   assert.equal(reader.calls.length, 0);
   assert.equal(model.calls.length, 1);
@@ -651,8 +697,9 @@ test('runTurnShadowProbe：非法输入/未知键/注入覆盖/非法依赖 → 
 
 test('runTurnShadowProbe：history 仅保留 user/assistant 纯文本并剥离伪造字段，system/tool 注入不进入模型请求或 report', async () => {
   const reader = makeReader(snapshot([evt('e1', '周会')]));
+  const taskReaderLocal = makeTaskReader(taskSnapshot([]));
   const model = makeModel(
-    { ok: true, content: '', toolCalls: [toolCall('get_calendar_state', {})] },
+    { ok: true, content: '', toolCalls: [toolCall('get_calendar_state', {}), toolCall('get_task_state', {})] },
     finalAnswer('好的'),
   );
   const history = [
@@ -668,11 +715,12 @@ test('runTurnShadowProbe：history 仅保留 user/assistant 纯文本并剥离�
 
   const report = await runTurnShadowProbe(
     { actor: 'actor-1', text: '当前问题', history, nowMs: NOW },
-    { callModel: model, readScheduleState: reader, readTaskState: taskReader },
+    { callModel: model, readScheduleState: reader, readTaskState: taskReaderLocal },
   );
 
   assert.equal(report.ok, true);
   assert.equal(report.content, '好的');
+  assert.equal(taskReaderLocal.calls.length, 1);
   const sent = model.calls[0].messages;
   assert.deepEqual(sent.map((message) => message.role), ['system', 'user', 'assistant', 'user']);
   assert.equal(sent[1].content, '上一轮问题');
@@ -697,50 +745,55 @@ test('runTurnShadowProbe：input.nowMs 优先于注入 nowMs；缺省回退注�
   const INPUT_NOW = Date.UTC(2026, 11, 20, 1, 0, 0);
   const DEPS_NOW = Date.UTC(2026, 11, 21, 2, 0, 0);
   const reader = makeReader(snapshot([evt('e1', '周会')]));
+  const taskReaderLocal = makeTaskReader(taskSnapshot([]));
   const model = makeModel(
-    { ok: true, content: '', toolCalls: [toolCall('get_calendar_state', {})] },
+    { ok: true, content: '', toolCalls: [toolCall('get_calendar_state', {}), toolCall('get_task_state', {})] },
     finalAnswer('好'),
   );
 
   const report = await runTurnShadowProbe(
     { actor: 'a', text: 'hi', nowMs: INPUT_NOW },
-    { callModel: model, readScheduleState: reader, readTaskState: taskReader, nowMs: DEPS_NOW },
+    { callModel: model, readScheduleState: reader, readTaskState: taskReaderLocal, nowMs: DEPS_NOW },
   );
   assert.equal(report.ok, true);
   assert.equal(reader.calls[0].opts.nowMs, INPUT_NOW);
+  assert.equal(taskReaderLocal.calls[0].opts.nowMs, INPUT_NOW);
   assert.ok(model.calls[0].messages[0].content.includes(new Date(INPUT_NOW).toISOString()));
   assert.equal(model.calls[0].messages[0].content.includes(new Date(DEPS_NOW).toISOString()), false);
 
   const reader2 = makeReader(snapshot([]));
+  const taskReaderLocal2 = makeTaskReader(taskSnapshot([]));
   const model2 = makeModel(
-    { ok: true, content: '', toolCalls: [toolCall('get_calendar_state', {})] },
+    { ok: true, content: '', toolCalls: [toolCall('get_calendar_state', {}), toolCall('get_task_state', {})] },
     finalAnswer('好'),
   );
   const report2 = await runTurnShadowProbe(
     { actor: 'a', text: 'hi' },
-    { callModel: model2, readScheduleState: reader2, readTaskState: taskReader, nowMs: DEPS_NOW },
+    { callModel: model2, readScheduleState: reader2, readTaskState: taskReaderLocal2, nowMs: DEPS_NOW },
   );
   assert.equal(report2.ok, true);
   assert.equal(reader2.calls[0].opts.nowMs, DEPS_NOW);
+  assert.equal(taskReaderLocal2.calls[0].opts.nowMs, DEPS_NOW);
   assert.ok(model2.calls[0].messages[0].content.includes(new Date(DEPS_NOW).toISOString()));
 });
 
 test('runTurnShadowProbe：只触碰注入 reader/callModel，不打开真实 SQLite（globalThis.__todaySqlite 保持未设置），不修改入参', async () => {
   assert.equal(globalThis.__todaySqlite, undefined);
   const reader = makeReader(snapshot([evt('e1', '周会')]));
+  const taskReaderLocal = makeTaskReader(taskSnapshot([]));
   const model = makeModel(
-    { ok: true, content: '', toolCalls: [toolCall('get_calendar_state', {})] },
+    { ok: true, content: '', toolCalls: [toolCall('get_calendar_state', {}), toolCall('get_task_state', {})] },
     finalAnswer('好'),
   );
   const input = Object.freeze({ actor: 'actor-1', text: '今天？', nowMs: NOW });
-  const deps = Object.freeze({ callModel: model, readScheduleState: reader, readTaskState: taskReader });
+  const deps = Object.freeze({ callModel: model, readScheduleState: reader, readTaskState: taskReaderLocal });
 
   const report = await runTurnShadowProbe(input, deps);
 
   assert.equal(report.ok, true);
   assert.equal(globalThis.__todaySqlite, undefined, '注入路径不应触发真实 DB 单例');
   assert.equal(reader.calls.length, 1);
-  assert.equal(taskReader.calls.length, 0);
+  assert.equal(taskReaderLocal.calls.length, 1);
   assert.equal(model.calls.length, 2);
   assert.deepEqual(input, { actor: 'actor-1', text: '今天？', nowMs: NOW });
   assert.equal(Object.keys(deps).length, 3);
@@ -1216,7 +1269,7 @@ test('exported runTurnShadowProbe 不吞并发 warning/console：调用期间原
     '  if (calls === 1) {',
     '    identity = { emit: process.emitWarning === originalEmit, error: console.error === originalError, warn: console.warn === originalWarn, log: console.log === originalLog };',
     '    process.emitWarning(marker, { type: "ProbeConcurrentWarning", code: "PROBE_TEST" });',
-    '    return { content: "", toolCalls: [{ id: "tc-1", type: "function", function: { name: "get_calendar_state", arguments: "{}" } }] };',
+    '    return { content: "", toolCalls: [{ id: "tc-1", type: "function", function: { name: "get_calendar_state", arguments: "{}" } }, { id: "tc-2", type: "function", function: { name: "get_task_state", arguments: "{}" } }] };',
     '  }',
     '  return { content: "并发 warning 未受阻", toolCalls: [] };',
     '};',
@@ -1248,4 +1301,36 @@ test('exported runTurnShadowProbe 不吞并发 warning/console：调用期间原
     '导出函数调用期间的并发 warning 不应被静默（stderr 应含自定义 warning）',
   );
   assert.equal(existsSync(tmp.storeDir), false);
+});
+
+// ============================ Phase2C-2：两域覆盖 / 忽略强制补读 fail-closed ============================
+
+test('runTurnShadowProbe(Phase2C-2): 只读日程后忽略强制补读任务直接 final → TURN_REQUIRED_READ_MISSING；第二次请求 toolChoice 为对象强制 get_task_state、无 content', async () => {
+  const secretAnswer = 'SECRET_IGNORED_FINAL_只读一个域';
+  const reader = makeReader(snapshot([evt('e1', 'SECRET_SCHEDULE_TITLE_882')]));
+  const taskReaderLocal = makeTaskReader(taskSnapshot([taskItem('t1', '写周报')]));
+  const model = makeModel(
+    { ok: true, content: null, toolCalls: [toolCall('get_calendar_state', {})] },
+    () => ({ ok: true, content: secretAnswer, toolCalls: [] }),
+  );
+
+  const report = await runTurnShadowProbe(
+    { actor: 'actor-1', text: '今天有什么安排和任务？', nowMs: NOW },
+    { callModel: model, readScheduleState: reader, readTaskState: taskReaderLocal },
+  );
+
+  assert.equal(report.ok, false);
+  assert.equal(report.code, 'TURN_REQUIRED_READ_MISSING');
+  assert.equal(report.message, '模型未先读取当前日程和任务状态，已拒绝直接作答。');
+  assert.deepEqual({ rounds: report.rounds, reads: report.reads, modelCalls: report.modelCalls }, { rounds: 1, reads: 1, modelCalls: 2 });
+  assert.equal(reader.calls.length, 1);
+  assert.equal(taskReaderLocal.calls.length, 0);
+  assert.equal(model.calls.length, 2);
+  assert.deepEqual(model.calls[1].toolChoice, { type: 'function', function: { name: 'get_task_state' } });
+  assert.equal('content' in report, false);
+  assert.equal('toolCalls' in report, false);
+  const serialized = JSON.stringify(report);
+  for (const secret of [secretAnswer, 'SECRET_SCHEDULE_TITLE_882', '写周报']) {
+    assert.equal(serialized.includes(secret), false, '失败 report 不应包含模型原文/任务/日程：' + secret);
+  }
 });
