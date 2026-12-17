@@ -4,13 +4,15 @@
 // 每次读取直调 readTurnTaskState（不 mock 存储、不读生产 data/app.sqlite）。
 // 覆盖：空库/默认参数、两 owner 隔离、全量任务口径（含 done/cancelled）、白名单字段（排除 description/result/checkpoint 等）、
 // 字段映射（dueAt ms→ISO、缺失→null、projectId/version/createdAt/updatedAt）、limit/hasMore（含默认 50 与 51 条上界）、
-// 更新/改状态/完成后新鲜读取（无缓存、完成后仍返回）、返回值不共享可变引用、非法入参、已初始化后读前后零写入、读取失败不吞。
+// 更新/改状态/完成后新鲜读取（无缓存、完成后仍返回）、返回值不共享可变引用、非法入参、已初始化后读前后零写入、读取失败不吞、
+// 源码静态只读边界（唯一 import listTasks / 无写函数 / 无 fs·db·network·process.env）、脏 id 防护（对象/数组等非标量→null 且不泄露秘密）。
 // 清理：test.after 关闭本进程 SQLite 单例并删除 mkdtemp 目录。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import module from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -555,4 +557,159 @@ test('读取失败不吞：底层 SQLite 读错原样上抛（不返回 ok:true/
   assert.equal(recovered.ok, true);
   assert.deepEqual(recovered.tasks.map((item) => item.id), [id]);
   assert.equal(recovered.tasks[0].title, '故障前后');
+});
+
+test('源码静态只读边界：唯一 import 为 { listTasks } from ../application/tasks.js；无其它 import/require/动态 import；无写函数/IO/环境变量/SQL', () => {
+  const sourcePath = path.join(ROOT, 'server', 'tomorrow', 'turnEngine', 'taskState.js');
+  const source = fs.readFileSync(sourcePath, 'utf8');
+  // 只审可执行代码：头部/行内注释本身会说明“不 import 写函数”，不能把注释当代码命中。
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+  // ① 唯一静态 import 必须逐字等于 { listTasks } from '../application/tasks.js'（仅具名 listTasks，无默认/命名空间/其它依赖）。
+  const importLines = code.split(/\r?\n/).filter((line) => /^\s*import\b/.test(line));
+  assert.deepEqual(importLines, ["import { listTasks } from '../application/tasks.js';"], '唯一静态 import 必须精确为 { listTasks } from ../application/tasks.js');
+  assert.deepEqual([...code.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)].map((m) => m[1]), ['../application/tasks.js'], '唯一模块说明符为 ../application/tasks.js（无 export-from 转出口）');
+  assert.equal((code.match(/\bimport\b/g) || []).length, 1, '可执行代码中 import 关键字只出现一次');
+  assert.ok(!/^\s*export\s+[^;]*\bfrom\b/m.test(code), '无 export ... from 转出口');
+  assert.ok(!/\brequire\s*\(/.test(code), '无 require()');
+  assert.ok(!/\bimport\s*\(/.test(code), '无动态 import()');
+  assert.ok(!/\bimport\.meta\b/.test(code), '无 import.meta');
+  assert.ok(!/\bcreateRequire\b/.test(code), '无 createRequire');
+
+  // ② 唯一导出仍是只读入口；唯一读取调用固定为 listTasks(actor, limit + 1)（limit+1 探测 hasMore）。
+  assert.equal((code.match(/\bexport\b/g) || []).length, 1, '仅导出 readTurnTaskState 一个入口');
+  assert.match(code, /^export function readTurnTaskState\(actor, \{ nowMs = Date\.now\(\), limit = 50 \} = \{\}\) \{$/m, '导出签名保持单行契约');
+  assert.equal((code.match(/\blistTasks\s*\(/g) || []).length, 1, 'listTasks 仅调用一次');
+  assert.match(code, /const rows = listTasks\(actor, limit \+ 1\);/, '真实读取用 listTasks(actor, limit + 1)');
+  assert.match(code, /\bnew Date\(nowMs\)\.toISOString\(\)/, 'readAt 由 nowMs 生成 ISO');
+
+  // ③ 无写函数/写入口：任务写函数、store 写/取方法、处置/worker/落盘函数一律不得出现（本模块只经 listTasks 读）。
+  const bannedWriteFns = ['createTask', 'updateTask', 'deleteTask', 'changeTaskDisposition', 'changeTaskDueAt',
+    'applyDisposition', 'runOne', 'storeForOwner', 'saveDb', 'ensureSqlite', 'setBoardStatus',
+    'updateTaskOrganization', 'reapExpiredLeases', 'finishRun', 'claimQueued'];
+  for (const name of bannedWriteFns) assert.ok(!new RegExp('\\b' + name + '\\b').test(code), '不得出现写函数/写入口：' + name);
+  assert.ok(!/\btasks\s*\.\s*(?:create|update|remove|claim|claimQueued|compareAndSetDisposition|rescheduleDueAt|list|get|finishRun|heartbeat|reapExpiredLeases)\b/.test(code), '不得直接调用 tasks 的写/取方法');
+  assert.ok(!/\b(?:create|update|remove|delete|insert|claim|write|save|mutate|transaction|exec)\b/.test(code), '可执行代码不得出现写动作词');
+
+  // ④ 无 fs/db/network/环境变量/SQL/动态执行：唯一读取依赖来自 application/tasks.js 的 listTasks。
+  assert.ok(!/\bnode:(?:fs|sqlite|http|https|net|tls|dns|child_process|worker_threads|vm)\b/.test(code), '不 import node: IO/DB/网络/执行器模块');
+  assert.ok(!/\b(?:fs|DatabaseSync|sqlite|sqlite3|better-sqlite3|fetch|XMLHttpRequest|WebSocket|axios|undici|http|https|net|tls|dns|child_process)\b/.test(code), '不含 fs/db/network 运行时标识符');
+  assert.ok(!/\bprocess\b/.test(code) && !/process\.env/.test(source), '不读取 process / process.env（源码含注释亦不含）');
+  assert.ok(!/\b(?:SELECT|INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|PRAGMA)\b/.test(code), '不含 SQL 语句');
+  assert.ok(!/\b(?:eval|Function)\s*\(/.test(code), '无动态执行');
+  assert.ok(!/\b(?:globalThis|window|document)\b/.test(code), '不触碰全局对象/浏览器宿主');
+});
+
+test('脏 id 防护：listTasks 返回对象/数组/数字/空串/布尔/null 等非安全标量 id 时输出 id=null 且不泄露秘密；正常 string id 原样保留；其余字段只保留安全标量', async () => {
+  const SECRET_OBJECT_ID = 'DIRTY-ID-SECRET-OBJECT-7f3a';
+  const SECRET_ARRAY_ID = 'DIRTY-ID-SECRET-ARRAY-9c1e';
+  // 通过临时 module hook 把 taskState 的唯一依赖 ../application/tasks.js 换为内存 fake listTasks：
+  // 仅本次带 ?dirty-id-probe=1 的模块实例使用 fake，真实 SQLite 与其它测试完全不受影响。
+  const dirtyRows = [
+    { id: { secret: SECRET_OBJECT_ID, nested: { token: 'TOKEN-NESTED' } }, title: '脏-id-对象', name: '脏-id-对象',
+      status: 'queued', disposition: 'pending', dueAt: null, completedAt: null,
+      createdAt: '2026-12-17T10:00:00.000Z', updatedAt: '2026-12-17T10:00:00.000Z', projectId: null, version: 1 },
+    { id: ['x', SECRET_ARRAY_ID, { deep: 'SECRET-DEEP' }], title: '脏-id-数组', name: '脏-id-数组',
+      status: 'queued', disposition: 'pending', createdAt: '2026-12-17T10:00:01.000Z', updatedAt: '2026-12-17T10:00:01.000Z', version: 1 },
+    { id: 42, title: '数字-id', name: '数字-id', status: 'queued', disposition: 'pending',
+      createdAt: '2026-12-17T10:00:02.000Z', updatedAt: '2026-12-17T10:00:02.000Z', version: 1 },
+    { id: '', title: '空串-id', name: '空串-id', status: 'queued', disposition: 'pending',
+      createdAt: '2026-12-17T10:00:03.000Z', updatedAt: '2026-12-17T10:00:03.000Z', version: 1 },
+    { id: '   ', title: '空白-id', name: '空白-id', status: 'queued', disposition: 'pending',
+      createdAt: '2026-12-17T10:00:04.000Z', updatedAt: '2026-12-17T10:00:04.000Z', version: 1 },
+    { id: true, title: '布尔-id', name: '布尔-id', status: 'queued', disposition: 'pending',
+      createdAt: '2026-12-17T10:00:05.000Z', updatedAt: '2026-12-17T10:00:05.000Z', version: 1 },
+    { id: null, title: 'null-id', name: 'null-id', status: 'queued', disposition: 'pending',
+      createdAt: '2026-12-17T10:00:06.000Z', updatedAt: '2026-12-17T10:00:06.000Z', version: 1 },
+    { id: 'tts-clean-id', title: '正常-字符串-id', name: '正常-字符串-id', status: 'queued', disposition: 'pending',
+      dueAt: Date.parse('2026-12-22T01:00:00.000Z'), createdAt: '2026-12-17T10:00:07.000Z', updatedAt: '2026-12-17T10:00:07.000Z',
+      projectId: 'prj-clean', version: 2 },
+    { id: 'tts-dirty-fields', title: { secret: 'SECRET-TITLE-OBJECT' }, name: { secret: 'SECRET-TITLE-OBJECT' },
+      status: ['SECRET-STATUS-ARRAY'], disposition: { secret: 'SECRET-DISPOSITION' }, dueAt: { secret: 'SECRET-DUE-OBJECT' },
+      completedAt: ['SECRET-COMPLETED-ARRAY'], updatedAt: { secret: 'SECRET-UPDATED' }, createdAt: ['SECRET-CREATED-ARRAY'],
+      projectId: { secret: 'SECRET-PROJECT' }, version: { secret: 'SECRET-VERSION' } },
+  ];
+  const taskUrl = pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'turnEngine', 'taskState.js')).href;
+  const fakeSource = [
+    'export function listTasks(actor, limit) {',
+    '  globalThis.__turnTaskStateFakeCalls.push([actor, limit]);',
+    '  return globalThis.__turnTaskStateFakeRows.slice(0, limit);',
+    '}',
+  ].join('\n');
+  const fakeUrl = 'data:text/javascript,' + encodeURIComponent(fakeSource);
+  globalThis.__turnTaskStateFakeRows = dirtyRows;
+  globalThis.__turnTaskStateFakeCalls = [];
+  const hook = module.registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === '../application/tasks.js' && typeof context.parentURL === 'string' && context.parentURL.includes('taskState.js?dirty-id-probe=1')) {
+        return { url: fakeUrl, shortCircuit: true };
+      }
+      return nextResolve(specifier, context);
+    },
+  });
+  try {
+    let probe;
+    try {
+      probe = await import(taskUrl + '?dirty-id-probe=1');
+    } finally {
+      try { hook?.deregister?.(); } catch { /* ignore */ }
+    }
+    assert.deepEqual(globalThis.__turnTaskStateFakeCalls, [], '模块加载阶段只定义函数，不调用 listTasks');
+
+    const result = probe.readTurnTaskState('owner-dirty-id', { nowMs: READ_AT_MS });
+    assert.deepEqual(globalThis.__turnTaskStateFakeCalls, [['owner-dirty-id', 51]], '读取恰好调用一次 listTasks(actor, limit+1=51)');
+    assert.deepEqual(Object.keys(result), RESPONSE_KEYS);
+    assert.equal(result.ok, true);
+    assert.equal(result.readAt, READ_AT);
+    assert.equal(result.timeZone, TZ_SH);
+    assert.equal(result.limit, 50);
+    assert.equal(result.returned, dirtyRows.length);
+    assert.equal(result.tasks.length, dirtyRows.length);
+    assert.equal(result.hasMore, false);
+    for (const task of result.tasks) {
+      assert.deepEqual(Object.keys(task), TASK_KEYS, '每 task 仍只有白名单 10 键（不夹带秘密对象）');
+      assert.ok(task.id === null || typeof task.id === 'string', 'id 只能是 string 或 null，不得是对象/数组/数字/布尔');
+    }
+    assert.deepEqual(result.tasks.map((t) => t.id),
+      [null, null, null, null, null, null, null, 'tts-clean-id', 'tts-dirty-fields'],
+      '对象/数组/数字/空串/空白/布尔/null 脏 id→null；正常字符串 id 原样保留');
+    assert.deepEqual(result.tasks[0], {
+      id: null, title: '脏-id-对象', status: 'queued', disposition: 'pending',
+      dueAt: null, completedAt: null, updatedAt: '2026-12-17T10:00:00.000Z',
+      createdAt: '2026-12-17T10:00:00.000Z', projectId: null, version: 1,
+    }, '脏对象 id 变为 null，其余正常标量字段不受影响');
+    assert.deepEqual(result.tasks[1], {
+      id: null, title: '脏-id-数组', status: 'queued', disposition: 'pending',
+      dueAt: null, completedAt: null, updatedAt: '2026-12-17T10:00:01.000Z',
+      createdAt: '2026-12-17T10:00:01.000Z', projectId: null, version: 1,
+    }, '脏数组 id 变为 null');
+    assert.deepEqual(result.tasks[7], {
+      id: 'tts-clean-id', title: '正常-字符串-id', status: 'queued', disposition: 'pending',
+      dueAt: '2026-12-22T01:00:00.000Z', completedAt: null, updatedAt: '2026-12-17T10:00:07.000Z',
+      createdAt: '2026-12-17T10:00:07.000Z', projectId: 'prj-clean', version: 2,
+    }, '正常字符串 id 与全部标量字段原样保留（不规范化改写）');
+    assert.deepEqual(result.tasks[8], {
+      id: 'tts-dirty-fields', title: null, status: null, disposition: 'pending',
+      dueAt: null, completedAt: null, updatedAt: null, createdAt: null, projectId: null, version: null,
+    }, '其余字段的脏对象/数组也只投影安全标量或 null（不外泄秘密）');
+
+    // 输出（含嵌套序列化）不得出现任何脏对象/数组内容或秘密。
+    const json = JSON.stringify(result);
+    for (const secret of [SECRET_OBJECT_ID, SECRET_ARRAY_ID, 'TOKEN-NESTED', 'SECRET-DEEP', 'SECRET-TITLE-OBJECT',
+      'SECRET-STATUS-ARRAY', 'SECRET-DISPOSITION', 'SECRET-DUE-OBJECT', 'SECRET-COMPLETED-ARRAY', 'SECRET-UPDATED',
+      'SECRET-CREATED-ARRAY', 'SECRET-PROJECT', 'SECRET-VERSION', '[object Object]']) {
+      assert.ok(!json.includes(secret), '输出不得包含脏对象/数组/秘密：' + secret);
+    }
+    assert.ok(!Object.values(result.tasks[0]).some((value) => value !== null && typeof value === 'object'), 'task 字段值均为标量或 null');
+
+    // fake 同样按 limit+1 截断：limit=2 时只多要 3 条，hasMore=true，只返回前 2 条（脏 id 仍为 null）。
+    globalThis.__turnTaskStateFakeCalls.length = 0;
+    const limited = probe.readTurnTaskState('owner-dirty-id', { nowMs: READ_AT_MS, limit: 2 });
+    assert.deepEqual(globalThis.__turnTaskStateFakeCalls, [['owner-dirty-id', 3]], 'limit+1 探测仍生效');
+    assert.deepEqual([limited.limit, limited.returned, limited.hasMore], [2, 2, true]);
+    assert.deepEqual(limited.tasks.map((t) => t.id), [null, null]);
+  } finally {
+    delete globalThis.__turnTaskStateFakeRows;
+    delete globalThis.__turnTaskStateFakeCalls;
+  }
 });
