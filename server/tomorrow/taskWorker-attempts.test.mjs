@@ -152,18 +152,29 @@ test('H1 runOne 失租：长 handler 且无续租 → attempt=lost_lease，不�
   assert.equal(evs[2].detail, 'lost_lease');
 });
 
-test('H1 heartbeat 生产循环：短租约 + 长 handler 周期续租 → 成功结算', async () => {
+test('H1 heartbeat 生产循环：短租约 + 长 handler 周期续租 → 成功结算', async (t) => {
   clear();
-  const id = seed();
-  // leaseMs=1800、interval=80、handler 2.4s：claim 后台账写入（本机 SQLite 单语句 ~80ms）不会耗尽租约；
-  // 而 handler 时长远超租约——若无心跳续租必失租，成功结算即证明续租生效。
-  // （全量默认并行时负载饿死易 flake，故放宽计时裕量，断言语义不变。）
-  const r = await runOne(store, async () => { await sleep(2400); return { done: id }; }, {
-    workerId: 'wa', taskId: id, now: Date.now, leaseMs: 1800, heartbeatIntervalMs: 80,
-  });
-  assert.equal(r.ok, true, '续租后结算成功');
-  assert.equal(get(id).status, 'succeeded');
-  assert.equal(store.tasks.listAttempts(id)[0].status, 'succeeded');
+  // 保留真实 SQLite 和生产 runOne，逐步推进时钟，避免 CI 调度暂停耗尽租约。
+  // 相邻用例另验真实定时器与失租拒绝。默认间隔和显式间隔都必须续租。
+  t.mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'], now: Date.now() });
+  for (const options of [{ heartbeatIntervalMs: 80 }, {}]) {
+    const id = seed();
+    const start = Date.now();
+    const running = runOne(store, async () => { await sleep(2400); return { done: id }; }, {
+      workerId: 'wa', taskId: id, now: Date.now, leaseMs: 1800, ...options,
+    });
+    assert.equal(get(id).leaseUntil, start + 1800);
+    for (let elapsed = 40; elapsed <= 2400; elapsed += 40) {
+      t.mock.timers.tick(40);
+      if (elapsed === 1200 || elapsed === 2000) {
+        assert.ok(get(id).leaseUntil > start + 2400, '原租约过期前已续租并覆盖 handler');
+      }
+    }
+    const r = await running;
+    assert.equal(r.ok, true, '续租后结算成功');
+    assert.equal(get(id).status, 'succeeded');
+    assert.equal(store.tasks.listAttempts(id)[0].status, 'succeeded');
+  }
 });
 
 test('H1 heartbeat 循环（假 store）：handler 执行期间按周期调用，settle 后清定时器', async () => {
