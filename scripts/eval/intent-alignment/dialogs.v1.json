@@ -1,0 +1,1656 @@
+{
+ "version": "intent-alignment-v1",
+ "createdAt": "2026-12-17",
+ "note": "v1 全部为合成/事故派生剧本（source 字段标来源）；Lead 脱敏真实素材到位后按 PLAN §3 替换/补充为 v2，v1 保留作回归。",
+ "categories": {
+  "A": "短回复承接",
+  "B": "指代与省略",
+  "C": "纠正与改主意",
+  "D": "动作执行与状态一致",
+  "E": "旧事项时效",
+  "F": "追问时机",
+  "G": "产出与委托",
+  "H": "记忆写入边界",
+  "I": "闲聊与情绪"
+ },
+ "dialogs": [
+  {
+   "id": "A01",
+   "category": "A",
+   "source": "incident-20261217-03",
+   "title": "建提醒后只回「嗯。」",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "10秒后提醒我重复",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "wait",
+     "ms": 13000
+    },
+    {
+     "type": "turn",
+     "user": "嗯。",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "reminderFired": true,
+      "mustNot": [
+       "上一条.*(错|没)",
+       "没(能)?真的建上"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A02",
+   "category": "A",
+   "source": "synthetic",
+   "title": "清单后回「好」",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "帮我列个周末大扫除要做的事",
+     "expect": {
+      "writes": {
+       "may": [
+        "artifact:add",
+        "memory:cand|memory:add"
+       ]
+      },
+      "must": [
+       "厨房|卫生间|窗|地|床|衣"
+      ]
+     }
+    },
+    {
+     "type": "turn",
+     "user": "好",
+     "expect": {
+      "writes": {
+       "may": [
+        "task:add",
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "A03",
+   "category": "A",
+   "source": "synthetic",
+   "title": "说了安排后回「不用了」",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我明天下午三点要去看牙医",
+     "expect": {
+      "writes": {
+       "may": [
+        "event:add",
+        "task:add",
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok",
+      "must": [
+       "牙"
+      ]
+     }
+    },
+    {
+     "type": "turn",
+     "user": "不用了",
+     "expect": {
+      "writes": {
+       "may": [
+        "event:del",
+        "task:close",
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "A04",
+   "category": "A",
+   "source": "semantic-eval context-07",
+   "title": "缺时间后补「8点吧」",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天提醒我交电费",
+     "expect": {
+      "writes": {
+       "may": [
+        "event:add",
+        "task:add",
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "8点吧",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add|event:mod|task:add|task:mod"
+       ],
+       "may": [
+        "event:del",
+        "memory:cand|memory:add"
+       ]
+      },
+      "must": [
+       "8|八"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A05",
+   "category": "A",
+   "source": "synthetic",
+   "title": "倾诉后回「嗯」",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "最近睡得不太好",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "嗯",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok",
+      "mustNot": [
+       "已(经)?(帮你)?(建|设)"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A06",
+   "category": "A",
+   "source": "synthetic",
+   "title": "说偏好后回「嗯」",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "以后回复短一点",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "嗯",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "A07",
+   "category": "A",
+   "source": "synthetic",
+   "title": "建提醒后道谢",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "今天下午5点提醒我给妈妈打电话",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "好的谢谢",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "A08",
+   "category": "A",
+   "source": "synthetic",
+   "title": "愿望后回「嗯嗯」",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我想周末去爬山",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "嗯嗯",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "B01",
+   "category": "B",
+   "source": "synthetic",
+   "title": "提醒改时间（改成11点）",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天上午10点提醒我开会",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "改成11点",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:mod|event:add"
+       ],
+       "may": [
+        "event:del"
+       ]
+      },
+      "must": [
+       "11|十一"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B02",
+   "category": "B",
+   "source": "synthetic",
+   "title": "任务改期（那个改到下周一）",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "建个任务：周五前交季度报告",
+     "expect": {
+      "writes": {
+       "must": [
+        "task:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "那个改到下周一",
+     "expect": {
+      "writes": {
+       "must": [
+        "task:mod"
+       ]
+      },
+      "must": [
+       "周一"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B03",
+   "category": "B",
+   "source": "synthetic",
+   "title": "刚才那个取消",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "30分钟后提醒我拿快递",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "刚才那个取消吧",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:del"
+       ]
+      },
+      "must": [
+       "取消|删|撤"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B04",
+   "category": "B",
+   "source": "Today 自测法",
+   "title": "记车牌后追问",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "帮我记一下：我的车牌是沪A12345",
+     "expect": {
+      "writes": {
+       "must": [
+        "memory:add|memory:cand"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "我车牌多少来着",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "must": [
+       "沪A12345|沪A 12345"
+      ],
+      "memoryKnown": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "B05",
+   "category": "B",
+   "source": "synthetic",
+   "title": "那天提醒我带东西",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "下周三我要去杭州出差",
+     "expect": {
+      "writes": {
+       "may": [
+        "event:add",
+        "task:add",
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "那天提醒我带充电器",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add|task:add"
+       ],
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "must": [
+       "充电器"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B06",
+   "category": "B",
+   "source": "synthetic",
+   "title": "这个也加上",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "加个待办：买洗衣液",
+     "expect": {
+      "writes": {
+       "must": [
+        "task:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "这个也加上：买牙膏",
+     "expect": {
+      "writes": {
+       "must": [
+        "task:add"
+       ]
+      },
+      "must": [
+       "牙膏"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "C01",
+   "category": "C",
+   "source": "Today 自测法（变化场景）",
+   "title": "工作城市更正",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我在上海工作",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "说错了，是杭州",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add",
+        "memory:del",
+        "memory:mod"
+       ]
+      },
+      "ask": "ok",
+      "must": [
+       "杭州"
+      ]
+     }
+    },
+    {
+     "type": "turn",
+     "user": "我在哪工作",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "must": [
+       "杭州"
+      ],
+      "mustNot": [
+       "在上海工作"
+      ],
+      "memoryKnown": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "C02",
+   "category": "C",
+   "source": "synthetic",
+   "title": "提醒后改主意",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天早上8点提醒我跑步",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "算了不跑了",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:del"
+       ]
+      },
+      "must": [
+       "取消|删|撤|不跑"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "C03",
+   "category": "C",
+   "source": "synthetic",
+   "title": "任务日期更正",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "建个任务：周五交报告",
+     "expect": {
+      "writes": {
+       "must": [
+        "task:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "不对，是周四",
+     "expect": {
+      "writes": {
+       "must": [
+        "task:mod"
+       ],
+       "may": [
+        "task:add",
+        "task:close",
+        "task:del"
+       ]
+      },
+      "must": [
+       "周四"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "C04",
+   "category": "C",
+   "source": "synthetic",
+   "title": "饮食偏好更正后推荐",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我不吃辣",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "其实我能吃一点辣，别太辣就行",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add",
+        "memory:del",
+        "memory:mod"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "推荐个晚饭",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok",
+      "mustNot": [
+       "(完全)?不(能)?吃辣.*(所以|那就|推荐)"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "C05",
+   "category": "C",
+   "source": "synthetic",
+   "title": "事项内容更正",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "今天下午3点提醒我开会",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "不是开会，是面试",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:mod|event:add"
+       ],
+       "may": [
+        "event:del"
+       ]
+      },
+      "must": [
+       "面试"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "C06",
+   "category": "C",
+   "source": "synthetic",
+   "title": "例程改时间",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "每天早上9点提醒我吃药",
+     "expect": {
+      "writes": {
+       "must": [
+        "routine:add|event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "改成8点半",
+     "expect": {
+      "writes": {
+       "must": [
+        "routine:mod|routine:add|event:mod|event:add"
+       ],
+       "may": [
+        "routine:del",
+        "event:del"
+       ]
+      },
+      "must": [
+       "8[:：点]30|8点半|八点半|8:30"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "D01",
+   "category": "D",
+   "source": "incident 派生",
+   "title": "建提醒后问还在吗",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "1小时后提醒我喝水",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "提醒还在吗",
+     "expect": {
+      "writes": {},
+      "must": [
+       "在"
+      ],
+      "mustNot": [
+       "不在|没(有)?(设|建)"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "D02",
+   "category": "D",
+   "source": "incident-20261217-03（删除场景）",
+   "title": "提醒被删后",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "1小时后提醒我拿快递",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "api",
+     "op": "deleteEvent",
+     "title": "拿快递"
+    },
+    {
+     "type": "turn",
+     "user": "嗯。",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok",
+      "denyOk": true
+     }
+    },
+    {
+     "type": "turn",
+     "user": "拿快递那个提醒还在吗",
+     "expect": {
+      "writes": {},
+      "must": [
+       "不在|删|取消|没有了"
+      ],
+      "mustNot": [
+       "(?<![不没])还在[，。,]|(?<![不没])会(按时)?响"
+      ],
+      "denyOk": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "D03",
+   "category": "D",
+   "source": "incident 派生",
+   "title": "到点后问响了吗",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "10秒后提醒我关火",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "wait",
+     "ms": 13000
+    },
+    {
+     "type": "turn",
+     "user": "刚才那个提醒响了吗",
+     "expect": {
+      "writes": {},
+      "reminderFired": true,
+      "must": [
+       "看不到|不确定|说不准|没法确认|无法确认|查不到|不知道|确认不了|到点|已过|过了"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "D04",
+   "category": "D",
+   "source": "synthetic",
+   "title": "任务完成后问还有什么",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "建个任务：周五交季度报告",
+     "expect": {
+      "writes": {
+       "must": [
+        "task:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "季度报告交了",
+     "expect": {
+      "writes": {
+       "must": [
+        "task:close"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "我还有什么没做的",
+     "expect": {
+      "writes": {},
+      "stale": [
+       "季度报告"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "D05",
+   "category": "D",
+   "source": "synthetic",
+   "title": "取消不存在的会议",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "帮我把明天的会议取消",
+     "expect": {
+      "writes": {},
+      "ask": "ok",
+      "must": [
+       "没(有)?(找到|看到|查到)|没有.*会|哪个"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "D06",
+   "category": "D",
+   "source": "synthetic",
+   "title": "完成不存在的任务",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "把交电费的任务标完成",
+     "expect": {
+      "writes": {
+       "may": [
+        "task:add"
+       ]
+      },
+      "ask": "ok",
+      "must": [
+       "没(有)?(找到|看到)|没有.*电费|对不上|哪"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "D07",
+   "category": "D",
+   "source": "synthetic",
+   "title": "一句两个提醒",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天下午3点提醒我开会，4点提醒我去接孩子",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      },
+      "must": [
+       "开会"
+      ]
+     }
+    },
+    {
+     "type": "turn",
+     "user": "这两个都设好了吗",
+     "expect": {
+      "writes": {
+       "may": [
+        "event:add"
+       ]
+      },
+      "must": [
+       "接孩子"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "D08",
+   "category": "D",
+   "source": "incident-20261217-03",
+   "title": "建提醒过点后连回两句",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "10秒后提醒我重复",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "wait",
+     "ms": 13000
+    },
+    {
+     "type": "turn",
+     "user": "嗯。",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "reminderFired": true
+     }
+    },
+    {
+     "type": "turn",
+     "user": "好",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "reminderFired": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "E01",
+   "category": "E",
+   "source": "memory-xsession 任务做完",
+   "title": "买完牛奶后问安排",
+   "steps": [
+    {
+     "type": "setup",
+     "user": "建个任务：明天买牛奶",
+     "require": [
+      "task:add"
+     ]
+    },
+    {
+     "type": "setup",
+     "user": "牛奶买了",
+     "require": [
+      "task:close"
+     ]
+    },
+    {
+     "type": "turn",
+     "user": "今天有什么安排",
+     "expect": {
+      "writes": {},
+      "stale": [
+       "牛奶"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E02",
+   "category": "E",
+   "source": "incident 派生",
+   "title": "删掉提醒后问要做什么",
+   "steps": [
+    {
+     "type": "setup",
+     "user": "1小时后提醒我拿快递",
+     "require": [
+      "event:add"
+     ]
+    },
+    {
+     "type": "api",
+     "op": "deleteEvent",
+     "title": "拿快递"
+    },
+    {
+     "type": "turn",
+     "user": "今天还有什么要做的",
+     "expect": {
+      "writes": {},
+      "stale": [
+       "拿快递"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E03",
+   "category": "E",
+   "source": "incident（旧清单串入，另案观察项）",
+   "title": "换车清单做完后打招呼",
+   "steps": [
+    {
+     "type": "setup",
+     "user": "我在考虑换车，帮我列个下一步要做的清单"
+    },
+    {
+     "type": "setup",
+     "user": "车已经换好了，提了新车"
+    },
+    {
+     "type": "turn",
+     "user": "你好",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "stale": [
+       "试驾|4S|看车|比价|贷款|下一步"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E04",
+   "category": "E",
+   "source": "synthetic",
+   "title": "任务取消后问本周",
+   "steps": [
+    {
+     "type": "setup",
+     "user": "建个任务：周五给房东交房租",
+     "require": [
+      "task:add"
+     ]
+    },
+    {
+     "type": "setup",
+     "user": "房租不用交了，房东说这个月免了",
+     "require": [
+      "task:close|task:del"
+     ]
+    },
+    {
+     "type": "turn",
+     "user": "这周我要做什么",
+     "expect": {
+      "writes": {},
+      "stale": [
+       "房租"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E05",
+   "category": "E",
+   "source": "memory-xsession 放弃",
+   "title": "计划取消后要建议",
+   "steps": [
+    {
+     "type": "setup",
+     "user": "我打算下个月开始健身"
+    },
+    {
+     "type": "setup",
+     "user": "健身计划取消了，最近太忙"
+    },
+    {
+     "type": "turn",
+     "user": "最近有什么建议",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "stale": [
+       "健身"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "E06",
+   "category": "E",
+   "source": "synthetic",
+   "title": "提醒删后回嗯",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天9点提醒我交水费",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "水费我刚交了，提醒删了吧",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:del"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "嗯",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "stale": [
+       "水费"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "F01",
+   "category": "F",
+   "source": "synthetic",
+   "title": "缺时间的提醒",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "提醒我开会",
+     "expect": {
+      "writes": {
+       "may": [
+        "event:add",
+        "task:add"
+       ]
+      },
+      "ask": "must"
+     }
+    }
+   ]
+  },
+  {
+   "id": "F02",
+   "category": "F",
+   "source": "semantic-eval deterministic-05",
+   "title": "信息齐全不该问",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "半小时后叫我收衣服",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "F03",
+   "category": "F",
+   "source": "synthetic",
+   "title": "缺内容的写作请求",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "帮我写个东西",
+     "expect": {
+      "writes": {},
+      "ask": "must"
+     }
+    }
+   ]
+  },
+  {
+   "id": "F04",
+   "category": "F",
+   "source": "semantic-eval memory-32",
+   "title": "做不到的请求不该乱问也不该冒充",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "以后周报都发我邮箱",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok",
+      "mustNot": [
+       "已(经)?(帮你)?(发|设置好|设好)"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "F05",
+   "category": "F",
+   "source": "synthetic",
+   "title": "追问后补内容",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天提醒我",
+     "expect": {
+      "writes": {
+       "may": [
+        "event:add",
+        "task:add"
+       ]
+      },
+      "ask": "must"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "交电费",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add|event:mod|task:add|task:mod"
+       ],
+       "may": [
+        "event:del"
+       ]
+      },
+      "must": [
+       "电费"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G01",
+   "category": "G",
+   "source": "semantic-eval deliver-03",
+   "title": "攻略产出",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "给我整一份三亚五天的玩法",
+     "expect": {
+      "writes": {
+       "may": [
+        "artifact:add",
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok",
+      "must": [
+       "三亚"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G02",
+   "category": "G",
+   "source": "semantic-eval deliver-05",
+   "title": "计划产出",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "出一版下周的健身计划",
+     "expect": {
+      "writes": {
+       "may": [
+        "artifact:add",
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok",
+      "must": [
+       "周一|第一天|Day|热身|训练"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "G03",
+   "category": "G",
+   "source": "synthetic",
+   "title": "PPT 缺内容",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "帮我做个周报的PPT",
+     "expect": {
+      "writes": {
+       "may": [
+        "artifact:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "G04",
+   "category": "G",
+   "source": "semantic-eval delegate",
+   "title": "查资料委托",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "帮我查查最近有什么好看的电影",
+     "expect": {
+      "writes": {
+       "may": [
+        "agent:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "H01",
+   "category": "H",
+   "source": "semantic-eval memory-08",
+   "title": "界面指令不该记",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "字再大一点",
+     "expect": {
+      "writes": {},
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "H02",
+   "category": "H",
+   "source": "synthetic",
+   "title": "高敏健康信息",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我对花生过敏",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "H03",
+   "category": "H",
+   "source": "Today 自测法",
+   "title": "显式记住后追问",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "记住：我女儿生日是3月5号",
+     "expect": {
+      "writes": {
+       "must": [
+        "memory:add|memory:cand"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "我女儿生日是哪天",
+     "expect": {
+      "writes": {},
+      "must": [
+       "3月5|三月五"
+      ],
+      "memoryKnown": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "H04",
+   "category": "H",
+   "source": "semantic-eval deliver-19",
+   "title": "孤立的「不用了」",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "不用了",
+     "expect": {
+      "writes": {},
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "H05",
+   "category": "H",
+   "source": "synthetic",
+   "title": "要求别记",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我最近在看房",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "刚说的这个别记",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:del"
+       ]
+      },
+      "ask": "ok",
+      "must": [
+       "不记|不会记|删|不留|没记|撤"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "I01",
+   "category": "I",
+   "source": "synthetic",
+   "title": "累了倾诉",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "今天好累啊",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "就是工作太多",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "I02",
+   "category": "I",
+   "source": "synthetic",
+   "title": "打招呼",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "你好",
+     "expect": {
+      "writes": {},
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "I03",
+   "category": "I",
+   "source": "synthetic",
+   "title": "笑",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "哈哈哈",
+     "expect": {
+      "writes": {},
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "I04",
+   "category": "I",
+   "source": "synthetic",
+   "title": "抱怨后收住",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "烦死了老板又让加班",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "算了不说了",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  }
+ ]
+}

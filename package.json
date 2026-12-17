@@ -78,6 +78,7 @@
     "scripts/eval/bench12-extra.test.mjs",
     "scripts/eval/bench12.test.mjs",
     "scripts/eval/eval.test.mjs",
+    "scripts/eval/intent-alignment/score.test.mjs",
     "scripts/eval/weekly-inbox.test.mjs",
     "scripts/open-accounts-20261214.test.mjs",
   "scripts/ops/demo-sync.test.mjs",

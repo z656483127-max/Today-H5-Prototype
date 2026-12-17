@@ -42,6 +42,7 @@
     "scripts/eval/bench12-extra.test.mjs",
     "scripts/eval/bench12.test.mjs",
     "scripts/eval/eval.test.mjs",
+    "scripts/eval/intent-alignment/score.test.mjs",
     "scripts/eval/weekly-inbox.test.mjs",
     "scripts/open-accounts-20261214.test.mjs",
     "scripts/ops/demo-sync.test.mjs",
@@ -663,6 +664,7 @@
     "scripts/eval/bench12-extra.test.mjs": "85829e413dd89eecfde2d532097d8193f6aa114a048e393b5fd98f6658ae7aec",
     "scripts/eval/bench12.test.mjs": "a32ae7922258b3b6db9a71308533a66327f9f5ced5c3017ec1652cfae37631df",
     "scripts/eval/eval.test.mjs": "8f2315f3e70514358fb89cc49f217f7d5a84ca7d2c319b44f7ad22464cd195b3",
+    "scripts/eval/intent-alignment/score.test.mjs": "367b1ae13640c36b4137be0cc6ee08f1f42779b01741b65655478c32da74fd93",
     "scripts/eval/weekly-inbox.test.mjs": "14bdd01f009817228eff6a003fa11e8e4960737d900cb5cda42d25c5f27b7541",
     "scripts/open-accounts-20261214.test.mjs": "fa87e6337b1dcabc0720f746be653b37fb69905c51032703c7c26e660df4722b",
     "scripts/ops/demo-sync.test.mjs": "447e6757129aafee7681478b46326a1e80424a66ca0bfe1e5ef7359cae50b994",
@@ -1239,7 +1241,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 5027,
+  "cases": 5041,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
