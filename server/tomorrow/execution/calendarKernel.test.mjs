@@ -26,6 +26,11 @@
 //     同 key 重试不重复写（注入 deps 验证 store 调用次数与行数）；账本不可用 → STORAGE_ERROR；getCalendarOperation 返回状态/结果；
 //   · 旧库/手工建表无 version 列兼容：eventView 读 1；update/softDelete 不传 expectedVersion 保持旧行为；传 expectedVersion
 //     不引用不存在的列（version_unavailable）。
+//   · Phase 1.5B 时区持久化（migration 061）：time_zone 列（TEXT NOT NULL DEFAULT 'Asia/Shanghai'）自动应用/登记/旧库升级/
+//     down 事务化（BEGIN…COMMIT，保留 060 触发器）/remigrate；create 落库 timeZone（缺省上海/显式 NY）；eventView/list/
+//     occurrenceView 带 timeZone；update 未传 timeZone 沿用 current.timeZone（NY naive/allDay/reminders 按 NY 校验、不落成上海）；
+//     显式同一时区允许并写回；显式不同时区必须同时提供 start/allDay 否则 TIMEZONE_CHANGE_REQUIRES_TIME；旧表无 time_zone
+//     列兼容（默认时区走旧行为/显式非默认时区安全拒绝）。
 // 隔离：STORE_DATA_DIR 指向 mkdtemp 临时目录（不碰仓库 data/ 与生产数据）；不启 HTTP、不联网、不调模型。
 // 注意：本文件最后一条测试会临时 DROP 再恢复临时库上的 version 列（模拟手工旧表），所以必须保持在文件末尾。
 import { test } from 'node:test';
@@ -42,6 +47,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'calendar-kernel-'));
 const STORE_DIR = path.join(TMP, 'store');
 const MIGRATIONS_DIR = path.join(ROOT, 'server', 'data', 'migrations');
 const DOWN_PATH = path.join(MIGRATIONS_DIR, 'down', '059_schedule_event_version.down.sql');
+const DOWN_PATH_061 = path.join(MIGRATIONS_DIR, 'down', '061_schedule_event_timezone.down.sql');
 
 // 账号模式（owner 分区）下验证隔离；demo 模式（owner=NULL）的旧路径由现有 calendar-events 测试覆盖。
 Object.assign(process.env, {
@@ -284,6 +290,82 @@ test('迁移 059：version 列（INTEGER NOT NULL DEFAULT 1）自动应用并登
     assert.ok(!afterCols.includes('version'), 'down 后 version 列应移除');
     assert.equal(scratch.prepare('SELECT COUNT(*) AS c FROM tomorrow_schedule_events').get().c, 1, 'down 不得丢日程行');
     assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM schema_migrations WHERE version = '059_schedule_event_version.sql'").get().c, 0, 'down 必须清迁移登记');
+  } finally {
+    scratch.close();
+  }
+});
+
+test('迁移 061：time_zone 列（TEXT NOT NULL DEFAULT Asia/Shanghai）自动应用并登记；旧库 053+057+059+060 升级旧行取默认；down 事务化删列+清登记且保留 060 触发器；可 remigrate', () => {
+  const live = db();
+  const cols = live.prepare("SELECT name, type, \"notnull\", dflt_value FROM pragma_table_info('tomorrow_schedule_events')").all();
+  const timeZone = cols.find((c) => c.name === 'time_zone');
+  assert.ok(timeZone, 'tomorrow_schedule_events 缺 time_zone 列');
+  assert.equal(String(timeZone.type).toUpperCase(), 'TEXT');
+  assert.equal(Number(timeZone.notnull), 1, 'time_zone 必须 NOT NULL');
+  assert.ok(String(timeZone.dflt_value).includes('Asia/Shanghai'), 'time_zone 默认值必须为 Asia/Shanghai，实际 ' + String(timeZone.dflt_value));
+
+  const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+  assert.ok(files.includes('061_schedule_event_timezone.sql'));
+  const versions = live.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((r) => r.version);
+  assert.ok(versions.includes('061_schedule_event_timezone.sql'), '061 必须记入 schema_migrations');
+  assert.equal(versions.length, files.length, '所有迁移文件（含 061）均已登记');
+
+  // down 必须放 down/ 子目录；整段 BEGIN…COMMIT；只 DROP time_zone 列 + 清 061 登记，不删 060 触发器/表。
+  assert.ok(fs.existsSync(DOWN_PATH_061), '缺 061 down 文件');
+  assert.ok(!fs.existsSync(path.join(MIGRATIONS_DIR, '061_schedule_event_timezone.down.sql')), '061 down 不能放迁移根目录');
+  const downSql = fs.readFileSync(DOWN_PATH_061, 'utf8');
+  const downBody = downSql.replace(/--[^\n]*/g, '').trim();
+  assert.match(downBody, /^BEGIN;/, 'down 必须以 BEGIN; 开始');
+  assert.match(downBody, /COMMIT;$/, 'down 必须以 COMMIT; 结束');
+  assert.match(downBody, /ALTER TABLE tomorrow_schedule_events DROP COLUMN time_zone;/);
+  assert.match(downBody, /DELETE FROM schema_migrations WHERE version = '061_schedule_event_timezone\.sql';/);
+  assert.ok(!/DROP\s+(?:TRIGGER|TABLE|INDEX)/i.test(downBody), '061 down 不得删除 060 的触发器/表/索引');
+  assert.ok(!/DROP COLUMN (?:version|operation_id|operation_action)/.test(downBody), '061 down 只删 time_zone 列');
+
+  // 旧库（只应用 053+057+059+060，无 time_zone）写入旧行 → 061 升级 → 旧行取默认；down 保留行/触发器；remigrate 可回填。
+  const scratch = new DatabaseSync(':memory:');
+  try {
+    const before061 = ['053_schedule_events.sql', '057_schedule_events_source.sql', '059_schedule_event_version.sql', '060_operation_effects.sql'];
+    for (const file of before061) scratch.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8'));
+    scratch.exec('CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+    for (const file of before061) scratch.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)').run(file, NOW);
+    scratch.prepare('INSERT INTO tomorrow_schedule_events(id, title, start_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run('legacy-tz-1', '旧库已有日程', START_ISO, NOW, NOW);
+    const beforeCols = scratch.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().map((c) => c.name);
+    assert.ok(!beforeCols.includes('time_zone'), '测试前提：旧库无 time_zone 列');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tomorrow_schedule_events'").get().c, 2, '测试前提：060 两个触发器已存在');
+
+    scratch.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '061_schedule_event_timezone.sql'), 'utf8'));
+    scratch.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)').run('061_schedule_event_timezone.sql', NOW);
+    const oldRow = scratch.prepare('SELECT * FROM tomorrow_schedule_events WHERE id = ?').get('legacy-tz-1');
+    assert.equal(oldRow.title, '旧库已有日程');
+    assert.equal(oldRow.time_zone, 'Asia/Shanghai', '旧行升级后 time_zone 默认 Asia/Shanghai');
+    assert.equal(oldRow.version, 1, '旧行 version 仍为 1（059 不受影响）');
+
+    // down：事务化删列 + 清 061 登记；日程行、059/060 列/表/触发器全部保留。
+    scratch.exec(downSql);
+    const afterCols = scratch.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().map((c) => c.name);
+    assert.ok(!afterCols.includes('time_zone'), 'down 后 time_zone 列应移除');
+    assert.ok(afterCols.includes('version') && afterCols.includes('operation_id') && afterCols.includes('operation_action'), 'down 不得动 059/060 列');
+    assert.equal(scratch.prepare('SELECT COUNT(*) AS c FROM tomorrow_schedule_events').get().c, 1, 'down 不得丢日程行');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM schema_migrations WHERE version = '061_schedule_event_timezone.sql'").get().c, 0, 'down 必须清 061 登记');
+    assert.equal(scratch.prepare('SELECT COUNT(*) AS c FROM schema_migrations').get().c, before061.length, '只清 061，其余迁移登记保留');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tomorrow_schedule_events'").get().c, 2, '060 触发器不依赖 time_zone，down 后原样保留');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'table' AND name = 'tomorrow_calendar_operation_effects'").get().c, 1, '060 effect 表保留');
+    assert.equal(scratch.prepare('SELECT title FROM tomorrow_schedule_events WHERE id = ?').get('legacy-tz-1').title, '旧库已有日程');
+
+    // remigrate：再次应用 061（先删登记再执行迁移，模拟迁移器重放）→ 列回来、旧行回填默认、可再登记。
+    scratch.prepare("DELETE FROM schema_migrations WHERE version = '061_schedule_event_timezone.sql'").run();
+    scratch.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '061_schedule_event_timezone.sql'), 'utf8'));
+    scratch.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)').run('061_schedule_event_timezone.sql', NOW);
+    assert.equal(scratch.prepare('SELECT time_zone FROM tomorrow_schedule_events WHERE id = ?').get('legacy-tz-1').time_zone, 'Asia/Shanghai', 'remigrate 后旧行回填默认时区');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM schema_migrations WHERE version = '061_schedule_event_timezone.sql'").get().c, 1);
+
+    // 原子性：down 的 DDL+DELETE 在同一事务内，ROLLBACK 后列与登记完整保留（失败可恢复/重跑）。
+    scratch.exec('BEGIN; ALTER TABLE tomorrow_schedule_events DROP COLUMN time_zone; DELETE FROM schema_migrations WHERE version = \'061_schedule_event_timezone.sql\'; ROLLBACK;');
+    const rolledBackCols = scratch.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().map((c) => c.name);
+    assert.ok(rolledBackCols.includes('time_zone'), 'ROLLBACK 后 time_zone 列仍在（DDL 可事务化）');
+    assert.equal(scratch.prepare("SELECT COUNT(*) AS c FROM schema_migrations WHERE version = '061_schedule_event_timezone.sql'").get().c, 1, 'ROLLBACK 后 061 登记仍保留');
   } finally {
     scratch.close();
   }
@@ -1604,12 +1686,632 @@ test('B2 宿主时区无关：TZ=UTC / America/New_York / Asia/Shanghai / Pacifi
     assert.equal(out.created.ok, true, 'TZ=' + tz + ' created: ' + JSON.stringify(out.created));
     assert.equal(out.created.event.start, '2027-03-01T01:00:00.123Z', 'TZ=' + tz + ' 默认上海 naive 小数秒');
     assert.equal(out.created.receipt.start, '2027-03-01T01:00:00.123Z', 'TZ=' + tz);
+    assert.equal(out.created.event.timeZone, 'Asia/Shanghai', 'TZ=' + tz + ' 缺省 timeZone 持久化为 Asia/Shanghai');
+    assert.equal(out.created.receipt.timeZone, 'Asia/Shanghai', 'TZ=' + tz);
     assert.equal(out.ny.ok, true, 'TZ=' + tz + ' ny: ' + JSON.stringify(out.ny));
     assert.equal(out.ny.event.start, '2027-03-02T14:00:00.000Z', 'TZ=' + tz + ' NY naive');
+    assert.equal(out.ny.event.timeZone, 'America/New_York', 'TZ=' + tz + ' 显式 NY timeZone 持久化');
+    assert.equal(out.ny.receipt.timeZone, 'America/New_York', 'TZ=' + tz);
     assert.equal(out.updated.ok, true, 'TZ=' + tz + ' updated: ' + JSON.stringify(out.updated));
     assert.equal(out.updated.event.start, '2027-03-03T01:00:00.123Z', 'TZ=' + tz + ' update 默认上海 naive 小数秒');
+    assert.equal(out.updated.event.timeZone, 'Asia/Shanghai', 'TZ=' + tz + ' update 未传 timeZone 保留既有默认时区');
     assert.equal(out.updated.receipt.version, 2, 'TZ=' + tz);
   }
+});
+
+// ==================== 11b. Phase 1.5B：时区持久化（migration 061） ====================
+
+test('P1.5B 时区持久化：create 落库 time_zone（默认上海 / 显式 NY）；eventView/list/occurrenceView 带 timeZone；update 未传 timeZone 沿用当前时区（NY naive/allDay/reminders 按 NY 解析、不落成上海）', () => {
+  const actor = 'kernel-tz-persist-owner';
+  const TZ_NY = 'America/New_York';
+  const TZ_SH = 'Asia/Shanghai';
+
+  // 缺省 timeZone → 默认 Asia/Shanghai（显式落库，不依赖列默认）。
+  const sh = createItem(actor, 'tz-sh', { title: '默认上海', start: '2027-03-01T09:00', reminders: [10] });
+  assert.equal(sh.ok, true, JSON.stringify(sh));
+  assert.equal(sh.event.timeZone, TZ_SH);
+  assert.equal(sh.receipt.timeZone, TZ_SH);
+  assert.equal(rawRow(sh.receipt.entityId).time_zone, TZ_SH);
+  assert.equal(sh.event.start, '2027-03-01T01:00:00.000Z');
+
+  // 显式 NY 全天：纯日期按 NY 当地 00:00 = 05:00Z（EST，UTC-5）；[0] 提醒 fireAt=start 仍 > now。
+  const nyAllDay = createItem(actor, 'tz-ny-allday', { title: 'NY 全天', start: '2027-03-01', allDay: true, reminders: [0] }, { timeZone: TZ_NY });
+  assert.equal(nyAllDay.ok, true, JSON.stringify(nyAllDay));
+  assert.equal(nyAllDay.event.timeZone, TZ_NY);
+  assert.equal(nyAllDay.receipt.timeZone, TZ_NY);
+  assert.equal(rawRow(nyAllDay.receipt.entityId).time_zone, TZ_NY);
+  assert.equal(nyAllDay.event.start, '2027-03-01T05:00:00.000Z');
+  assert.equal(nyAllDay.event.allDay, true);
+  assert.deepEqual(nyAllDay.event.reminders, [0]);
+  const nyAllDayId = nyAllDay.receipt.entityId;
+  // 只改 reminders（不带 timeZone）→ 按当前 NY 校验，时间/时区均保留 NY。
+  const nyAllDayRem = updateItem(actor, 'tz-ny-allday-rem', nyAllDayId, { reminders: [0] }, 1);
+  assert.equal(nyAllDayRem.ok, true, JSON.stringify(nyAllDayRem));
+  assert.equal(nyAllDayRem.event.timeZone, TZ_NY);
+  assert.equal(rawRow(nyAllDayId).time_zone, TZ_NY);
+  assert.deepEqual(nyAllDayRem.receipt.changedFields, ['reminders']);
+  assert.equal(nyAllDayRem.event.start, '2027-03-01T05:00:00.000Z');
+  // 只改 title（不带 timeZone）→ 仍保留 NY。
+  const nyAllDayTitle = updateItem(actor, 'tz-ny-allday-title', nyAllDayId, { title: 'NY 全天改名' }, 2);
+  assert.equal(nyAllDayTitle.ok, true, JSON.stringify(nyAllDayTitle));
+  assert.equal(nyAllDayTitle.event.timeZone, TZ_NY);
+  assert.equal(rawRow(nyAllDayId).time_zone, TZ_NY);
+
+  // 显式 NY 定时：naive 09:00 EST → 14:00Z；end 10:30 → 15:30Z。
+  const nyTimed = createItem(actor, 'tz-ny-timed', { title: 'NY 会议', start: '2027-03-02T09:00', end: '2027-03-02T10:30', reminders: [60] }, { timeZone: TZ_NY });
+  assert.equal(nyTimed.ok, true, JSON.stringify(nyTimed));
+  assert.equal(nyTimed.event.timeZone, TZ_NY);
+  assert.equal(nyTimed.event.start, '2027-03-02T14:00:00.000Z');
+  assert.equal(nyTimed.event.end, '2027-03-02T15:30:00.000Z');
+  assert.equal(rawRow(nyTimed.receipt.entityId).time_zone, TZ_NY);
+  const nyId = nyTimed.receipt.entityId;
+
+  // kernel 亦容忍把时区放在 input 内（与 HTTP POST body 一致）：顶层缺省时以 input.timeZone 为生效时区并落库。
+  const innerNy = createItem(actor, 'tz-inner-ny', { title: 'input 内时区', start: '2027-03-02T09:00', timeZone: TZ_NY });
+  assert.equal(innerNy.ok, true, JSON.stringify(innerNy));
+  assert.equal(innerNy.event.timeZone, TZ_NY);
+  assert.equal(innerNy.event.start, '2027-03-02T14:00:00.000Z');
+  assert.equal(rawRow(innerNy.receipt.entityId).time_zone, TZ_NY);
+  // 顶层与 input 内同时提供且不一致 → INVALID_INPUT 400（begin 前拒绝，不写账本/不写库）。
+  const ledgerBeforeConflict = ledgerCount();
+  assertFailure(createItem(actor, 'tz-inner-conflict', { title: '时区冲突', start: '2027-03-02T09:00', timeZone: TZ_NY }, { timeZone: TZ_SH }), 'INVALID_INPUT', 400);
+  assert.equal(ledgerCount(), ledgerBeforeConflict, 'timeZone 冲突在 begin 前拒绝');
+  assert.equal(countTitle(actor, '时区冲突'), 0);
+
+  // 读取路径：get / list / occurrenceView 都带 timeZone（旧事件默认上海）。
+  assert.equal(getCalendarItem({ actor, id: nyId }).event.timeZone, TZ_NY);
+  const listed = listCalendarItems({ actor });
+  assert.equal(listed.items.find((e) => e.id === nyId).timeZone, TZ_NY);
+  assert.equal(listed.items.find((e) => e.id === sh.receipt.entityId).timeZone, TZ_SH);
+  const occ = contract.occurrenceView(nyTimed.event, { startMs: Date.parse(nyTimed.event.start), endMs: Date.parse(nyTimed.event.end), allDay: false, dayKey: '2027-03-02' });
+  assert.equal(occ.timeZone, TZ_NY, 'occurrenceView 加性带 timeZone');
+  assert.equal(contract.occurrenceView(sh.event, { startMs: sh.event.startMs ?? Date.parse(sh.event.start), dayKey: '2027-03-01' }).timeZone, TZ_SH);
+
+  // 只改 reminders、不带 timeZone：按当前 NY 校验成功，不落成上海。
+  const remOnly = updateItem(actor, 'tz-ny-rem', nyId, { reminders: [30, 5] }, 1);
+  assert.equal(remOnly.ok, true, JSON.stringify(remOnly));
+  assert.equal(remOnly.event.timeZone, TZ_NY);
+  assert.equal(remOnly.receipt.timeZone, TZ_NY);
+  assert.deepEqual(remOnly.event.reminders, [5, 30]);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  assert.deepEqual(remOnly.receipt.changedFields, ['reminders']);
+  assert.equal(remOnly.event.start, '2027-03-02T14:00:00.000Z');
+  const replayOp = getCalendarOperation({ actor, operationId: 'op-tz-ny-rem' });
+  assert.equal(replayOp.status, 'succeeded');
+  assert.equal(replayOp.result.receipt.timeZone, TZ_NY);
+  assert.equal(replayOp.result.event.timeZone, TZ_NY);
+
+  // 只改 title、不带 timeZone：保留 NY。
+  const titleOnly = updateItem(actor, 'tz-ny-title', nyId, { title: 'NY 改名' }, 2);
+  assert.equal(titleOnly.ok, true, JSON.stringify(titleOnly));
+  assert.equal(titleOnly.event.timeZone, TZ_NY);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+
+  // 不带 timeZone 改 start/end（naive）→ 必须按当前 NY 解析：09:00 EST → 14:00Z（不是上海 01:00Z）；仍保留 NY。
+  const moved = updateItem(actor, 'tz-ny-move', nyId, { start: '2027-03-03T09:00', end: '2027-03-03T10:30' }, 3);
+  assert.equal(moved.ok, true, JSON.stringify(moved));
+  assert.equal(moved.event.start, '2027-03-03T14:00:00.000Z');
+  assert.equal(moved.event.end, '2027-03-03T15:30:00.000Z');
+  assert.equal(moved.event.timeZone, TZ_NY);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+
+  // 显式同一时区（与当前 NY 相同）只改 reminders：允许，写回同值；changedFields 含 timeZone（显式写列）。
+  const sameTz = updateItem(actor, 'tz-ny-same', nyId, { reminders: [15] }, 4, { timeZone: TZ_NY });
+  assert.equal(sameTz.ok, true, JSON.stringify(sameTz));
+  assert.equal(sameTz.event.timeZone, TZ_NY);
+  assert.deepEqual(sameTz.event.reminders, [15]);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  assert.deepEqual(sameTz.receipt.changedFields, ['timeZone', 'reminders']);
+
+  // 不带 timeZone 改 start 为纯日期 + allDay:true → 按 NY 当地 00:00（05:00Z）解析并校验；仍保留 NY。
+  //（旧 end=2027-03-03T15:30Z 早于新 start → 同 patch 清空 end；旧提醒正数在 allDay 下非法 → 换成 [0]。）
+  const nyDayMoved = updateItem(actor, 'tz-ny-day', nyId, { start: '2027-03-04', allDay: true, end: null, reminders: [0] }, 5);
+  assert.equal(nyDayMoved.ok, true, JSON.stringify(nyDayMoved));
+  assert.equal(nyDayMoved.event.start, '2027-03-04T05:00:00.000Z');
+  assert.equal(nyDayMoved.event.end, null);
+  assert.equal(nyDayMoved.event.allDay, true);
+  assert.equal(nyDayMoved.event.timeZone, TZ_NY);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  assert.deepEqual(nyDayMoved.receipt.changedFields, ['start', 'end', 'allDay', 'reminders']);
+
+  // 显式同一时区 + 只改 title：allDay 最终态在 NY 仍合法（05:00Z 是 NY 当地 00:00）→ 允许。
+  const sameTzTitle = updateItem(actor, 'tz-ny-same-title', nyId, { title: 'NY 全天最终' }, 6, { timeZone: TZ_NY });
+  assert.equal(sameTzTitle.ok, true, JSON.stringify(sameTzTitle));
+  assert.equal(sameTzTitle.event.timeZone, TZ_NY);
+  assert.deepEqual(sameTzTitle.receipt.changedFields, ['title', 'timeZone']);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  // kernel 亦容忍把 timeZone 放在 patch 内（与 HTTP PATCH body 一致）：与当前 NY 相同 → 允许；不算换时区。
+  const patchTzSame = updateItem(actor, 'tz-ny-patchtz-same', nyId, { title: 'patch 内同时区', timeZone: TZ_NY }, 7);
+  assert.equal(patchTzSame.ok, true, JSON.stringify(patchTzSame));
+  assert.equal(patchTzSame.event.timeZone, TZ_NY);
+  assert.equal(patchTzSame.event.title, 'patch 内同时区');
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+});
+
+test('P1.5B 换时区安全规则：显式不同 timeZone 且未触及 start/allDay → TIMEZONE_CHANGE_REQUIRES_TIME（不改数据）；触及 start/allDay → 按新时区校验并落库；allDay 不一致拒绝；CAS/非法时区不受影响', () => {
+  const actor = 'kernel-tz-change-owner';
+  const TZ_NY = 'America/New_York';
+  const TZ_SH = 'Asia/Shanghai';
+  const base = createItem(actor, 'tzc-base', { title: '上海定时', start: '2027-03-02T09:00', end: '2027-03-02T10:30', reminders: [60] });
+  assert.equal(base.ok, true, JSON.stringify(base));
+  assert.equal(base.event.timeZone, TZ_SH);
+  assert.equal(base.receipt.timeZone, TZ_SH);
+  assert.equal(rawRow(base.receipt.entityId).time_zone, TZ_SH);
+  const id = base.receipt.entityId;
+  const snap = rawRow(id);
+
+  // 不同时区 + 只改 title / reminders / end（均未触及 start/allDay）→ 拒绝，不改数据/版本。
+  for (const [tag, patch] of [
+    ['title', { title: '不应改' }],
+    ['reminders', { reminders: [30] }],
+    ['end', { end: '2027-03-02T11:00:00+08:00' }],
+  ]) {
+    const r = updateItem(actor, 'tzc-bad-' + tag, id, patch, 1, { timeZone: TZ_NY });
+    assertFailure(r, 'TIMEZONE_CHANGE_REQUIRES_TIME', 400);
+    assert.equal(r.retryable, false);
+    assert.deepEqual(rawRow(id), snap, '拒绝换时区不得改数据: ' + tag);
+  }
+  const failedOp = getCalendarOperation({ actor, operationId: 'op-tzc-bad-title' });
+  assert.equal(failedOp.status, 'failed');
+  assert.equal(failedOp.result.code, 'TIMEZONE_CHANGE_REQUIRES_TIME');
+
+  // 显式不同时区 + start/end（按新时区 NY 解析）→ 允许换时区并落库；fireAt 重算仍 > now。
+  const switched = updateItem(actor, 'tzc-switch-ny', id, { start: '2027-03-02T09:00', end: '2027-03-02T10:30' }, 1, { timeZone: TZ_NY });
+  assert.equal(switched.ok, true, JSON.stringify(switched));
+  assert.equal(switched.event.timeZone, TZ_NY);
+  assert.equal(switched.receipt.timeZone, TZ_NY);
+  assert.equal(switched.event.start, '2027-03-02T14:00:00.000Z');
+  assert.equal(switched.event.end, '2027-03-02T15:30:00.000Z');
+  assert.equal(switched.receipt.version, 2);
+  assert.equal(rawRow(id).time_zone, TZ_NY);
+  assert.deepEqual(switched.receipt.changedFields, ['start', 'end', 'timeZone']);
+  const switchedOp = getCalendarOperation({ actor, operationId: 'op-tzc-switch-ny' });
+  assert.equal(switchedOp.status, 'succeeded');
+  assert.equal(switchedOp.result.receipt.timeZone, TZ_NY);
+
+  // 换回上海：显式不同时区 + start/end → 按上海墙上时间解析（09:00 → 01:00Z）。
+  const back = updateItem(actor, 'tzc-back-sh', id, { start: '2027-03-03T09:00', end: '2027-03-03T10:30' }, 2, { timeZone: TZ_SH });
+  assert.equal(back.ok, true, JSON.stringify(back));
+  assert.equal(back.event.timeZone, TZ_SH);
+  assert.equal(back.event.start, '2027-03-03T01:00:00.000Z');
+  assert.equal(rawRow(id).time_zone, TZ_SH);
+  assert.equal(back.receipt.version, 3);
+
+  // 几何巧合：上海定时 2027-03-02T05:00:00Z = NY 2027-03-02 00:00 EST。显式换 NY + 只改 allDay（触及 allDay，允许进入校验）。
+  const five = createItem(actor, 'tzc-five', { title: '碰巧 NY 零点', start: '2027-03-02T05:00:00Z' });
+  assert.equal(five.ok, true, JSON.stringify(five));
+  assert.equal(five.event.timeZone, TZ_SH);
+  const fiveId = five.receipt.entityId;
+  const toNyDay = updateItem(actor, 'tzc-five-allday', fiveId, { allDay: true }, 1, { timeZone: TZ_NY });
+  assert.equal(toNyDay.ok, true, JSON.stringify(toNyDay));
+  assert.equal(toNyDay.event.timeZone, TZ_NY);
+  assert.equal(toNyDay.event.allDay, true);
+  assert.equal(toNyDay.event.start, '2027-03-02T05:00:00.000Z');
+  assert.equal(rawRow(fiveId).time_zone, TZ_NY);
+  assert.deepEqual(toNyDay.receipt.changedFields, ['allDay', 'timeZone']);
+
+  // task-59（B2）：current allDay 已是 true，再提交 {allDay:true} 并非真实语义变化 → 不允许借此换时区：
+  // TIMEZONE_CHANGE_REQUIRES_TIME（400），不改数据/版本（更早版本会进入校验报 ALL_DAY_TIME_INVALID）。
+  const badDay = updateItem(actor, 'tzc-five-bad', fiveId, { allDay: true }, 2, { timeZone: TZ_SH });
+  assertFailure(badDay, 'TIMEZONE_CHANGE_REQUIRES_TIME', 400);
+  assert.equal(rawRow(fiveId).time_zone, TZ_NY);
+  assert.equal(rawRow(fiveId).version, 2);
+  assert.equal(rawRow(fiveId).start_at, '2027-03-02T05:00:00.000Z');
+
+  // 显式换时区 + 新 start（纯日期按新时区 SH 解析为当地 00:00 → 前一日 16:00Z）+ allDay=true → 允许落库。
+  const goodDay = updateItem(actor, 'tzc-five-good', fiveId, { start: '2027-03-03', allDay: true }, 2, { timeZone: TZ_SH });
+  assert.equal(goodDay.ok, true, JSON.stringify(goodDay));
+  assert.equal(goodDay.event.start, '2027-03-02T16:00:00.000Z');
+  assert.equal(goodDay.event.timeZone, TZ_SH);
+  assert.equal(goodDay.event.allDay, true);
+  assert.equal(rawRow(fiveId).time_zone, TZ_SH);
+  assert.equal(goodDay.receipt.version, 3);
+  assert.deepEqual(goodDay.receipt.changedFields, ['start', 'allDay', 'timeZone']);
+
+  // 换时区不绕过时间规则：新 start 过去 → TIME_IN_PAST，不改数据。
+  assertFailure(updateItem(actor, 'tzc-past', fiveId, { start: '2026-12-16T09:00' }, 3, { timeZone: TZ_NY }), 'TIME_IN_PAST', 400);
+  assert.equal(rawRow(fiveId).time_zone, TZ_SH);
+  assert.equal(rawRow(fiveId).version, 3);
+  // 换时区请求同样受 CAS 保护：陈旧 expectedVersion → 409 VERSION_CONFLICT，不改时区/版本。
+  assertFailure(updateItem(actor, 'tzc-stale', fiveId, { start: '2027-03-04', allDay: true }, 1, { timeZone: TZ_NY }), 'VERSION_CONFLICT', 409);
+  assert.equal(rawRow(fiveId).time_zone, TZ_SH);
+  assert.equal(rawRow(fiveId).version, 3);
+  assert.equal(rawRow(fiveId).start_at, '2027-03-02T16:00:00.000Z');
+  // 非法时区（显式）→ TIMEZONE_INVALID 400，不改数据、不写账本。
+  const ledgerBefore = ledgerCount();
+  assertFailure(updateItem(actor, 'tzc-badtz', fiveId, { title: '不应改' }, 3, { timeZone: 'Mars/Phobos' }), 'TIMEZONE_INVALID', 400);
+  assert.equal(ledgerCount(), ledgerBefore, 'TIMEZONE_INVALID 在 begin 前拒绝，不写账本');
+  assert.equal(rawRow(fiveId).version, 3);
+  assert.equal(rawRow(fiveId).title, '碰巧 NY 零点');
+  // 顶层 input.timeZone 与 patch.timeZone 同时提供且不一致 → INVALID_INPUT 400，不改数据。
+  assertFailure(updateItem(actor, 'tzc-conflict', fiveId, { start: '2027-03-04', allDay: true, timeZone: TZ_NY }, 3, { timeZone: TZ_SH }), 'INVALID_INPUT', 400);
+  assert.equal(rawRow(fiveId).version, 3);
+  assert.equal(rawRow(fiveId).time_zone, TZ_SH);
+});
+
+test('P1.5B 旧事件时区兼容：legacy 直写/缺 time_zone 无值或非法 → eventView 回落 Asia/Shanghai；kernel update 未传 timeZone 按上海校验并保留默认', () => {
+  const actor = 'kernel-tz-legacy-owner';
+  const TZ_SH = 'Asia/Shanghai';
+  // 纯 eventView 回落：缺列（undefined）/ null / 空串 / 非 IANA 脏值 → 默认上海；合法值原样。
+  const baseRow = { id: 'legacy-tz', title: '旧行', start_at: START_ISO, reminders_json: '[]' };
+  assert.equal(contract.eventView(baseRow).timeZone, TZ_SH);
+  assert.equal(contract.eventView({ ...baseRow, id: 'x', time_zone: null }).timeZone, TZ_SH);
+  assert.equal(contract.eventView({ ...baseRow, id: 'y', time_zone: '  ' }).timeZone, TZ_SH);
+  assert.equal(contract.eventView({ ...baseRow, id: 'z', time_zone: 'Mars/Olympus' }).timeZone, TZ_SH);
+  assert.equal(contract.eventView({ ...baseRow, id: 'w', time_zone: 'America/New_York' }).timeZone, 'America/New_York');
+  assert.equal(contract.eventView({ ...baseRow, id: 'v', time_zone: '  America/New_York  ' }).timeZone, 'America/New_York');
+  assert.equal(contract.eventView(null), null);
+
+  // legacy 直写（不传 timeZone）→ 迁移后的表落默认值；eventView 读出默认。
+  const legacy = store.insertScheduleEvent(actor, { title: 'legacy 无时区', start: START_ISO, end: null, allDay: false, reminders: [10] }, { now: NOW });
+  assert.equal(legacy.timeZone, TZ_SH);
+  assert.equal(rawRow(legacy.id).time_zone, TZ_SH);
+  // kernel 未传 timeZone 更新该旧事件：按当前（默认上海）解析 naive start 09:00 → 01:00Z（不是 NY 14:00Z），时区保持上海。
+  const upd = updateItem(actor, 'tz-legacy-upd', legacy.id, { start: '2027-03-02T09:00' }, 1);
+  assert.equal(upd.ok, true, JSON.stringify(upd));
+  assert.equal(upd.event.timeZone, TZ_SH);
+  assert.equal(upd.event.start, '2027-03-02T01:00:00.000Z');
+  assert.equal(rawRow(legacy.id).time_zone, TZ_SH);
+  assert.equal(upd.receipt.timeZone, TZ_SH);
+  // legacy 直写显式时区也支持（写入有效值）。
+  const directNy = store.insertScheduleEvent(actor, { title: 'legacy 显式 NY', start: START_ISO, end: null, allDay: false, reminders: [], timeZone: 'America/New_York' }, { now: NOW });
+  assert.equal(directNy.timeZone, 'America/New_York');
+  assert.equal(rawRow(directNy.id).time_zone, 'America/New_York');
+  assert.throws(() => store.insertScheduleEvent(actor, { title: 'legacy 坏时区', start: START_ISO, end: null, allDay: false, reminders: [], timeZone: 'Mars/Olympus' }, { now: NOW }), /invalid_time_zone/);
+});
+
+test('P1.5B 复审修复（task-58）：patch.timeZone null/空白/未定义统一视为未提供（从 safePatch 剔除、不触发换时区、不写 time_zone）；顶层 timeZone null/空白同理；真正非法非空仍 TIMEZONE_INVALID；显式不同时区规则不变', () => {
+  const actor = 'kernel-tz-null-owner';
+  const TZ_SH = 'Asia/Shanghai';
+  const TZ_NY = 'America/New_York';
+
+  // ===== 上海（默认时区）事件 =====
+  const sh = createItem(actor, 'tzn-sh', { title: 'SH null 时区', start: '2027-03-02T09:00', reminders: [60] });
+  assert.equal(sh.ok, true, JSON.stringify(sh));
+  assert.equal(sh.event.timeZone, TZ_SH);
+  const shId = sh.receipt.entityId;
+  // patch.timeZone:null → 未提供：只改 title 成功；不写 timeZone、不报 TIMEZONE_INVALID。
+  const shNull = updateItem(actor, 'tzn-sh-null', shId, { title: 'SH null 改', timeZone: null }, 1);
+  assert.equal(shNull.ok, true, JSON.stringify(shNull));
+  assert.equal(shNull.event.timeZone, TZ_SH);
+  assert.equal(shNull.event.title, 'SH null 改');
+  assert.equal(rawRow(shId).time_zone, TZ_SH);
+  assert.deepEqual(shNull.receipt.changedFields, ['title']);
+  assert.equal(shNull.receipt.version, 2);
+  // patch.timeZone:'   ' → 未提供：只改 title 成功；changedFields 不含 timeZone。
+  const shBlank = updateItem(actor, 'tzn-sh-blank', shId, { title: 'SH 空白改', timeZone: '   ' }, 2);
+  assert.equal(shBlank.ok, true, JSON.stringify(shBlank));
+  assert.equal(shBlank.event.timeZone, TZ_SH);
+  assert.equal(shBlank.event.title, 'SH 空白改');
+  assert.deepEqual(shBlank.receipt.changedFields, ['title']);
+  assert.equal(rawRow(shId).time_zone, TZ_SH);
+  assert.equal(shBlank.receipt.version, 3);
+  // patch.timeZone:'' + reminders → 未提供：reminders 正常校验/写入，time_zone 不变。
+  const shEmptyRem = updateItem(actor, 'tzn-sh-empty', shId, { reminders: [30], timeZone: '' }, 3);
+  assert.equal(shEmptyRem.ok, true, JSON.stringify(shEmptyRem));
+  assert.equal(shEmptyRem.event.timeZone, TZ_SH);
+  assert.deepEqual(shEmptyRem.event.reminders, [30]);
+  assert.deepEqual(shEmptyRem.receipt.changedFields, ['reminders']);
+  assert.equal(rawRow(shId).time_zone, TZ_SH);
+  assert.equal(shEmptyRem.receipt.version, 4);
+  // 只有 null/空白/空串 timeZone 的 patch → 视为未提供 → 无有效字段 → PATCH_INVALID 400；不写库。
+  for (const [tag, tz] of [['null', null], ['blank', '   '], ['empty', '']]) {
+    const beforeRow = rawRow(shId);
+    assertFailure(updateItem(actor, 'tzn-sh-only-' + tag, shId, { timeZone: tz }, 4), 'PATCH_INVALID', 400);
+    assert.deepEqual(rawRow(shId), beforeRow, '只有空值 timeZone 的 patch 不写库: ' + tag);
+  }
+  // 顶层 input.timeZone:null / 空白 / 空串 → 未提供 → 沿用当前 SH；不写 timeZone。
+  let shVer = 4;
+  for (const [tag, tz] of [['null', null], ['blank', '   '], ['empty', '']]) {
+    const r = updateItem(actor, 'tzn-sh-top-' + tag, shId, { title: 'SH 顶层 ' + tag }, shVer, { timeZone: tz });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.event.timeZone, TZ_SH);
+    assert.deepEqual(r.receipt.changedFields, ['title']);
+    assert.equal(rawRow(shId).time_zone, TZ_SH);
+    shVer += 1;
+  }
+  // 真正非法非空 patch.timeZone（字符串/数字/对象/布尔）仍 TIMEZONE_INVALID 400，且在 begin 前拒绝（不写账本）。
+  let ledgerBefore = ledgerCount();
+  for (const tz of ['Mars/Phobos', 123, {}, true]) {
+    assertFailure(updateItem(actor, 'tzn-sh-badtz-' + String(tz), shId, { title: '不应改', timeZone: tz }, shVer), 'TIMEZONE_INVALID', 400);
+  }
+  assert.equal(ledgerCount(), ledgerBefore, '非法非空 patch.timeZone 在 begin 前拒绝');
+  assert.equal(rawRow(shId).version, shVer);
+  assert.equal(rawRow(shId).time_zone, TZ_SH);
+  // 显式不同时区 + 未触及 start/allDay → 仍 TIMEZONE_CHANGE_REQUIRES_TIME。
+  assertFailure(updateItem(actor, 'tzn-sh-chg', shId, { title: '不应改' }, shVer, { timeZone: TZ_NY }), 'TIMEZONE_CHANGE_REQUIRES_TIME', 400);
+  assert.equal(rawRow(shId).version, shVer);
+  // 显式不同时区 + start（naive 按新时区 NY 解析）→ 仍允许并落库 NY。
+  const shToNy = updateItem(actor, 'tzn-sh-to-ny', shId, { start: '2027-03-03T09:00' }, shVer, { timeZone: TZ_NY });
+  assert.equal(shToNy.ok, true, JSON.stringify(shToNy));
+  assert.equal(shToNy.event.timeZone, TZ_NY);
+  assert.equal(shToNy.event.start, '2027-03-03T14:00:00.000Z');
+  assert.deepEqual(shToNy.event.reminders, [30]);
+  assert.deepEqual(shToNy.receipt.changedFields, ['start', 'timeZone']);
+  assert.equal(rawRow(shId).time_zone, TZ_NY);
+  assert.equal(rawRow(shId).version, shVer + 1);
+
+  // ===== NY（非默认时区）事件 =====
+  const ny = createItem(actor, 'tzn-ny', { title: 'NY null 时区', start: '2027-03-02T09:00', reminders: [60] }, { timeZone: TZ_NY });
+  assert.equal(ny.ok, true, JSON.stringify(ny));
+  assert.equal(ny.event.timeZone, TZ_NY);
+  assert.equal(ny.event.start, '2027-03-02T14:00:00.000Z');
+  const nyId = ny.receipt.entityId;
+  // 顶层 timeZone:null（未提供）+ patch.timeZone:'America/New_York'（与当前相同）→ 不算换时区；显式同值可写回。
+  const nyPatchTz = updateItem(actor, 'tzn-ny-patchtz', nyId, { title: 'NY 顶层 null + patch 同时区', timeZone: TZ_NY }, 1, { timeZone: null });
+  assert.equal(nyPatchTz.ok, true, JSON.stringify(nyPatchTz));
+  assert.equal(nyPatchTz.event.timeZone, TZ_NY);
+  assert.equal(nyPatchTz.event.title, 'NY 顶层 null + patch 同时区');
+  assert.deepEqual(nyPatchTz.receipt.changedFields, ['title', 'timeZone']);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  assert.equal(nyPatchTz.receipt.version, 2);
+  // patch.timeZone:null → 未提供：改 title 成功；time_zone 保持 NY、不触发换时区、不报 TIMEZONE_INVALID。
+  const nyNull = updateItem(actor, 'tzn-ny-null', nyId, { title: 'NY null 改', timeZone: null }, 2);
+  assert.equal(nyNull.ok, true, JSON.stringify(nyNull));
+  assert.equal(nyNull.event.timeZone, TZ_NY);
+  assert.equal(nyNull.event.title, 'NY null 改');
+  assert.deepEqual(nyNull.receipt.changedFields, ['title']);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  assert.equal(nyNull.receipt.version, 3);
+  // patch.timeZone:'   ' + reminders → 未提供：按当前 NY 校验成功（fireAt 13:30Z > now）；time_zone 仍 NY。
+  const nyBlankRem = updateItem(actor, 'tzn-ny-blank', nyId, { reminders: [30], timeZone: '   ' }, 3);
+  assert.equal(nyBlankRem.ok, true, JSON.stringify(nyBlankRem));
+  assert.equal(nyBlankRem.event.timeZone, TZ_NY);
+  assert.deepEqual(nyBlankRem.event.reminders, [30]);
+  assert.deepEqual(nyBlankRem.receipt.changedFields, ['reminders']);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  assert.equal(nyBlankRem.receipt.version, 4);
+  // patch.timeZone:'' + naive start → 视为未提供 → 仍按当前 NY 解析（09:00 → 14:00Z），不落成上海 01:00Z；不重写 time_zone。
+  const nyEmptyStart = updateItem(actor, 'tzn-ny-empty-start', nyId, { start: '2027-03-03T09:00', timeZone: '' }, 4);
+  assert.equal(nyEmptyStart.ok, true, JSON.stringify(nyEmptyStart));
+  assert.equal(nyEmptyStart.event.timeZone, TZ_NY);
+  assert.equal(nyEmptyStart.event.start, '2027-03-03T14:00:00.000Z');
+  assert.deepEqual(nyEmptyStart.receipt.changedFields, ['start']);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  assert.equal(nyEmptyStart.receipt.version, 5);
+  // 顶层 input.timeZone:null / 空白 / 空串 → 未提供 → 沿用当前 NY（不报错、不落成上海、不写 timeZone）。
+  let nyVer = 5;
+  for (const [tag, tz] of [['null', null], ['blank', '   '], ['empty', '']]) {
+    const r = updateItem(actor, 'tzn-ny-top-' + tag, nyId, { title: 'NY 顶层 ' + tag }, nyVer, { timeZone: tz });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.event.timeZone, TZ_NY);
+    assert.deepEqual(r.receipt.changedFields, ['title']);
+    assert.equal(rawRow(nyId).time_zone, TZ_NY);
+    nyVer += 1;
+  }
+  // 顶层 null（未提供）+ patch.timeZone:'Asia/Shanghai'（显式不同）+ 未触及 start/allDay → 仍受换时区规则约束。
+  assertFailure(updateItem(actor, 'tzn-ny-null-top-diff', nyId, { title: '不应改', timeZone: TZ_SH }, nyVer, { timeZone: null }), 'TIMEZONE_CHANGE_REQUIRES_TIME', 400);
+  assert.equal(rawRow(nyId).version, nyVer);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  // 只有空值 patch.timeZone（无其他字段）→ 视为未提供 → PATCH_INVALID 400；不写时区/版本。
+  for (const [tag, tz] of [['null', null], ['blank', '   '], ['empty', '']]) {
+    const beforeRow = rawRow(nyId);
+    assertFailure(updateItem(actor, 'tzn-ny-only-' + tag, nyId, { timeZone: tz }, nyVer), 'PATCH_INVALID', 400);
+    assert.deepEqual(rawRow(nyId), beforeRow, '只有空值 timeZone 的 patch 不写库: ' + tag);
+  }
+  // 真正非法非空 patch.timeZone 在 NY 事件上仍 TIMEZONE_INVALID（begin 前拒绝、不写账本、不改数据）。
+  ledgerBefore = ledgerCount();
+  for (const tz of ['Mars/Phobos', 'Not/AZone', 123, {}, true, []]) {
+    assertFailure(updateItem(actor, 'tzn-ny-badtz-' + String(tz), nyId, { title: '不应改', timeZone: tz }, nyVer), 'TIMEZONE_INVALID', 400);
+  }
+  assert.equal(ledgerCount(), ledgerBefore, 'NY 事件非法非空 patch.timeZone 在 begin 前拒绝');
+  assert.equal(rawRow(nyId).version, nyVer);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  // 显式不同时区 + start（naive 按 SH 解析）→ 仍允许并落库 SH；旧提醒 [30] fireAt 仍 > now。
+  const nyToSh = updateItem(actor, 'tzn-ny-to-sh', nyId, { start: '2027-03-04T09:00' }, nyVer, { timeZone: TZ_SH });
+  assert.equal(nyToSh.ok, true, JSON.stringify(nyToSh));
+  assert.equal(nyToSh.event.timeZone, TZ_SH);
+  assert.equal(nyToSh.event.start, '2027-03-04T01:00:00.000Z');
+  assert.deepEqual(nyToSh.receipt.changedFields, ['start', 'timeZone']);
+  assert.equal(rawRow(nyId).time_zone, TZ_SH);
+  assert.equal(rawRow(nyId).version, nyVer + 1);
+});
+
+test('P1.5B 复审修复（task-59 B2）：换时区必须提供 start 或 allDay 值真实变化 —— no-op {allDay:false} 在 current=false 时拒绝；current true→false 可换区并重验；显式换区+start 仍成功', () => {
+  const actor = 'kernel-tz-b2-owner';
+  const TZ_SH = 'Asia/Shanghai';
+  const TZ_NY = 'America/New_York';
+
+  // SH 定时事件（current allDay=false）：{allDay:false}+不同时区（无 start）是 no-op 绕过 → TIMEZONE_CHANGE_REQUIRES_TIME 零写。
+  const sh = createItem(actor, 'b2-sh', { title: 'B2 SH 定时', start: '2027-03-02T09:00', end: '2027-03-02T10:30', reminders: [60] });
+  assert.equal(sh.ok, true, JSON.stringify(sh));
+  const shId = sh.receipt.entityId;
+  const shSnap = rawRow(shId);
+  for (const [tag, patch] of [
+    ['allDay-false', { allDay: false }],
+    ['allDay-false-title', { allDay: false, title: '不应改' }],
+    ['allDay-false-reminders', { allDay: false, reminders: [30] }],
+  ]) {
+    const r = updateItem(actor, 'b2-sh-noop-' + tag, shId, patch, 1, { timeZone: TZ_NY });
+    assertFailure(r, 'TIMEZONE_CHANGE_REQUIRES_TIME', 400);
+    assert.deepEqual(rawRow(shId), shSnap, 'no-op allDay:false 不得借此换时区: ' + tag);
+  }
+  const noopOp = getCalendarOperation({ actor, operationId: 'op-b2-sh-noop-allDay-false' });
+  assert.equal(noopOp.status, 'failed');
+  assert.equal(noopOp.result.code, 'TIMEZONE_CHANGE_REQUIRES_TIME');
+  // 显式不同时区 + allDay 真改变（false→true）→ 放行进入校验；但 start=01:00Z 在 NY 不是当地 00:00 → ALL_DAY_TIME_INVALID（不是换区被拒码）。
+  assertFailure(updateItem(actor, 'b2-sh-allDay-true', shId, { allDay: true }, 1, { timeZone: TZ_NY }), 'ALL_DAY_TIME_INVALID', 400);
+  assert.deepEqual(rawRow(shId), shSnap);
+  // 显式换区 + start（同时给出 allDay:false 也无妨，因为有 start）：仍成功；NY 09:00–10:30 → 14:00Z–15:30Z。
+  const switched = updateItem(actor, 'b2-sh-switch', shId, { start: '2027-03-02T09:00', end: '2027-03-02T10:30', allDay: false }, 1, { timeZone: TZ_NY });
+  assert.equal(switched.ok, true, JSON.stringify(switched));
+  assert.equal(switched.event.timeZone, TZ_NY);
+  assert.equal(switched.event.start, '2027-03-02T14:00:00.000Z');
+  assert.equal(switched.event.end, '2027-03-02T15:30:00.000Z');
+  assert.equal(switched.event.allDay, false);
+  assert.equal(rawRow(shId).time_zone, TZ_NY);
+  assert.deepEqual(switched.receipt.changedFields, ['start', 'end', 'allDay', 'timeZone']);
+
+  // NY 定时事件（current allDay=false）：{allDay:false} 换 SH → 同样 no-op 拒绝；同区 {allDay:false} 不属于换区 → 允许。
+  const nyTimed = createItem(actor, 'b2-ny-timed', { title: 'B2 NY 定时', start: '2027-03-02T09:00', reminders: [60] }, { timeZone: TZ_NY });
+  assert.equal(nyTimed.ok, true, JSON.stringify(nyTimed));
+  assert.equal(nyTimed.event.start, '2027-03-02T14:00:00.000Z');
+  const nyTimedId = nyTimed.receipt.entityId;
+  const nyTimedSnap = rawRow(nyTimedId);
+  assertFailure(updateItem(actor, 'b2-ny-noop', nyTimedId, { allDay: false }, 1, { timeZone: TZ_SH }), 'TIMEZONE_CHANGE_REQUIRES_TIME', 400);
+  assert.deepEqual(rawRow(nyTimedId), nyTimedSnap);
+  const sameTz = updateItem(actor, 'b2-ny-same', nyTimedId, { allDay: false }, 1, { timeZone: TZ_NY });
+  assert.equal(sameTz.ok, true, JSON.stringify(sameTz));
+  assert.equal(sameTz.event.timeZone, TZ_NY);
+  assert.deepEqual(sameTz.receipt.changedFields, ['allDay', 'timeZone']);
+  assert.equal(sameTz.receipt.version, 2);
+
+  // 当前 NY allDay=true → 提交 {allDay:false} 换到 SH：真实语义变化 → 允许；allDay=false 无午夜约束，start 瞬时保持 05:00Z；
+  // 最终提醒 [0] fireAt=start 仍 > now → 通过（重验）。
+  const nyDay = createItem(actor, 'b2-ny-day', { title: 'B2 NY 全天', start: '2027-03-05', allDay: true, reminders: [0] }, { timeZone: TZ_NY });
+  assert.equal(nyDay.ok, true, JSON.stringify(nyDay));
+  const nyDayId = nyDay.receipt.entityId;
+  assert.equal(nyDay.event.start, '2027-03-05T05:00:00.000Z');
+  const toTimed = updateItem(actor, 'b2-ny-day-to-timed', nyDayId, { allDay: false }, 1, { timeZone: TZ_SH });
+  assert.equal(toTimed.ok, true, JSON.stringify(toTimed));
+  assert.equal(toTimed.event.timeZone, TZ_SH);
+  assert.equal(toTimed.event.allDay, false);
+  assert.equal(toTimed.event.start, '2027-03-05T05:00:00.000Z', 'allDay=false 只换时区语义，不改 start 瞬时');
+  assert.equal(rawRow(nyDayId).time_zone, TZ_SH);
+  assert.equal(rawRow(nyDayId).all_day, 0);
+  assert.deepEqual(toTimed.receipt.changedFields, ['allDay', 'timeZone']);
+  assert.equal(toTimed.receipt.version, 2);
+
+  // 重验：过期全天 + [0] 提醒（SH）。提交 {allDay:false} 去解锁换区（NY）→ allDay 真变化放行到时间校验，
+  // 但最终态 fireAt=start 已过 → REMINDER_FIRE_TIME_PAST，不改数据（时区不换、allDay 不变）。
+  const pastDay = store.insertScheduleEvent(actor, {
+    title: 'B2 过期全天', start: '2026-12-15T16:00:00.000Z', end: null, allDay: true, reminders: [0], timeZone: TZ_SH,
+  }, { now: NOW });
+  const pastSnap = rawRow(pastDay.id);
+  assertFailure(updateItem(actor, 'b2-past-allday', pastDay.id, { allDay: false }, 1, { timeZone: TZ_NY }), 'REMINDER_FIRE_TIME_PAST', 400);
+  assert.deepEqual(rawRow(pastDay.id), pastSnap, '重验失败不得换时区/改 allDay');
+  assert.equal(rawRow(pastDay.id).time_zone, TZ_SH);
+  assert.equal(rawRow(pastDay.id).all_day, 1);
+});
+
+test('P1.5B 收窄（task-59 B3）：禁止非默认时区 + repeat（create/update/旧脏数据冻结）；上海 repeat 正常；清 repeat 或改回上海可解除', () => {
+  const actor = 'kernel-tz-b3-owner';
+  const TZ_SH = 'Asia/Shanghai';
+  const TZ_NY = 'America/New_York';
+
+  // —— eventContract 纯契约 ——
+  const nyDraft = contract.normalizeEventInput({ title: 'NY 重复', start: '2027-03-02T09:00', timeZone: TZ_NY, repeat: 'FREQ=DAILY;COUNT=2' });
+  assert.equal(nyDraft.ok, false);
+  assert.equal(nyDraft.code, 'TIMEZONE_RECURRENCE_UNSUPPORTED');
+  assert.match(nyDraft.message, /非默认时区/);
+  assert.match(nyDraft.message, /repeat/);
+  assert.match(nyDraft.message, /Asia\/Shanghai/);
+  const shDraft = contract.normalizeEventInput({ title: 'SH 重复', start: '2027-03-02T09:00', repeat: 'FREQ=DAILY;COUNT=2' });
+  assert.equal(shDraft.ok, true, JSON.stringify(shDraft));
+  assert.equal(shDraft.value.timeZone, TZ_SH);
+  assert.equal(shDraft.value.repeat, 'FREQ=DAILY;COUNT=2');
+  const nyPlain = contract.normalizeEventInput({ title: 'NY 非重复', start: '2027-03-02T09:00', timeZone: TZ_NY });
+  assert.equal(nyPlain.ok, true, JSON.stringify(nyPlain));
+  assert.equal(nyPlain.value.timeZone, TZ_NY);
+  assert.equal(nyPlain.value.repeat, null);
+  const mixedPatch = contract.normalizeEventPatch({ timeZone: TZ_NY, repeat: 'FREQ=WEEKLY;COUNT=2', start: '2027-03-02T09:00' });
+  assert.equal(mixedPatch.ok, false);
+  assert.equal(mixedPatch.code, 'TIMEZONE_RECURRENCE_UNSUPPORTED');
+  assert.equal(contract.normalizeEventPatch({ repeat: 'FREQ=WEEKLY;COUNT=2' }).ok, true, '仅 repeat 的 patch 交由调用方按合并最终态判定');
+  assert.equal(contract.normalizeEventPatch({ timeZone: TZ_SH, repeat: 'FREQ=WEEKLY;COUNT=2' }).ok, true, '上海 + repeat 合法');
+
+  // —— kernel create：NY + repeat 拒绝（零业务写/零 effect/失败入账）；上海 repeat 与 NY 非重复正常 ——
+  const effectsBefore = effectCountFor(actor);
+  assertFailure(createItem(actor, 'b3-ny-repeat', { title: 'NY 周会', start: '2027-03-02T09:00', repeat: 'FREQ=WEEKLY;COUNT=2' }, { timeZone: TZ_NY }), 'TIMEZONE_RECURRENCE_UNSUPPORTED', 400);
+  assert.equal(countTitle(actor, 'NY 周会'), 0, 'NY + repeat create 不写行');
+  assert.equal(effectCountFor(actor), effectsBefore, 'NY + repeat create 零 effect');
+  const failedOp = getCalendarOperation({ actor, operationId: 'op-b3-ny-repeat' });
+  assert.equal(failedOp.status, 'failed');
+  assert.equal(failedOp.result.code, 'TIMEZONE_RECURRENCE_UNSUPPORTED');
+
+  const shRep = createItem(actor, 'b3-sh-repeat', { title: 'SH 周会', start: '2027-03-02T09:00', repeat: 'FREQ=WEEKLY;COUNT=2', reminders: [30] });
+  assert.equal(shRep.ok, true, JSON.stringify(shRep));
+  assert.equal(shRep.event.timeZone, TZ_SH);
+  assert.equal(shRep.event.repeat, 'FREQ=WEEKLY;COUNT=2');
+  assert.equal(rawRow(shRep.receipt.entityId).repeat_rule, 'FREQ=WEEKLY;COUNT=2');
+  assert.equal(rawRow(shRep.receipt.entityId).time_zone, TZ_SH);
+  const ny = createItem(actor, 'b3-ny-plain', { title: 'NY 非重复', start: '2027-03-02T09:00', reminders: [30] }, { timeZone: TZ_NY });
+  assert.equal(ny.ok, true, JSON.stringify(ny));
+  const nyId = ny.receipt.entityId;
+  assert.equal(rawRow(nyId).repeat_rule, null);
+  assert.equal(rawRow(nyId).time_zone, TZ_NY);
+  // NY 非重复：不传 tz 改 title 仍正常（task-58 回归）。
+  const nyTitle = updateItem(actor, 'b3-ny-title', nyId, { title: 'NY 非重复改名' }, 1);
+  assert.equal(nyTitle.ok, true, JSON.stringify(nyTitle));
+  assert.equal(nyTitle.event.timeZone, TZ_NY);
+  assert.equal(rawRow(nyId).version, 2);
+
+  // —— kernel update：给 NY 事件加 repeat（含显式同时区）→ TIMEZONE_RECURRENCE_UNSUPPORTED 零写 ——
+  const nySnap = rawRow(nyId);
+  for (const [tag, patch, extra] of [
+    ['add-repeat', { repeat: 'FREQ=DAILY;COUNT=2' }, {}],
+    ['add-repeat-title', { title: '不应改', repeat: 'FREQ=DAILY;COUNT=2' }, {}],
+    ['explicit-same-tz-repeat', { repeat: 'FREQ=DAILY;COUNT=2' }, { timeZone: TZ_NY }],
+  ]) {
+    const r = updateItem(actor, 'b3-ny-' + tag, nyId, patch, 2, extra);
+    assertFailure(r, 'TIMEZONE_RECURRENCE_UNSUPPORTED', 400);
+    assert.deepEqual(rawRow(nyId), nySnap, 'NY 加 repeat 不得写入: ' + tag);
+  }
+  // 上海重复事件改成 NY（显式换区 + start）→ 最终 NY + 继承 repeat → 拒绝；不改数据。
+  const shRepId = shRep.receipt.entityId;
+  const shRepSnap = rawRow(shRepId);
+  assertFailure(updateItem(actor, 'b3-shrep-to-ny', shRepId, { start: '2027-03-03T09:00' }, 1, { timeZone: TZ_NY }), 'TIMEZONE_RECURRENCE_UNSUPPORTED', 400);
+  assert.deepEqual(rawRow(shRepId), shRepSnap);
+  // 上海重复事件改 repeat 仍正常。
+  const shRepEdit = updateItem(actor, 'b3-shrep-edit', shRepId, { repeat: 'FREQ=DAILY;COUNT=3' }, 1);
+  assert.equal(shRepEdit.ok, true, JSON.stringify(shRepEdit));
+  assert.equal(shRepEdit.event.repeat, 'FREQ=DAILY;COUNT=3');
+  assert.equal(rawRow(shRepId).repeat_rule, 'FREQ=DAILY;COUNT=3');
+  assert.equal(rawRow(shRepId).time_zone, TZ_SH);
+  // NY 非重复 + 显式改回上海 + start + repeat → 最终上海重复合法 → 允许落库。
+  const toShRep = updateItem(actor, 'b3-ny-to-sh-repeat', nyId, { start: '2027-03-03T09:00', repeat: 'FREQ=DAILY;COUNT=2' }, 2, { timeZone: TZ_SH });
+  assert.equal(toShRep.ok, true, JSON.stringify(toShRep));
+  assert.equal(toShRep.event.timeZone, TZ_SH);
+  assert.equal(toShRep.event.start, '2027-03-03T01:00:00.000Z');
+  assert.equal(toShRep.event.repeat, 'FREQ=DAILY;COUNT=2');
+  assert.equal(rawRow(nyId).time_zone, TZ_SH);
+  assert.equal(rawRow(nyId).repeat_rule, 'FREQ=DAILY;COUNT=2');
+  assert.equal(rawRow(nyId).version, 3);
+
+  // —— 旧非默认重复事件（旧脏数据）：冻结策略 ——
+  const live = db();
+  const insertLegacySql = `INSERT INTO tomorrow_schedule_events (id, owner_id, title, start_at, end_at, all_day, location, repeat_rule, reminders_json, created_at, updated_at, time_zone, version)
+    VALUES (?, ?, ?, ?, NULL, 0, NULL, ?, '[]', ?, ?, ?, 1)`;
+  live.prepare(insertLegacySql).run('legacy-ny-recurring-1', actor, '旧 NY 重复一', '2027-03-02T14:00:00.000Z', 'FREQ=DAILY;COUNT=2', NOW, NOW, TZ_NY);
+  live.prepare(insertLegacySql).run('legacy-ny-recurring-2', actor, '旧 NY 重复二', '2027-03-04T14:00:00.000Z', 'FREQ=WEEKLY;COUNT=2', NOW, NOW, TZ_NY);
+  const legacy = getCalendarItem({ actor, id: 'legacy-ny-recurring-1' });
+  assert.equal(legacy.ok, true, JSON.stringify(legacy));
+  assert.equal(legacy.event.timeZone, TZ_NY);
+  assert.equal(legacy.event.repeat, 'FREQ=DAILY;COUNT=2');
+  const legacySnap = rawRow('legacy-ny-recurring-1');
+  // 任何保留「NY + repeat」组合的更新（title/reminders/start/同值 repeat/no-op allDay）→ 拒绝，零写。
+  for (const [tag, patch] of [
+    ['title', { title: '不应改' }],
+    ['reminders', { reminders: [30] }],
+    ['start', { start: '2027-03-03T09:00' }],
+    ['repeat-same', { repeat: 'FREQ=DAILY;COUNT=2' }],
+    ['allDay-false', { allDay: false }],
+  ]) {
+    const r = updateItem(actor, 'b3-legacy-' + tag, 'legacy-ny-recurring-1', patch, 1);
+    assertFailure(r, 'TIMEZONE_RECURRENCE_UNSUPPORTED', 400);
+    assert.deepEqual(rawRow('legacy-ny-recurring-1'), legacySnap, '旧非默认重复事件保留组合的更新必须零写: ' + tag);
+  }
+  // 解除方式 1：清空 repeat（保持 NY）→ 允许；之后可按 NY 非重复继续更新。
+  const cleared = updateItem(actor, 'b3-legacy-clear', 'legacy-ny-recurring-1', { repeat: null }, 1);
+  assert.equal(cleared.ok, true, JSON.stringify(cleared));
+  assert.equal(cleared.event.repeat, null);
+  assert.equal(cleared.event.timeZone, TZ_NY);
+  assert.equal(rawRow('legacy-ny-recurring-1').repeat_rule, null);
+  assert.equal(rawRow('legacy-ny-recurring-1').time_zone, TZ_NY);
+  assert.equal(cleared.receipt.version, 2);
+  const afterClear = updateItem(actor, 'b3-legacy-after-clear', 'legacy-ny-recurring-1', { title: '旧 NY 重复一（已解除）', reminders: [30] }, 2);
+  assert.equal(afterClear.ok, true, JSON.stringify(afterClear));
+  assert.equal(afterClear.event.timeZone, TZ_NY);
+  assert.equal(afterClear.event.repeat, null);
+  assert.equal(afterClear.receipt.version, 3);
+  // 解除方式 2：按换时区规则显式改回上海 + start（保留 repeat）→ 最终上海重复合法；start 按上海解析。
+  const movedSh = updateItem(actor, 'b3-legacy-to-sh', 'legacy-ny-recurring-2', { start: '2027-03-05T09:00' }, 1, { timeZone: TZ_SH });
+  assert.equal(movedSh.ok, true, JSON.stringify(movedSh));
+  assert.equal(movedSh.event.timeZone, TZ_SH);
+  assert.equal(movedSh.event.start, '2027-03-05T01:00:00.000Z');
+  assert.equal(movedSh.event.repeat, 'FREQ=WEEKLY;COUNT=2');
+  assert.equal(rawRow('legacy-ny-recurring-2').time_zone, TZ_SH);
+  assert.equal(rawRow('legacy-ny-recurring-2').repeat_rule, 'FREQ=WEEKLY;COUNT=2');
 });
 
 // ==================== 12. B3：pending TTL 收敛（create / update / cancel / getCalendarOperation） ====================
@@ -3613,6 +4315,74 @@ test('复审 B5：旧库无 provenance 列且无 effect 表 → getScheduleOpera
   assert.equal(store.getScheduleOperationEffect('op-b5-never'), null);
   const row = store.insertScheduleEvent(actor, { title: 'B5 旧库恢复后', start: START_ISO, end: null, allDay: false, reminders: [] }, { now: NOW, operation: { id: 'op-b5-legacy-after', action: 'create' } });
   assert.equal(effectRow('op-b5-legacy-after').entity_id, row.id);
+});
+
+// ==================== 15c. 旧表无 time_zone 列兼容（会临时 DROP 列，测试后恢复；位于最末 version 测试之前） ====================
+
+test('P1.5B 旧表无 time_zone 列兼容：不传/默认时区走旧行为并回落默认；显式非默认时区安全拒绝（insert throw time_zone_column_unavailable / update time_zone_unavailable / kernel UNKNOWN 不写行）；恢复列后正常', () => {
+  const live = db();
+  const actor = 'kernel-tz-oldtable-owner';
+  let legacyId = null;
+  let dropped = false;
+  try {
+    // 060 触发器只引用 NEW.version/operation_id/operation_action，不引用 time_zone → 可直接 DROP COLUMN time_zone。
+    live.exec('ALTER TABLE tomorrow_schedule_events DROP COLUMN time_zone');
+    dropped = true;
+    const cols = live.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().map((c) => c.name);
+    assert.ok(!cols.includes('time_zone'), '测试前提：旧表无 time_zone 列');
+    assert.equal(live.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'tomorrow_schedule_events'").get().c, 2, '060 触发器仍在');
+
+    // legacy 直写（不传 timeZone）→ 不引用缺列，成功；eventView 回落默认。
+    const legacy = store.insertScheduleEvent(actor, { title: '无时区列 legacy', start: START_ISO, end: null, allDay: false, reminders: [] }, { now: NOW });
+    legacyId = legacy.id;
+    assert.equal(legacy.timeZone, 'Asia/Shanghai');
+    const updTitle = store.updateScheduleEvent(actor, legacyId, { title: '无时区列 legacy 改' }, { now: at(1) });
+    assert.equal(updTitle.ok, true);
+    assert.equal(updTitle.event.timeZone, 'Asia/Shanghai');
+    // 默认时区显式传（insert / update）→ 旧表缺列仍按旧行为允许（不引用缺列）；仅 timeZone 的 update 无赋值 → changed:false。
+    const defInsert = store.insertScheduleEvent(actor, { title: '默认时区显式', start: START_ISO, end: null, allDay: false, reminders: [], timeZone: 'Asia/Shanghai' }, { now: NOW });
+    assert.equal(defInsert.timeZone, 'Asia/Shanghai');
+    const defUpdate = store.updateScheduleEvent(actor, legacyId, { timeZone: 'Asia/Shanghai' }, { now: at(2) });
+    assert.equal(defUpdate.ok, true);
+    assert.equal(defUpdate.changed, false, '旧表缺列 + 默认时区不产生赋值 → changed:false');
+
+    // 显式非默认时区：insert throw（绝不静默落默认/丢时区）；update 返回 time_zone_unavailable，数据不动。
+    assert.throws(() => store.insertScheduleEvent(actor, { title: '非默认时区旧表', start: START_ISO, end: null, allDay: false, reminders: [], timeZone: 'America/New_York' }, { now: NOW }), /time_zone_column_unavailable/);
+    assert.equal(live.prepare("SELECT COUNT(*) AS c FROM tomorrow_schedule_events WHERE owner_id = ? AND title = '非默认时区旧表'").get(actor).c, 0, '显式非默认时区在缺列旧表上不得写入');
+    const refused = store.updateScheduleEvent(actor, legacyId, { title: '不应写', timeZone: 'America/New_York' }, { now: at(3) });
+    assert.deepEqual(refused, { ok: false, code: 'time_zone_unavailable' });
+    assert.equal(live.prepare('SELECT title FROM tomorrow_schedule_events WHERE id = ?').get(legacyId).title, '无时区列 legacy 改');
+    // 非法时区（即便缺列）先报 invalid_time_zone / throw invalid_time_zone。
+    assert.equal(store.updateScheduleEvent(actor, legacyId, { timeZone: 'Mars/Olympus' }, { now: at(4) }).code, 'invalid_time_zone');
+    assert.throws(() => store.insertScheduleEvent(actor, { title: '坏时区', start: START_ISO, end: null, allDay: false, reminders: [], timeZone: 'Mars/Olympus' }, { now: NOW }), /invalid_time_zone/);
+
+    // kernel 在旧表（缺 time_zone 列）上：默认时区 create 仍成功（写默认意图 → 回读回落默认一致）；
+    // 显式 NY create → 写入抛错 → UNKNOWN，且不落行（不静默落成默认时区）；未传 timeZone 的 update 正常。
+    const kDef = createItem(actor, 'tz-oldtable-create', { title: '旧表默认时区 create', start: '2027-03-02T09:00' });
+    assert.equal(kDef.ok, true, JSON.stringify(kDef));
+    assert.equal(kDef.event.timeZone, 'Asia/Shanghai');
+    assert.equal(kDef.receipt.timeZone, 'Asia/Shanghai');
+    const kNy = createItem(actor, 'tz-oldtable-create-ny', { title: '旧表 NY create', start: '2027-03-02T09:00' }, { timeZone: 'America/New_York' });
+    assertFailure(kNy, 'OPERATION_UNKNOWN', 409);
+    assert.equal(countTitle(actor, '旧表 NY create'), 0, '显式非默认时区在缺列旧表上不得写入（不静默降级）');
+    const kUpd = updateItem(actor, 'tz-oldtable-update', kDef.receipt.entityId, { title: '旧表默认时区 update' }, 1);
+    assert.equal(kUpd.ok, true, JSON.stringify(kUpd));
+    assert.equal(kUpd.event.timeZone, 'Asia/Shanghai');
+  } finally {
+    if (dropped) {
+      const has = live.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().some((c) => c.name === 'time_zone');
+      if (!has) live.exec("ALTER TABLE tomorrow_schedule_events ADD COLUMN time_zone TEXT NOT NULL DEFAULT 'Asia/Shanghai'");
+    }
+  }
+  // 恢复后：列存在；旧行取默认；NY 写入恢复正常。
+  const restored = live.prepare("SELECT name FROM pragma_table_info('tomorrow_schedule_events')").all().map((c) => c.name);
+  assert.ok(restored.includes('time_zone'), '旧表兼容测试后必须恢复 time_zone 列');
+  assert.ok(legacyId, 'legacy 行应已创建');
+  assert.equal(live.prepare('SELECT time_zone FROM tomorrow_schedule_events WHERE id = ?').get(legacyId).time_zone, 'Asia/Shanghai', '恢复列后旧行取默认 Asia/Shanghai');
+  const nyAfter = createItem(actor, 'tz-oldtable-after', { title: '恢复后 NY', start: '2027-03-02T09:00' }, { timeZone: 'America/New_York' });
+  assert.equal(nyAfter.ok, true, JSON.stringify(nyAfter));
+  assert.equal(nyAfter.event.timeZone, 'America/New_York');
+  assert.equal(rawRow(nyAfter.receipt.entityId).time_zone, 'America/New_York');
 });
 
 // ==================== 16. 旧库 / 手工建表无 version 列兼容（会临时 DROP 列，必须最后） ====================

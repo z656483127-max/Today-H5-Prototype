@@ -28,7 +28,7 @@
 import { randomUUID } from 'node:crypto';
 import { ensureSqlite } from '../../store/sqlite.js';
 import { authnEnabled } from '../authn/index.js';
-import { eventView } from '../calendar/eventContract.js';
+import { EVENT_DEFAULT_TIME_ZONE, eventView, normalizeEventTimeZone } from '../calendar/eventContract.js';
 
 export const SCHEDULE_EVENT_LIMIT = 500;
 export const SCHEDULE_OPERATION_EFFECTS_TABLE = 'tomorrow_calendar_operation_effects';
@@ -165,6 +165,14 @@ export function insertScheduleEvent(actor, value, { now = Date.now(), operation 
   const columns = tableColumnSet(db, 'tomorrow_schedule_events');
   const versioned = columns.has('version');
   const provenance = columns.has('operation_id') && columns.has('operation_action');
+  // Phase 1.5B 时区持久化（migration 061）：time_zone 列存在时显式写入（未给 timeZone 的 legacy 插入写默认
+  // 'Asia/Shanghai'）；旧表无 time_zone 列时：默认时区走旧行为（不引用该列），显式非默认时区拒绝写入
+  // （throw time_zone_column_unavailable，绝不静默落成默认时区/丢弃时区）。非法时区一律拒绝。
+  const timeZoneColumn = columns.has('time_zone');
+  const timeZoneResult = normalizeEventTimeZone(value.timeZone);
+  if (!timeZoneResult.ok) throw new Error('invalid_time_zone');
+  const timeZone = timeZoneResult.timeZone;
+  if (!timeZoneColumn && timeZone !== EVENT_DEFAULT_TIME_ZONE) throw new Error('time_zone_column_unavailable');
   // 传了 operation 但表未迁移 060 的 provenance 列 → 拒绝写（不静默降级为 legacy 写，以免丢失原子凭证）。
   if (op && !provenance) throw new Error('operation_provenance_unavailable');
   const id = 'cal-' + randomUUID();
@@ -178,6 +186,8 @@ export function insertScheduleEvent(actor, value, { now = Date.now(), operation 
     value.sourceTurnId || null, value.taskId || null, value.projectId || null, value.eventId || null];
   // 有 version 列时显式写 1（与默认一致；060 触发器读 NEW.version 得到 1）；旧表无该列则完全不引用。
   if (versioned) { fields.push('version'); params.push(1); }
+  // time_zone 列存在才引用（旧表无列兼容）；未传 timeZone 时落默认值。
+  if (timeZoneColumn) { fields.push('time_zone'); params.push(timeZone); }
   // 同一 SQL 写 provenance（触发 AFTER INSERT 的 060 触发器）。
   if (op) { fields.push('operation_id', 'operation_action'); params.push(op.id, op.action); }
   return withTx(db, () => {
@@ -202,10 +212,22 @@ export function updateScheduleEvent(actor, id, patch = {}, options = {}) {
   let op;
   try { op = normalizeProvenance(options.operation, 'update'); }
   catch { return { ok: false, code: 'invalid_operation' }; }
-  const versioned = hasVersionColumn(db);
-  const provenance = tableColumnSet(db, 'tomorrow_schedule_events').has('operation_id')
-    && tableColumnSet(db, 'tomorrow_schedule_events').has('operation_action');
+  const columns = tableColumnSet(db, 'tomorrow_schedule_events');
+  const versioned = columns.has('version');
+  const provenance = columns.has('operation_id') && columns.has('operation_action');
   if (op && !provenance) return { ok: false, code: 'provenance_unavailable' };
+  // Phase 1.5B 时区持久化：只在 patch.timeZone 提供时写 time_zone 列（未提供不改时区；旧 UI 零回归）。
+  //   · 非法时区 → {ok:false, code:'invalid_time_zone'}（不写库）；
+  //   · 旧表缺 time_zone 列：默认时区视为旧行为（不引用该列），显式非默认时区 → {ok:false, code:'time_zone_unavailable'}
+  //     （安全拒绝，不静默丢弃时区/不落成默认时区）。
+  let timeZoneAssignment;
+  if (Object.hasOwn(patch, 'timeZone') && patch.timeZone !== undefined) {
+    const timeZoneResult = normalizeEventTimeZone(patch.timeZone);
+    if (!timeZoneResult.ok) return { ok: false, code: 'invalid_time_zone' };
+    if (!columns.has('time_zone')) {
+      if (timeZoneResult.timeZone !== EVENT_DEFAULT_TIME_ZONE) return { ok: false, code: 'time_zone_unavailable' };
+    } else timeZoneAssignment = timeZoneResult.timeZone;
+  }
   return withTx(db, () => {
     const current = db.prepare('SELECT * FROM tomorrow_schedule_events WHERE id = ? AND owner_id IS ? AND deleted_at IS NULL')
       .get(String(id || ''), owner);
@@ -225,6 +247,10 @@ export function updateScheduleEvent(actor, id, patch = {}, options = {}) {
       else value = patch[key] === undefined ? null : patch[key];
       assignments.push(column + ' = ?');
       params.push(value);
+    }
+    if (timeZoneAssignment !== undefined) {
+      assignments.push('time_zone = ?');
+      params.push(timeZoneAssignment);
     }
     if (!assignments.length) return { ok: true, changed: false, event: eventView(current), version: currentVersion };
     let nextVersion = currentVersion;

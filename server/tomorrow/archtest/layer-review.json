@@ -982,7 +982,7 @@
     "file": "server/tomorrow/calendar/eventContract.js",
     "layer": "shared-contract",
     "responsibility": "P0 日程实体契约：入参归一/校验（title/start/end/allDay/location/repeat/reminders）、存储行→事件视图、时间冲突判定（纯函数零 IO）",
-    "evidenceLine": 5,
+    "evidenceLine": 8,
     "evidence": "import { parseRRule, dayKeyOf, SHANGHAI_OFFSET_MS } from './rrule.js';"
   },
   {
@@ -2838,7 +2838,7 @@
     "file": "server/tomorrow/contextReminder.js",
     "layer": "shared-contract",
     "responsibility": "R10.0 上下文提醒/例程改时间指代解析：纯函数零 IO，从同会话历史还原日期/标题/提前量；只产出解析结果，不读写存储。",
-    "evidenceLine": 255,
+    "evidenceLine": 256,
     "evidence": "export function resolveContextualReminder({ text, history = [], nowMs = Date.now() } = {}) {"
   },
   {
@@ -2887,7 +2887,7 @@
     "file": "server/tomorrow/execution/calendarKernel.js",
     "layer": 4,
     "responsibility": "Phase 1 日历/提醒确定性执行内核：幂等、版本 CAS、写后回读、UNKNOWN、部分成功、owner 隔离，复用 registry 以外的领域服务；待 Phase 2 接入主链",
-    "evidenceLine": 114,
+    "evidenceLine": 115,
     "evidence": "export const CALENDAR_KERNEL_VERSION = 1;"
   }
 ]

@@ -104,6 +104,7 @@ import {
   getScheduleOperationEffect,
 } from '../calendar/eventStore.js';
 import {
+  eventTimeZoneOf,
   normalizeEventInput,
   normalizeEventPatch,
 } from '../calendar/eventContract.js';
@@ -137,6 +138,9 @@ export const ERROR_CODES = Object.freeze({
   PARTIAL_FAILURE: 'PARTIAL_FAILURE',
   BATCH_FAILED: 'BATCH_FAILED',
   DUPLICATE_ITEM_IDENTITY: 'DUPLICATE_ITEM_IDENTITY',
+  TIMEZONE_CHANGE_REQUIRES_TIME: 'TIMEZONE_CHANGE_REQUIRES_TIME',
+  TIMEZONE_UNAVAILABLE: 'TIMEZONE_UNAVAILABLE',
+  TIMEZONE_RECURRENCE_UNSUPPORTED: 'TIMEZONE_RECURRENCE_UNSUPPORTED',
 });
 
 export const CALENDAR_ACTIONS = Object.freeze({ CREATE: 'create', UPDATE: 'update', CANCEL: 'cancel' });
@@ -162,7 +166,7 @@ const REMINDER_TOO_MANY = (timeContract.errorCode && timeContract.errorCode.REMI
 const REMINDER_OUT_OF_RANGE = (timeContract.errorCode && timeContract.errorCode.REMINDER_OUT_OF_RANGE) || 'REMINDER_OUT_OF_RANGE';
 
 // 最终可落库/可回读比对的字段（startMs/endMs 只是 eventContract 的中间量，不进 eventStore）。
-const STORED_FIELDS = Object.freeze(['title', 'start', 'end', 'allDay', 'location', 'repeat', 'reminders']);
+const STORED_FIELDS = Object.freeze(['title', 'start', 'end', 'allDay', 'timeZone', 'location', 'repeat', 'reminders']);
 
 const DEFAULT_LEDGER = Object.freeze({
   beginOperation: ledgerBeginOperation,
@@ -219,6 +223,7 @@ function statusForCode(code) {
     case 'IDEMPOTENCY_CONFLICT':
     case 'OPERATION_CONFLICT':
     case 'VERSION_CONFLICT':
+    case 'TIMEZONE_UNAVAILABLE':
     case 'OPERATION_UNKNOWN':
     case 'OPERATION_PENDING':
     case 'OPERATION_CANCELLED': return 409;
@@ -588,11 +593,13 @@ function checkReminderFireTimes({ startMs, reminders, nowMs }) {
 // reminders 的旧消息也按 timeContract 新码对齐（TOO_MANY / OUT_OF_RANGE / INVALID）。
 function normalizeErrorToCode(message) {
   const text = String(message || '');
+  if (text.startsWith('非默认时区')) return 'TIMEZONE_RECURRENCE_UNSUPPORTED';
   if (text === 'start 必填') return 'TIME_MISSING';
   if (text.startsWith('start')) return /必填/.test(text) ? 'TIME_MISSING' : 'TIME_INVALID';
   if (text === 'end 不得早于 start') return 'END_BEFORE_START';
   if (text.startsWith('end')) return 'TIME_INVALID';
   if (text.startsWith('allDay')) return 'ALL_DAY_INVALID';
+  if (text.startsWith('timeZone')) return 'TIMEZONE_INVALID';
   if (text.startsWith('reminders') || text.startsWith('提醒')) return reminderErrorCode(text);
   if (text === '没有要更新的字段') return 'PATCH_INVALID';
   return 'INVALID_INPUT';
@@ -1194,13 +1201,32 @@ function createCalendarItemInner(input, depsOverride) {
   // 双时钟：exec1 = 首次可信执行时钟（begin/初始业务校验）；input.now/referenceNow 只作业务参考（仅形状校验）。
   const exec1 = sampleExecutionNow(deps);
   if (!exec1.ok) return failure('STORAGE_ERROR', '可信执行时钟不可用：' + exec1.message, 503, true);
+  const rawInput = input.input === undefined ? null : input.input;
   const tzCheck = validateTimeZoneStrict(input.timeZone, exec1.ms);
   if (!tzCheck.ok) return failure(tzCheck.code, tzCheck.message, 400, false);
+  // Phase 1.5B 时区持久化：生效时区（缺省默认 Asia/Shanghai）既用于本次时间裁决，也随事件写入 time_zone 列。
+  // 以顶层 input.timeZone 为准；同时容忍放在 input.timeZone 内（与 HTTP POST body 一致）。两处都提供且不一致 → INVALID_INPUT。
+  const innerTzCandidate = isPlainObject(rawInput) && Object.hasOwn(rawInput, 'timeZone') ? rawInput.timeZone : undefined;
+  if (innerTzCandidate !== undefined) {
+    const innerTzCheck = validateTimeZoneStrict(innerTzCandidate, exec1.ms);
+    if (!innerTzCheck.ok) return failure(innerTzCheck.code, innerTzCheck.message, 400, false);
+  }
+  const topTimeZoneProvided = typeof input.timeZone === 'string'
+    ? input.timeZone.trim() !== ''
+    : (input.timeZone !== undefined && input.timeZone !== null);
+  const innerTimeZoneProvided = typeof innerTzCandidate === 'string'
+    ? innerTzCandidate.trim() !== ''
+    : (innerTzCandidate !== undefined && innerTzCandidate !== null);
+  const topTimeZone = topTimeZoneProvided ? hashTimeZone(input.timeZone) : null;
+  const innerTimeZone = innerTimeZoneProvided ? hashTimeZone(innerTzCandidate) : null;
+  if (topTimeZoneProvided && innerTimeZoneProvided && topTimeZone !== innerTimeZone) {
+    return failure('INVALID_INPUT', 'timeZone 冲突：input.timeZone（' + topTimeZone + '）与 input.input.timeZone（' + innerTimeZone + '）不一致；请只提供一处', 400, false);
+  }
+  const effectiveTimeZone = topTimeZoneProvided ? topTimeZone : (innerTimeZoneProvided ? innerTimeZone : DEFAULT_TIME_ZONE);
   const refCheck = resolveReferenceNow(input, input.timeZone);
   if (!refCheck.ok) return failure(refCheck.code, refCheck.message, 400, false);
   const pendingTtl = resolvePendingTtl(deps);
 
-  const rawInput = input.input === undefined ? null : input.input;
   const hashed = requestHashOf({
     v: CALENDAR_KERNEL_VERSION,
     kind: KINDS.create,
@@ -1251,7 +1277,7 @@ function createCalendarItemInner(input, depsOverride) {
     allDay: rawInput.allDay,
     reminders: remindersPrep.reminders,
     now: exec1.ms,
-    timeZone: input.timeZone,
+    timeZone: effectiveTimeZone,
   });
   if (!checked.ok) return fail(checked.code, checked.message);
   // 与 timeContract 契约一致的防御性二次确认：start 必须严格晚于 now（start === now 也拒绝）。
@@ -1268,13 +1294,16 @@ function createCalendarItemInner(input, depsOverride) {
   // 4) eventContract 只校验非时间字段（title/location/repeat/未知字段/来源字段）。
   //    喂给它的时间字段是 timeContract 已裁决的 ISO Z / 布尔 / 升序数字数组（剥离 startAt/endAt 别名），
   //    因此它不会重新解释原始时间、也不会滚动日期或引入宿主时区。
-  const safeInput = { ...rawInput, start: checked.startIso, allDay: checked.allDay, reminders: checked.reminders };
+  const safeInput = { ...rawInput, start: checked.startIso, allDay: checked.allDay, reminders: checked.reminders, timeZone: effectiveTimeZone };
   delete safeInput.startAt;
   delete safeInput.endAt;
   if (checked.endIso === null) delete safeInput.end;
   else safeInput.end = checked.endIso;
   const normalized = normalizeEventInput(safeInput);
-  if (!normalized.ok) return fail(normalizeErrorToCode(normalized.message), normalized.message);
+  if (!normalized.ok) {
+    // eventContract 明确带 code（如 TIMEZONE_RECURRENCE_UNSUPPORTED）时优先使用；否则按消息映射既有码。
+    return fail(typeof normalized.code === 'string' && normalized.code ? normalized.code : normalizeErrorToCode(normalized.message), normalized.message);
+  }
 
   // 5) 落库值完全以 timeContract 的最终结果为准（与上面归一值一致）。
   const value = {
@@ -1283,6 +1312,7 @@ function createCalendarItemInner(input, depsOverride) {
     end: checked.endIso,
     allDay: checked.allDay,
     reminders: checked.reminders,
+    timeZone: effectiveTimeZone,
   };
 
   // 6) 提交前新鲜可信时钟重校验（Phase 1.5A）：临写前再采一次 deps.clock；迟到执行（start/fireAt 已过）不得写入。
@@ -1295,7 +1325,7 @@ function createCalendarItemInner(input, depsOverride) {
     allDay: rawInput.allDay,
     reminders: remindersPrep.reminders,
     now: exec2.ms,
-    timeZone: input.timeZone,
+    timeZone: effectiveTimeZone,
   });
   if (!fresh.ok) return fail(fresh.code, fresh.message);
   if (fresh.startMs <= exec2.ms) return fail('TIME_IN_PAST', 'start 必须晚于当前时间（提交前可信时钟复核：start <= now 视为过去）');
@@ -1357,6 +1387,7 @@ function createCalendarItemInner(input, depsOverride) {
     start: event.start,
     end: event.end,
     allDay: event.allDay,
+    timeZone: event.timeZone,
     reminders: Array.isArray(event.reminders) ? event.reminders.slice() : [],
   };
   const payload = { ok: true, status: 'succeeded', receipt, event, replay: false };
@@ -1387,6 +1418,14 @@ function updateCalendarItemInner(input, depsOverride) {
   if (!exec1.ok) return failure('STORAGE_ERROR', '可信执行时钟不可用：' + exec1.message, 503, true);
   const tzCheck = validateTimeZoneStrict(input.timeZone, exec1.ms);
   if (!tzCheck.ok) return failure(tzCheck.code, tzCheck.message, 400, false);
+  // Phase 1.5B：update 的 timeZone 以顶层 input.timeZone 为准；同时容忍放在 patch.timeZone（与 HTTP PATCH body 一致）。
+  // 两者都提供且不一致 → INVALID_INPUT；非法值同样在写账本前拒绝（TIMEZONE_INVALID 400）。
+  const prePatch = isPlainObject(input.patch) ? input.patch : null;
+  const patchTzCandidate = prePatch && Object.hasOwn(prePatch, 'timeZone') ? prePatch.timeZone : undefined;
+  if (patchTzCandidate !== undefined) {
+    const patchTzCheck = validateTimeZoneStrict(patchTzCandidate, exec1.ms);
+    if (!patchTzCheck.ok) return failure(patchTzCheck.code, patchTzCheck.message, 400, false);
+  }
   const refCheck = resolveReferenceNow(input, input.timeZone);
   if (!refCheck.ok) return failure(refCheck.code, refCheck.message, 400, false);
   const pendingTtl = resolvePendingTtl(deps);
@@ -1451,6 +1490,36 @@ function updateCalendarItemInner(input, depsOverride) {
   }
   if (!current) return fail('NOT_FOUND', '日程不存在或已删除');
 
+  // Phase 1.5B 时区持久化：
+  //   · input.timeZone 显式提供（非 undefined/null/空白）→ 校验通过后作为本次生效时区并按新时区校验时间、写 time_zone；
+  //   · 未提供（或 null/空白）→ 沿用当前事件的 timeZone（旧行/缺列 eventView 已回落 Asia/Shanghai），而不是总用上海；
+  //   · 换时区必须同时提供 start 或 allDay（否则 UTC 相同的 start 在新时区下墙上时间/全天语义未重新声明）→
+  //     否则 TIMEZONE_CHANGE_REQUIRES_TIME（400，确定性失败，不改数据）。
+  const currentTimeZone = eventTimeZoneOf(current.timeZone);
+  const topTimeZoneProvided = typeof input.timeZone === 'string'
+    ? input.timeZone.trim() !== ''
+    : (input.timeZone !== undefined && input.timeZone !== null);
+  // task-58：patch.timeZone 的 null/空白/未定义统一视为「未提供」（与顶层 input.timeZone 口径一致）；
+  // 只有真正非空且非法的值才在写账本前报 TIMEZONE_INVALID（见上方 validateTimeZoneStrict）。
+  const patchTimeZoneProvided = Object.hasOwn(rawPatch, 'timeZone') && (typeof rawPatch.timeZone === 'string'
+    ? rawPatch.timeZone.trim() !== ''
+    : (rawPatch.timeZone !== undefined && rawPatch.timeZone !== null));
+  const topTimeZone = topTimeZoneProvided ? hashTimeZone(input.timeZone) : null;
+  const patchTimeZone = patchTimeZoneProvided ? hashTimeZone(rawPatch.timeZone) : null;
+  if (topTimeZoneProvided && patchTimeZoneProvided && topTimeZone !== patchTimeZone) {
+    return fail('INVALID_INPUT', 'timeZone 冲突：input.timeZone（' + topTimeZone + '）与 patch.timeZone（' + patchTimeZone + '）不一致；请只提供一处');
+  }
+  const timeZoneProvided = topTimeZoneProvided || patchTimeZoneProvided;
+  const effectiveTimeZone = timeZoneProvided ? (topTimeZoneProvided ? topTimeZone : patchTimeZone) : currentTimeZone;
+  // task-59（B2）：换时区必须重述时间——提供 start，或 allDay 值发生真实变化（true→false / false→true）。
+  // 提交与当前相同的 allDay（current=false 时提交 {allDay:false}）不算语义变化 → 仍 TIMEZONE_CHANGE_REQUIRES_TIME。
+  const currentAllDay = current.allDay === true;
+  const allDayValueChanged = hasAllDay && typeof rawPatch.allDay === 'boolean' && rawPatch.allDay !== currentAllDay;
+  if (timeZoneProvided && effectiveTimeZone !== currentTimeZone && !(hasStart || allDayValueChanged)) {
+    return fail('TIMEZONE_CHANGE_REQUIRES_TIME',
+      '更改时区必须同时提供 start 或实际改变 allDay（当前 allDay=' + currentAllDay + '；仅提交与当前相同的 allDay 值不算）；仅改 title/location/repeat/reminders 请沿用当前事件时区 ' + currentTimeZone);
+  }
+
   // 3) 【B2】timeContract 对【原始】patch 时间字段与 existing 合并后的最终态裁决（唯一时间裁决）：
   //    · 非法日历日期（2027-02-30T09:00 等）/斜杠等非契约格式 → TIME_INVALID（绝不滚动/不按宿主 TZ 解析）；
   //    · 小数秒按 timeContract 契约在 timeZone 内确定性解析；
@@ -1460,7 +1529,7 @@ function updateCalendarItemInner(input, depsOverride) {
     patch: timePatch,
     existing: current,
     now: exec1.ms,
-    timeZone: input.timeZone,
+    timeZone: effectiveTimeZone,
   });
   if (!checked.ok) return fail(checked.code, checked.message);
 
@@ -1483,12 +1552,25 @@ function updateCalendarItemInner(input, depsOverride) {
   const safePatch = { ...rawPatch };
   delete safePatch.startAt;
   delete safePatch.endAt;
+  // task-58：patch.timeZone 为 null/空白/未定义 → 视为未提供并从 safePatch 剔除（避免 normalizeEventPatch 拒绝 null/空白，
+  // 也避免被当成换时区/写回时区）。真正非法非空值已在上方被 TIMEZONE_INVALID 拒绝。
+  if (!patchTimeZoneProvided) delete safePatch.timeZone;
   if (hasStart) safePatch.start = checked.patch.start; else delete safePatch.start;
   if (hasEnd) safePatch.end = checked.patch.end === undefined ? null : checked.patch.end; else delete safePatch.end;
   if (hasAllDay) safePatch.allDay = checked.patch.allDay; else delete safePatch.allDay;
   if (hasReminders) safePatch.reminders = checked.patch.reminders; else delete safePatch.reminders;
   const normalized = normalizeEventPatch(safePatch);
-  if (!normalized.ok) return fail(normalizeErrorToCode(normalized.message), normalized.message);
+  if (!normalized.ok) {
+    return fail(typeof normalized.code === 'string' && normalized.code ? normalized.code : normalizeErrorToCode(normalized.message), normalized.message);
+  }
+  // task-59（B3）：非默认时区只支持非重复日程（rrule 展开/dayKey/range 仍以 Asia/Shanghai 为日历口径）。
+  // 以合并最终态校验：最终 timeZone 非默认且最终 repeat 非空 → TIMEZONE_RECURRENCE_UNSUPPORTED 400 零写；
+  // 旧的非默认重复事件同样冻结，必须先清空 repeat（或按换时区规则显式改回 Asia/Shanghai）解除组合后才能继续更新。
+  const normalizedRepeat = Object.hasOwn(normalized.patch, 'repeat') ? normalized.patch.repeat : (current.repeat || null);
+  if (effectiveTimeZone !== DEFAULT_TIME_ZONE && normalizedRepeat) {
+    return fail('TIMEZONE_RECURRENCE_UNSUPPORTED',
+      '非默认时区仅支持非重复日程：timeZone=' + effectiveTimeZone + ' 不支持 repeat=' + normalizedRepeat + '；range/dayKey/重复展开以 Asia/Shanghai 为日历口径，请改用 Asia/Shanghai 或清空 repeat');
+  }
 
   // 5) 仅保留可落库的已验证字段：时间字段取 timeContract 归一值（start/end/allDay/reminders），
   //    title/location/repeat 取 eventContract 归一值；startMs/endMs 不入库。
@@ -1496,6 +1578,9 @@ function updateCalendarItemInner(input, depsOverride) {
   for (const key of STORED_FIELDS) {
     if (key === 'title' || key === 'location' || key === 'repeat') {
       if (Object.hasOwn(normalized.patch, key) && normalized.patch[key] !== undefined) finalPatch[key] = normalized.patch[key];
+    } else if (key === 'timeZone') {
+      // 仅显式提供 timeZone 时写列（未提供沿用当前事件时区，不重写该列）。
+      if (timeZoneProvided) finalPatch.timeZone = effectiveTimeZone;
     } else if (Object.hasOwn(checked.patch, key) && checked.patch[key] !== undefined) {
       finalPatch[key] = checked.patch[key];
     }
@@ -1519,7 +1604,7 @@ function updateCalendarItemInner(input, depsOverride) {
     patch: timePatch,
     existing: current,
     now: exec2.ms,
-    timeZone: input.timeZone,
+    timeZone: effectiveTimeZone,
   });
   if (!fresh.ok) return fail(fresh.code, fresh.message);
   if (hasStart && fresh.startMs <= exec2.ms) {
@@ -1534,6 +1619,8 @@ function updateCalendarItemInner(input, depsOverride) {
   for (const key of STORED_FIELDS) {
     if (key === 'title' || key === 'location' || key === 'repeat') {
       if (Object.hasOwn(normalized.patch, key) && normalized.patch[key] !== undefined) writePatch[key] = normalized.patch[key];
+    } else if (key === 'timeZone') {
+      if (timeZoneProvided) writePatch.timeZone = effectiveTimeZone;
     } else if (Object.hasOwn(fresh.patch, key) && fresh.patch[key] !== undefined) {
       writePatch[key] = fresh.patch[key];
     }
@@ -1560,6 +1647,8 @@ function updateCalendarItemInner(input, depsOverride) {
     }
     if (result.code === 'invalid_expected_version') return fail('INVALID_EXPECTED_VERSION', 'expectedVersion 非法');
     if (result.code === 'version_unavailable') return fail('VERSION_CONFLICT', '日程缺少版本信息，无法安全更新');
+    if (result.code === 'time_zone_unavailable') return fail('TIMEZONE_UNAVAILABLE', '当前存储缺少 time_zone 列（061 未迁移），无法安全写入时区', { retryable: false });
+    if (result.code === 'invalid_time_zone') return fail('TIMEZONE_INVALID', '时区非法，无法写入');
     return unknown('WRITE_FAILED_UNEXPECTED', '更新日程返回非预期失败（' + String(result.code || 'unknown') + '），结果未知，不自动重试');
   }
 
@@ -1600,6 +1689,7 @@ function updateCalendarItemInner(input, depsOverride) {
     start: event.start,
     end: event.end,
     allDay: event.allDay,
+    timeZone: event.timeZone,
     reminders: Array.isArray(event.reminders) ? event.reminders.slice() : [],
     changedFields,
   };

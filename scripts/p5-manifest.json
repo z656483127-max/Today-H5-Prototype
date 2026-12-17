@@ -805,7 +805,7 @@
     "server/tomorrow/bundle-loop.test.mjs": "2ee0f41dbba15cb3be498a64419487dddd3f5f5ed80783b23a97d5ad335138e8",
     "server/tomorrow/business-day.test.mjs": "20b83c6138cb8828270f939d5151a4ea8ff80fed4e689f5ac5dcc71110f62892",
     "server/tomorrow/calc-tools.test.mjs": "ac909adf4a60e4ae6da79ea902a6f165506ed7d7740b4f62e199b6d2c75c93a7",
-    "server/tomorrow/calendar-events.test.mjs": "42a3a9f8dd9926d19e85b8897ad7d644a1b5b7519201c8d0b336eadcc7559bc4",
+    "server/tomorrow/calendar-events.test.mjs": "705e56d44783e5b4b9553d1309106173cb657f64ba1d2597adfc64a7600c0d1b",
     "server/tomorrow/calendar-ui.test.mjs": "dd620cc2aba21b734dc72162c506033a9fd52658513784c57ba377feb10c3f1d",
     "server/tomorrow/calendar.test.mjs": "456c22e829b7e10f74f209f5b7d6fc4f0c34926b9898df4ae391b6d63aac3752",
     "server/tomorrow/calendar/timeContract.test.mjs": "6b91d290e303a013adf10d49100e9a77ed5601778f53b7e904d3be8982f0f707",
@@ -933,7 +933,7 @@
     "server/tomorrow/events/subscriptions.test.mjs": "7899d9fb840f693dd6f9700444614df748cdd0ff4ccc7cf78847c10eef4857d3",
     "server/tomorrow/events/tagger.test.mjs": "dd982b4525a6d676ec35858d58ca5f98535476a888eaf9938789620e9cb70b9b",
     "server/tomorrow/evidenceChain.test.mjs": "11ab38ccafd036cfd67167c133b148cf5b582af81dd72959ce54a40a50484ee4",
-    "server/tomorrow/execution/calendarKernel.test.mjs": "92c0d1be2a96fae99911bf7f48bf22f2eafce842d732625ca8bae8c2ef20f9d2",
+    "server/tomorrow/execution/calendarKernel.test.mjs": "5477f5cc3194d1182708802a23a3b3cd5c5ea0b82926d3c6b3788d7d903c34bf",
     "server/tomorrow/execution/operationLedger.test.mjs": "6f4b45d4544216a10c2d9db21760986702b5f276a8cdccf1398c7b4d66be1c9c",
     "server/tomorrow/explicit-memory.test.mjs": "6aa4d49d18a69233dd62d37a451a10489f6aaf1f0507e3c66b1b72de84ffaa6c",
     "server/tomorrow/extract-autoapply-quality.test.mjs": "9ce9cbbe8a0a569fd0c7c705d1388067e5c46aa91dcb67489fc8e1b1f2910698",
@@ -1247,7 +1247,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 5187,
+  "cases": 5200,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
