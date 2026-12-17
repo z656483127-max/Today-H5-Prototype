@@ -316,11 +316,11 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     if (!replay) { try { remembered = rememberExplicit(actor, turn.text, { source: { conversationId: turn.conversationId, messageId: turn.user && turn.user.id, turnId: turn.turnId, sourceKind: 'explicit_remember' } }); } catch { remembered = null; } }
     const rememberedItems = memoryReceiptItems([remembered]);
     if (rememberedItems.length) { try { emit('memory.updated', { turnId, conversationId, via: 'explicit', items: rememberedItems }); } catch {} }
-    // W1 语义召回预取（2026-12-14）：本轮问句 embedding + 懒同步索引，供 chat/context.js 的 loadOwnerMemories 同步读缓存（retrieve.js R6）。
-    // 失败/超时/无 key 全部 fail-open（内部已计数并返回 ok:false，不抛）；不 await 任何模型调用，不改变请求/事件形状。
     /* 任务卡 20261217-02 P1 影子：语义判断与上下文组装并行发出；只记录、不生效（不改 reply、不发事件、主回复不等它）。
        开关关 / 重放 / 「这次聊天不记」时返回 null，本轮逐字不变。 */
     const semanticShadow = startSemanticShadow({ actor, turnId, conversationId, text: turn.text, history: turn.history, replay, noMemory: turn.noMemory });
+    // W1 语义召回预取（2026-12-14）：本轮问句 embedding + 懒同步索引，供 chat/context.js 的 loadOwnerMemories 同步读缓存（retrieve.js R6）。
+    // 失败/超时/无 key 全部 fail-open（内部已计数并返回 ok:false，不抛）；不 await 任何模型调用，不改变请求/事件形状。
     if (!replay) { try { await prefetchSemanticRecall({ actor, query: turn.text }); } catch { /* fail-open：回退纯 FTS */ } }
     const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone, remembered });
     if (semanticShadow) { try { semanticShadow.settle(reply); } catch { /* 影子失败只少一条日志 */ } }
