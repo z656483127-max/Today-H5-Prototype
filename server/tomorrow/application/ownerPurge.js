@@ -46,6 +46,7 @@ const jsonDomains = [
  ['nightly','TOMORROW_NIGHTLY_RUNS_PATH','nightly-runs.json'],
  ['verifier','TOMORROW_VERIFIER_PATH','verifier-log.json'], // A4 检查员日志
  ['proactive-shadow','TOMORROW_PROACTIVE_SHADOW_PATH','proactive-shadow.json'], // A2 主动开口影子日志
+ ['semantic-shadow','TOMORROW_SEMANTIC_SHADOW_PATH','semantic-shadow.json'], // 任务卡 20261217-02 P1 语义判断影子日志（不含原文），按 actor 剥除
  ['agent-tasks','TOMORROW_AGENT_TASKS_PATH','agent-tasks.json'], // 后台任务（主控派的任务说明/过程/结果），cc 2026-12-08
  ['memory-files','TOMORROW_MEMORY_FILES_PATH','memory-files.json'], // 文件读进记忆（他上传的原文），cc 2026-12-09
  ['chat-files','TOMORROW_CHAT_FILES_PATH','chat-files.json'], // 对话附件副本（解析出的文字，7 天），cc 2026-12-10

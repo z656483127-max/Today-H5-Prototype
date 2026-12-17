@@ -19,6 +19,10 @@ export const ROLES = Object.freeze({
       reply: { label: '对话回复' },
       proactive: { label: '主动开口', usage: 'system_reminder', stage: 'observing', timeoutMs: 60000 },
       content: { label: '卡片与洞察', usage: 'chat_runs' },
+      // 语义判断（任务卡 20261217-02 · P1 影子期）：每轮最多 1 次结构化判断，flash 不思考。
+      // 影子期超时放宽到 3 秒以看清真实延迟分布（生效期的等待预算 1.2 秒由报告按 judgeMs 统计「超预算比例」，P2 再收紧）；
+      // observing = 只记录不生效（TOMORROW_SEMANTIC_JUDGE=shadow 才调用，默认不调）
+      judge: { label: '语义判断', model: 'deepseek-flash', thinking: false, timeoutMs: 3000, stage: 'observing' },
     } },
   memory_steward: { label: '记忆管家', ...FLASH_THINK, timeoutMs: 90000, usage: 'memory_updates', stage: 'live',
     tasks: {

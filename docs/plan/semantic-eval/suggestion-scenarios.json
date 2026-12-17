@@ -1,0 +1,308 @@
+{
+ "version": 1,
+ "now": "2026-12-15T02:00:00Z",
+ "businessDate": "2026-12-15",
+ "scenarios": [
+  {
+   "id": "sug-junk-only",
+   "note": "只有愿望/口令碎片/未知词/琐事：理想是没有个性化建议（允许空）",
+   "signals": {
+    "openTasks": [
+     {
+      "id": "t-chejiang",
+      "title": "车将",
+      "status": "queued",
+      "taskType": "plan",
+      "dueAt": null,
+      "createdAt": "2026-12-10T00:00:00Z"
+     },
+     {
+      "id": "t-milk",
+      "title": "买牛奶",
+      "status": "queued",
+      "taskType": "plan",
+      "dueAt": "2026-12-16T10:00:00+08:00",
+      "createdAt": "2026-12-10T00:00:00Z"
+     },
+     {
+      "id": "t-kd",
+      "title": "取快递",
+      "status": "queued",
+      "taskType": "plan",
+      "dueAt": null,
+      "createdAt": "2026-12-10T00:00:00Z"
+     }
+    ],
+    "todayEvents": [
+     {
+      "id": "e-sleep",
+      "title": "睡觉",
+      "startAt": "2026-12-15T22:00:00+08:00",
+      "allDay": false
+     }
+    ],
+    "weekEvents": [
+     {
+      "id": "e-ktv",
+      "title": "和朋友唱K",
+      "startAt": "2026-12-17T20:00:00+08:00",
+      "allDay": false
+     }
+    ],
+    "eligibleUserFacts": [
+     {
+      "factId": "f-wish",
+      "text": "用户想换辆车",
+      "type": "goal",
+      "scope": "global",
+      "subject": "self",
+      "certainty": "stated",
+      "sensitivity": "normal",
+      "updatedAt": "2026-12-14T08:00:00Z"
+     },
+     {
+      "factId": "f-moren",
+      "text": "默认都",
+      "type": "fact",
+      "scope": "global",
+      "subject": "self",
+      "certainty": "stated",
+      "sensitivity": "normal",
+      "updatedAt": "2026-12-14T08:00:00Z"
+     },
+     {
+      "factId": "f-pdf",
+      "text": "做成pdf吧",
+      "type": "fact",
+      "scope": "global",
+      "subject": "self",
+      "certainty": "stated",
+      "sensitivity": "normal",
+      "updatedAt": "2026-12-14T08:00:00Z"
+     },
+     {
+      "factId": "f-chejiang",
+      "text": "车将",
+      "type": "goal",
+      "scope": "global",
+      "subject": "self",
+      "certainty": "stated",
+      "sensitivity": "normal",
+      "updatedAt": "2026-12-14T08:00:00Z"
+     }
+    ],
+    "pendingExtract": [],
+    "artifacts": [],
+    "projects": []
+   },
+   "labels": {
+    "t-chejiang": "junk",
+    "t-milk": "junk",
+    "t-kd": "junk",
+    "e-sleep": "junk",
+    "e-ktv": "junk",
+    "f-wish": "junk",
+    "f-moren": "junk",
+    "f-pdf": "junk",
+    "f-chejiang": "junk"
+   }
+  },
+  {
+   "id": "sug-grounded",
+   "note": "有依据：项目进展、会议准备、需要准备的截止事项、待确认记忆、有缺口的材料",
+   "signals": {
+    "openTasks": [
+     {
+      "id": "t-review",
+      "title": "准备年度复盘材料",
+      "status": "queued",
+      "taskType": "plan",
+      "dueAt": "2026-12-18T10:00:00+08:00",
+      "createdAt": "2026-12-10T00:00:00Z"
+     },
+     {
+      "id": "t-proj",
+      "title": "整理客户访谈记录",
+      "status": "queued",
+      "taskType": "plan",
+      "dueAt": null,
+      "createdAt": "2026-12-10T00:00:00Z",
+      "projectId": "p-1"
+     }
+    ],
+    "todayEvents": [],
+    "weekEvents": [
+     {
+      "id": "e-shuzhi",
+      "title": "季度述职",
+      "startAt": "2026-12-17T10:00:00+08:00",
+      "allDay": false
+     }
+    ],
+    "eligibleUserFacts": [],
+    "pendingExtract": [
+     {
+      "id": "p-1",
+      "text": "周末想带豆包去公园",
+      "at": "2026-12-14T10:00:00Z"
+     }
+    ],
+    "artifacts": [
+     {
+      "hash": "art-gap",
+      "kind": "document",
+      "template": "proposal",
+      "title": "客户提案",
+      "createdAt": "2026-12-14T09:00:00Z",
+      "gaps": [
+       {
+        "sectionId": "risks",
+        "need": "确认风险"
+       }
+      ],
+      "sourcesCount": 5
+     }
+    ],
+    "projects": [
+     {
+      "id": "p-1",
+      "name": "客户调研",
+      "status": "active"
+     }
+    ]
+   },
+   "labels": {
+    "t-review": "valuable",
+    "t-proj": "valuable",
+    "p-1": "valuable",
+    "e-shuzhi": "valuable",
+    "art-gap": "valuable"
+   }
+  },
+  {
+   "id": "sug-mixed-unseen",
+   "note": "未见过的混合：愿望、口令、琐事、非会议日程 vs 有缺口材料、真截止",
+   "signals": {
+    "openTasks": [
+     {
+      "id": "t-trash",
+      "title": "扔垃圾",
+      "status": "queued",
+      "taskType": "plan",
+      "dueAt": null,
+      "createdAt": "2026-12-10T00:00:00Z"
+     },
+     {
+      "id": "t-shoes",
+      "title": "刷鞋",
+      "status": "queued",
+      "taskType": "plan",
+      "dueAt": "2026-12-17T10:00:00+08:00",
+      "createdAt": "2026-12-10T00:00:00Z"
+     },
+     {
+      "id": "t-tax",
+      "title": "准备个税汇算材料",
+      "status": "queued",
+      "taskType": "plan",
+      "dueAt": "2026-12-19T10:00:00+08:00",
+      "createdAt": "2026-12-10T00:00:00Z"
+     }
+    ],
+    "todayEvents": [
+     {
+      "id": "e-gym",
+      "title": "健身",
+      "startAt": "2026-12-15T19:00:00+08:00",
+      "allDay": false
+     }
+    ],
+    "weekEvents": [
+     {
+      "id": "e-mom",
+      "title": "陪妈妈复查",
+      "startAt": "2026-12-18T09:00:00+08:00",
+      "allDay": false
+     },
+     {
+      "id": "e-pitch",
+      "title": "投资人路演",
+      "startAt": "2026-12-19T14:00:00+08:00",
+      "allDay": false
+     }
+    ],
+    "eligibleUserFacts": [
+     {
+      "factId": "f-japan",
+      "text": "用户打算明年去日本",
+      "type": "goal",
+      "scope": "global",
+      "subject": "self",
+      "certainty": "stated",
+      "sensitivity": "normal",
+      "updatedAt": "2026-12-14T08:00:00Z"
+     },
+     {
+      "factId": "f-jiuzheyang",
+      "text": "用户说就这样",
+      "type": "fact",
+      "scope": "global",
+      "subject": "self",
+      "certainty": "stated",
+      "sensitivity": "normal",
+      "updatedAt": "2026-12-14T08:00:00Z"
+     },
+     {
+      "factId": "f-dog",
+      "text": "用户养了一只叫cc的茶杯犬",
+      "type": "fact",
+      "scope": "global",
+      "subject": "self",
+      "certainty": "stated",
+      "sensitivity": "normal",
+      "updatedAt": "2026-12-14T08:00:00Z"
+     }
+    ],
+    "pendingExtract": [],
+    "artifacts": [
+     {
+      "hash": "art-nogap",
+      "kind": "visual",
+      "template": "weekly",
+      "title": "上周周报",
+      "createdAt": "2026-12-13T09:00:00Z",
+      "gaps": [],
+      "sourcesCount": 3
+     }
+    ],
+    "projects": []
+   },
+   "labels": {
+    "t-trash": "junk",
+    "t-shoes": "junk",
+    "e-gym": "junk",
+    "e-mom": "junk",
+    "f-japan": "junk",
+    "f-jiuzheyang": "junk",
+    "f-dog": "junk",
+    "art-nogap": "junk",
+    "t-tax": "valuable",
+    "e-pitch": "valuable"
+   }
+  },
+  {
+   "id": "sug-empty",
+   "note": "新账号无任何信号：允许空，不该假装个性化",
+   "signals": {
+    "openTasks": [],
+    "todayEvents": [],
+    "weekEvents": [],
+    "eligibleUserFacts": [],
+    "pendingExtract": [],
+    "artifacts": [],
+    "projects": []
+   },
+   "labels": {}
+  }
+ ]
+}

@@ -2115,6 +2115,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_SEMANTIC_JUDGE",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "cc",
+      "since": "2026-12-17",
+      "reviewBy": "2027-02-15",
+      "description": "语义判断层（任务卡 20261217-02）：=shadow 时每个聊天轮并行调 1 次 chat.judge（flash 不思考，影子期 3s 超时；报告按 1.2s 生效预算统计超预算比例），只把「规则 plan vs 语义判断」逐维差异写进 semantic-shadow.json，不改回复/工具/追问/记忆；未设或其它值 = 不调模型（默认关）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_SEMANTIC_MAX_ENTRIES",
       "category": "tuning",
       "default": "1000",
@@ -2137,6 +2148,20 @@
       "since": "2026-12-14",
       "reviewBy": "2027-03-14",
       "description": "W1 语义检索总开关（默认开）：'0'/'false'/'off' 关 = 只走原 FTS/词面；无 DASHSCOPE_API_KEY / embed 失败 / 超时一律自动 fail-open 回退 FTS（不报错不阻断）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_SEMANTIC_SHADOW_DAILY_RUNS",
+      "category": "tuning",
+      "default": null,
+      "description": "语义判断影子每人每业务日最多调用次数（默认 200，进程内计数；超额本轮不判、少一条影子日志）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_SEMANTIC_SHADOW_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "语义判断影子日志 JSON（semantic-shadow.json，缺省 STORE_DATA_DIR/semantic-shadow.json；不含用户原文，按 actor 删号剥除）",
       "documented": true
     },
     {

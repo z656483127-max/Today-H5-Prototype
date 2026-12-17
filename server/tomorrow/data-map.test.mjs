@@ -24,6 +24,7 @@ export const DATA_MAP = {
     'work-followups.json' /* 第二轮 P0-1 追问跟进 pending（owner+会话）：按 owner 清除 */,
     'work-notifications.json' /* 第二轮 P0-3 到点投递记录：按 owner 清除 */,
     'judgments.json' /* W3 判断留痕可选新记录（2026-12-14）：按 owner 剥除 */,
+    'semantic-shadow.json' /* 任务卡 20261217-02 P1 语义判断影子日志（不含原文）：按 actor 剥除 */,
     'memory-embeddings.json' /* W1 语义索引（2026-12-14）：owners[actor] 的向量 + 文本 hash（派生缓存，不存原文），按 owner 剥离 */],
   account: ['authn.sqlite'],
   system: ['loop-heartbeats.json', 'loop-alerts.json'],
