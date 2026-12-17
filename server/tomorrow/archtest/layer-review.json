@@ -2900,15 +2900,15 @@
   {
     "file": "server/tomorrow/turnEngine/tools.js",
     "layer": 4,
-    "responsibility": "turnEngine 只读工具层（L4）：唯一 allowlist get_calendar_state 的 function schema、严格参数校验、白名单事件投影；每次调用新鲜读取注入的 readScheduleState(actor,{nowMs,limit:50})；写工具/未知工具 fail-closed；actor 非空 string 与 nowMs 极值严格校验；无任何写函数、零模块依赖。",
-    "evidenceLine": 197,
+    "responsibility": "turnEngine 只读工具层（L4）：两个只读工具 get_calendar_state / get_task_state 的 function schema、同口径严格参数校验、events/tasks 白名单投影；写/未知工具 fail-closed；注入 readScheduleState/readTaskState 每次新鲜读取，actor/nowMs 不可由模型覆盖；无任何写函数、零模块依赖。",
+    "evidenceLine": 281,
     "evidence": "export async function executeReadOnlyTurnTool(name, rawArgs, context = {}) {"
   },
   {
     "file": "server/tomorrow/turnEngine/loop.js",
     "layer": 4,
-    "responsibility": "turnEngine 最小只读 tool-call 循环（L4；claimGuard 已撤回，不集成任何写入声明检测）：首轮 toolChoice required 强制读取、assistant.tool_calls 原文回填（出站深拷贝）、只信 allowlist；模型/参数/读取/轮数/调用数失败 fail-closed（TURN_ERROR_CODES 6 码）；response.ok 严格（仅 undefined/true）、actor 非空 string、nowMs 极值安全；validateReadOnlyTurnInput 导出供 shadow 区分入口校验/运行时错误；历史仅收最近 12 条 user/assistant 字符串；callModel 与 readScheduleState 全部依赖注入；最终回答仅校验非空字符串并原样返回。",
-    "evidenceLine": 246,
+    "responsibility": "turnEngine 最小只读 tool-call 循环（L4；最终回答不做内容检测）：首轮 toolChoice required 强制任一允许只读工具读取，assistant.tool_calls 原文回填（出站深拷贝）、只信两工具 allowlist；两个 reader（readScheduleState/readTaskState）同必填注入并传给 execute；模型/参数/读取/轮数/调用数失败 fail-closed（6 码）；response.ok 严格、actor 非空 string、nowMs 极值安全；validateReadOnlyTurnInput 导出；历史仅最近 12 条 user/assistant；callModel 与 readers 全部依赖注入。",
+    "evidenceLine": 267,
     "evidence": "export async function runReadOnlyTurn(options = {}) {"
   },
   {
@@ -2917,5 +2917,12 @@
     "responsibility": "turnEngine shadow 只读薄入口（L4，仅 import ./loop.js）：先 validateReadOnlyTurnInput 再只转调 runReadOnlyTurn（callModel/readScheduleState 全注入），不自行调真实 LLM/不读写 DB/不接生产/不返回用户路径；返回 {...turn, mode:TURN_SHADOW_MODE(\"shadow\"), readOnly:true}；仅入口参数校验失败 SHADOW_INVALID_INPUT，其它运行时异常固定 SHADOW_FAILED（不回显原始错误、不宣称未调用模型）。",
     "evidenceLine": 34,
     "evidence": "export async function runShadowReadOnlyTurn(options = {}) {"
+  },
+  {
+    "file": "server/tomorrow/turnEngine/taskState.js",
+    "layer": 4,
+    "responsibility": "turnEngine 只读任务状态读取模型（L4）：readTurnTaskState(actor,{nowMs,limit}) 每次新鲜经 application/tasks.js listTasks(actor,limit+1) 读当前 actor 全部任务（含 done/cancelled，最新在前），仅投影 10 键白名单（id,title,status,disposition,dueAt,completedAt,updatedAt,createdAt,projectId,version；无 description/result/checkpoint/owner 等）；hasMore 用 limit+1；actor 非空 string、limit 1..50、nowMs 有限校验；读取异常原样上抛不吞；不写任务、无缓存。",
+    "evidenceLine": 69,
+    "evidence": "export function readTurnTaskState(actor, { nowMs = Date.now(), limit = 50 } = {}) {"
   }
 ]

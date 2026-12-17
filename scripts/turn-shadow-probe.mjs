@@ -4,13 +4,14 @@
 //   · 这是【手动探针】，仅供开发/人工临时验证 Phase2B-1 只读 Turn Engine + shadow 薄入口；
 //     不是生产 shadow hook，不接生产聊天/路由/UI/reply，不自动启动，不参与也不代替任何 A/B 自动对比/自动评测，
 //     不把 content 当作用户可见回复或已生效动作；生产代码不得 import/调用本文件。
-//   · 只读：模型唯一可用工具是 get_calendar_state（loop.js allowlist）；探针自身不写业务、不写文件、不写 DB。
-//     唯一读取依赖 readTurnScheduleState → eventStore.listScheduleEvents 每次新鲜查询当前 actor 的日程；
-//     其既有 eventStore ensure（ensureSqlite/connect）在首次访问时可能创建/初始化 STORE_DATA_DIR 下的空库/表。
+//   · 只读：模型仅可用两个只读工具 get_calendar_state / get_task_state（loop.js allowlist）；探针自身不写业务、不写文件、不写 DB。
+//     读取依赖为 readTurnScheduleState（→ eventStore.listScheduleEvents，每次新鲜查询当前 actor 的日程）与
+//     readTurnTaskState（turnEngine/taskState.js，每次新鲜查询当前 actor 的任务）。
+//     eventStore 既有 ensure（ensureSqlite/connect）在首次访问时可能创建/初始化 STORE_DATA_DIR 下的空库/表。
 //     因此请只对【临时的隔离 STORE_DATA_DIR】（或已初始化的隔离副本）运行；不要指向真实/生产 data/app.sqlite。
-//   · 依赖：静态 import 仅 node:url；业务模块按需动态 import 现有 loop.js / shadow.js / lib/llm.js / readModels/turnState.js。
-//     导出函数 runTurnShadowProbe 只使用调用方注入的 callModel / readScheduleState（测试全 fake，不触网、不读 DB）；
-//     只有 CLI main 才注入真实 complete / readTurnScheduleState。
+//   · 依赖：静态 import 仅 node:url；业务模块按需动态 import 现有 loop.js / shadow.js / lib/llm.js / readModels/turnState.js /
+//     turnEngine/taskState.js。导出函数 runTurnShadowProbe 只使用调用方注入的 callModel / readScheduleState /
+//     readTaskState（测试全 fake，不触网、不读 DB）；只有 CLI main 才注入真实 complete / readTurnScheduleState / readTurnTaskState。
 //
 // 手动用法（示例，按本机 shell 调整环境变量写法）：
 //   STORE_DATA_DIR=<临时隔离目录> DEEPSEEK_API_KEY=sk-... REAL_MODEL_ENABLED=1 \
@@ -24,8 +25,8 @@
 //   · stdout 只输出一行 JSON 安全 report：{probeVersion:1, mode:'shadow', readOnly:true, ...}；
 //     成功：{ok:true, content, rounds, reads, modelCalls, toolCalls}；
 //     业务失败：{ok:false, code, message, rounds, reads, modelCalls}（透传 loop 的安全失败码/文案）；
-//     不含 actor、全量日程状态/工具读取快照、原始模型响应/usage/reasoning、密钥、原始异常/堆栈。
-//     读取到的日程只作为工具结果回填给模型，不打印、不落盘。result 不返回用户路径，仅离线人工核对。
+//     不含 actor、全量日程/任务状态或工具读取快照、原始模型响应/usage/reasoning、密钥、原始异常/堆栈。
+//     读取到的日程/任务只作为工具结果回填给模型，不打印、不落盘。result 不返回用户路径，仅离线人工核对。
 //   · 退出码：0 = 已产出 report（即使 report.ok=false 的业务失败，也以 stdout 的 report 为准）；
 //     2 = 配置缺失/输入非法/stdin 超限/内部失败（stderr 固定文案，stdout 为空）。
 //   · 不发网络（除配置就绪且输入合法后，loop 通过注入的 complete 调模型）；不写文件；不自动启动任何服务/调度。
@@ -88,21 +89,24 @@ function loadProbeCore() {
   return corePromise;
 }
 
-// 懒加载 CLI 的真实依赖（lib/llm.js 的 complete/hasKey 与 readModels/turnState.js 的 readTurnScheduleState）。
+// 懒加载 CLI 的真实依赖（lib/llm.js 的 complete/hasKey、readModels/turnState.js 的 readTurnScheduleState、
+// turnEngine/taskState.js 的 readTurnTaskState）。
 // 只在配置检查 + 输入校验都通过后调用；import 本身不读 DB/不触网/不写文件（eventStore ensure 只在真正读取时发生）。
 // 本函数不静默 process.emitWarning / console.*：诊断静默只由 CLI main 的专用窗口 helper 负责。
 let realDepsPromise = null;
 function loadRealProbeDeps() {
   if (!realDepsPromise) {
     realDepsPromise = (async () => {
-      const [llm, turnState] = await Promise.all([
+      const [llm, turnState, taskState] = await Promise.all([
         import('../lib/llm.js'),
         import('../server/tomorrow/readModels/turnState.js'),
+        import('../server/tomorrow/turnEngine/taskState.js'),
       ]);
       return {
         complete: llm.complete,
         hasKey: llm.hasKey,
         readTurnScheduleState: turnState.readTurnScheduleState,
+        readTurnTaskState: taskState.readTurnTaskState,
       };
     })();
     realDepsPromise.catch(() => {
@@ -143,7 +147,7 @@ function parseProbeInput(raw) {
 }
 
 // 把不可信 input + 注入依赖组装成 loop 的 options；只从 input 取白名单字段，绝不把 input 其余键展开进 options
-// （避免 input 里的 callModel/readScheduleState/maxToolRounds 等覆盖注入依赖）。校验失败 → { ok:false }，不调用依赖。
+// （避免 input 里的 callModel/readScheduleState/readTaskState/maxToolRounds 等覆盖注入依赖）。校验失败 → { ok:false }，不调用依赖。
 // validateReadOnlyTurnInput 必须由调用方传入（loop.js 的校验函数），使核心依赖保持显式、可静态核对。
 function buildProbeOptions(input, deps, validateReadOnlyTurnInput) {
   const shape = parseProbeInput(input);
@@ -152,6 +156,7 @@ function buildProbeOptions(input, deps, validateReadOnlyTurnInput) {
     const depsObj = deps !== null && typeof deps === 'object' && !Array.isArray(deps) ? deps : {};
     const callModel = depsObj.callModel;
     const readScheduleState = depsObj.readScheduleState;
+    const readTaskState = depsObj.readTaskState;
     const fallbackNowMs = depsObj.nowMs === undefined ? Date.now() : depsObj.nowMs;
     const options = {
       actor: shape.actor,
@@ -159,6 +164,7 @@ function buildProbeOptions(input, deps, validateReadOnlyTurnInput) {
       nowMs: shape.hasNowMs ? shape.nowMs : fallbackNowMs,
       callModel,
       readScheduleState,
+      readTaskState,
     };
     if (shape.hasHistory) options.history = shape.history;
     validateReadOnlyTurnInput(options);
@@ -244,11 +250,11 @@ function failedProbeReport() {
 }
 
 // 手动探针主函数（纯注入；不读 env/文件/DB/网络）：
-//   ① 用 loop.validateReadOnlyTurnInput 校验组合后的 options（入参含注入 callModel/readScheduleState）；
+//   ① 用 loop.validateReadOnlyTurnInput 校验组合后的 options（入参含注入 callModel/readScheduleState/readTaskState）；
 //      失败 → 安全 {ok:false, code:'SHADOW_INVALID_INPUT', message}，不调用任何依赖。
 //   ② 调 shadow.runShadowReadOnlyTurn（内部再校验并转调 runReadOnlyTurn；只读 allowlist，失败即停）。
-//   ③ 白名单投影为 {probeVersion:1, mode:'shadow', readOnly:true, ...}，不泄漏 actor/全量日程/原始响应/异常。
-// input: { actor, text, history?, nowMs? }；deps: { callModel, readScheduleState, nowMs? }。
+//   ③ 白名单投影为 {probeVersion:1, mode:'shadow', readOnly:true, ...}，不泄漏 actor/全量日程或任务/原始响应/异常。
+// input: { actor, text, history?, nowMs? }；deps: { callModel, readScheduleState, readTaskState, nowMs? }。
 // 返回 Promise<安全 report>；不抛异常（运行时意外由 shadow / 本函数兜底为 SHADOW_FAILED 安全 report）。
 export async function runTurnShadowProbe(input = {}, deps = {}) {
   let core;
@@ -378,13 +384,13 @@ async function main() {
       const noop = () => {};
       const prepared = buildProbeOptions(
         parsed,
-        { callModel: noop, readScheduleState: noop, nowMs: Date.now() },
+        { callModel: noop, readScheduleState: noop, readTaskState: noop, nowMs: Date.now() },
         core.validateReadOnlyTurnInput,
       );
       if (!prepared.ok) return { type: 'input' };
 
       // 校验通过后才加载真实依赖：complete 直接作为 callModel（loop 只传 messages/tools/toolChoice/temperature），
-      // readTurnScheduleState 作为 reader；加载本身不读 DB、不触网。再用真实 hasKey() 复核配置。
+      // readTurnScheduleState / readTurnTaskState 作为两个 reader；加载本身不读 DB、不触网。再用真实 hasKey() 复核配置。
       return withCliConsoleSilenced(async () => {
         let real;
         try {
@@ -400,6 +406,7 @@ async function main() {
           report = await runTurnShadowProbe(parsed, {
             callModel: real.complete,
             readScheduleState: real.readTurnScheduleState,
+            readTaskState: real.readTurnTaskState,
             nowMs: prepared.options.nowMs,
           });
         } catch {

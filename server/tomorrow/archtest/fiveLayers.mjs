@@ -582,6 +582,7 @@ additions.set('app/api/admin/config/route.js', 5);
 additions.set('server/tomorrow/responsePlan.js', 'shared-contract');
 // Phase2A read-only Turn Engine: state read model L3; tool allowlist and native tool-call loop L4 (same-layer loop->tools; injected deps, no writes).
 additions.set('server/tomorrow/readModels/turnState.js', 3);
+additions.set('server/tomorrow/turnEngine/taskState.js', 4);
 additions.set('server/tomorrow/turnEngine/tools.js', 4);
 additions.set('server/tomorrow/turnEngine/loop.js', 4);
 // Phase2B-1: shadow readonly wrapper (loop only), same L4 layer. claimGuard was withdrawn from release.
