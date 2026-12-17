@@ -1,4 +1,4 @@
-import { complete, streamText, createPromptPrefixTracker, readCacheUsage, SUITE_MODEL } from '../../../lib/llm.js';
+import { complete, streamText, createPromptPrefixTracker, readCacheUsage, SUITE_MODEL, hasFileContentPart, stripFileParts } from '../../../lib/llm.js';
 import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
 import { TOOLS, MEMORY_TOOLS, AGENT_TOOLS, CALC_TOOLS, calcStatement, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
@@ -965,7 +965,7 @@ export function responsePlanFor({ history, taskTurns = null, intent = null, last
       if (m && m.role === 'assistant') { priorAssistantText = messageText(m.content); break; }
       if (m && m.role === 'user') break;
     }
-    // 审计 F2：只算本轮带的附件；之前发过的图片引用（currentDocs 里的旧图）不让后面的纯文字轮变成「附件轮」。
+    // 审计 F2：只算本轮带的附件；之前发过的文件/图片（earlierText，12-17 起旧图不再进 currentDocs）不让后面的纯文字轮变成「附件轮」。
     const hasAttachment = /〔附件：/.test(String(lastUserText || '')) || hasCurrentAttachment(attachmentContext);
     return planResponse({
       text: lastUserText,
@@ -1336,9 +1336,17 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   }
   /* 官方文件引用（2026-12-10，真实模型路径）：本轮附件转成 content 数组里的 file part——
      这是「上传拿 file_id → 对话里引用」的落点；只改发给模型的副本，落库消息仍是「〔附件：…〕」一行。 */
+  /* P0（2026-12-17，生产 400「file_ids do not exist」）：只有本轮附件能变成 file part。
+     发送前先把任何历史消息里残留的 file part 降成纯文本（旧引用可能已在供应商侧过期/删除，整轮会被 400 拒掉）；
+     本轮附件的 file part 再贴到最新一条用户消息上。失效时的兜底文本交给 generateReply → complete/streamText 重试一次。 */
+  let fileFallback = null;
+  if (Array.isArray(context.messages) && hasFileContentPart(context.messages)) {
+    context.messages = stripFileParts(context.messages, { note: '' });
+  }
   if (currentDocs.length && model.requestMode === 'real' && Array.isArray(context.messages)) {
     const parts = currentDocs.map((d) => documentPart(d.fileId)).filter(Boolean);
     if (parts.length) {
+      fileFallback = { text: docsFallback };
       const names = currentDocs.map((d) => '「' + String(d.name || '文件') + '」').join('、');
       const hasImageDoc = currentDocs.some((d) => d && d.format === 'image');
       for (let i = context.messages.length - 1; i >= 0; i--) {
@@ -1373,6 +1381,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
     injected: String(context.messages?.[0]?.content || '').includes(earlierText) } : null;
   return { ...context, ...(earlierStats ? { memories: { ...context.memories, earlier: earlierStats } } : {}),
     ...(workMetaOut ? { workMeta: workMetaOut } : {}),
+    ...(fileFallback ? { fileFallback } : {}),
     model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}), ...(autoDispatch ? { autoDispatch } : {}), ...(suite ? { suite, fallbackTools: gateAskTool(withoutArtifactTools(normalTools, plan), plan) } : {}), ...(plan ? { responsePlan: plan } : {}) };
 }
 
@@ -1521,6 +1530,8 @@ export function fixRelativeWeekdays(text, nowMs = Date.now()) {
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
   const { messages, maxTokens, model, included, questions, toolContext, thinking } = reply;
+  // P0（2026-12-17）：本轮带官方文件引用时，供应商回 400「file_ids do not exist」→ 去掉 file part、换成本地文本/说明后重试一次（见 lib/llm.js）。
+  const fileFallbackOpt = reply.fileFallback ? { fileFallback: reply.fileFallback } : {};
   // R8 材料研究前置：研究结果只改「发给模型的副本」；chatMessages 在规则分支之后可能被研究块增强（落库消息不变）。
   let chatMessages = messages;
   /* P1-E 判断留痕（route/claim/artifact → judgments.json）：
@@ -1941,7 +1952,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     const plan = reply.suite;
     let attempt;
     try {
-      attempt = await complete({ messages: chatMessages, maxTokens, signal, dispatch, temperature: 0.2, thinking, model: plan.model, suiteTools: plan.tools });
+      attempt = await complete({ messages: chatMessages, maxTokens, signal, dispatch, temperature: 0.2, thinking, model: plan.model, suiteTools: plan.tools, ...fileFallbackOpt });
     } catch (error) {
       attempt = { ok: false, code: 'provider_error', message: String((error && error.message) || error) };
     }
@@ -1992,7 +2003,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     tools = reply.fallbackTools;
   }
   if (model.requestMode === 'real' && !tools && !questions?.length && process.env.TOMORROW_CHAT_NATIVE_STREAM === '1') {
-    for await (const delta of visibleAnswer({ messages: chatMessages, signal, maxTokens, dispatch, onUsage, requireReceipt: true, thinking })) {
+    for await (const delta of visibleAnswer({ messages: chatMessages, signal, maxTokens, dispatch, onUsage, requireReceipt: true, thinking, ...fileFallbackOpt })) {
       if (signal.aborted) return { cancelled: true };
       deliver(delta);
     }
@@ -2016,7 +2027,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   let activeTools = handoffOn ? [...tools, HANDOFF_TOOL] : tools;
   let decision;
   try {
-    const options = { messages: chatMessages, maxTokens, signal, dispatch, temperature: 0.2, thinking };
+    const options = { messages: chatMessages, maxTokens, signal, dispatch, temperature: 0.2, thinking, ...fileFallbackOpt };
     observePrefix(chatMessages);
     decision = await complete(activeTools ? { ...options, tools: activeTools, toolChoice: 'auto' } : options);
   } catch (error) {
@@ -2172,7 +2183,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
        llm.js 内部 phase 'decision' 只能派发一次；不映射会触发 billing.reconciliation_required。 */
     try {
       observePrefix(fitted.messages);
-      const roundOptions = { messages: fitted.messages, maxTokens, signal, dispatch: loopRoundDispatch(dispatch, rounds + 1), temperature: 0.2, thinking };
+      const roundOptions = { messages: fitted.messages, maxTokens, signal, dispatch: loopRoundDispatch(dispatch, rounds + 1), temperature: 0.2, thinking, ...fileFallbackOpt };
       latest = await complete(activeTools ? { ...roundOptions, tools: activeTools, toolChoice: 'auto' } : roundOptions);
     } catch (error) {
       console.error('[chat] loop decision failed:', error.message);
@@ -2208,7 +2219,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       try {
         const fitted = fitLoopDecision([...working, { role: 'user', content: hint }]);
         if (fitted.ok) {
-          const fin = await complete({ messages: fitted.messages, maxTokens, signal, dispatch: loopRoundDispatch(dispatch, rounds + 2), temperature: 0.2, thinking });
+          const fin = await complete({ messages: fitted.messages, maxTokens, signal, dispatch: loopRoundDispatch(dispatch, rounds + 2), temperature: 0.2, thinking, ...fileFallbackOpt });
           if (fin && fin.ok !== false && typeof fin.content === 'string' && fin.content.trim()) {
             answer = fin.content.trim(); fallback = 'model_final';
             if (!fin.mocked) { try { onUsage(fin.usage || {}); } catch { /* 用量记账失败不阻断答复 */ } }
@@ -2244,7 +2255,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       if (!followUp) {
         return { ok: false, code: 'chat.tool_context_budget_exceeded', message: '工具结果过长，请缩小查询范围后重试', retryable: false };
       }
-      for await (const delta of visibleAnswer({ messages: followUp, signal, maxTokens, dispatch })) deliver(delta);
+      for await (const delta of visibleAnswer({ messages: followUp, signal, maxTokens, dispatch, ...fileFallbackOpt })) deliver(delta);
       if (!finalText.trim()) {
         for (const delta of chunkText(toolNotes.map((note) => note.text).join('\n'))) deliver(delta);
       }
@@ -2259,7 +2270,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
         if (!followUp) {
           return { ok: false, code: 'chat.tool_context_budget_exceeded', message: '工具结果过长，请缩小查询范围后重试', retryable: false };
         }
-        for await (const delta of visibleAnswer({ messages: followUp, signal, maxTokens, dispatch })) deliver(delta);
+        for await (const delta of visibleAnswer({ messages: followUp, signal, maxTokens, dispatch, ...fileFallbackOpt })) deliver(delta);
         if (!finalText.trim()) {
           for (const delta of chunkText(toolNotes.map((note) => note.text).join('\n'))) deliver(delta);
         }
@@ -2270,7 +2281,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     if (clean.trim()) {
       if (!(await deliverTextChunks(clean))) return { cancelled: true };
     } else {
-      for await (const delta of visibleAnswer({ messages: chatMessages, signal, maxTokens, dispatch })) deliver(delta);
+      for await (const delta of visibleAnswer({ messages: chatMessages, signal, maxTokens, dispatch, ...fileFallbackOpt })) deliver(delta);
     }
   }
   return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, ...(handoffChain.length ? { handoffChain } : {}) });

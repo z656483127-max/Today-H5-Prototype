@@ -213,10 +213,13 @@ export function chatFilesContext(actor, conversationId, current = [], { env = pr
     const label = f.format === 'image' ? '图片 OCR' : (f.format === 'pdf' && f.ocr ? 'PDF OCR' : (FORMAT_LABEL[f.format] || '文件'));
     return '【附件「' + f.name + '」（' + label + '，' + f.chars + ' 字' + (cut ? '，下面只是开头 ' + Math.min(max, f.text.length) + ' 字' : '') + '）】\n' + f.text.slice(0, max) + '\n【附件「' + f.name + '」到此为止】';
   };
-  // 2026-12-15：图片走视觉引用（文本为空），同一对话 24h 内之前发过的图片也带进 currentDocs，后续追问仍能看图（最多 2 份）。
-  const earlierImageDocs = earlier.filter((f) => f.dsFileId && f.format === 'image');
-  const docs = [...current, ...earlierImageDocs]
+  // P0（2026-12-17）：只有本轮带的附件进 currentDocs（会变成发给模型的 file part）。
+  // 之前（12-15）把 24h 内发过的图片也带进来，供应商侧旧 file_id 过期/删除后整轮被 400 拒（生产「file_ids do not exist」）；
+  // 之前发过的图片改成只在 earlierText 里留名字和说明，要再看画面请他重新发。
+  const docs = current
     .filter((f) => f.dsFileId).map((f) => ({ fileId: f.dsFileId, name: f.name, ...(f.format === 'image' ? { format: 'image' } : {}) }));
+  const earlierImages = earlier.filter((f) => f.format === 'image' && !(typeof f.text === 'string' && f.text));
+  const imageLine = (f) => '【图片「' + f.name + '」：之前发过的图片，这一轮看不到画面；要再看就请他重新发一次，别凭印象编细节】';
   const localCurrent = current.filter((f) => !f.dsFileId && typeof f.text === 'string' && f.text);
   const docsText = docs.length ? current.filter((f) => f.dsFileId && typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n') : '';
   // 任务卡 20261217-01：本轮附件与本对话 24h 内发过的完全一样（内容指纹相同；旧记录无指纹时按 名字+字节数+格式 精确相同）→ 标 repeated，
@@ -233,9 +236,8 @@ export function chatFilesContext(actor, conversationId, current = [], { env = pr
     ...(repeated ? { repeated: true } : {}),
     // 审计 F2：分清「本轮带的」和「之前发过的」——材料分析要求、ResponsePlan 的附件判断只看本轮（加性键，0 时不出现）。
     ...(current.length ? { currentCount: current.length } : {}),
-    ...(docs.length && earlierImageDocs.length ? { earlierDocsCount: earlierImageDocs.filter((f) => f.dsFileId).length } : {}),
     currentText: localCurrent.map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n'),
-    earlierText: earlier.length ? '【本对话里他之前发过的文件（接着问时以这里的文字为准；只给了开头的，后面的内容你看不到，要照实说）】\n' + earlier.filter((f) => typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_EARLIER_CHARS)).join('\n\n') : '',
+    earlierText: earlier.length ? '【本对话里他之前发过的文件（接着问时以这里的文字为准；只给了开头的，后面的内容你看不到，要照实说）】\n' + [...earlier.filter((f) => typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_EARLIER_CHARS)), ...earlierImages.map(imageLine)].join('\n\n') : '',
     ...(docs.length ? { currentDocs: docs, currentDocsText: docsText } : {}),
   };
 }
