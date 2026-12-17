@@ -45,6 +45,15 @@ export function getScheduleEvent(actor, id) {
   return row ? eventView(row) : null;
 }
 
+// 回执状态核对用（20261217-03）：连同软删的一起读，区分「还在 / 已删除 / 查不到」。
+export function scheduleEventState(actor, id) {
+  const db = ensureSqlite();
+  const row = db.prepare('SELECT * FROM tomorrow_schedule_events WHERE id = ? AND owner_id IS ?')
+    .get(String(id || ''), scheduleOwnerKey(actor));
+  if (!row) return { state: 'missing', event: null };
+  return { state: row.deleted_at ? 'deleted' : 'active', event: eventView(row), ...(row.deleted_at ? { deletedAt: row.deleted_at } : {}) };
+}
+
 export function insertScheduleEvent(actor, value, { now = Date.now() } = {}) {
   const db = ensureSqlite();
   const id = 'cal-' + randomUUID();

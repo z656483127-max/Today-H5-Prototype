@@ -2177,6 +2177,13 @@
     "evidence": "export async function judgeProactive(inputs, { env = process.env, complete = null, now = Date.now(), signal } = {}) {"
   },
   {
+    "file": "server/tomorrow/chat/receiptStatus.js",
+    "layer": 3,
+    "responsibility": "执行回执 → 下一轮模型副本里的权威状态：按日程存储/站内投递记录核对提醒还在/已删/查不到，并给出跨对话的日程提醒清单（只读）",
+    "evidenceLine": 87,
+    "evidence": "export function receiptStatusNote(actor, receipts, { live = true, nowMs = Date.now(), env = process.env, deps = null } = {}) {"
+  },
+  {
     "file": "server/tomorrow/readModels/semanticShadow.js",
     "layer": 3,
     "responsibility": "语义判断影子：经 L2 语义判断模块判一次 + 与规则 plan 逐维比对 + 影子日志存储（只记录不生效）",

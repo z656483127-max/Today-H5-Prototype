@@ -60,6 +60,7 @@
     "lib/llm-circuit-retry.test.mjs",
     "lib/llm-error-diagnostics.test.mjs",
     "server/tomorrow/chat-stale-file-ref.test.mjs",
+    "server/tomorrow/chat-receipt-status.test.mjs",
     "lib/llm-fallback.test.mjs",
     "lib/llm-matrix.test.mjs",
     "lib/llm-suite-tools.test.mjs",
