@@ -2551,7 +2551,7 @@
     "file": "server/tomorrow/application/workActions.js",
     "layer": 4,
     "responsibility": "工作域动作应用服务（L4）：Event/Reminder（含 end 区间与同 title+start 补齐合并）、Routine、显式禁忌、追问跟进执行 applyFollowupReply（只改上一条 Event reminders，不新建事件/不叠加）、past 说明、生成意图→产物入口。",
-    "evidenceLine": 82,
+    "evidenceLine": 85,
     "evidence": "export function performEvent({ actor, text, nowMs = Date.now(), conversationId = null, turnId = null } = {}) {"
   },
   {
