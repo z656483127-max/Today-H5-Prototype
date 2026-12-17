@@ -254,3 +254,148 @@ test('信号不越权：routeIntent / gapDetect 只作输入，决策只在 resp
   const adm = fs.readFileSync(new URL('./chat/admission.js', import.meta.url), 'utf8');
   assert.match(adm, /memoryActionOf\(text\)/);
 });
+
+// ———————————————— 同类问题审计（PR #47 复查）回归 ————————————————
+const { withMaterialAnalysisGuide, hasCurrentAttachment, MATERIAL_GUIDE_MARK } = await import('./chat/materialAnalysis.js');
+const { isTaskRequest } = await import('./application/gapDetect.js');
+const RPL = await import('./chat/reply.js');
+
+test('审计 F1：未知词只认 ≤4 字裸名词；带人称/疑问词/状态尾/祝福语的话正常接，且不因未知词强制不记', () => {
+  for (const t of ['我打算辞职', '加班中', '周末愉快', '啥意思', '车将怎么弄', '搞一下车将', '失眠了', '新年快乐']) {
+    const p = plan(t);
+    assert.notEqual(p.reason, 'unknown_term', t);
+    assert.equal(p.needs_clarification, false, t);
+    assert.doesNotMatch(planGuidanceOf(p), /是指什么/, t);
+  }
+  assert.equal(plan('我打算辞职').memory_action, 'candidate', '关于自己的打算照常进待确认，不因未知词规则丢掉');
+  // 正例不变：真看不懂的裸词先确认
+  const p = plan('车将');
+  assert.equal(p.reason, 'unknown_term');
+  assert.equal(p.blocking_question, '你说的「车将」是指什么？');
+  // 认识的常用词：引导明确「认识就正常接，不要反问」
+  assert.match(RP.planGuidance(plan('火锅')), /你认识这个词（常用词、品牌、概念）就正常自然接话，不要反问/);
+  // finish 不再因 unknownTerm 强制 skip：记忆仍按内容判（裸名词本身没说自己 → skip）
+  assert.equal(plan('车将').memory_action, RP.memoryActionOf('车将').action);
+});
+function planGuidanceOf(p) { return RP.planGuidance(p); }
+
+test('审计 F2（黄金 5 根因）：旧附件 / 重复图 / 旧附件对话里的「车将」——不再每轮注入材料分析要求', async () => {
+  const env = { STORE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'rp-f2-')) };
+  const T0 = Date.parse('2026-12-17T03:00:00Z');
+  const parse = async () => ({ ok: true, text: '米黄墙 空调 器械架', format: 'image', mime: 'image/jpeg', bytes: 26 });
+  const opts = (ms) => ({ env, nowMs: ms, parse, ocr: parse, upload: async () => ({ ok: false, code: 'off' }) });
+  const img = Buffer.from('same-image-bytes').toString('base64');
+  const a = await addChatFile('rp-f2', { name: 'IMG_9.jpg', mime: 'image/jpeg', base64: img }, opts(T0));
+  const first = attachToTurn('rp-f2', [a.file.fileId], 'c2', { env, nowMs: T0 });
+  const firstCtx = chatFilesContext('rp-f2', 'c2', first.files, { env, nowMs: T0 });
+  assert.equal(firstCtx.currentCount, 1);
+  assert.ok(String(withMaterialAnalysisGuide(firstCtx).earlierText || '').includes(MATERIAL_GUIDE_MARK), '本轮真带了材料：照常给分析要求');
+
+  // ① 旧附件：之后的纯文字轮（「你好」「我喜欢法拉利」）不再注入材料分析要求，也不算附件轮
+  const later = chatFilesContext('rp-f2', 'c2', [], { env, nowMs: T0 + 60_000 });
+  assert.match(later.earlierText, /IMG_9\.jpg/, '旧附件内容仍可供追问');
+  assert.equal(later.currentCount, undefined);
+  assert.equal(hasCurrentAttachment(later), false);
+  const laterCtx = withMaterialAnalysisGuide(later);
+  assert.equal(laterCtx, later, '没有本轮材料：原样返回');
+  for (const t of ['你好', '我喜欢法拉利']) {
+    const r = reply([t], { attachmentContext: laterCtx });
+    assert.doesNotMatch(system(r), /材料分析要求|4）下一步/, t);
+    assert.ok(!r.responsePlan.context_needed.includes('attachment'), t);
+  }
+  // 官方文件引用形态：之前的图片混在 currentDocs 里（earlierDocsCount 标出来），同样不算本轮
+  const docsLater = { currentText: '', earlierText: '', currentDocs: [{ fileId: 'ds-old', name: 'IMG_9.jpg', format: 'image' }], currentDocsText: '', earlierDocsCount: 1 };
+  assert.equal(hasCurrentAttachment(docsLater), false);
+  assert.equal(withMaterialAnalysisGuide(docsLater), docsLater);
+
+  // ② 重复图：同一张图原样再发——不注入分析结构，只留「简短说刚看过」
+  const b = await addChatFile('rp-f2', { name: 'IMG_9.jpg', mime: 'image/jpeg', base64: img }, opts(T0 + 120_000));
+  const again = attachToTurn('rp-f2', [b.file.fileId], 'c2', { env, nowMs: T0 + 120_000 });
+  const againCtx = chatFilesContext('rp-f2', 'c2', again.files, { env, nowMs: T0 + 120_000 });
+  assert.equal(againCtx.repeated, true);
+  const guided = withMaterialAnalysisGuide(againCtx);
+  assert.equal(guided, againCtx, '重复附件不加分析要求');
+  const marker = '〔附件：IMG_9.jpg · 图片 · 26 B〕';
+  const rr = reply(['帮我看看这份文件\n' + marker, '这张图是米黄墙、空调和器械架。', '帮我看看这份文件\n' + marker], { attachmentContext: guided });
+  assert.equal(rr.responsePlan.flags.repeatAttachment, true);
+  assert.doesNotMatch(system(rr), /材料分析要求|一句结论 \+ 3–6 条关键事实/);
+  assert.match(system(rr), /简短说一句刚看过/);
+
+  // ③ 旧附件对话里的「车将」：仍是未知词先确认（旧图不让它变成「附件轮」）
+  const rc = reply(['车将'], { attachmentContext: withMaterialAnalysisGuide(chatFilesContext('rp-f2', 'c2', [], { env, nowMs: T0 + 180_000 })) });
+  assert.equal(rc.responsePlan.reason, 'unknown_term');
+  assert.match(system(rc), /你说的「车将」是指什么？/);
+  assert.doesNotMatch(system(rc), /材料分析要求/);
+  // 带官方旧图引用的形态也一样
+  const rd = reply(['车将'], { attachmentContext: docsLater });
+  assert.equal(rd.responsePlan.reason, 'unknown_term');
+});
+
+test('审计 F3：「做完了」不是要文档——不给生成工具、不注入活材料引导；真要交付物照常', () => {
+  for (const t of ['周报做好了', '方案我自己写好了', '今天的报告写完了', '我刚写完一份报告', 'PPT做好了']) {
+    const p = plan(t);
+    assert.notEqual(p.mode, 'deliver', t);
+    assert.equal(p.artifact_allowed, false, t);
+    const r = reply([t], { noTools: false });
+    for (const n of ARTIFACT_TOOLS) assert.ok(!toolNames(r).includes(n), t + ' 不给 ' + n);
+    assert.doesNotMatch(system(r), /【活材料/, t);
+  }
+  for (const t of ['帮我写一份周报', '帮我把报告写完', '做好一份PPT给我', '写好的报告再改一版']) {
+    assert.equal(plan(t).artifact_allowed, true, t);
+  }
+});
+
+test('审计 F4：愿望类目标不套「围绕…列个下一步清单」；有依据的目标照常', () => {
+  assert.equal(S.suggestionValueGate({ template: 'memory-next', factType: 'goal', topic: '换辆车', factText: '用户想换辆车' }).action, 'skip');
+  assert.equal(S.suggestionValueGate({ template: 'memory-next', factType: 'goal', topic: '明年创业', factText: '用户打算明年创业' }).action, 'skip');
+  assert.equal(S.suggestionValueGate({ template: 'memory-next', factType: 'goal', topic: '产品评审', factText: '用户下周要进行产品评审，需要把准备工作拆成待办步骤' }).action, 'show');
+  const NOW = Date.parse('2026-12-17T02:00:00Z');
+  const r = S.suggestionsFromSignals({
+    owner: 'rp-wish', now: NOW,
+    eligibleUserFacts: [{ factId: 'w1', text: '用户想换辆车', type: 'goal', scope: 'global', subject: 'self', certainty: 'stated', sensitivity: 'normal' }],
+  }, { now: NOW, limit: 5 });
+  assert.ok(!r.items.some((i) => /换辆车/.test(i.text)), JSON.stringify(r.items.map((i) => i.text)));
+});
+
+test('审计 F5：自我宣告（我要换工作了/我要换房子/我们要装修了）不是派活，不追问；真派活照旧追问 1 个', () => {
+  for (const t of ['我要换工作了', '我要换房子', '我们要装修了']) {
+    assert.equal(isTaskRequest(t), false, t);
+    const p = plan(t);
+    assert.notEqual(p.mode, 'action', t);
+    const r = reply([t]);
+    assert.deepEqual(r.questions, [], t);
+    assert.doesNotMatch(system(r), /【任务缺件】/, t);
+  }
+  for (const t of ['帮我把客厅装一下吧', '帮我买个车', '我要装修客厅，你帮我盯一下', '我们要推进展台项目']) {
+    assert.equal(isTaskRequest(t), true, t);
+    assert.equal(reply([t]).questions.length, 1, t);
+  }
+});
+
+test('审计 F6：ask_user 也受 plan 管——闲聊/偏好/简单问句不给；行动/交付轮给但只许 1 题，执行时硬截到 1 题', () => {
+  for (const t of ['我喜欢法拉利', '今天有什么安排', '你好']) {
+    assert.ok(!toolNames(reply([t], { noTools: false })).includes('ask_user'), t);
+  }
+  const d = reply(['帮我写一份项目交付计划'], { noTools: false });
+  const ask = (d.tools || []).find((x) => x.function.name === 'ask_user');
+  assert.ok(ask, '交付轮仍可问');
+  assert.equal(ask.function.parameters.properties.questions.maxItems, 1);
+  assert.doesNotMatch(ask.function.description, /1-3 个问题/);
+  const clamped = RPL.clampAskArgs('ask_user', { questions: [{ title: 'A' }, { title: 'B' }, { title: 'C' }] });
+  assert.deepEqual(clamped.questions.map((q) => q.title), ['A']);
+  assert.deepEqual(RPL.clampAskArgs('weather_get', { x: 1 }), { x: 1 });
+  // 全局 schema 不动（后台任务等其他主体仍按各自口径）
+  assert.ok(RPL.gateAskTool([{ type: 'function', function: { name: 'ask_user', parameters: { properties: { questions: { maxItems: 3 } } } } }], null)[0].function.parameters.properties.questions.maxItems === 3);
+});
+
+test('审计 F16 / T3：plan 缺失（决策异常降级）时也最多 1 问；旧「最多三问」提示与人设里的「最多三个」都已删除', () => {
+  const out = RPL.judgmentGuidance([{ role: 'user', content: '把客厅装一下吧' }], null, null, null, null);
+  assert.equal(out.questions.length, 1, JSON.stringify(out.questions));
+  assert.ok(out.asks.length <= 1);
+  assert.match(out.text, /【任务缺件】只问下面这一个澄清问题/);
+  assert.doesNotMatch(out.text, /最多三问|一行一个/);
+  const src = fs.readFileSync(new URL('./chat/reply.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /最多三问/);
+  const persona = fs.readFileSync(new URL('../../lib/prompts.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(persona, /最多三个/);
+});

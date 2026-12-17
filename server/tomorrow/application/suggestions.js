@@ -36,6 +36,7 @@ import { isOpenTask } from '../taskOpen.js';
 import { businessDayKey, businessTimeZone } from '../businessDay.js';
 import { composerRoute, routeIntent } from '../intentRouter.js';
 import { isOneOffDirective } from '../memory/autoCommit.js';
+import { isWishText } from '../responsePlan.js';
 
 /* 任务卡 20261217-01 灵感价值门（show/skip）：候选 → 价值判断 → 程序展示。没有高价值就不出，不凑数。
    真机反馈：「基于《每天 9:00 推送…》帮我列个更新检查清单」「围绕「车将」…列下一步清单」「围绕「默认都」…列下一步清单」——
@@ -52,6 +53,7 @@ const SKIP_TEMPLATES = Object.freeze({
   'conversation-next': '最近对话标题不是待办信号：不套「接着往下聊」',
   'memory-next:fact': '普通记忆事实不是待办：不套「下一步清单」',
   'memory-next:weak-topic': '记忆主题是口令碎片/太短看不出意思',
+  'memory-next:wish': '愿望/打算是此刻的想法，不是要推进的事：不套「下一步清单」',
 });
 /** 单条候选的价值判断：{ action:'show'|'skip', reason }。纯函数。 */
 export function suggestionValueGate(def) {
@@ -64,6 +66,8 @@ export function suggestionValueGate(def) {
     if (def.factType !== 'goal') return { action: 'skip', reason: SKIP_TEMPLATES['memory-next:fact'] };
     const topic = String(def.topic || '');
     if (topic.length < 3 || isOneOffDirective(topic) || isOneOffDirective(def.factText)) return { action: 'skip', reason: SKIP_TEMPLATES['memory-next:weak-topic'] };
+    // 愿望 / 打算（「想换辆车」）是此刻的想法，不是要推进的事：不拿来凑「下一步清单」（审计 F4，与法拉利黄金用例同类）。
+    if (isWishText(def.factText) || isWishText(topic)) return { action: 'skip', reason: SKIP_TEMPLATES['memory-next:wish'] };
   }
   return { action: 'show', reason: 'grounded_signal' };
 }

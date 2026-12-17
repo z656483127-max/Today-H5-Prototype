@@ -9,7 +9,7 @@
 //     原样保留：plan 只把它们标成 mode='action'，不改其路由、时间解析、执行与回执。
 //   · blocking_question 最多 1 个；只有 action/deliver 模式、且缺的是「不问会做错」的信息时才有。
 // 合约文档：docs/plan/ResponsePlan-行为合约-20261217.md；黄金用例：server/tomorrow/response-plan.test.mjs。
-import { routeIntent, materialIntentOf, isMaterialRevisionText } from './intentRouter.js';
+import { routeIntent, materialIntentOf, isMaterialRevisionText, doneStatement } from './intentRouter.js';
 import { isGreetingOrAck, isQuestionLike, isExplicitRemember, noRecordTurn, isOneOffDirective } from './memory/autoCommit.js';
 
 export const RESPONSE_PLAN_VERSION = 1;
@@ -33,6 +33,11 @@ const REQUEST_SHELL_RE = /(?:帮|给|替|告诉|提醒|叫|喊|问|让|陪|带|�
 const SELF_MENTION_RE = /我|咱|俺|(?:老婆|老公|女儿|儿子|孩子|爸爸|妈妈|父母|家里|宝宝|猫|狗)/u;
 // 愿望 / 打算（想换车、想买包、打算学钢琴）：是此刻的想法，不是派活，也不是稳定事实 → 最多候选。
 const WISH_RE = /(?:^|[，,。；;！!\s])(?:(?:现在|最近|今年|明年|以后|将来|过两年|下个?月|年底)\s*)?(?:我|我们|咱们?)?(?:也|还|真|好|一直|最近|有点|挺)?(?:想|想要|好想|很想|打算|准备|考虑|琢磨着?)(?:换|买|入手|弄|搞|去|学|试试|养|租|卖|装|做|开|报|搬|转行|跳槽|创业)/u;
+// 事实/记忆文本里的愿望（「用户想换辆车」「用户打算明年创业」）：灵感价值门用来挡「围绕愿望列下一步清单」（审计 F4）。
+export function isWishText(text) {
+  const t = String(text == null ? '' : text).replace(/^\s*(?:用户|他|她)\s*/u, '');
+  return WISH_RE.test(t) || /^(?:(?:现在|最近|今年|明年|以后|将来)\s*)?(?:想|想要|好想|很想|打算|考虑|琢磨着?|计划着?)[^，。；;]{0,6}?(?:换|买|入手|去|学|试|创业|跳槽|转行|搬|装修|养|报|租|卖)/u.test(t);
+}
 const DELEGATION_RE = /(?:帮我|给我|替我|麻烦你?|请你?|你(?:帮|来|去|给)|能不能帮|可以帮|帮忙)/u;
 // 一次性指令/口令碎片判定放在 memory/autoCommit.js（与 splitForCommit 同口径，避免循环依赖），这里重导出。
 export { isOneOffDirective };
@@ -79,6 +84,25 @@ const DATE_RE = /今天|明天|后天|今晚|这周|本周|周末|几号|星期|
 const ADVICE_Q_RE = /(?:该不该|要不要|值不值|是不是|怎么样|好不好|行不行|合不合适|有什么建议|怎么办|怎么选)/u;
 const SUGGEST_ASK_RE = /(?:有什么建议|给点建议|建议一下|推荐(?:一下|几个|点)?|下一步(?:该|做|怎么)|接下来(?:该|做|怎么)|还能做什么|有什么可以做|出出主意|给我点主意)/u;
 // 短到看不出意思、又不是问候/应答/口令/问句的裸词（「车将」）：先确认，不猜、不拆、不生成。
+const UNKNOWN_TERM_EXCLUDE_RE = /[我你您他她它咱俺啥谁哪几]|什么|怎么|为啥|多少/u;
+const UNKNOWN_TERM_TAIL_RE = /[中了吗呢啊吧呀哦嘛哈]$/u;
+const COMMON_PHRASE_RE = /(?:快乐|愉快|顺利|加油|辛苦|好梦|晚安|早安|午安|新年|生日|节日|平安|健康|发财|如意)/u;
+function looksLikeBareTerm(compact) {
+  if (!compact || !/^[\p{Script=Han}]+$/u.test(compact)) return false;
+  const n = hanLen(compact);
+  if (n < 1 || n > 4) return false;
+  if (VERBISH_RE.test(compact) || UNKNOWN_TERM_EXCLUDE_RE.test(compact) || UNKNOWN_TERM_TAIL_RE.test(compact) || COMMON_PHRASE_RE.test(compact)) return false;
+  return true;
+}
+// 「我刚写完一份报告 / 方案已经做好了」：完成动词 + 没有派活前缀（帮我/给我/你来…）= 在说做完了。
+const COMPLETED_RE = /(?:刚|刚刚|已经|已|都)[^，。,！!]{0,4}(?:写|做|弄|搞|整理|改|交|发|出|赶)(?:完|好)|(?:写|做|弄|搞|整理|改|交|发|出|赶)(?:完|好)(?:了|啦)|搞定了|发出去了/u;
+// 仍在对我说话（你…/发我/给我/再/重新）的不算「做完了」：「你写好了发我」是派活。
+const STILL_ASKING_RE = /你|您|发我|给我|再|重新|继续|帮我|替我/u;
+function safeDone(body) {
+  if (STILL_ASKING_RE.test(body)) return false;
+  try { if (doneStatement(body)) return true; } catch { /* 信号失败按没说做完处理 */ }
+  return COMPLETED_RE.test(body);
+}
 const VERBISH_RE = /[是有在要想去来做看说听吃喝买换走跑写读学玩用给拿放开关睡起叫记查找帮把被让请能会该得了过着吗呢吧啊呀哦嗯好行对错没不]/u;
 
 function contextNeeded({ body, mode, hasAttachment }) {
@@ -155,8 +179,8 @@ export function planResponse(input = {}) {
   const finish = () => {
     plan.context_needed = contextNeeded({ body, mode: plan.mode, hasAttachment });
     if (SUGGEST_ASK_RE.test(body)) plan.suggestion_action = 'consider';
-    // 未知词 / 重复附件：这一轮什么都不记。
-    if (plan.flags.unknownTerm || plan.flags.repeatAttachment) plan.memory_action = 'skip';
+    // 重复附件：这一轮什么都不记。未知词不在这里强制（记不记仍由 memoryActionOf 按内容判；裸名词本身多半就是 skip）。
+    if (plan.flags.repeatAttachment) plan.memory_action = 'skip';
     return plan;
   };
   if (!body && !hasAttachment) return finish(set({ reason: 'empty', confidence: 'low' }));
@@ -186,6 +210,8 @@ export function planResponse(input = {}) {
   const docRouted = !!(intent && intent.ok !== false && intent.intent === 'document');
   const explicitDeliver = DELIVER_RE.test(body);
   const revision = !!input.revisionContext && isMaterialRevisionText(body);
+  // 「周报做好了 / 方案我自己写好了 / 我刚写完一份报告」是在说做完了，不是要一份东西：不进交付（审计 F3）。
+  const doneSaid = !question && safeDone(body);
   const acceptOffer = !!prior && OFFER_RE.test(prior) && AFFIRM_RE.test(body);
   let material = null;
   if (!docRouted && !explicitDeliver) {
@@ -193,7 +219,7 @@ export function planResponse(input = {}) {
     const m = question ? null : materialSignal(body.replace(FALSE_OUT_VERB_RE, ' '), intent);
     material = m && m.material ? m : null;
   }
-  if (docRouted || explicitDeliver || revision || acceptOffer || material) {
+  if (!doneSaid && (docRouted || explicitDeliver || revision || acceptOffer || material)) {
     return finish(set({
       mode: 'deliver', needs_action: true, artifact_allowed: true, confidence: docRouted || explicitDeliver || revision ? 'high' : 'medium',
       reason: docRouted ? 'document_route' : explicitDeliver ? 'explicit_deliverable' : revision ? 'revise_prior_material' : acceptOffer ? 'accept_offer' : 'material_request',
@@ -232,8 +258,9 @@ export function planResponse(input = {}) {
   }
 
   // ⑦ 看不懂的裸词：先确认一次（不猜、不拆、不执行、不生成）。
+  // 只认「≤4 个汉字的裸名词」：带人称（我打算辞职）、疑问词（啥意思）、状态/语气尾（加班中、失眠了）、祝福语（周末愉快）都不算（审计 F1）。
   const compact = body.replace(/[\s，,。.！!？?～~…、]/gu, '');
-  if (!hasAttachment && compact && hanLen(compact) <= 6 && /^[\p{Script=Han}]+$/u.test(compact) && !VERBISH_RE.test(compact)) {
+  if (!hasAttachment && looksLikeBareTerm(compact)) {
     return finish(set({ mode: 'chat', needs_clarification: true, blocking_question: '你说的「' + compact + '」是指什么？', confidence: 'low', reason: 'unknown_term', flags: { unknownTerm: compact } }));
   }
 
@@ -270,7 +297,7 @@ export function planGuidance(plan) {
   const lines = [];
   const f = plan.flags || {};
   if (f.unknownTerm) {
-    lines.push('他这句只有「' + f.unknownTerm + '」：如果这不是你确定认识的词，只问一句「' + plan.blocking_question + '」，不要猜它是什么、不要拆字解释、不要执行、不要列清单或生成任何材料；如果是你确定的常用词，自然接一句并顺口确认他想聊什么。');
+    lines.push('他这句只有「' + f.unknownTerm + '」：你认识这个词（常用词、品牌、概念）就正常自然接话，不要反问；只有确实不认识、猜了可能会错时，才只问一句「' + plan.blocking_question + '」，不要猜它是什么、不要拆字解释、不要执行、不要列清单或生成任何材料。');
   } else if (f.repeatAttachment) {
     lines.push('这份附件和他刚发过的完全一样，也没有新问题：简短说一句刚看过、内容没有变化，问他这次想看哪一点；不要把之前的解释、免责声明再说一遍。');
   } else if (plan.mode === 'memory' || f.wish) {

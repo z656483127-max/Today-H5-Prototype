@@ -212,7 +212,8 @@ export function chatFilesContext(actor, conversationId, current = [], { env = pr
     return '【附件「' + f.name + '」（' + label + '，' + f.chars + ' 字' + (cut ? '，下面只是开头 ' + Math.min(max, f.text.length) + ' 字' : '') + '）】\n' + f.text.slice(0, max) + '\n【附件「' + f.name + '」到此为止】';
   };
   // 2026-12-15：图片走视觉引用（文本为空），同一对话 24h 内之前发过的图片也带进 currentDocs，后续追问仍能看图（最多 2 份）。
-  const docs = [...current, ...earlier.filter((f) => f.dsFileId && f.format === 'image')]
+  const earlierImageDocs = earlier.filter((f) => f.dsFileId && f.format === 'image');
+  const docs = [...current, ...earlierImageDocs]
     .filter((f) => f.dsFileId).map((f) => ({ fileId: f.dsFileId, name: f.name, ...(f.format === 'image' ? { format: 'image' } : {}) }));
   const localCurrent = current.filter((f) => !f.dsFileId && typeof f.text === 'string' && f.text);
   const docsText = docs.length ? current.filter((f) => f.dsFileId && typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n') : '';
@@ -226,6 +227,9 @@ export function chatFilesContext(actor, conversationId, current = [], { env = pr
   const repeated = current.length > 0 && current.every((f) => sentBefore.some((g) => sameFile(f, g)));
   return {
     ...(repeated ? { repeated: true } : {}),
+    // 审计 F2：分清「本轮带的」和「之前发过的」——材料分析要求、ResponsePlan 的附件判断只看本轮（加性键，0 时不出现）。
+    ...(current.length ? { currentCount: current.length } : {}),
+    ...(docs.length && earlierImageDocs.length ? { earlierDocsCount: earlierImageDocs.filter((f) => f.dsFileId).length } : {}),
     currentText: localCurrent.map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n'),
     earlierText: earlier.length ? '【本对话里他之前发过的文件（接着问时以这里的文字为准；只给了开头的，后面的内容你看不到，要照实说）】\n' + earlier.filter((f) => typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_EARLIER_CHARS)).join('\n\n') : '',
     ...(docs.length ? { currentDocs: docs, currentDocsText: docsText } : {}),

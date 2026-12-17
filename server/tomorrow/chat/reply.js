@@ -10,6 +10,7 @@ import { v2ToLegacyAsks } from '../contracts/askCardV2.js';
 import { trackTaskGaps, isTaskRequest } from '../application/gapDetect.js';
 // 任务卡 20261217-01：ResponsePlan 行为合约——规则层只给信号，本轮问/记/推/生成由 plan 统一决定（shared-contract 纯函数）。
 import { planResponse, planGuidance } from '../responsePlan.js';
+import { hasCurrentAttachment } from './materialAnalysis.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { autoCommitEnabled } from '../memory/autoCommit.js';
 import { chatBudget, estimateTextTokens, fitInputBudget } from '../../ports/contextBudget.js';
@@ -455,6 +456,7 @@ async function runTools(calls, emit, toolContext = null, handoff = null, memo = 
     const callId = typeof call.id === 'string' && call.id ? call.id : 'tool-' + notes.length;
     let args = {};
     try { args = JSON.parse(call.function?.arguments || '{}'); } catch {}
+    args = clampAskArgs(name, args);
     // P0-A：同工具+同参数已执行过 → 不重复执行（副作用工具也不会被重放），直接复用上次结果并明确告诉模型据结果回答。
     const sig = toolCallSignature(call);
     if (memo && memo.has(sig)) {
@@ -742,7 +744,7 @@ const MATERIAL_GUIDE_BODY = [
 const MATERIAL_UPDATE_GUIDE = '【活材料·更新/换一版】如果他已经有同一主题的材料（见下方「已有材料/文档」），且这轮是「更新/加最新进展/压缩成一页/换成给老板看的/语气再正式点/换种形态」：优先在旧版基础上改——generate_document 传同一个 docId 生成新版本（标题保持一致）；换形态（文档↔可视化页）就重新生成对应产物；不要因为“今天生成过”拒绝或原样重复旧内容。';
 const MATERIAL_REVISION_GUIDE = '【按用户描述修订（R9.0）】本轮用户是在改上一版（见上面「上一版内容（修订底稿）」）：只改他明确指定的地方（标题/某条/某段/加一节/删一条/改数据/改语气），没有要求改的标题、段落、列表、数字、来源、顺序尽量逐字保留；不要重写全篇，不要用新搜索内容替换旧内容，也不要把旧内容删掉。必须输出完整的新版 markdown（不是只给 diff）。文档：调用 generate_document，format 用原格式（默认 docx），docId 传上一版 block 里给出的 docId（同一 docId 出新版本，旧版保留），title 只在用户要求改标题时才换，否则保持原标题；可视化页：调用 generate_visual_page，markdown 为改好的完整正文，title 用原标题（或用户要求的新标题），旧来源/参考来源原样保留。回复只说一句：改了哪里 + 新版已生成（旧版保留），不要复述全文。若用户要求「再详细一点/更详细/展开讲讲/加上你的分析判断」：保留上一版骨架、事实与参考来源，逐节补充细节与依据，把「分析/判断」单独写出来并区分事实与推断（推断标明），不编造事实/来源，输出完整新版（不是只给新增段落或只聊思路）。';
 
-function judgmentGuidance(history, taskTurns, memory, intent = null, plan = null) {
+export function judgmentGuidance(history, taskTurns, memory, intent = null, plan = null) {
   const turns = history.filter(message => message.role === 'user');
   const text = turns.at(-1)?.content ?? '';
   // 任务卡 20261217-01：artifact_allowed=false 时不走材料路径（「今天出行有什么安排」不再被「出」+「安排」判成要文档）。
@@ -808,10 +810,9 @@ function judgmentGuidance(history, taskTurns, memory, intent = null, plan = null
         (wording ? '\n可核对的记录顺序：' + wording : '\n（手上还没有能串成时间链的三条记录：只说你能看到的和你的推断，不编因果。）'));
     }
   } catch (_) { /* 判断单元失败不阻断对话 */ }
-  const gapQuestions = !gapAllowed ? [] : plan ? [plan.blocking_question] : gaps.questions;
-  if (gapQuestions.length && !hasAttachment) parts.push(plan
-    ? '【任务缺件】只问下面这一个澄清问题（不问会做错的关键信息），输出仅为问题原文，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gapQuestions[0]
-    : '【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。输出仅为问题原文，一行一个，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gapQuestions.join('\n'));
+  // 审计 F16：没有 plan（决策异常 fail-open）时也只问 1 个——「一轮最多一个阻塞问题」不因降级失效；旧的三问路径已删除。
+  const gapQuestions = !gapAllowed ? [] : plan ? [plan.blocking_question] : gaps.questions.slice(0, 1);
+  if (gapQuestions.length && !hasAttachment) parts.push('【任务缺件】只问下面这一个澄清问题（不问会做错的关键信息），输出仅为问题原文，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gapQuestions[0]);
   /* 明确任务指令（「建个任务/提醒我/待办」）→ 直接执行，不做六缺件追问。
      实测 bug：用户说「帮我建个任务：周三前把方案定稿」→ 六缺件反问「什么样才算合格？谁负责？给谁用？」
      → 什么也没建，用户以为坏了。建任务是低风险写操作，不该拦在澄清环节。
@@ -830,13 +831,13 @@ function judgmentGuidance(history, taskTurns, memory, intent = null, plan = null
         if (built.ok && Array.isArray(built.asks)) {
           // plan 只放行 1 个阻塞问题：结构化卡也只留与它同一槽的那一问
           const hit = plan ? built.asks.filter((a) => a && a.question === plan.blocking_question) : [];
-          asks = plan ? hit.slice(0, 1) : built.asks.slice(0, 3);
+          asks = plan ? hit.slice(0, 1) : built.asks.slice(0, 1);
         }
       }
     } catch (_) { asks = []; }
   }
   const askQuestions = asks.map((a) => String(a.question || '')).filter(Boolean);
-  let questions = (taskRouted || (material && material.material && !material.explicitTemplate) || hasAttachment) ? [] : [...new Set([...askQuestions, ...gapQuestions])].slice(0, plan ? 1 : 3);
+  let questions = (taskRouted || (material && material.material && !material.explicitTemplate) || hasAttachment) ? [] : [...new Set([...askQuestions, ...gapQuestions])].slice(0, 1);
   // 主控本轮回应要求（未知词先确认 / 重复附件不复述 / 偏好愿望自然接话 / 简单问句不生成文档）
   const planText = taskRouted ? '' : planGuidance(plan);
   if (planText) parts.push(planText);
@@ -870,7 +871,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null, plan = null
   }
   if (intent?.decision === 'ask' && Array.isArray(intent.asks) && intent.asks.length) {
     // 歧义反问覆盖六缺件问题：只问“这轮到底要做什么”，不混入字段追问。
-    questions = intent.asks.slice(0, 3);
+    questions = intent.asks.slice(0, 1);
     asks = [];
   }
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
@@ -889,6 +890,31 @@ export function withoutArtifactTools(tools, plan) {
   if (!Array.isArray(tools) || !plan || plan.artifact_allowed) return tools;
   const kept = tools.filter((t) => !(t && t.function && ARTIFACT_TOOL_NAMES.has(t.function.name)));
   return kept.length ? kept : undefined;
+}
+
+/* 审计 F6：ask_user 也是「问」——同样受 ResponsePlan 管：
+   chat / answer / memory 轮不给（不拿问卷挡闲聊/偏好/简单问句）；action / deliver 轮给，但一次只许 1 个问题。 */
+export const ASK_TOOL_MAX_QUESTIONS = 1;
+export function gateAskTool(tools, plan) {
+  if (!Array.isArray(tools) || !plan) return tools;
+  const allowAsk = plan.mode === 'action' || plan.mode === 'deliver';
+  const out = [];
+  for (const t of tools) {
+    if (!(t && t.function && t.function.name === 'ask_user')) { out.push(t); continue; }
+    if (!allowAsk) continue;
+    const params = t.function.parameters || {};
+    const props = params.properties || {};
+    const questions = props.questions ? { ...props.questions, maxItems: ASK_TOOL_MAX_QUESTIONS, description: '问题列表：本轮只问 1 个最关键的问题' } : undefined;
+    out.push({ ...t, function: { ...t.function,
+      description: String(t.function.description || '').replace(/支持一次提 1-3 个问题/u, '一次只问 1 个问题'),
+      parameters: { ...params, properties: { ...props, ...(questions ? { questions } : {}) } } } });
+  }
+  return out.length ? out : undefined;
+}
+/** 主对话工具循环里的硬上限：模型就算一次塞了多个问题，也只放第 1 个（与 plan 的单个阻塞问题同口径）。 */
+export function clampAskArgs(name, args) {
+  if (name !== 'ask_user' || !args || !Array.isArray(args.questions) || args.questions.length <= ASK_TOOL_MAX_QUESTIONS) return args;
+  return { ...args, questions: args.questions.slice(0, ASK_TOOL_MAX_QUESTIONS) };
 }
 
 // 附件是不是和本对话刚发过的一模一样、且这轮没有新问题（入口 chatFilesContext 标 repeated；没标就不判重复）
@@ -920,7 +946,8 @@ export function responsePlanFor({ history, taskTurns = null, intent = null, last
       if (m && m.role === 'assistant') { priorAssistantText = messageText(m.content); break; }
       if (m && m.role === 'user') break;
     }
-    const hasAttachment = /〔附件：/.test(String(lastUserText || '')) || !!(attachmentContext && Array.isArray(attachmentContext.currentDocs) && attachmentContext.currentDocs.length);
+    // 审计 F2：只算本轮带的附件；之前发过的图片引用（currentDocs 里的旧图）不让后面的纯文字轮变成「附件轮」。
+    const hasAttachment = /〔附件：/.test(String(lastUserText || '')) || hasCurrentAttachment(attachmentContext);
     return planResponse({
       text: lastUserText,
       intent: intent && intent.ok !== false ? intent : null,
@@ -1187,7 +1214,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   // 基座补全 #6：像要算日期/算数时追加 date_calc / calc（确定性，代码算）
   const calcWanted = !!calcTools && !questions.length && calcStatement(lastUser && lastUser.content);
   // 任务卡 20261217-01 代码层门控：用户没明确要交付物（artifact_allowed=false）→ 本轮不给生成文档/页面/产物的工具，模型想硬造也造不出来。
-  const tools = withoutArtifactTools(suite ? undefined : (calcWanted ? [...(normalTools || []), ...CALC_TOOLS] : normalTools), plan);
+  const tools = gateAskTool(withoutArtifactTools(suite ? undefined : (calcWanted ? [...(normalTools || []), ...CALC_TOOLS] : normalTools), plan), plan);
   const calcGuide = tools && calcWanted ? '【算】涉及日期推算（几号/星期几/还有几天/几天后）或算钱算数时，先调 date_calc / calc 拿结果再答，不要心算；今天按北京时间。算式要把他说的每个数都放进去（如「268加132打85折三人分」= (268+132)*0.85/3），回答里的数字照抄工具结果，不要自己再改写或重算。' : '';
   if (calcGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + calcGuide : calcGuide;
   // B3 交叉验证（mem-multi-020）：只给工具不给话，模型宁可说「你没说过」也不查 → 明确先查再下结论
@@ -1327,7 +1354,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
     injected: String(context.messages?.[0]?.content || '').includes(earlierText) } : null;
   return { ...context, ...(earlierStats ? { memories: { ...context.memories, earlier: earlierStats } } : {}),
     ...(workMetaOut ? { workMeta: workMetaOut } : {}),
-    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}), ...(autoDispatch ? { autoDispatch } : {}), ...(suite ? { suite, fallbackTools: withoutArtifactTools(normalTools, plan) } : {}), ...(plan ? { responsePlan: plan } : {}) };
+    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}), ...(autoDispatch ? { autoDispatch } : {}), ...(suite ? { suite, fallbackTools: gateAskTool(withoutArtifactTools(normalTools, plan), plan) } : {}), ...(plan ? { responsePlan: plan } : {}) };
 }
 
 // ② 官方服务端工具调用 → 既有事件（tool.started / tool.result，字段族与普通工具一致；suite:true 标记来源）。

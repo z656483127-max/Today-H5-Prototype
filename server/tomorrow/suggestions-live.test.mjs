@@ -60,6 +60,7 @@ const store = await import(pathToFileURL(path.join(ROOT, 'server', 'store', 'ind
 const memory = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'memory.js')).href);
 const calendarApp = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'application', 'calendar.js')).href);
 const projectsApp = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'application', 'projects.js')).href);
+const taskBoardApp = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'application', 'taskBoard.js')).href);
 const router = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'intentRouter.js')).href);
 const route = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'suggestions', 'route.js')).href);
 
@@ -261,7 +262,9 @@ test('所有候选（换完所有批次）：覆盖任务时间线/过期任务/
   const project = all.find((i) => i.kind === 'project');
   assert.ok(project && /^给「.+」项目出一份进展报告$/.test(project.text), project && project.text);
   assert.ok(project.sourceRefs.some((r) => r.type === 'project' && r.id === 'p-care'));
-  assert.ok(all.length >= 6 && all.length <= 20, '候选数: ' + all.length);
+  // 审计 T1：价值门只挡掉项目/对话「下一步清单」两类，下限恢复（当前样本 15 条，其中真实数据 11 条）。
+  assert.ok(all.length >= 10 && all.length <= 20, '候选数: ' + all.length);
+  assert.ok(all.filter((i) => i.kind !== 'starter').length >= 8, '真实数据候选: ' + all.filter((i) => i.kind !== 'starter').length);
   const memory = all.find((i) => i.kind === 'memory');
   assert.ok(memory && /^围绕「.+」，帮我列个下一步清单$/.test(memory.text), memory && memory.text);
   assert.equal(memory.sourceRefs[0].type, 'memory');
@@ -590,6 +593,12 @@ function seedAll() {
   // 项目（SQLite，需 TOMORROW_TASK_BOARD=1）
   const proj = projectsApp.createProject(ACTOR, { name: '照护计划' });
   assert.equal(proj.status, 201, JSON.stringify(proj.body));
+  // 审计 T2：项目下挂一件未完成任务 → 路由层也覆盖有依据的「进展报告」（价值门不误杀）。
+  const projId = proj.body.id || (proj.body.item && proj.body.item.id) || (proj.body.project && proj.body.project.id);
+  assert.ok(projId, JSON.stringify(proj.body));
+  assert.equal(create({ id: 'it-proj', name: '整理照护记录', description: '整理照护记录', status: 'queued', taskType: 'plan', dueAt: null }).ok, true);
+  const linked = taskBoardApp.updateTaskOrganization(ACTOR, 'it-proj', { projectId: projId });
+  assert.equal(linked.status, 200, JSON.stringify(linked.body));
   // 注：demo 单 owner 模式下 projectOwnerKey(other-actor) 也归一为 null（与 tasks 同契约），
   // 所以「他人项目」不能在 demo 模式里用另一个 actor 字符串造；账号模式由 projectOwnerKey(actor) 分区（已有单测）。
 }
@@ -661,7 +670,9 @@ test('GET /api/tomorrow/suggestions：未登录 401；登录 200 + 形状/实时
   // 2026-12-17 价值门：项目/对话「下一步清单」模板不再出；接口在 dropped.byValue 里说明原因。
   assert.ok(!kinds.has('conversation'), [...kinds].join(','));
   assert.ok(!all.some((i) => i.kind === 'project' && /下一步清单/.test(i.text)), '项目「下一步清单」模板不得出现');
-  assert.ok(projectIdOf('照护计划'));
+  const report = all.find((i) => i.kind === 'project');
+  assert.ok(report && /^给「照护计划」项目出一份进展报告$/.test(report.text), '有未完成任务的项目照常出进展报告: ' + (report && report.text));
+  assert.ok(report.sourceRefs.some((r) => r.type === 'project' && r.id === projectIdOf('照护计划')));
   const allIds = new Set(); for (const it of all) for (const ref of it.sourceRefs) allIds.add(ref.type + ':' + ref.id);
   for (const must of ['task:it-today', 'task:it-soon', 'task:it-overdue', 'event:' + calIdOf('产品评审会'), 'pending:it-pending-1', 'artifact:it-art-1']) {
     assert.ok(allIds.has(must), '缺少真实来源 ' + must + '；实际: ' + [...allIds].join(','));

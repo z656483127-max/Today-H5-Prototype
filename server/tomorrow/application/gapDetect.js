@@ -80,6 +80,9 @@ export function isTaskRequest(text) {
     // 2026-12-17（任务卡 20261217-01）：「我想换辆车」「好想买个相机」是愿望/偏好，不是派活：
     // 真机「我想换辆车我喜欢法拉利」被弹「合格标准/谁负责/给谁用」三连问。没有「帮我/请」等委托壳的「想…换/买」一律不算任务。
     if (/^(?:(?:现在|最近|今年|明年|以后)\s*)?(?:我|我们|咱们?)?(?:也|还|真|好|一直|最近|有点|挺)?(?:想|想要|好想|很想|打算|准备|考虑)(?:换|买|入手)/u.test(phrase) && !requestPrefix.test(phrase)) return false;
+    // 审计 F5：自我宣告（「我要换工作了」「我们要装修了」「我要换房子」）是在说自己的打算/近况，不是派活给我：
+    // 没有委托壳（帮/替/你/请）就不追问合格标准/负责人。「我们要推进展台项目」这类工作推进句（动词不在下表）照旧。
+    if (/^(?:(?:现在|最近|今年|明年|下个?月|马上)\s*)?(?:我|我们|咱们?)(?:也|就|马上|快|快要|终于|准备)?(?:要|得)(?:换|买|装修|搬|跳槽|创业|结婚|辞职|出差|开始)/u.test(phrase) && !requestPrefix.test(phrase) && !/[你您帮替]/u.test(String(text))) return false;
     return (requestPrefix.test(phrase) && (action.test(phrase) || imperative.test(phrase.replace(requestPrefix, "").trim()))) || decisions.test(phrase) ||
       imperative.test(phrase) || contracted.test(phrase);
   });

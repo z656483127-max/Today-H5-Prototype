@@ -43,12 +43,30 @@ export function hasMaterialAttachment(attachmentContext) {
 }
 
 /**
+ * 本轮是否真的带了材料（审计 F2）：之前发过的文件（earlierText / 之前的图片引用）不算。
+ * chatFilesContext 给 currentCount / earlierDocsCount；测试或旧调用方注入的形状没有这两个键时，
+ * 按 currentText / currentDocsText / currentDocs 判断（与旧口径一致，earlierText 不再算本轮）。
+ */
+export function hasCurrentAttachment(attachmentContext) {
+  const att = attachmentContext && typeof attachmentContext === 'object' ? attachmentContext : null;
+  if (!att) return false;
+  if (Number.isFinite(att.currentCount)) return att.currentCount > 0;
+  if (typeof att.currentText === 'string' && att.currentText.trim()) return true;
+  if (typeof att.currentDocsText === 'string' && att.currentDocsText.trim()) return true;
+  const docs = Array.isArray(att.currentDocs) ? att.currentDocs.filter((d) => d && typeof d.fileId === 'string' && d.fileId).length : 0;
+  const earlierDocs = Number.isFinite(att.earlierDocsCount) ? att.earlierDocsCount : 0;
+  return docs - earlierDocs > 0;
+}
+
+/**
  * 本轮材料分析指引。没有材料 → ''（既有请求零变化）。
  * @param {object|null} attachmentContext chatFilesContext() 的返回（或测试注入的等价形状）
  * @returns {string}
  */
 export function materialAnalysisGuide(attachmentContext) {
-  if (!hasMaterialAttachment(attachmentContext)) return '';
+  // 只在本轮真的带了材料、且不是把刚发过的同一份原样再发一次时才给分析结构（审计 F2：之前发过的文件会让后面 24 小时
+  // 每一轮都被要求「结论/关键事实/风险/下一步」；重复发图又与「简短说刚看过」打架）。
+  if (!hasMaterialAttachment(attachmentContext) || !hasCurrentAttachment(attachmentContext) || attachmentContext.repeated === true) return '';
   const names = materialAttachmentNames(attachmentContext);
   const taskNames = names.filter((n) => n.startsWith(TASK_MATERIAL_PREFIX));
   const fileNames = names.filter((n) => !n.startsWith(TASK_MATERIAL_PREFIX));
@@ -70,7 +88,7 @@ export function materialAnalysisGuide(attachmentContext) {
 
 /** 把指引并入 attachmentContext（不改原对象；无材料时原样返回同一引用）。供 chat/context.js 调用。 */
 export function withMaterialAnalysisGuide(attachmentContext) {
-  if (!hasMaterialAttachment(attachmentContext)) return attachmentContext;
+  if (!hasMaterialAttachment(attachmentContext) || !hasCurrentAttachment(attachmentContext) || attachmentContext.repeated === true) return attachmentContext;
   const guide = materialAnalysisGuide(attachmentContext);
   if (!guide) return attachmentContext;
   const earlier = typeof attachmentContext.earlierText === 'string' ? attachmentContext.earlierText.trim() : '';

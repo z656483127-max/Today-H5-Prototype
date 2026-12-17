@@ -209,8 +209,9 @@ test('旧工具链的后续流式请求也保留最新提问、只用一条 syst
   assert.ok(event(events,'tool.result')); // task_create is now an allowed owner-scoped tool
   assert.equal(calls.length,2);
   // 2026-12-03：TOOLS 增 generate_document + ask_user（3→5）。
-  // 2026-12-17 ResponsePlan：这句不是交付请求（artifact_allowed=false）→ 代码层摘掉产出类工具，其余工具原样保留。
-  const ARTIFACT_TOOLS = new Set(['generate_document','generate_visual_page','artifact_generate']);
+  // 2026-12-17 ResponsePlan：这句不是交付请求（artifact_allowed=false）→ 代码层摘掉产出类工具；
+  // 也不是行动/交付轮 → 不给 ask_user（审计 F6：闲聊不拿问卷挡）。其余工具原样保留。
+  const ARTIFACT_TOOLS = new Set(['generate_document','generate_visual_page','artifact_generate','ask_user']);
   assert.deepEqual(calls[0].tools.map(t=>t.function.name),(await import('../../lib/tools.js')).TOOLS.map(t=>t.function.name).filter(name=>!ARTIFACT_TOOLS.has(name)));
   assert.equal(calls[1].stream,true);
   assert.equal(calls[1].tools,undefined);
