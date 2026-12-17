@@ -66,7 +66,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>document.documentElement.classList.add('lite'); try { localStorage.removeItem('tm-lite'); } catch (e) {}</script><link rel="stylesheet" href="/tomorrow-lite.css">
-<script>try { if (localStorage.getItem('tomorrow.inspiration.v1') === 'closed') document.documentElement.setAttribute('data-insp-closed','1'); } catch (e) {}</script><!-- 正式版布局（v4）：只有这一套，旧的全量排布开关已移除；见 tomorrow-lite.css -->
+<script>try { if (localStorage.getItem('tomorrow.inspiration.v1') !== 'open') document.documentElement.setAttribute('data-insp-closed','1'); } catch (e) {}</script><!-- 正式版布局（v4）：只有这一套，旧的全量排布开关已移除；见 tomorrow-lite.css -->
 <!-- TM_BUNDLE:early:BEGIN -->
 <script data-tm-bundle="early" src="/build/classic/classic-early-55fe7ca4.js"></script>
 <!-- TM_BUNDLE:early:END -->
@@ -818,7 +818,7 @@
     <div class="tmn-insp-loading">正在整理此刻可做…</div>
   </div>
 </div>
-<script>try{if(localStorage.getItem('tomorrow.inspiration.v1')==='closed'){var _it=document.getElementById('tmInspToggle'),_ip=document.getElementById('tmInspPanel');if(_it)_it.setAttribute('aria-expanded','false');if(_ip)_ip.hidden=true;}}catch(e){}</script>
+<script>try{if(localStorage.getItem('tomorrow.inspiration.v1')!=='open'){var _it=document.getElementById('tmInspToggle'),_ip=document.getElementById('tmInspPanel');if(_it)_it.setAttribute('aria-expanded','false');if(_ip)_ip.hidden=true;}}catch(e){}</script>
   <form class="chat-composer" id="composer">
     <div class="plus-menu" id="plusMenu" hidden>
       <button type="button" data-plus="附件">
@@ -1644,10 +1644,10 @@
 </div>
 
 <!-- TM_BUNDLE:defer:BEGIN -->
-<script defer data-tm-bundle="defer" src="/build/classic/classic-defer-e8755fca.js"></script>
+<script defer data-tm-bundle="defer" src="/build/classic/classic-defer-47898899.js"></script>
 <!-- TM_BUNDLE:defer:END -->
 <!-- TM_BUNDLE:defer-lazy:BEGIN -->
-<script data-tm-lazy="defer-lazy" data-src="/build/classic/classic-defer-lazy-74607e26.js"></script><!-- TM_BUNDLE:defer-lazy:END -->
+<script data-tm-lazy="defer-lazy" data-src="/build/classic/classic-defer-lazy-af116789.js"></script><!-- TM_BUNDLE:defer-lazy:END -->
 <script data-tm-core src="/build/classic/tm-core-ZS2IPLCV.js"></script>
 <!-- 主脚本按模块拆分：core → tasks → memory → today → misc → opening-hook（首屏同步）；chat 为独立同步分块（main 之后立即执行，为后续懒加载保留边界） -->
 <!-- TM_BUNDLE:main:BEGIN -->

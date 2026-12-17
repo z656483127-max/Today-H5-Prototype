@@ -72,7 +72,7 @@
       if (v === 'closed') { return false; }
       if (v === 'open') { return true; }
     } catch (e) {}
-    return true; /* 首次进来展开；收起后记住，下次保持收起 */
+    return false; /* 首次收起，之后尊重用户的展开选择。 */
   }
   function saveOpen(open) {
     try { localStorage.setItem(STORE_KEY, open ? 'open' : 'closed'); } catch (e) {}
@@ -443,6 +443,8 @@
   function fillQuickChips(container, items, surface, error) {
     while (container.firstChild) { container.removeChild(container.firstChild); }
     items.forEach(function (it) {
+      // 通用能力提问与技能清单重复，保留直接打开清单的操作。
+      if (surface === 'chat' && container.closest('#chatBody .chips') && it.starter && it.text === '我还能做什么') return;
       var b = document.createElement('button');
       b.type = 'button';
       b.className = surface === 'today' ? 'btn btn-quiet' : 'chip';

@@ -93,11 +93,25 @@ try {
   assert.ok(metrics.cls <= 0.022);
   assert.ok(metrics.overflow <= 0);
   assert.equal(await page.locator('#tmnQuizOpen').count(),0);
+  assert.ok(await page.locator('#tmInspPanel').isHidden());
+  await page.locator('#chatBody [data-v4-skills]').first().waitFor({timeout:5000});
+  assert.equal(await page.locator('#chatBody .chips button:text-is("我还能做什么")').count(),0);
   for (const tab of ['tasks','memory','today']) {
     await page.locator('.tab[data-tab="'+tab+'"]').click();
     await page.locator('#page-'+tab).waitFor({state:'visible'});
+    if (tab === 'tasks') {
+      const routine = page.locator('#v4Routines summary');
+      await routine.waitFor({timeout:5000});
+      const form = page.locator('#v4Routines form');
+      assert.ok(await form.isHidden());
+      await routine.press('Enter');
+      assert.ok(await form.isVisible());
+      await routine.press('Enter');
+    }
     if(tab==='memory') await page.locator('#tmnQuizOpen').waitFor({state:'visible',timeout:5000});
   }
+  await page.locator('#briefCard').waitFor({timeout:5000});
+  await page.waitForFunction(() => document.querySelector('#briefEntry')?.hidden, null, {timeout:5000});
   const diagnostics = await page.evaluate(() => {
     const t = window.TM.telemetry;
     const before = t.daily();
@@ -146,6 +160,10 @@ try {
   assert.deepEqual(results,[[403,401,503],'3',1,1]);
   assert.equal(calls,4);
   await page.setViewportSize({width:320,height:568});
+  await page.locator('.tab[data-tab=memory]').click();
+  await page.locator('#reviewMemory').click({timeout:5000});
+  await page.locator('#memoryReview').waitFor({state:'visible',timeout:5000});
+  await page.keyboard.press('Escape');
   await page.locator('.tab[data-tab=chat]').click();
   await page.locator('#composer').waitFor({state:'visible'});
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth &&

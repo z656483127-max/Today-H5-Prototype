@@ -316,7 +316,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#chatBody .chips'), function (c) {
       if (c.querySelector('[data-v4-skills]')) return;
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.setAttribute('data-v4-skills', '1'); b.textContent = '我还能做什么';
+      b.type = 'button'; b.className = 'chip'; b.setAttribute('data-v4-skills', '1'); b.textContent = '查看全部技能';
       c.appendChild(b);
     });
     var more = $('mineMore');
@@ -411,6 +411,9 @@
       d.addEventListener('click', function () { row.classList.add('v4-open'); });
       row.appendChild(d);
     });
+    // 简报紧邻今日安排时，直接展示正文。
+    var shortcut = $('briefEntry');
+    if (shortcut) shortcut.hidden = !slots && !(tck && tck.querySelector('.tck-card'));
     var qs = $('v4Quick');
     var sk = $('todayBatchesSkeleton'), errBox = $('todayBatchesError');
     var empty = tb ? slots === 0 && !(sk && !sk.hidden) && !(errBox && !errBox.hidden) && !page.classList.contains('v4-loading') : true; // 还在加载 / 出错时不放起步项（老用户会误以为自己什么都没有）
@@ -652,7 +655,7 @@
       /* 后台刷新不能吃掉正在填的内容（交叉验证发现：切页刷新时输入被清空） */
       var of = box.querySelector('form'), keep = of && !box.dataset.clear ? { title: of.title.value, rep: of.rep.value, at: of.at.value, focus: of.contains(document.activeElement) ? document.activeElement.name : '' } : null;
       delete box.dataset.clear;
-      box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open === '0' ? '' : ' open') + '><summary><span class="v4-rt-t">定时例程 · 每天/每周自动跑</span><span class="v4-rt-n">' +
+      box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open === '1' ? ' open' : '') + '><summary><span class="v4-rt-t">定时例程</span><span class="v4-rt-n">' +
         (!r.ok ? '暂时没取到' : items.length ? items.length + ' 个' : '还没有') + '</span></summary>' +
         items.map(function (x) {
           return '<div class="v4-rt-row' + (x.enabled === false ? ' off' : '') + '"><span class="v4-rt-tt">' + esc(x.title) + '<small>' + esc(String(x.scheduleText || '').replace(/^每周 一、二、三、四、五/, '工作日').replace(/^每周 (日、六|六、日)/, '周末')) + (x.enabled === false ? ' · 已暂停' : (x.nextRunAt ? ' · 下次 ' + esc(nextText(x.nextRunAt)) : '')) + '</small></span>' +
@@ -1171,7 +1174,7 @@
     }
     var goalsList = topicData.goals || [], groupsList = topicData.groups || [];
     if (!goalsList.length && !groupsList.length) {
-      topicsState('<p class="mem-state">还没有可分类的记忆。你随口说说，我会按主题帮你记好。</p>');
+      topicsState('');
       return;
     }
     var goals = goalsList.slice(0, 5).map(function (g) {
