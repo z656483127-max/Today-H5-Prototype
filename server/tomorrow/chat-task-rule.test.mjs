@@ -62,6 +62,104 @@ test('R1 performDeterministicChatTask：失败/异常如实说没记上，不假
   assert.equal(thrown.ok, false); assert.match(thrown.message, /没记上/);
 });
 
+// ── Phase1.5B（task-51）：createTask 已落库证据（created:true / task.id / task.taskId / taskId）────────────
+// 事故：任务本体已写入、只是截止时间写失败/收尾异常（route 返回 ok:false + created:true + task），
+// chatTasks 旧逻辑只看 ok → 回“这条待办没记上…要我现在再试一次吗？”→ 诱导重试 → 重复建任务。
+test('task-51 performDeterministicChatTask：带 created 证据的部分成功 → 如实说已创建但不完整、不称没记上、不诱导重试、只调一次 createTask', async () => {
+  const cases = [
+    ['created:true+task', { ok: false, created: true, task: { id: 'task-partial-1', taskId: 'task-partial-1', title: '把报销单交给财务', status: 'queued' }, message: '任务已创建，但截止时间没写进任务：写入失败' }, 'task-partial-1', /截止时间没写进任务/],
+    ['仅 task.id', { ok: false, task: { id: 'task-id-only', title: '把报销单交给财务' } }, 'task-id-only', /部分信息（如截止时间）没有写入/],
+    ['仅 task.taskId', { ok: false, task: { taskId: 'task-key-only', title: '把报销单交给财务' } }, 'task-key-only', /部分信息（如截止时间）没有写入/],
+    ['仅顶层 taskId', { ok: false, taskId: 'task-top-only' }, 'task-top-only', /部分信息（如截止时间）没有写入/],
+    ['仅 created:true', { ok: false, created: true }, null, /部分信息（如截止时间）没有写入/],
+  ];
+  for (const [label, response, expectId, reasonRe] of cases) {
+    const calls = [];
+    const r = await performDeterministicChatTask({
+      actor: 'u1', text: '帮我记一件待办：周五前把报销单交给财务', nowMs: NOW, conversationId: '76', turnId: 'partial-' + label,
+      createTask: async (input) => { calls.push(input); return response; }, listTasksFn: () => [],
+    });
+    assert.equal(calls.length, 1, label + '：只调用一次 createTask（不重试、不换写入口）');
+    assert.equal(calls[0].title, '把报销单交给财务'); assert.ok(calls[0].dueAt, '仍把到期时间交给 createTask 尝试写入');
+    assert.equal(r.ok, false, label + '：保留 ok:false（上层知道是部分失败）');
+    assert.equal(r.created, true, label + '：结构化 created:true');
+    assert.equal(r.partial, true, label + '：结构化 partial:true');
+    assert.equal(r.code, 'task.created_partial', label + '：专用 code');
+    assert.equal(r.duplicate, false);
+    if (expectId) assert.equal(r.task && r.task.id, expectId, label + '：返回 task 证据');
+    else assert.equal(r.task, null);
+    for (const field of ['message', 'receiptText']) {
+      const text = r[field];
+      assert.equal(typeof text, 'string', label + '：' + field + ' 应为文本');
+      assert.match(text, /任务已创建/, label + '：' + field + ' 说明已创建');
+      assert.match(text, /部分信息（如截止时间）没有写入/, label + '：' + field + ' 说明是部分信息没写入');
+      assert.match(text, reasonRe, label + '：' + field + ' 带上真实原因/缺省说明');
+      assert.match(text, /任务页/, label + '：' + field + ' 指向任务页');
+      assert.match(text, /核对或补写/, label + '：' + field + ' 请用户核对/补写');
+      assert.match(text, /不要重复创建/, label + '：' + field + ' 明确不要重复创建');
+      assert.match(text, /不用再建一次/, label + '：' + field + ' 说明不需要再建');
+      assert.ok(!/没记上|没建成|要我现在再试一次吗|再试一次|重试/.test(text), label + '：' + field + ' 绝不称没记上/不诱导重试：' + text);
+      assert.ok(!/已建好待办|已记好|已记进待办/.test(text), label + '：' + field + ' 不假称完整成功：' + text);
+    }
+    assert.equal(r.message, r.receiptText, 'message 与 receiptText 同口径');
+    assert.equal(r.events.length, 2);
+    assert.deepEqual(r.events.map((e) => [e.event, e.data.tool, e.data.ok, e.data.partial, e.data.created]), [
+      ['tool.started', 'task_create', undefined, undefined, undefined],
+      ['tool.result', 'task_create', false, true, true],
+    ]);
+    assert.equal(r.events[0].data.via, 'rule'); assert.equal(r.events[1].data.via, 'rule');
+    assert.match(r.events[1].data.preview, /^任务已创建/);
+  }
+  // 无 created 证据的失败保持原文案（仍可如实请用户再试，不误报已创建）
+  const noEvidence = await performDeterministicChatTask({ actor: 'u1', text: '帮我记一件待办：周五前把报销单交给财务', nowMs: NOW, conversationId: '76', createTask: async () => ({ ok: false, created: false, task: { title: '只有标题不算证据' }, code: 'task.queue_capacity_exceeded', message: '任务队列已满' }), listTasksFn: () => [] });
+  assert.equal(noEvidence.ok, false); assert.equal(noEvidence.partial, undefined); assert.equal(noEvidence.created, undefined); assert.equal(noEvidence.events, undefined);
+  assert.equal(noEvidence.code, 'task.queue_capacity_exceeded');
+  assert.equal(noEvidence.message, '这条待办没记上：任务队列已满。要我现在再试一次吗？');
+  // 真成功保持原行为（不出现 partial/created 额外字段，回执原文案）
+  const okRes = await performDeterministicChatTask({ actor: 'u1', text: '帮我记一件待办：周五前把报销单交给财务', nowMs: NOW, conversationId: '76', createTask: async (input) => ({ ok: true, task: { id: 'task-full', title: input.title } }), listTasksFn: () => [] });
+  assert.equal(okRes.ok, true); assert.equal(okRes.duplicate, false); assert.equal(okRes.partial, undefined); assert.equal(okRes.created, undefined);
+  assert.equal(okRes.receiptText, '已建好待办「把报销单交给财务」，截止按原话「周五前」，在任务页能看到。');
+  assert.deepEqual(okRes.events.map((e) => [e.event, e.data.ok]), [['tool.started', undefined], ['tool.result', true]]);
+  // 幂等仍生效：部分创建后任务已在任务页 → 同一句重发按 duplicate 返回，不再调 createTask
+  let againCalls = 0;
+  const again = await performDeterministicChatTask({ actor: 'u1', text: '帮我记一件待办：周五前把报销单交给财务', nowMs: NOW, conversationId: '76', createTask: async () => { againCalls++; return { ok: true, task: {} }; }, listTasksFn: () => [{ id: 'task-partial-1', title: '把报销单交给财务', conversationId: '76', status: 'queued', disposition: 'pending' }] });
+  assert.equal(again.ok, true); assert.equal(again.duplicate, true); assert.equal(againCalls, 0, '幂等已有：不再调用 createTask');
+  assert.match(again.receiptText, /已经在任务页里了/); assert.match(again.receiptText, /没有重复建/);
+});
+
+test('task-51 generateReply 确定性任务部分成功：回执=已创建但不完整；不追加“没记上/再试”更正、不重复建', async () => {
+  const calls = [];
+  const events = []; const emit = (ev, data) => events.push({ ev, data });
+  const reply = prepareReply({ history: [{ role: 'user', content: '帮我记一件待办：周五前把报销单交给财务' }], workMeta: { actor: 'u1', turnId: 'tg-partial', conversationId: '76' }, toolContext: {} });
+  assert.equal(reply.workAction && reply.workAction.kind, 'task');
+  reply.toolContext.runWorkAction = (args) => performDeterministicChatTask({ ...args, actor: 'u1', nowMs: NOW,
+    createTask: async (input) => {
+      calls.push(input);
+      return { ok: false, created: true, task: { id: 'task-g-partial', taskId: 'task-g-partial', title: '把报销单交给财务', status: 'queued' }, message: '任务已创建，但截止时间没写进任务：写入失败' };
+    }, listTasksFn: () => [] });
+  const out = await generateReply({ actor: 'u1', reply, signal: new AbortController().signal, emit });
+  assert.equal(calls.length, 1, '只创建一次，不自动重试');
+  assert.equal(out.ok, true);
+  assert.equal(out.work && out.work.kind, 'task');
+  assert.equal(out.work.ok, false, '部分失败不冒充完全成功');
+  assert.equal(out.work.taskId, 'task-g-partial', 'work 里仍带已创建任务 id');
+  assert.deepEqual(out.tools, []);
+  const text = events.filter((e) => e.ev === 'message.delta').map((e) => e.data.delta).join('');
+  assert.equal(text, out.text);
+  assert.match(text, /任务已创建：「把报销单交给财务」/);
+  assert.match(text, /部分信息（如截止时间）没有写入/);
+  assert.match(text, /任务页核对或补写/);
+  assert.match(text, /不要重复创建/);
+  assert.ok(!/没记上|没建成|再试一次|重新记|更正/.test(text), '不得出现“没记上/再试”类更正：' + text);
+  assert.equal(events.filter((e) => e.ev === 'chat.claim').length, 0, '不触发 task_create_receipt_unbacked 误更正');
+  const started = events.filter((e) => e.ev === 'tool.started' && e.data.tool === 'task_create');
+  const results = events.filter((e) => e.ev === 'tool.result' && e.data.tool === 'task_create');
+  assert.equal(started.length, 1); assert.equal(started[0].data.via, 'rule');
+  assert.equal(results.length, 1); assert.equal(results[0].data.via, 'rule');
+  assert.equal(results[0].data.ok, false); assert.equal(results[0].data.partial, true); assert.equal(results[0].data.created, true);
+  assert.match(String(results[0].data.preview), /^任务已创建/);
+});
+
 test('R1 prepareReply：显式待办句（长历史）走 rule/task 确定性分支；非显式任务句/记忆/event/routine/document/chat 不误入', () => {
   const long = [];
   for (let i = 0; i < 80; i++) { long.push({ role: 'user', content: '聊一句 ' + i }); long.push({ role: 'assistant', content: '好 ' + i }); }

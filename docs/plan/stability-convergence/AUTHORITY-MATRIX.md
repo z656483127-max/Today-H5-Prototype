@@ -151,7 +151,7 @@
 
 ### 2.10 Phase 1.5A / 1.5B 执行证据分层（ledger / effect / verification / 当前实体；1.5B 批次稳定身份）
 
-> **实现状态（task-49 终校）**：**Phase 1.5A 已随 `230c735d` 合入，待复审 / E2E**（060 原子 effect、双时钟、UNKNOWN 核实、B5 fail-closed 等）；**Phase 1.5B 批量稳定项目身份 + Skills `writeTaskStep` 单一入口已实现，待复审 / E2E（当前工作树未提交；HEAD 仍 `230c735d`；未通过复审、未提交）**；**旧写入者强制 CAS、非默认 `timeZone` 持久化仍未做**；**未接入真实聊天 / 未上线**。Phase 1.5B 批次身份：`token=SHA-256(canonical identity)`（identity 含规范化显式 `ownOperationId`/`ownKey`；无出现序号）；重复完全同身份项整批预检拒绝 `DUPLICATE_ITEM_IDENTITY`（零业务写 / 零账本 / 零 effect）；详见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md) §1.4、§4–§6。
+> **实现状态（task-52 更新）**：**Phase 1.5A 已随 `230c735d` 合入，待复审 / E2E**（060 原子 effect、双时钟、UNKNOWN 核实、B5 fail-closed 等）；**Phase 1.5B 第一批（批量稳定项目身份 + Skills `writeTaskStep` 单一入口含 this 绑定）已随 `f4361e24` 合入**（HEAD 仍 `f4361e24`）；**当前工作树（未提交；复审进行中，不写成已通过复审或已提交）**：CAS 全入口（PATCH/DELETE 强制 `expectedVersion`；`workActions` 两处：重复补齐 **B2 单次合并 patch 单次 CAS 原子写** + 追问一次；`event.reminder_limit` 零写失败）、**B1 回执卡设提醒每次 GET 当前事件并合并当前 reminders**（上限 5 条 / 同 min no-op / 409 清版本）、`task_create`/`chatTasks` 消费 `created` 证据、经典包**仅 chat 新 hash `classic-chat-dbd929dc.js`**（main 仍 `classic-main-567b83f5.js`；`classic-defer-lazy-298a773d.js` 等其余 classic 字节未变；`tomorrow.html` chat 引用更新），待复审 / E2E；**剩余仅非默认 `timeZone` 持久化**；其他后续：旧 evidence 脚本不带 version 会 400；eval runner 已由 cas-dev 在当前工作树修复（D02/E02 setupFailed 风险消除）、nightly-actions 计数口径、`ownerTasks.js` 注释旧（非阻断）；**未接入真实聊天 / 未上线**。Phase 1.5B 批次身份：`token=SHA-256(canonical identity)`（identity 含规范化显式 `ownOperationId`/`ownKey`；无出现序号）；重复完全同身份项整批预检拒绝 `DUPLICATE_ITEM_IDENTITY`（零业务写 / 零账本 / 零 effect）；详见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md) §1.4、§4–§6。
 
 | 证据 | 位置 | 说明 / 判定 |
 |---|---|---|

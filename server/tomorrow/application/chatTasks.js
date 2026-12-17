@@ -70,10 +70,35 @@ function dueLine(draft) {
   return '；没提具体时间，先不设截止时间';
 }
 
+// Phase1.5B（task-51）：createTask 响应里的“任务本体已落库”证据（与 app/api/chat/route.js、skills/engine.js 同口径）：
+// created:true，或 task.id / task.taskId / 顶层 taskId。ok 仍为 false 时表示部分写入（任务已创建，但截止时间等
+// 信息没写进去 / 收尾失败）——只能如实说“已创建但不完整、去任务页核对/补写”，绝不说“没记上”，也不诱导重试
+// （重试/再建会重复创建同一条待办）。
+function createdTaskEvidence(r) {
+  if (!r || typeof r !== 'object') return null;
+  const rawTask = r.task && typeof r.task === 'object' ? r.task : null;
+  const rawId = [rawTask && rawTask.id, rawTask && rawTask.taskId, r.taskId].find((v) => typeof v === 'string' && v.trim());
+  if (r.created !== true && r.partial !== true && !rawId) return null;
+  const id = rawId ? rawId.trim() : null;
+  // 证据可能只带 task.id 或只带 task.taskId / 顶层 taskId：统一补齐 id/taskId（reply.js 的 workInfo.taskId 读 task.id）。
+  const task = rawTask ? { ...rawTask, ...(rawTask.id ? {} : id ? { id } : {}), ...(rawTask.taskId ? {} : id ? { taskId: id } : {}) }
+    : id ? { id, taskId: id } : null;
+  return { task, id };
+}
+
+function partialCreateReason(message) {
+  return String(message || '').replace(/\s+/g, ' ').trim()
+    .replace(/^(?:任务已创建|已创建任务|已创建|已经创建)[，,：:；;]?\s*(?:但|不过)?\s*/u, '')
+    .replace(/[。.!！]+$/u, '')
+    .slice(0, 140);
+}
+
 /**
  * 显式待办句 → 真落库（或幂等已有 / 诚实失败）。
  * @param {{actor:string, text:string, nowMs?:number, conversationId?:string, turnId?:string, createTask:Function, listTasksFn?:Function}} input
- *   createTask: 入口注入的建任务函数（与 task_create 同一个，返回 {ok, task, message?, code?}）
+ *   createTask: 入口注入的建任务函数（与 task_create 同一个，返回 {ok, task, message?, code?, created?}）
+ *   成功 ok:true；部分成功 ok:false + created:true / task.id / task.taskId（任务已创建、如截止时间没写入）；
+ *   纯失败 ok:false 且无上述证据（保持原文案）。
  */
 export async function performDeterministicChatTask({ actor, text, nowMs = Date.now(), conversationId = 'main', turnId = null, createTask, listTasksFn = listTasks } = {}) {
   const draft = deriveChatTaskDraft(text, { nowMs });
@@ -95,6 +120,27 @@ export async function performDeterministicChatTask({ actor, text, nowMs = Date.n
         ...(conversationId ? { sourceConversationId: conversationId } : {}), ...(turnId ? { sourceTurnId: turnId } : {}) } });
   } catch (e) {
     made = { ok: false, code: 'task.create_failed', message: String((e && e.message) || e).slice(0, 120) };
+  }
+  // Phase1.5B（task-51）：任务已落库但部分信息（如截止时间）没写入 / 收尾失败 → 只调过这一次 createTask，
+  // 不再重试或换写入口；如实回执“已创建但不完整”，告知去任务页核对/补写，绝不出现“没记上/要我再试一次吗”。
+  // 保留 ok:false（上层据此知道部分失败）+ created/partial/task 证据；文案刻意用“任务已创建：…”（而非
+  // “已创建任务/已经建好”），避免 reply.js 收尾的 taskUnbackedClaim / unbackedActionClaim 误判为“没记上”再更正。
+  const evidence = (made && made.ok === true && made.partial !== true) ? null : createdTaskEvidence(made);
+  if (evidence) {
+    const task = evidence.task;
+    const title = (task && (task.title || task.name)) || draft.title;
+    const why = partialCreateReason(made && made.message);
+    const receiptText = '任务已创建：「' + title + '」（在任务页能看到），但部分信息（如截止时间）没有写入'
+      + (why ? '：' + why : '') + '。请到任务页核对或补写，不要重复创建（不用再建一次）。';
+    const args = { title: draft.title, ...(draft.dueAt !== null ? { dueAt: new Date(draft.dueAt).toISOString() } : {}) };
+    const events = [
+      { event: 'tool.started', data: { tool: 'task_create', args, risk: 'low', approval: 'read-only', demo: true, via: 'rule' } },
+      { event: 'tool.result', data: { tool: 'task_create', ok: false, partial: true, created: true, preview: receiptText.slice(0, 200), demo: true, via: 'rule' } },
+    ];
+    return {
+      ok: false, created: true, partial: true, duplicate: false,
+      code: 'task.created_partial', task, message: receiptText, receiptText, events,
+    };
   }
   if (!made || made.ok !== true) {
     // 诚实失败：不写「已记好/已建好」；把真实原因带上，不假称。

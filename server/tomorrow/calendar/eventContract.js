@@ -204,10 +204,12 @@ export function eventView(row) {
 }
 
 // 一次具体发生 → 对外发生视图：id 带上发生时刻（同一天程的多日发生互不覆盖）。
+// Phase 1.5B：附所属事件的乐观锁版本 version（加性字段），range 前端删除等写操作必须回传 expectedVersion。
 export function occurrenceView(event, occurrence) {
   return {
     id: event.id + '@' + new Date(occurrence.startMs).toISOString(),
     eventId: event.id,
+    version: event.version,
     title: event.title,
     start: new Date(occurrence.startMs).toISOString(),
     end: event.end ? new Date(occurrence.endMs).toISOString() : null,

@@ -2565,7 +2565,7 @@
     "file": "server/tomorrow/application/workActions.js",
     "layer": 4,
     "responsibility": "工作域动作应用服务（L4）：Event/Reminder（含 end 区间与同 title+start 补齐合并）、Routine、显式禁忌、追问跟进执行 applyFollowupReply（只改上一条 Event reminders，不新建事件/不叠加）、past 说明、生成意图→产物入口。",
-    "evidenceLine": 85,
+    "evidenceLine": 113,
     "evidence": "export function performEvent({ actor, text, nowMs = Date.now(), conversationId = null, turnId = null } = {}) {"
   },
   {
@@ -2698,7 +2698,7 @@
     "file": "server/tomorrow/application/chatTasks.js",
     "layer": 4,
     "responsibility": "第五轮 P0-R1 显式待办句确定性建任务（L4）：deriveChatTaskDraft 剥命令壳/时间短语取标题 + duePlan 单一口径；performDeterministicChatTask 幂等查重（同会话+同标题+未关闭）/复用入口 createTask 落库/回执=落库/失败诚实；被 app/api/chat/route.js runWorkAction(kind=task) 与 chat/reply.js 确定性分支调用。",
-    "evidenceLine": 78,
+    "evidenceLine": 103,
     "evidence": "export async function performDeterministicChatTask({ actor, text, nowMs = Date.now(), conversationId = 'main', turnId = null, createTask, listTasksFn = listTasks } = {}) {"
   },
   {

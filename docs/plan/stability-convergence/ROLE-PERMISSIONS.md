@@ -2,7 +2,7 @@
 
 > Phase 0 · task-25 / task-34 修订版（回应 review-docs 最终 B1、B2 及第一条补充）。
 > 代码读取基线：`593d7ad6`；2026-12-17 Phase 1 改动（如 `058_operation_ledger`、`059_schedule_event_version`、`eventStore`/`eventContract` 的 version/CAS）已随 `bddeb2b9` 合入（task-34 时点为在途补记），不是本矩阵（四角色）的现状来源，已在 README / PHASE0-ACCEPTANCE 另做基线补记。
-> **Phase 1.5A / 1.5B（task-46）边界**：Phase 1.5A 已随 `230c735d` 合入（待复审 / E2E）；Phase 1.5B **批量稳定项目身份 + Skills `writeTaskStep` 单一入口已实现，待复审 / E2E（工作树未提交；不代表已接入真实聊天 / 已上线）**，**旧写入者强制 CAS、非默认 `timeZone` 持久化仍未做**；Skills 单一入口 / `createTask` 证据链属任务写执行路径，不改变本矩阵四角色边界。详见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md) §1.4。
+> **Phase 1.5A / 1.5B（task-52 更新）边界**：Phase 1.5A 已随 `230c735d` 合入（待复审 / E2E）；Phase 1.5B 第一批（批量稳定项目身份 + Skills `writeTaskStep` 单一入口含 this 绑定）已随 `f4361e24` 合入；**当前工作树（未提交；复审进行中，待复审 / E2E；不代表已接入真实聊天 / 已上线）：CAS 全入口（PATCH/DELETE 强制 `expectedVersion`；`workActions` 两处：重复补齐 B2 单次合并 patch 单次 CAS 原子写 + 追问一次；`event.reminder_limit` 零写失败）、B1 回执卡设提醒每次 GET 当前事件并合并当前 reminders（上限 5 条 / 同 min no-op / 409 清版本）、`task_create`/`chatTasks` 消费 `created` 证据、经典包仅 chat 新 hash `classic-chat-dbd929dc.js`（main 仍 `classic-main-567b83f5.js`；其余经典包字节未变）**；**剩余仅非默认 `timeZone` 持久化**；其他后续：旧 evidence 脚本不带 version 会 400；eval runner 已由 cas-dev 在当前工作树修复（D02/E02 setupFailed 风险消除）、nightly-actions 计数口径、`ownerTasks.js` 注释旧（非阻断）。Skills 单一入口 / `createTask` 证据链 / CAS 写入口属任务写执行路径，不改变本矩阵四角色边界。详见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md) §1.4。
 > **性质**：本文件写的是 **Lead 2026-12-17 已拍板的目标权限边界**，并逐角色列出**当前实现事实**与 gap。**目标规则 ≠ 已强制执行**；凡「当前实现事实」都以 `file:line` 为准，不把整改项写成现状。
 
 ## 0. 角色来源、两类矩阵与「对外」口径

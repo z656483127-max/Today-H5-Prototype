@@ -4866,6 +4866,153 @@
     try { if(typeof renderTaboos === "function"){ renderTaboos(); } } catch(_){}
   }
 
+  /* Phase 1.5B：回执卡上的日程写操作（设提醒 / 删除）必须带 expectedVersion（CAS）。
+     - 新卡 / 新回执：addEventReceipt 从 ev.version 写 data-rc-event-version。
+     - 设提醒：每次都先 GET 当前事件，拿到当前 reminders 与 version，再把 min 合并去重排序后整体 PATCH（绝不拿卡片旧快照覆盖当前提醒）。
+     - 旧缓存卡 / 历史回执没有版本：不猜版本、不省略参数，先 GET 当前事件；删除用当前 version 只写一次；不循环重试。
+     - 超过 5 条上限 / 数据非法 → 不写并明确提示；已有同一 min → no-op 成功。
+     - 409 → 清掉卡上的 data-rc-event-version（下次重新 GET）、明确提示刷新，不谎称成功；成功文案保持不变。 */
+  var RC_EVENT_CONFLICT_TEXT = "日程已被别处修改，请刷新后再试";
+  var RC_REMINDER_MAX_COUNT = 5;
+  var RC_REMINDER_MAX_MINUTES = 7 * 24 * 60;
+  function rcPositiveVersion(value){
+    var n = typeof value === "number" ? value : (typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : NaN);
+    return Number.isSafeInteger(n) && n >= 1 ? n : null;
+  }
+  function rcCardEventVersion(card){
+    var raw = card && card.getAttribute ? card.getAttribute("data-rc-event-version") : null;
+    return raw === null || raw === "" ? null : rcPositiveVersion(raw);
+  }
+  function rcCardSetEventVersion(card, ev){
+    var v = ev ? rcPositiveVersion(ev.version) : null;
+    if(card && card.setAttribute && v !== null){ card.setAttribute("data-rc-event-version", String(v)); }
+    return v;
+  }
+  function rcCardClearEventVersion(card){
+    if(card && typeof card.removeAttribute === "function"){ card.removeAttribute("data-rc-event-version"); }
+  }
+  /* 读当前事件（清 GET 缓存后）：设提醒要拿当前 reminders；删除在卡片无版本时也用它拿当前 version。 */
+  function rcFetchCurrentEvent(id){
+    try { if(TomorrowAPI && typeof TomorrowAPI.invalidate === "function"){ TomorrowAPI.invalidate(); } } catch(_){}
+    return apiSend("GET", "/api/tomorrow/events/" + encodeURIComponent(id)).then(function(res){
+      return res && res.ok && res.data && res.data.object === "event" ? res.data.event : null;
+    }, function(){ return null; });
+  }
+  function rcResolveEventVersion(card, id){
+    var known = rcCardEventVersion(card);
+    if(known !== null){ return Promise.resolve(known); }
+    return rcFetchCurrentEvent(id).then(function(ev){
+      return ev ? rcCardSetEventVersion(card, ev) : null;
+    });
+  }
+  /* 当前事件的 reminders → 去重升序的合法分钟数数组；非数组（null/undefined 视作空）/ 非整数 / 越界 → null（视为非法，不写）。 */
+  function rcReminderMins(ev){
+    if(!ev || ev.reminders === undefined || ev.reminders === null){ return []; }
+    if(!Array.isArray(ev.reminders)){ return null; }
+    var out = [];
+    for(var i = 0; i < ev.reminders.length; i += 1){
+      var item = ev.reminders[i];
+      var n = typeof item === "number" ? item : (item && typeof item.minutesBefore === "number" ? item.minutesBefore : NaN);
+      if(!Number.isInteger(n) || n < 0 || n > RC_REMINDER_MAX_MINUTES){ return null; }
+      if(out.indexOf(n) < 0){ out.push(n); }
+    }
+    out.sort(function(a, b){ return a - b; });
+    return out;
+  }
+  function rcFinishReminderAdded(card, picker, min){
+    if(picker){ picker.hidden = true; }
+    var rb = card.querySelector('[data-rc-act="remind"]'); if(rb){ rb.hidden = true; }
+    rcNote(card, "已设提醒：提前 " + min + " 分钟");
+  }
+  /* 设提醒（合并当前 reminders，不覆盖）：每次先 GET 当前事件 → 用它当前的 reminders + version；
+     min 已存在 → no-op 成功；合并后 >5 或当前/入参非法 → 不写并明确提示；否则 PATCH 合并后的 reminders + 当前 version。
+     409：清掉卡上版本（下次重新 GET）并提示刷新，不循环重试。 */
+  function rcAddReminderFromCard(card, evId, min, picker){
+    function enablePicker(){
+      if(picker){ Array.prototype.forEach.call(picker.querySelectorAll("button"), function(x){ x.disabled = false; }); }
+    }
+    function fail(text){ enablePicker(); rcNote(card, text); }
+    if(!Number.isInteger(min) || min < 0 || min > RC_REMINDER_MAX_MINUTES){
+      fail("提醒分钟数不合法，提醒没设上，请重试。");
+      return Promise.resolve(null);
+    }
+    rcNote(card, "正在给你设提醒…");
+    return rcFetchCurrentEvent(evId).then(function(ev){
+      if(!ev){ fail("没读到这条日程的最新版本，提醒没设上，请刷新后再试。"); return null; }
+      var curVer = rcPositiveVersion(ev.version);
+      rcCardSetEventVersion(card, ev);
+      if(curVer === null){ fail("没读到这条日程的最新版本，提醒没设上，请刷新后再试。"); return null; }
+      var current = rcReminderMins(ev);
+      if(current === null){ fail("这条日程的提醒数据异常，提醒没设上；请到日程里看看或刷新后再试。"); return null; }
+      var existingSame = current.indexOf(min) >= 0;
+      var merged = existingSame ? current.slice() : current.concat([min]).sort(function(a, b){ return a - b; });
+      if(merged.length > RC_REMINDER_MAX_COUNT){
+        fail("一条日程最多设 " + RC_REMINDER_MAX_COUNT + " 条提醒，这条已有 " + current.length + " 条；这次没加上，请先到日程里删掉一条再试。");
+        return null;
+      }
+      if(existingSame){
+        rcFinishReminderAdded(card, picker, min);
+        return ev;
+      }
+      return apiSend("PATCH", "/api/tomorrow/events/" + encodeURIComponent(evId), { reminders: merged, expectedVersion: curVer }).then(function(res){
+        if(res && res.ok && res.data && res.data.object === "event" && res.data.event){
+          rcFinishReminderAdded(card, picker, min);
+          rcCardSetEventVersion(card, res.data.event);
+          try { TomorrowAPI.invalidate(); } catch(_){}
+          rcRefreshSched();
+          return res.data.event;
+        }
+        enablePicker();
+        if(res && res.status === 409){
+          rcCardClearEventVersion(card);
+          rcNote(card, RC_EVENT_CONFLICT_TEXT);
+          try { TomorrowAPI.invalidate(); } catch(_){}
+          rcRefreshSched();
+          return null;
+        }
+        rcNote(card, "提醒没设上，点上面的分钟数再试一次。");
+        return null;
+      });
+    }).catch(function(){
+      fail("提醒没设上，点上面的分钟数再试一次。");
+    });
+  }
+  /* 删除回执卡对应日程：版本取卡片已知值或 GET 当前事件；409 清掉卡上版本（下次重新 GET）并提示刷新。 */
+  function rcDeleteEventFromCard(card, delId, btn){
+    function restoreBtn(){
+      btn.removeAttribute("data-rc-armed"); btn.disabled = false; rcSetText(btn, "删除");
+    }
+    return rcResolveEventVersion(card, delId).then(function(evVer){
+      if(evVer === null){
+        restoreBtn();
+        rcNote(card, "没读到这条日程的最新版本，没删掉，请刷新后再试。");
+        return null;
+      }
+      return apiSend("DELETE", "/api/tomorrow/events/" + encodeURIComponent(delId) + "?expectedVersion=" + encodeURIComponent(String(evVer))).then(function(res){
+        if(res && res.ok){
+          rcNote(card, "已删除这条日程。");
+          Array.prototype.forEach.call(card.querySelectorAll(".rc-actions button"), function(x){ x.disabled = true; });
+          try { TomorrowAPI.invalidate(); } catch(_){}
+          rcRefreshSched();
+          return true;
+        }
+        restoreBtn();
+        if(res && res.status === 409){
+          rcCardClearEventVersion(card);
+          rcNote(card, RC_EVENT_CONFLICT_TEXT);
+          try { TomorrowAPI.invalidate(); } catch(_){}
+          rcRefreshSched();
+          return false;
+        }
+        rcNote(card, "没删掉，稍后再试。");
+        return false;
+      });
+    }).catch(function(){
+      restoreBtn();
+      rcNote(card, "没删掉，稍后再试。");
+    });
+  }
+
   function addEventReceipt(wrap, data){
     var ev = (data && data.event) || {};
     if(!wrap || !ev.id){ return null; }
@@ -4873,6 +5020,8 @@
     if(card.dataset.rcDone){ return card; }
     card.dataset.rcDone = "1";
     card.setAttribute("data-rc-event-id", String(ev.id));
+    var evVer = rcPositiveVersion(ev.version);
+    if(evVer !== null){ card.setAttribute("data-rc-event-version", String(evVer)); }
     if(ev.start){ card.setAttribute("data-rc-start", String(ev.start)); }
     var when = rcFmtEventWhen(ev.start, ev.allDay === true);
     var meta = [when, ev.location ? String(ev.location) : "", rcRepeatText(ev.repeat), rcReminderText(ev.reminders)].filter(Boolean).join(" · ");
@@ -5014,18 +5163,7 @@
         if(!evId){ rcNote(card, "这条日程的记录不完整，没法设提醒，去日程里看看。"); return; }
         var picker2 = card.querySelector(".rc-picker");
         if(picker2){ Array.prototype.forEach.call(picker2.querySelectorAll("button"), function(x){ x.disabled = true; }); }
-        rcNote(card, "正在给你设提醒…");
-        TomorrowAPI.patch("/api/tomorrow/events/" + encodeURIComponent(evId), { reminders: [{ minutesBefore: min }] }).then(function(r){
-          if(r){
-            if(picker2){ picker2.hidden = true; }
-            var rb = card.querySelector('[data-rc-act="remind"]'); if(rb){ rb.hidden = true; }
-            rcNote(card, "已设提醒：提前 " + min + " 分钟");
-            rcRefreshSched();
-          } else {
-            if(picker2){ Array.prototype.forEach.call(picker2.querySelectorAll("button"), function(x){ x.disabled = false; }); }
-            rcNote(card, "提醒没设上，点上面的分钟数再试一次。");
-          }
-        });
+        rcAddReminderFromCard(card, evId, min, picker2);
         return;
       }
       if(act === "view-sched"){
@@ -5043,16 +5181,7 @@
         var delId = rcCardEventId(card);
         if(!delId){ rcNote(card, "这条日程的记录不完整，没法在这里删，去日程里看看。"); return; }
         btn.disabled = true;
-        TomorrowAPI.del("/api/tomorrow/events/" + encodeURIComponent(delId)).then(function(ok){
-          if(ok){
-            rcNote(card, "已删除这条日程。");
-            Array.prototype.forEach.call(card.querySelectorAll(".rc-actions button"), function(x){ x.disabled = true; });
-            rcRefreshSched();
-          } else {
-            btn.removeAttribute("data-rc-armed"); btn.disabled = false; rcSetText(btn, "删除");
-            rcNote(card, "没删掉，稍后再试。");
-          }
-        });
+        rcDeleteEventFromCard(card, delId, btn);
         return;
       }
       if(act === "view-routines"){

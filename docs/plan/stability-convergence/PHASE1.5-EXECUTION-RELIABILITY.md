@@ -1,20 +1,20 @@
 # Phase 1.5A：执行可靠性契约（双时钟 / 原子操作凭证 / UNKNOWN 核实）
 
-> 任务：`task-37`（初稿）+ `task-39`（按最终实现校正）+ `task-43`（复审 B 二轮 final：B5 语义 / 5144 / 行号）+ `task-46`（Phase 1.5B 状态）+ `task-49`（终校：去出现序号 / 重复身份整批拒绝 / 5160 / 230c735d 基线）；只写 `docs/plan/stability-convergence/**`。
-> 分支：`phase0-1-stability`。已合入基线：`bddeb2b9`（Phase 1 kernel）+ `230c735d`（Phase 1.5A：双时钟 / 060 原子 effect / UNKNOWN 核实）；Phase 0 早期文档的 `593d7ad6` 历史基线不回改；task-46 的 Phase 1.5B 改动在工作树（未提交）。
+> 任务：`task-37`（初稿）+ `task-39`（按最终实现校正）+ `task-43`（复审 B 二轮 final：B5 语义 / 5144 / 行号）+ `task-46`（Phase 1.5B 状态）+ `task-49`（终校：去出现序号 / 重复身份整批拒绝 / 5160 / 230c735d 基线）+ `task-52`（CAS 全入口 / created 证据消费 / main/chat 经典包重建 / 5177）+ `task-55`（B1 回执卡提醒合并 / B2 单次 CAS 原子写 / event.reminder_limit / chat 新 hash dbd929dc / 5187）；只写 `docs/plan/stability-convergence/**`。
+> 分支：`phase0-1-stability`。已合入基线：`bddeb2b9`（Phase 1 kernel）+ `230c735d`（Phase 1.5A：双时钟 / 060 原子 effect / UNKNOWN 核实）+ `f4361e24`（Phase 1.5B 第一批：批量稳定身份 / Skills 任务写）；Phase 0 早期文档的 `593d7ad6` 历史基线不回改；task-52 / task-54 / task-55 的 CAS 全入口 / created 证据消费 / B1 提醒合并 / B2 单次 CAS 原子写 / chat 重建改动在当前工作树（未提交，待复审）。
 > 本文只写**契约与边界**：不改代码、不改 manifest / 数据、不提交、不编造测试数字。
-> **实现状态（task-49 终校）**：**Phase 1.5A 已随 `230c735d` 合入，待复审 / E2E**（migration 060 / 双时钟 / UNKNOWN 核实 / eventStore fail-closed 等）；**Phase 1.5B：批量稳定项目身份（无出现序号、显式项级键纳入 identity、重复身份整批拒绝 `DUPLICATE_ITEM_IDENTITY`）+ Skills `writeTaskStep` 单一入口（含 this 绑定）已实现，待复审 / E2E**（当前工作树含未提交 `calendarKernel.js` / `skills/engine.js` / `app/api/chat/route.js` 等改动；HEAD 仍 `230c735d`；**不代表已通过复审或已提交**）。**仍未做**：旧写入者强制 CAS、非默认 `timeZone` 持久化、`lib/tools.js` / `application/chatTasks.js` 消费 `created:true`、`ownerTasks.js` 注释清理（见 §1.4）。**不代表已接入真实聊天 / 已上线**。最终测试结果 / 数字以 Lead 实跑为准；p5 cases 当前 **5160**（B5 后 task 44 kernel +4、45 skills +7、48 skills +1、47 kernel +4），dual-track **66 表 / 45 空 / 29 wired_empty** 为 task-39 提供、待 Lead 实跑确认。
+> **实现状态（task-55 更新）**：**Phase 1.5A 已随 `230c735d` 合入，待复审 / E2E**；**Phase 1.5B 第一批（批量稳定项目身份 + Skills `writeTaskStep` 单一入口含 this 绑定）已随 `f4361e24` 合入**（HEAD 仍 `f4361e24`）；**当前工作树（未提交；复审进行中，不写成已通过复审或已提交）：CAS 全入口（PATCH/DELETE/规则链强制 `expectedVersion`、前端与经典包同步）、`task_create` / `chatTasks` 消费 `created` 证据、B1 回执卡设提醒合并当前提醒（每次 GET 当前事件 / 上限 5 条 / no-op / 409 清版本）、B2 `workActions` 重复补齐 end+reminders 一次合并 patch 单次 CAS 原子写 + `event.reminder_limit` 零写失败、经典包仅 chat 新 hash `classic-chat-dbd929dc.js`（main 仍 `classic-main-567b83f5.js`；其它 classic 字节未变），待复审 / E2E**。**剩余 Phase 1.5B 仅「非默认 `timeZone` 持久化」**；其他后续：旧 evidence 脚本不带 `version` 会 400；eval runner 已由 cas-dev 在当前工作树修复（D02/E02 setupFailed 风险消除）、nightly-actions 等仍按 `tool.result.ok === true` 计数（chatTasks partial `ok:false` 不计成功）、`ownerTasks.js` 注释旧（非阻断）。**不代表已接入真实聊天 / 已上线**。最终测试结果 / 数字以 Lead 实跑为准；p5 cases 当前 **5187**（B5 后 task 44 kernel +4、45 skills +7、48 skills +1、47 kernel +4、CAS/证据/经典包 +17、task-54 B1/B2 +10），dual-track **66 表 / 45 空 / 29 wired_empty** 为 task-39 提供、待 Lead 实跑确认。
 
 ## 1. 目标 / 已完成 / 未完成
 
 ### 1.1 已完成（Phase 1 基础，commit `bddeb2b9`）
 
 - 持久化操作账本 `tomorrow_operation_ledger`（migration `058`）：`pending → succeeded | failed | unknown | cancelled`；`unknown` 是终态、不可变、不自动重试；同 owner + 幂等键 + hash + operationId + kind 重放（`server/tomorrow/execution/operationLedger.js:1-24,265-385`；`server/data/migrations/058_operation_ledger.sql`）。
-- 日程乐观锁 `tomorrow_schedule_events.version`（migration `059`）：update / softDelete 支持可选 `expectedVersion`（不传仍不比对；缺列 `version_unavailable`；冲突 `version_conflict`）（`server/tomorrow/calendar/eventStore.js:6-15,197-266,270-315` 的当前 315 行版口径；`server/data/migrations/059_schedule_event_version.sql`）。
+- 日程乐观锁 `tomorrow_schedule_events.version`（migration `059`）：**eventStore 层** update / softDelete 仍支持可选 `expectedVersion`（内部 / 旧直调：不传仍不比对；缺列 `version_unavailable`；冲突 `version_conflict`）（`server/tomorrow/calendar/eventStore.js:6-15,197-266,270-315` 的当前 315 行版口径；`server/data/migrations/059_schedule_event_version.sql`）。**对外写入口已由 Phase 1.5B 强制 CAS**：应用层 `updateEventFor` / `deleteEventFor`、HTTP PATCH/DELETE、`workActions` 规则链必填 `expectedVersion`（见 §1.4.3）；eventStore 直调可选不是对外缺口。
 - 日历确定性内核：`createCalendarItem` / `updateCalendarItem` / `cancelCalendarItem` / `getCalendarOperation` / `executeCalendarActions`；时间裁决交 `timeContract`；写后只读回读；TTL 30s 的 pending 收敛；账本重放。
 - 时间契约：`timeContract` 校验新日程 / 补丁 / reminders / fireAt / 时区（`server/tomorrow/calendar/timeContract.js:17-36,285-650`）。
 
-### 1.2 Phase 1.5A 最终实现（已随 `230c735d` 合入，待复审 / E2E；当前 HEAD `230c735d`，1.5B 在工作树未提交）
+### 1.2 Phase 1.5A 最终实现（已随 `230c735d` 合入，待复审 / E2E；当前 HEAD `f4361e24` 含 Phase 1.5B 第一批；CAS / created 消费 / B1 提醒合并 / B2 单次 CAS 原子写 / 本次仅 chat 经典包改动在工作树未提交）
 
 | 项 | 最终实现（`file:line`） | 状态 |
 |---|---|---|
@@ -22,7 +22,7 @@
 | 060 迁移 + effect 表 + 触发器 | `server/data/migrations/060_operation_effects.sql`：事件行 `operation_id` / `operation_action`；`tomorrow_calendar_operation_effects`；`INSERT` / `UPDATE OF operation_id` 两个触发器；`tomorrow_operation_verifications`（两表） | 已随 `230c735d` 合入，待复审 / E2E |
 | eventStore 原子凭证写 / 兜底 / 回读 | `server/tomorrow/calendar/eventStore.js:1-27,103-135,162-189,197-266,270-315`（315 行版）：`operation:{id,action}` 同 SQL 写 provenance；060 触发器写 effect；同事务 `ensureOperationEffect`（`:103-107`）`INSERT OR IGNORE` 兜底，**B5 fail-closed**：provenance 列在而 effect 表缺失 → throw `operation_effect_table_missing`、withTx 回滚（kernel → `WRITE_THREW` / UNKNOWN）；`getScheduleOperationEffect`（`:116-135`）仅旧库既无 provenance 列又无 effect 表才 null，provenance 列在而表缺 → throw；`calendarKernel.js:789-808` 写后核对 effect，缺失 / 不符 / 读取抛错 → UNKNOWN（`:1256,1497-1500,1647`） | 已实现，待复审 / E2E |
 | UNKNOWN 核实 | `operationLedger.js:5-11,56-61,387-451`：`getOperationVerification` / `saveOperationVerification`（表 `tomorrow_operation_verifications`，每 op 一条最新，覆盖）；`calendarKernel.js:841-899`（`getCalendarOperation` 返回 `verification`，pending 过期收敛）；`:938-1084`（`reconcileCalendarOperation`；evidence 形状见 §5） | 已实现，待复审 / E2E |
-| 仓库计数（dual-track 由 task-39 提供、待 Lead 实跑确认；p5 为 manifest 当前值） | migration 060 后 dual-track 盘点：**66 表 / 45 空 / 29 wired_empty**；`scripts/p5-manifest.json` cases 目前 **5160**（B5 后 task 44 kernel +4、45 skills +7、48 skills +1、47 kernel +4；最终以 Lead 实跑为准） | 待 Lead 实跑确认 |
+| 仓库计数（dual-track 由 task-39 提供、待 Lead 实跑确认；p5 为 manifest 当前值） | migration 060 后 dual-track 盘点：**66 表 / 45 空 / 29 wired_empty**；`scripts/p5-manifest.json` cases 目前 **5187**（B5 后 task 44 kernel +4、45 skills +7、48 skills +1、47 kernel +4、CAS/证据/经典包 +17、task-54 B1/B2 +10；最终以 Lead 实跑为准） | 待 Lead 实跑确认 |
 | 接入真实聊天 | 未做：本内核仍是执行层（`calendarKernel` / `operationLedger` / `eventStore`），**未接 chat / 工具路由**；不要写成已上线 | 未做 |
 
 ### 1.3 Phase 1.5A 目标（已按最终实现校正）
@@ -32,11 +32,11 @@
 3. **UNKNOWN 核实**：原始 ledger 的 `unknown` 保持不可变；独立 verification 记录（`confirmed_committed` / `confirmed_not_committed`）；`reconcileCalendarOperation` 只读业务 + 写核实记录（仅 pending→unknown 收敛是 ledger 写），绝不自动重试、不调用写 store；`getCalendarOperation` 返回 `verification`；pending 未到期不判 not_committed（恰好 5 键 `OPERATION_PENDING` 409）；跨 owner 404。
 4. **TTL 竞态**：TTL 30s 用可信 clock；`getCalendarOperation` 不再用 `input.now` 计龄（`input.now` / `referenceNow` / `timeZone` / `pendingTtlMs` 全部忽略、不再报 400）；过期 pending 可被收敛为 unknown；慢执行 / TTL 竞态后的迟到写入有 effect 可核实、同 key 不重复执行；迟到 effect 可覆盖最新核实。
 
-### 1.4 Phase 1.5B 状态（task-49 终校；Phase 1.5A 范围之外）
+### 1.4 Phase 1.5B 状态（task-52 更新；Phase 1.5A 范围之外）
 
-> **task-49 时点**：**Phase 1.5A 已随 `230c735d` 合入，待复审 / E2E**；**Phase 1.5B：批量稳定项目身份（task-47 复审修订：去出现序号、显式项级键纳入 identity、重复身份整批拒绝）+ Skills `writeTaskStep` 单一入口（含 task-48 this 绑定）已实现，待复审 / E2E**（当前工作树未提交 `calendarKernel.js` / `calendarKernel.test.mjs` / `skills/engine.js` / `skills/skills.test.mjs` / `app/api/chat/route.js` / `scripts/p5-manifest.json`；HEAD 仍 `230c735d`；**不要写成已通过复审或已提交**）。**仍未做**：旧写入者强制 CAS、非默认 `timeZone` 持久化；`lib/tools.js` / `application/chatTasks.js` 仍未消费 `created:true`；`skills/ownerTasks.js` 注释仍写旧的「ctx.createTask 失败再回落」口径（非阻断）。本节保留 task-37 / task-43 / task-46 时点的历史记录属性；现行以本节（task-49）为准。
+> **task-55 时点**：**Phase 1.5A 已随 `230c735d` 合入，待复审 / E2E**；**Phase 1.5B 第一批：批量稳定项目身份（task-47 复审修订：去出现序号、显式项级键纳入 identity、重复身份整批拒绝）+ Skills `writeTaskStep` 单一入口（含 task-48 this 绑定）已随 `f4361e24` 合入**（HEAD 仍 `f4361e24`）。**当前工作树（未提交，待复审 / E2E；复审进行中，不写成已通过复审或已提交）**：**CAS 全入口**（`updateEventFor` / `deleteEventFor` 强制 `expectedVersion`；`workActions` 收为两处：重复补齐 **B2 单次合并 patch 单次 CAS 原子写** + 追问一次；`event.reminder_limit` 零写失败）；**前端**：today 删除带版本、chat 卡片 **B1 设提醒每次 GET 当前事件并合并当前 reminders**（旧卡/历史卡也正确合并不覆盖）；**`task_create` / `chatTasks` 消费 `created` 证据**；**经典包仅 chat 新 hash `classic-chat-dbd929dc.js`（main 仍 `classic-main-567b83f5.js`；其它 classic 字节未变）**；`scripts/p5-manifest.json` cases **5187**。**剩余 Phase 1.5B 仅「非默认 `timeZone` 持久化」**；其他后续：旧 evidence 脚本不带 `version` 会 400；eval runner 已由 cas-dev 在当前工作树修复（D02/E02 setupFailed 风险消除）、nightly-actions 等仍按 `tool.result.ok === true` 计数（chatTasks partial `ok:false` 不计成功）、`skills/ownerTasks.js` 注释旧（非阻断）。本节保留 task-37 / task-43 / task-46 / task-49 / task-52 时点的历史记录属性；现行以本节（task-55）为准。
 
-#### 1.4.1 批量稳定项目身份（已实现，待复审 / E2E；task-47 复审修订 + task-49 终校）
+#### 1.4.1 批量稳定项目身份（task-47/48 实现，已随 `f4361e24` 合入；复审进行中）
 
 - **identity / token**（`calendarKernel.js:319-405`）：
   - `token = SHA-256(canonical identity)` 的 **64 位小写 hex**；**不再使用出现序号**（task-47 复审修订移除）；
@@ -61,7 +61,7 @@
   - 提示文案（`calendarKernel.js:1969-1973`）已同步：unknown / partial / 全部失败均提示「保留同一顶层 key、仅处理失败项、已成功项按内容自动回放（不重复执行）」，并追加「重复同内容动作须为每项提供不同的项级 operationId 或 idempotencyKey」；重复身份拒绝 message 见上。
 - 历史对照：task-37 / task-43 时点 `executeCalendarActions` 只有逐项键 / 聚合状态（旧 `#index` 派生）；task-46 的初版 batch 身份口径已由 task-47 复审修订取代（内容 + 规范化显式项级键的稳定 token、重复身份整批拒绝）；旧描述不覆盖 task-47 / task-49 事实。
 
-#### 1.4.2 Skills `writeTaskStep` 单一入口（已实现，待复审 / E2E）
+#### 1.4.2 Skills `writeTaskStep` 单一入口（task-46/47/48 实现，已随 `f4361e24` 合入；复审进行中）
 
 - **`writeTaskStep(ctx, input)`**（`server/tomorrow/skills/engine.js:81-174`）：
   - **只要 `ctx.createTask` 是函数**：仅调用它一次；`ok:false` / 抛异常 / 畸形响应都**绝不回退 `createOwnerTask`**（也不自动重试）；
@@ -81,21 +81,62 @@
   - due 更新失败 → `{ ok:false, created:true, task:writtenTask, message }`，`message` 逐字不变（`:287-295`）；
   - 写入后抛异常 → `{ ok:false, created:true, task:writtenTask, message }`（`:327-330`）；
   - 成功路径 / 其它写入前失败行为不变（`:326` 等）。
-- **实现边界**：以上为 Skills 技能路径 + chat 入口 `createTask` 的证据链，**待复审 / E2E，未写已通过复审 / 已提交**；`lib/tools.js` / `application/chatTasks.js` **仍未消费 `created:true`**（后续任务）；`ownerTasks.js` 顶部注释仍写旧的「先试 ctx.createTask、失败再回落」口径（注释陈旧，非阻断；实际 engine 已不回退）。**不代表已接入真实聊天工具链 / 已上线**。
+- **实现边界**：以上为 Skills 技能路径 + chat 入口 `createTask` 的证据链，**task-47/48 已随 `f4361e24` 合入，复审进行中**；`lib/tools.js` / `application/chatTasks.js` 现已消费 `created` 证据（task-51，见 §1.4.4）；`ownerTasks.js` 顶部注释仍写旧的「先试 ctx.createTask、失败再回落」口径（注释陈旧，非阻断；实际 engine 已不回退）。**不代表已接入真实聊天工具链 / 已上线**。
 
-#### 1.4.3 仍未做 / 后续（task-49 时点；不得写成已完成）
+#### 1.4.3 CAS 全入口（当前工作树未提交，待复审 / E2E）
 
-- **旧写入者强制 CAS**：`eventStore` 的 `expectedVersion` 仍可选（不传不比对）；旧写入者（旧规则链 / HTTP / 旧工具）未强制传 `expectedVersion`，仍可能覆盖；待后续收口。
-- **非默认 `timeZone` 持久化**：`timeZone` 仅请求级解析 / 校验，未作为事件持久化字段；跨轮 / 跨端仍依赖请求时区；待后续设计。
-- `lib/tools.js` / `application/chatTasks.js` 仍未消费 `created:true`（Skills partial / unknown 证据传不到这些调用方）；后续任务。
+- **应用层写入口强制 CAS**（`server/tomorrow/application/scheduleEvents.js`）：
+  - `updateEventFor(actor, id, body)`：`expectedVersion` **必填**且必须为**正整数** `number`（不接受数字字符串 / 浮点 / 0 / 负数 / 布尔 / 缺失）；缺失或非法 → **400 `demo.invalid_input`**（`{object:'error', code, message}` 信封），不写库；`expectedVersion` 先摘出再走原字段归一（未知字段仍 400）；透传 `updateScheduleEvent(..., { expectedVersion })`；
+  - 陈旧冲突 → **409 `version_conflict`**，body 带 `currentVersion`（若为安全正整数）；**不覆盖别人结果**；`version_unavailable`（旧表无 version 列）→ 409 且提示刷新；其它存储失败仍 503；
+  - 命中版本 → 200，返回 `{object:'event', event, changed, conflicts, conflict}`，`event.version = 原 version + 1`；
+  - `deleteEventFor(actor, id, { expectedVersion })`：同样必填正整数 / 缺失非法 400；陈旧冲突 → 409 `version_conflict` + `currentVersion`、**不删**；命中 → 200 `{object:'event-delete', removed:true, id, version}`（version 为 +1 后的值）；`version_unavailable` → 409 提示刷新；重复 / 不存在仍 404。
+- **HTTP API**（`app/api/tomorrow/events/[eventId]/route.js`）：`PATCH` 从 JSON body 取 `expectedVersion`（必填正整数）；`DELETE` 从 query `?expectedVersion=<正整数>` 取（`expectedVersionFromQuery` 仅规范十进制正整数转 number，缺失 / 非法原样交给应用层统一 400，不静默默认 1 或省略）；响应沿用既有 error envelope，陈旧 409 不写成 503。
+- **规则链 / 应用层调用方**（`server/tomorrow/application/workActions.js`，task-54 复审 B2）：
+  - **`updateEventFor` 写日程从三处收为两处**：① `performEvent` 重复补齐 `end` + `reminders` → **一次合并 patch 单次 CAS 原子写**（`:135-164`）：仅把变化字段放入 `patch`（`end` / `reminders`），`expectedVersion` 用当前 `existing.version`（`eventVersionOf(ev2)` 校验）；一次 `updateEventFor(actor, existing.id, { ...patch, expectedVersion })` 提交；**不再先 end 后 reminders**（不会出现 end 已落、reminders 失败的部分写）；成功用返回的 `ev2`（含新 version）构造 `reminder.created` / `fireAt`，event data 加性 `version: ev2.version`；只改一种字段也照常单次提交；无变化不写；② `applyFollowupReply` 设提醒：单次 `updateEventFor`，从 `ev.version` 取当前版本；409 → `followup.version_conflict` / 409，提示「日程已被别处修改，请刷新后再试」；无版本 → `version_unavailable`；其它失败保持 `followup.patch_failed`（`:316-326`）。
+  - **提醒上限 `event.reminder_limit`（`:140-149`）**：重复补齐合并后 `reminders.length > REMINDER_MAX_COUNT`（5，`server/tomorrow/calendar/reminders.js:4`）→ **直接失败**：`{ ok:false, duplicate:true, code:'event.reminder_limit', status:400, message }`；message 说明「一条日程最多设 5 条提醒，这条已有 N 条；这次没加，日程其它内容也没改，请先到日程里删掉一条再试」；**零写**——即使同时想改 `end` 也不落库（stored end / version / reminders 全不变），不调用 `updateEventFor`。原连续 1→2→3 的两步更新改为单次 1→2；新增「5 条 + 第 6 条 + end → 失败且 stored 全不变」回归。
+  - 错误映射：409 → `event.version_conflict`（含 `currentVersion`，message 固定「日程已被别处修改，请刷新后再试」）；其它 → `event.update_failed`；缺失 / 非法版本不发起写；**陈旧冲突明确失败、不覆盖**。
+- **读视图**（`server/tomorrow/calendar/eventContract.js`）：`occurrenceView(event, occurrence)` 增加**加性 `version: event.version`**（所属事件乐观锁版本），供 range 前端删除等写操作回传 `expectedVersion`；不影响原字段。
+- **前端**：
+  - today（`public/js/tomorrow-today.js`）：range 日程行删除按钮带 `data-sched-del` + **`data-sched-ver`**；点删 `DELETE /api/tomorrow/events/{id}?expectedVersion=<v>`；旧缓存行无 version → 不猜版本、不省略参数，先 `GET /api/tomorrow/events/{id}` 取当前 `version` 再 DELETE（只写一次）；409 → toast「日程已被别处修改，请刷新后再试」并 invalidate + 重拉 range，**不谎称已删除**；成功文案仍「已删除」，其它失败仍「删除失败，稍后重试」；
+  - chat 卡片（`public/js/tomorrow-chat.js`，task-54 复审 B1）：
+    - 新卡 / 回执卡从 `ev.version` 写 **`data-rc-event-version`**；
+    - **设提醒每次先 GET 当前事件**（`rcFetchCurrentEvent :4895`，清 GET 缓存后取当前 `reminders` + `version`，不依赖卡片旧快照；`rcReminderMins :4909` 校验整数 0–10080、去重升序，非数组 / 非整数 / 越界 → 不写并提示数据异常）；`merged = current ∪ {min}` 升序；已有同 `min` → **no-op 成功**（不 PATCH，显示已设提醒）；合并后 **>5 条 → 不发 PATCH**，提示「一条日程最多设 5 条提醒，这条已有 N 条；这次没加上，请先到日程里删掉一条再试」；否则 `PATCH { reminders: merged, expectedVersion: currentVersion }`（`rcAddReminderFromCard :4930`）；成功用返回 `event.version` 更新卡片版本并刷新；**409 清掉 `data-rc-event-version`**、提示「日程已被别处修改，请刷新后再试」并刷新、**不重试**；
+    - 删除沿用（新卡用 `data-rc-event-version`；无版本先 GET 当前事件；`DELETE?expectedVersion=`；`rcDeleteEventFromCard :4981`）；**409 同样清掉 `data-rc-event-version`**、提示刷新、不重试；成功文案不变；
+    - 历史 / 旧卡片因设提醒每次 GET 当前事件，能按当前 reminders + version 正确合并、不覆盖当前提醒。
+- **经典包重建（本次仅 chat 新 hash `classic-chat-dbd929dc.js`；main 仍 `classic-main-567b83f5.js`）**：`public/build/classic/` 相对上一批仅 chat 更新：`classic-chat-645add9f.js → classic-chat-dbd929dc.js`（288160 bytes）；`classic-main-567b83f5.js`（270162 bytes）仍为上一批 hash、本次未再变；`classic-defer-lazy-298a773d.js`（210285 bytes）、`classic-early-6a84b2cd.js`、`classic-defer-f84d60ec.js`、`tm-core-COBI2R5R.js` 与上一批 / HEAD **逐字节相同**。`public/tomorrow.html` 的 chat 引用更新为 `classic-chat-dbd929dc.js`，main 引用仍 `classic-main-567b83f5.js`（相对 HEAD 仍为 main/chat 两处引用的整体变化；相对上一批仅 chat 引用变化）；`classic-defer-lazy-298a773d.js` 引用未变、与 HEAD 逐字节相同（**210285 bytes**）。**当前工作树未提交，待复审 / E2E；不写已通过复审或已提交**。
+
+#### 1.4.4 `task_create` / `chatTasks` 消费 `created` 证据（当前工作树未提交，待复审 / E2E）
+
+- **`lib/tools.js`（`executeTool('task_create')`）**：
+  - 任务已落库但部分信息未写入 / 收尾失败（`ok:false` + `created:true` 或 `task` / `task.id` / `task.taskId` / `taskId` 任一证据，或 `partial:true`）→ 返回 **`ok:true` + `partial:true` + `created:true`**（**只调用一次 `ctx.createTask`，不重试、不额外调用**），`text` 准确说明「任务已创建…但部分信息（如截止时间）没有写入…请到任务页核对或补写，不要重复创建（不用再建一次）」，`data` 为 task 证据，`hint` 明确「任务已经真实创建（任务页里有这条）…绝对不要再次调用 task_create 或其它写入入口重复创建；回执要如实说…」；保留 `ok:true` 使 `reply.js` 的 `runTools` 能计入 `tasksMade`，避免收尾把正常「已创建」回执误更正成「没记上 / 要我再记一次」；
+  - 无证据失败仍 `{ok:false, code:'task.create_failed', text:'任务没建成：…'}`；真成功 `{ok:true, task, text…}` 原样；`createdTaskEvidence` 会补齐 task 的 `id/taskId` 供下游读取。
+- **`server/tomorrow/application/chatTasks.js`（`performDeterministicChatTask`）**：
+  - 部分成功 → 返回 **`ok:false` + `created:true` + `partial:true` + `duplicate:false` + `code:'task.created_partial'` + `task`**；`message` / `receiptText` 为准确回执「任务已创建：「标题」（在任务页能看到），但部分信息（如截止时间）没有写入…请到任务页核对或补写，不要重复创建（不用再建一次）」；`events` 含 `tool.started` + `tool.result`（`ok:false, partial:true, created:true`）；**不诱导重试**；**只调过一次 `createTask`，不额外调用**；
+  - 无证据失败 / 真成功保持原行为（真成功 `ok:true` 不计入 partial 分支；纯失败仍走原文案）；不写「没记上 / 要我再试一次吗」；`task.created_partial` 的 `ok:false` 使上层不会误报全成功。
+- **后续观察口径**：`nightly-actions` 等观察 / 统计脚本仍以 `tool.result.ok === true` 计数；`chatTasks` 部分成功返回 `ok:false`，**不会计入成功**（诚实反映部分失败）；列为后续观察脚本口径，不在本次改动范围。
+
+#### 1.4.5 经典包重建（本次仅 chat 新 hash；main 仍 `classic-main-567b83f5.js`；当前工作树未提交，待复审）
+
+- **本次（task-54/55）仅 chat 重新构建**：`classic-chat-645add9f.js → classic-chat-dbd929dc.js`（**288160 bytes**；旧 `classic-chat-9c2ab8a2.js` 源起，git 识别重命名）；`classic-main-567b83f5.js`（270162 bytes）**仍为上一批 hash、本次未再变**。
+- `public/tomorrow.html`：**chat 引用更新为 `classic-chat-dbd929dc.js`**，main 引用仍 `classic-main-567b83f5.js`（相对 HEAD 为 main/chat 两处引用的整体变化；相对上一批仅 chat 引用变化）；`classic-defer-lazy-298a773d.js` 引用与 HEAD 相同、**未更新**。
+- `public/build/classic/` 其它文件 `classic-defer-lazy-298a773d.js`（**210285 bytes**）、`classic-early-6a84b2cd.js`（86897 bytes）、`classic-defer-f84d60ec.js`（18502 bytes）、`tm-core-COBI2R5R.js`（14084 bytes，及 map）与上一批 / HEAD **逐字节相同**（除 chat 外与上一批相同；defer-lazy 等未变）。**不写其它“新 hash”**。当前工作树未提交、待复审。
+
+#### 1.4.6 仍未做 / 后续（task-55 时点；不得写成已完成）
+
+- **非默认 `timeZone` 持久化**：`timeZone` 仅请求级解析 / 校验，未作为事件持久化字段；跨轮 / 跨端仍依赖请求时区；待后续设计。**这是剩余 Phase 1.5B 唯一实现项**。
+- 旧 evidence 脚本仍按旧契约写日程（不带 `expectedVersion`），旧实现会得到 400 `demo.invalid_input`，需按新 CAS 契约更新；**eval runner 已由 cas-dev 在当前工作树修复（未提交，详见下条）**。**当前实际状态（按工作树最新复核）**：
+  - **`scripts/eval/intent-alignment/run.mjs` 已由 cas-dev 在当前工作树修复（未提交）**：**修复前** `deleteEventByTitle` 的 `:148` 发 `DELETE /api/tomorrow/events/{id}`（无 query `expectedVersion`）→ 新 CAS 下 **400 `demo.invalid_input`**；`runDialog` 对所有 `type:'api'` 步骤（`op:'deleteEvent'`）执行后 `if (!res.ok) setupFailed = true`（原 `:164-166`，api record `:167`），因此 **D02**（第 2 步 api delete «拿快递»）与 **E02**（setup 建 «拿快递» 后、第 2 步 api delete）都会在删除步骤失败并置 `setupFailed=true`；后续 turns 记 `setupFailedBefore=true`（原 `:184`），即 D02 / E02 评测 setup 不干净（E02 的 `setup` 步骤本身 `event:add` 已通过，失败发生在 api delete 步骤）。**修复后（当前 `run.mjs:144-167`）**：`deleteEventByTitle` 先用列表 `?limit=500` 按标题定位 → 单条 GET `/api/tomorrow/events/{id}` 取权威 `fresh.event.version`（校验安全正整数）→ `DELETE /api/tomorrow/events/{id}?expectedVersion=<version>`；失败时保留 `status` / `code` / `error`。因此当前工作树下 D02 / E02 的 api delete 步骤按 CAS 带版本执行、不再因缺 `version` 被 400 拦，`setupFailed` 不再由该步触发（仍需 E2E 实跑确认，不写成已通过复审）。
+  - **evidence 示例（仍未更新，当前工作树实际状态）**：`scripts/evidence-r6-new-account-smoke-20261215.mjs:750-751` 的 `PATCH /api/tomorrow/events/{id}` 仅传 `{title:'B 篡改'}`、`DELETE /api/tomorrow/events/{id}` 无 query → 现会 400 `demo.invalid_input`；`scripts/evidence-work-round2-20261214.mjs:164` 的 `patchJson('/api/tomorrow/events/cal-does-not-exist', { title:'x' })` 无 `expectedVersion` → 先被 400 拦（不再走原 404 断言）。
+- `nightly-actions` 等观察 / 统计脚本仍以 `tool.result.ok === true` 计数；`chatTasks` 部分成功 `ok:false` 不会计入成功（后续观察脚本口径）。
 - `server/tomorrow/skills/ownerTasks.js` 注释仍旧（非阻断；可留待后续清理）。
-- Phase 1.5B 仍未通过复审 / E2E；不写成已完成或已上线。
+- **旧写入者强制 CAS 已完成**（PATCH/DELETE/规则链全部强制；见 §1.4.3）；`lib/tools.js` / `application/chatTasks.js` 已消费 `created` 证据（见 §1.4.4）；不再列为余项。
+- Phase 1.5B 当前改动仍**待复审 / E2E（复审进行中）**；不写成已通过复审、已提交或已上线。
 
-#### 1.4.4 测试 / 清单计数（task-49 终校；文档 Agent 未运行，最终以 Lead 实跑为准）
+#### 1.4.7 测试 / 清单计数（task-55 终校；文档 Agent 未运行，最终以 Lead 实跑为准）
 
-- `scripts/p5-manifest.json` cases 当前 **5160**（B5 后：task 44 内核 +4、task 45 Skills +7、task 48 Skills +1、task 47 内核 +4；本任务已核对 manifest 值）。
-- kernel tests **42**、skills tests **23**、timeContract tests **45**、operationLedger tests **24**（task-49 提供；未由文档 Agent 运行 / 断言结果）。
-- 历史值：task-39 时点 p5 **5141**、task-43 时点 **5144**、task-46 时点 **5155** 保留在各自历史 changelog，不覆盖。
+- `scripts/p5-manifest.json` cases 当前 **5187**（task-52 时点 **5177**；本轮 B1 提醒合并 / B2 单次 CAS 原子写测试 **+10**：`calendar-ui 10→18`（+8）、`work-round2 13→15`（+2）；其它测试文件不变；本任务已核对 manifest 值）。
+- 测试文件计数（task-55 提供 / 已核对声明数；未由文档 Agent 运行 / 断言结果）：calendar-ui **18**（10→18）、work-round2 **15**（13→15）、calendar-events **15**、work-security **16**、chat-task-rule **15**、chat-tool-loop-sideeffect **9**、kernel tests **42**、skills tests **23**、timeContract tests **45**、operationLedger tests **24**。
+- 历史值：task-39 时点 p5 **5141**、task-43 时点 **5144**、task-46 时点 **5155**、task-49 时点 **5160**、task-52 时点 **5177** 保留在各自历史 changelog，不覆盖。
 
 ## 2. 最终实现逐项事实（对照 Phase 1 基线缺口）
 
@@ -109,7 +150,7 @@
 | 无独立 effect 证据 / 写后不核对 | 只回读 `scheduleEventState` / 字段，无 effect 回读 | `readAndVerifyEffect :789-808`：effect 缺失 / `entityId`/`action`/`resultingVersion` 不符 / 读取抛错 → UNKNOWN（`READBACK_EFFECT_MISSING` / `READBACK_EFFECT_MISMATCH` / `READBACK_EFFECT_THREW`）；create / update / cancel 均回读（`:1256,1497,1647`） |
 | UNKNOWN 无核实 | 无 `verification`；无 reconcile；`getCalendarOperation` 返回无 `verification` | `getCalendarOperation :841-899` 返回 `{ok:true,status,operationId,receipt,result,record,verification}`；`reconcileCalendarOperation :938-1084` 已实现；verification 表 + `getOperationVerification` / `saveOperationVerification`（`operationLedger.js:387-451`） |
 
-> 行号说明：Phase 1.5A 段落行号按 `230c735d` 实现（当时 `calendarKernel.js` 1829 行）；task-46 / 47 / 48 的 1.5B 改动使当前工作树 `calendarKernel.js` 为 **1976 行**（`CALENDAR_KERNEL_VERSION` 在 `:114`，`executeCalendarActions` 在 `:1760`；§1.4 新行号按当前 1976 行）；`eventStore.js` 315 行 / `operationLedger.js` 451 行 / `skills/engine.js` 行号仍适用；核对旧段落时以函数名与 §1.4 新行号为准，待下一轮统一重排。
+> 行号说明：Phase 1.5A 段落行号按 `230c735d` 实现（当时 `calendarKernel.js` 1829 行）；task-47 / 48 的 1.5B 改动（已随 `f4361e24` 合入）使 `calendarKernel.js` 为 **1976 行**（`CALENDAR_KERNEL_VERSION` 在 `:114`，`executeCalendarActions` 在 `:1760`；§1.4 新行号按当前 1976 行）；`eventStore.js` 315 行 / `operationLedger.js` 451 行 / `skills/engine.js` 行号仍适用；核对旧段落时以函数名与 §1.4 新行号为准，待下一轮统一重排。
 
 ## 3. 双时钟最终契约
 
@@ -405,9 +446,9 @@ reconcileCalendarOperation：
 - [ ] reconcile unknown + effect → `confirmed_committed`，`evidence.type='operation_effect'` 含扁平 `entityId/action/resultingVersion/createdAt`、嵌套 `effect{...}`、`currentState/currentVersion/currentChanged/entityMissing`、`note`（`currentStateReadError` **仅在 `scheduleEventState` 抛错时**出现；返回 null 时为 `currentState=null` / `entityMissing=true`，返回 missing 时为 `currentState='missing'` / `entityMissing=true`）；实体后改 / 后删 / missing / 读取抛错仍 committed，不降级。
 - [ ] reconcile unknown + 无 effect → `confirmed_not_committed`，`evidence.type='no_effect'`、`checkedAt=exec.iso`、`entityId/resultingVersion/currentState/currentVersion=null`；不靠标题 / start / 当前不存在推断、不误判 legacy。
 - [ ] 迟到 effect / TTL 竞态：先 `confirmed_not_committed` 后迟到 effect → 再次 reconcile 覆盖为 `confirmed_committed`（060 表每 op 一条最新，不保留旧核实历史）；同 key 重放不重新执行；慢执行迟到提交经过 exec2 新鲜重校验并写 effect。
-- [ ] 仓库计数核对：060 后 dual-track 计数以 Lead 实跑为准（task-39 提供：**66 表 / 45 空 / 29 wired_empty**）；`scripts/p5-manifest.json` cases 目前 **5160**（B5 后 task 44 kernel +4、45 skills +7、48 skills +1、47 kernel +4），最终以 Lead 实跑为准；本清单不把上述数字写成已由文档 Agent 验证。
+- [ ] 仓库计数核对：060 后 dual-track 计数以 Lead 实跑为准（task-39 提供：**66 表 / 45 空 / 29 wired_empty**）；`scripts/p5-manifest.json` cases 目前 **5187**（B5 后 task 44 kernel +4、45 skills +7、48 skills +1、47 kernel +4、CAS/证据/经典包 +17、task-54 B1/B2 +10），最终以 Lead 实跑为准；本清单不把上述数字写成已由文档 Agent 验证。
 
-**Phase 1.5B 状态（task-46）**：**批量稳定项目身份 + Skills `writeTaskStep` 单一入口已实现，待复审 / E2E**（见 §1.4）；**旧写入者强制 CAS、非默认 `timeZone` 持久化仍未做**；`lib/tools.js` / `application/chatTasks.js` 未消费 `created:true`；`ownerTasks.js` 注释陈旧（非阻断）。1.5B 待复审项不因本 1.5A 验收清单而视为已通过。
+**Phase 1.5B 状态（task-55）**：Phase 1.5B 第一批（批量稳定身份 + Skills 单一入口含 this 绑定）已随 `f4361e24` 合入；**当前工作树（未提交，待复审 / E2E；复审进行中）**：CAS 全入口（PATCH/DELETE 强制 `expectedVersion`；`workActions` 两处：重复补齐 **B2 单次合并 patch 单次 CAS 原子写** + 追问一次）、B1 回执卡设提醒每次 GET 当前事件并合并当前 reminders（上限 5 条 / 同 min no-op / 409 清版本）、`event.reminder_limit` 零写失败、`task_create` / `chatTasks` 消费 `created` 证据、经典包**仅 chat 新 hash `classic-chat-dbd929dc.js`**（main 仍 `classic-main-567b83f5.js`；其它 classic 字节未变）；P5 **5187**。**剩余仅非默认 `timeZone` 持久化**；其他后续：旧 evidence 脚本不带 version 会 400；eval runner 已由 cas-dev 在当前工作树修复（D02/E02 setupFailed 风险消除）、nightly-actions 等仍按 `tool.result.ok === true` 计数（chatTasks partial `ok:false` 不计成功）、`ownerTasks.js` 注释旧（非阻断）。1.5B 待复审项不因本 1.5A 验收清单而视为已通过。
 
 ## 9. 关联文档与边界
 

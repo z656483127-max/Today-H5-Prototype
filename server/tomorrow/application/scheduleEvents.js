@@ -54,6 +54,29 @@ function notFound(message = '日程不存在') {
   return { status: 404, body: errorBody('demo.not_found', message) };
 }
 
+// Phase 1.5B：旧日程写入口（PATCH / DELETE / 规则链 / 旧 UI）全部强制携带 expectedVersion（CAS）。
+// 版本不匹配 → 409 version_conflict（绝不落成 503）；错误仍走既有 {object:'error', code, message} 信封。
+function versionConflict(currentVersion, message = '日程已被别处修改，请刷新后再试') {
+  return {
+    status: 409,
+    body: {
+      ...errorBody('version_conflict', message),
+      ...(Number.isSafeInteger(currentVersion) && currentVersion >= 1 ? { currentVersion } : {}),
+    },
+  };
+}
+
+// expectedVersion 必填且必须是正整数（不接受数字字符串 / 浮点 / 0 / 负数 / 布尔），缺失或非法 → 400。
+function readExpectedVersion(value, action) {
+  if (value === undefined || value === null) {
+    return { ok: false, message: action + '日程必须提供 expectedVersion（当前版本，正整数）' };
+  }
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    return { ok: false, message: 'expectedVersion 必须是正整数（当前日程版本）' };
+  }
+  return { ok: true, value };
+}
+
 function guard() {
   if (!calendarEventsEnabled()) return disabled();
   if (storeBackend !== 'sqlite') return storageUnavailable();
@@ -153,7 +176,13 @@ export function createEventFor(actor, body) {
 export function updateEventFor(actor, id, body) {
   const blocked = guard();
   if (blocked) return blocked;
-  const normalized = normalizeEventPatch(body);
+  const source = body && typeof body === 'object' && !Array.isArray(body) ? body : null;
+  const expected = readExpectedVersion(source ? source.expectedVersion : undefined, '修改');
+  if (!expected.ok) return invalid(expected.message);
+  if (!source) return invalid('请求体必须是 JSON 对象');
+  // expectedVersion 参与 CAS 校验但不属于可更新字段：先摘出再走原有字段归一（未知字段仍 400）。
+  const { expectedVersion: _expected, ...patchBody } = source;
+  const normalized = normalizeEventPatch(patchBody);
   if (!normalized.ok) return invalid(normalized.message);
   let current;
   try { current = getScheduleEvent(actor, id); } catch { return storageFailed(); }
@@ -166,19 +195,32 @@ export function updateEventFor(actor, id, body) {
     return invalid('end 不得早于 start');
   }
   let result;
-  try { result = updateScheduleEvent(actor, id, normalized.patch); } catch { return storageFailed(); }
-  if (!result.ok) return result.code === 'not_found' ? notFound() : storageFailed();
+  try { result = updateScheduleEvent(actor, id, normalized.patch, { expectedVersion: expected.value }); } catch { return storageFailed(); }
+  if (!result.ok) {
+    if (result.code === 'not_found') return notFound();
+    if (result.code === 'version_conflict') return versionConflict(result.currentVersion);
+    if (result.code === 'version_unavailable') return versionConflict(undefined, '日程缺少版本信息，无法安全修改，请刷新后再试');
+    return storageFailed();
+  }
   const conflicts = result.event ? conflictsForEvent(actor, result.event) : [];
   return { status: 200, body: { object: 'event', event: result.event, changed: result.changed, conflicts, conflict: conflicts.length > 0 } };
 }
 
-export function deleteEventFor(actor, id) {
+// 删除同样必须带版本：deleteEventFor(actor, id, { expectedVersion })；陈旧 → 409 且不删。
+export function deleteEventFor(actor, id, options = {}) {
   const blocked = guard();
   if (blocked) return blocked;
+  const expected = readExpectedVersion(options && typeof options === 'object' ? options.expectedVersion : undefined, '删除');
+  if (!expected.ok) return invalid(expected.message);
   let result;
-  try { result = softDeleteScheduleEvent(actor, id); } catch { return storageFailed(); }
-  if (!result.ok) return result.code === 'not_found' ? notFound() : storageFailed();
-  return { status: 200, body: { object: 'event-delete', removed: true, id: result.id } };
+  try { result = softDeleteScheduleEvent(actor, id, { expectedVersion: expected.value }); } catch { return storageFailed(); }
+  if (!result.ok) {
+    if (result.code === 'not_found') return notFound();
+    if (result.code === 'version_conflict') return versionConflict(result.currentVersion);
+    if (result.code === 'version_unavailable') return versionConflict(undefined, '日程缺少版本信息，无法安全删除，请刷新后再试');
+    return storageFailed();
+  }
+  return { status: 200, body: { object: 'event-delete', removed: true, id: result.id, version: result.version } };
 }
 
 // /api/tomorrow/events/range?from&to：一次给出区间内的发生、冲突与提醒触发时刻。

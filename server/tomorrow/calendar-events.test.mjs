@@ -61,7 +61,8 @@ const create = async (body) => call(await eventsRoute.POST(mk('POST', '/api/tomo
 const list = async () => call(await eventsRoute.GET(mk('GET', '/api/tomorrow/events?limit=500')));
 const one = async (id) => call(await eventRoute.GET(mk('GET', '/api/tomorrow/events/' + id), pEvent(id)));
 const patch = async (id, body) => call(await eventRoute.PATCH(mk('PATCH', '/api/tomorrow/events/' + id, { body }), pEvent(id)));
-const remove = async (id) => call(await eventRoute.DELETE(mk('DELETE', '/api/tomorrow/events/' + id), pEvent(id)));
+const removeRaw = async (id, query = '') => call(await eventRoute.DELETE(mk('DELETE', '/api/tomorrow/events/' + id + query), pEvent(id)));
+const remove = async (id, expectedVersion) => removeRaw(id, expectedVersion === undefined ? '' : '?expectedVersion=' + encodeURIComponent(String(expectedVersion)));
 const range = async (query) => call(await rangeRoute.GET(mk('GET', '/api/tomorrow/events/range' + query)));
 
 const eventsOf = (body, eventId) => (body.events || []).filter((item) => item.eventId === eventId);
@@ -132,36 +133,235 @@ test('CRUD②：入参校验 400（缺 title/start、end<start、非法 RRULE、
 test('CRUD③：PATCH 局部更新（标题/时间/重复/提醒/清空重复）；空对象 400；跨天 end<start 400', async () => {
   const created = await create({ title: '旧标题', start: '2026-12-15T09:00:00+08:00', end: '2026-12-15T10:00:00+08:00' });
   const id = created.body.event.id;
-  const renamed = await patch(id, { title: '新标题', start: '2026-12-15T14:00:00+08:00', end: '2026-12-15T15:00:00+08:00', repeat: 'FREQ=DAILY;COUNT=2', reminders: [30] });
+  assert.equal(created.body.event.version, 1, '新建 version=1');
+  const renamed = await patch(id, { expectedVersion: created.body.event.version, title: '新标题', start: '2026-12-15T14:00:00+08:00', end: '2026-12-15T15:00:00+08:00', repeat: 'FREQ=DAILY;COUNT=2', reminders: [30] });
   assert.equal(renamed.status, 200);
   assert.equal(renamed.body.changed, true);
+  assert.equal(renamed.body.event.version, 2, '成功 PATCH 后 version +1');
   assert.equal(renamed.body.event.title, '新标题');
   assert.equal(renamed.body.event.start, '2026-12-15T06:00:00.000Z');
   assert.equal(renamed.body.event.repeat, 'FREQ=DAILY;COUNT=2');
   assert.deepEqual(renamed.body.event.reminders, [30]);
 
-  const cleared = await patch(id, { repeat: null, location: '家' });
+  const cleared = await patch(id, { expectedVersion: renamed.body.event.version, repeat: null, location: '家' });
   assert.equal(cleared.status, 200);
+  assert.equal(cleared.body.event.version, 3, '连续更新用上一次返回的 version');
   assert.equal(cleared.body.event.repeat, null);
   assert.equal(cleared.body.event.recurring, false);
   assert.equal(cleared.body.event.location, '家');
 
-  assert.equal((await patch(id, {})).status, 400);
-  assert.equal((await patch(id, { end: '2026-12-14T00:00:00+08:00' })).status, 400, '只给 end 也要和现有 start 比');
-  assert.equal((await patch('cal-missing', { title: 'x' })).status, 404);
+  // 只有 expectedVersion、没有要改的字段：仍是 400「没有要更新的字段」，且不推进版本。
+  const emptyPatch = await patch(id, { expectedVersion: cleared.body.event.version });
+  assert.equal(emptyPatch.status, 400);
+  assert.equal(emptyPatch.body.code, 'demo.invalid_input');
+  assert.match(emptyPatch.body.message, /没有要更新的字段/);
+  // 只给 end 也要和现有 start 比（带合法版本 → 校验 400，不写、不推进版本）。
+  const badRange = await patch(id, { expectedVersion: cleared.body.event.version, end: '2026-12-14T00:00:00+08:00' });
+  assert.equal(badRange.status, 400, '只给 end 也要和现有 start 比');
+  assert.equal(badRange.body.code, 'demo.invalid_input');
+  // 合法版本但目标不存在 → 404（不因 CAS 校验泄露成 409/503）。
+  const missing = await patch('cal-missing', { expectedVersion: 1, title: 'x' });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.code, 'demo.not_found');
+  const after = await one(id);
+  assert.equal(after.body.event.version, 3, '400/404 均不写库、不推进 version');
+  assert.equal(after.body.event.title, '新标题');
 });
 
 test('CRUD④：DELETE 软删（GET 404 / 列表消失 / 重复删 404），不物理删行', async () => {
   const created = await create({ title: '删我', start: '2026-12-16T09:00:00+08:00' });
   const id = created.body.event.id;
-  const removed = await remove(id);
+  assert.equal(created.body.event.version, 1);
+  const removed = await remove(id, created.body.event.version);
   assert.equal(removed.status, 200);
   assert.equal(removed.body.object, 'event-delete');
   assert.equal(removed.body.removed, true);
+  assert.equal(removed.body.id, id);
+  assert.equal(removed.body.version, 2, '正确 DELETE 后 version +1');
   assert.equal((await one(id)).status, 404);
   const listed = await list();
   assert.ok(!listed.body.items.some((item) => item.id === id));
-  assert.equal((await remove(id)).status, 404);
+  assert.equal((await remove(id, removed.body.version)).status, 404, '已删后再删 404');
+});
+
+// ============ Phase 1.5B：旧写入口强制 expectedVersion CAS ============
+
+test('CAS①：PATCH 缺失/非法 expectedVersion → 400 且不写；旧版本 → 409 version_conflict 且行/version 不变；正确 → 200 且 version+1', async () => {
+  const created = await create({
+    title: 'CAS 原题', start: '2026-12-18T09:00:00+08:00', end: '2026-12-18T10:00:00+08:00', reminders: [10], location: '原地点',
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = created.body.event.id;
+  assert.equal(created.body.event.version, 1);
+
+  const unchanged = async (label) => {
+    const got = await one(id);
+    assert.equal(got.status, 200, label + '：事件应仍可读');
+    assert.equal(got.body.event.version, 1, label + '：version 不得变化');
+    assert.equal(got.body.event.title, 'CAS 原题', label + '：title 不得被写');
+    assert.equal(got.body.event.location, '原地点', label + '：location 不得被写');
+    assert.deepEqual(got.body.event.reminders, [10], label + '：reminders 不得被写');
+  };
+
+  // 缺失 expectedVersion → 400 明确错误（envelope 与既有 400 一致），不落库。
+  let r = await patch(id, { title: '无版本覆盖' });
+  assert.equal(r.status, 400, '缺 expectedVersion 应 400：' + JSON.stringify(r.body));
+  assert.equal(r.body.object, 'error');
+  assert.equal(r.body.code, 'demo.invalid_input');
+  assert.match(r.body.message, /expectedVersion/);
+  await unchanged('缺 expectedVersion');
+
+  // 非法 expectedVersion（0 / 负数 / 浮点 / 字符串 / null / 布尔 / 数组 / 对象 / 超大数）→ 400，不写。
+  for (const bad of [0, -1, 1.5, '1', 'abc', null, true, [1], { v: 1 }, 1e100]) {
+    r = await patch(id, { title: '非法版本覆盖', expectedVersion: bad });
+    assert.equal(r.status, 400, '非法 expectedVersion 应 400：' + JSON.stringify(bad) + ' → ' + JSON.stringify(r.body));
+    assert.equal(r.body.object, 'error');
+    assert.equal(r.body.code, 'demo.invalid_input');
+    assert.match(r.body.message, /expectedVersion/);
+  }
+  await unchanged('非法 expectedVersion');
+
+  // 正确版本：v1 → v2，返回 version 已递增。
+  const ok = await patch(id, { title: '第一改', expectedVersion: 1 });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.object, 'event');
+  assert.equal(ok.body.changed, true);
+  assert.equal(ok.body.event.title, '第一改');
+  assert.equal(ok.body.event.version, 2, '正确 PATCH 后事件返回 version 已递增');
+
+  // 旧版本 v1 再写：409 version_conflict（不是 503），不覆盖 v2，行/version 均不变。
+  const stale = await patch(id, { title: '旧版本覆盖', location: '旧版本地点', expectedVersion: 1 });
+  assert.equal(stale.status, 409, '旧版本必须 409：' + JSON.stringify(stale.body));
+  assert.equal(stale.body.object, 'error');
+  assert.equal(stale.body.code, 'version_conflict');
+  assert.equal(stale.body.currentVersion, 2);
+  assert.match(stale.body.message, /日程已被别处修改，请刷新后再试/);
+  const afterStale = await one(id);
+  assert.equal(afterStale.status, 200);
+  assert.equal(afterStale.body.event.version, 2, '冲突后 version 不变');
+  assert.equal(afterStale.body.event.title, '第一改', '冲突不覆盖新标题');
+  assert.equal(afterStale.body.event.location, '原地点', '冲突不覆盖其他字段');
+  assert.deepEqual(afterStale.body.event.reminders, [10]);
+
+  // 带最新版本 v2 继续改：200，v2 → v3。
+  const ok2 = await patch(id, { reminders: [5, 30], location: '新地点', expectedVersion: 2 });
+  assert.equal(ok2.status, 200, JSON.stringify(ok2.body));
+  assert.equal(ok2.body.event.version, 3);
+  assert.deepEqual(ok2.body.event.reminders, [5, 30]);
+  assert.equal(ok2.body.event.location, '新地点');
+  assert.equal(ok2.body.event.title, '第一改');
+
+  // 旧版本 v2 此时也冲突（version=3），version 仍不变。
+  const stale2 = await patch(id, { title: '更旧覆盖', expectedVersion: 2 });
+  assert.equal(stale2.status, 409);
+  assert.equal(stale2.body.code, 'version_conflict');
+  assert.equal(stale2.body.currentVersion, 3);
+  const final = await one(id);
+  assert.equal(final.body.event.version, 3);
+  assert.equal(final.body.event.title, '第一改');
+  assert.equal(final.body.event.location, '新地点');
+});
+
+test('CAS②：DELETE 从 query 读取 expectedVersion——缺失/非法 400 不删；旧版本 409 不删；正确版本 200 且 version+1；重复删 404', async () => {
+  const created = await create({ title: 'CAS 待删', start: '2026-12-19T09:00:00+08:00', reminders: [5] });
+  const id = created.body.event.id;
+  assert.equal(created.body.event.version, 1);
+
+  // 缺失 query → 400 明确错误，不删（事件仍可读/仍在列表）。
+  let r = await removeRaw(id, '');
+  assert.equal(r.status, 400, 'DELETE 缺 expectedVersion 应 400：' + JSON.stringify(r.body));
+  assert.equal(r.body.object, 'error');
+  assert.equal(r.body.code, 'demo.invalid_input');
+  assert.match(r.body.message, /expectedVersion/);
+  // 非法 query：0 / 负数 / 小数 / 非数字 / 空值 / 前导零 / 前后空格 / 科学计数 / 超出安全整数 → 400，不删。
+  for (const bad of ['0', '-1', '1.5', 'abc', '', '01', ' 1', '1e2', '9007199254740993', '2abc']) {
+    r = await removeRaw(id, '?expectedVersion=' + encodeURIComponent(bad));
+    assert.equal(r.status, 400, '非法 DELETE expectedVersion 应 400：' + JSON.stringify(bad) + ' → ' + JSON.stringify(r.body));
+    assert.equal(r.body.object, 'error');
+    assert.equal(r.body.code, 'demo.invalid_input');
+    assert.match(r.body.message, /expectedVersion/);
+  }
+  let got = await one(id);
+  assert.equal(got.status, 200, '400 后事件仍存在');
+  assert.equal(got.body.event.version, 1, '400 后 version 不变');
+
+  // 正常推进到 v2；再用旧版本 v1 删除 → 409，事件仍在、version 仍为 2。
+  const p = await patch(id, { title: '已更新', expectedVersion: 1 });
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal(p.body.event.version, 2);
+  r = await remove(id, 1);
+  assert.equal(r.status, 409, '旧版本 DELETE 必须 409：' + JSON.stringify(r.body));
+  assert.equal(r.body.object, 'error');
+  assert.equal(r.body.code, 'version_conflict');
+  assert.equal(r.body.currentVersion, 2);
+  assert.match(r.body.message, /日程已被别处修改，请刷新后再试/);
+  got = await one(id);
+  assert.equal(got.status, 200, '409 后事件不得被删');
+  assert.equal(got.body.event.version, 2, '409 后 version 不变');
+  assert.equal(got.body.event.title, '已更新');
+  assert.ok((await list()).body.items.some((item) => item.id === id), '409 后仍在列表');
+
+  // 带当前版本 v2 删除 → 200 removed，version +1；之后 GET/列表消失，重复删 404（不是 503）。
+  r = await remove(id, 2);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.object, 'event-delete');
+  assert.equal(r.body.removed, true);
+  assert.equal(r.body.id, id);
+  assert.equal(r.body.version, 3, '正确 DELETE 后 version +1');
+  assert.equal((await one(id)).status, 404);
+  assert.ok(!(await list()).body.items.some((item) => item.id === id), '删除后列表消失');
+  r = await remove(id, 3);
+  assert.equal(r.status, 404, '再次删除返回 404');
+  assert.equal(r.body.code, 'demo.not_found');
+
+  // 缺失/非法版本优先于存在性：不存在的 id 缺版本也是 400（不猜版本、不静默放行）。
+  r = await removeRaw('cal-missing', '');
+  assert.equal(r.status, 400);
+  assert.equal(r.body.code, 'demo.invalid_input');
+});
+
+test('occurrenceView version 加性：range 每条发生带所属事件 version；更新后随版本递增，其余字段保持', async () => {
+  const created = await create({
+    title: '版本发生', start: '2026-06-10T09:00:00+08:00', end: '2026-06-10T10:00:00+08:00',
+    repeat: 'FREQ=DAILY;COUNT=2', location: 'A 室', reminders: [15],
+  });
+  const id = created.body.event.id;
+  assert.equal(created.body.event.version, 1);
+
+  let body = (await range('?from=2026-06-10&to=2026-06-11')).body;
+  let items = eventsOf(body, id);
+  assert.equal(items.length, 2, '两次发生');
+  for (const item of items) {
+    assert.equal(item.version, 1, 'range 发生带所属事件 version');
+    assert.equal(item.eventId, id);
+    assert.equal(item.title, '版本发生');
+    assert.equal(item.location, 'A 室');
+    assert.equal(item.recurring, true);
+    assert.equal(item.repeat, 'FREQ=DAILY;COUNT=2');
+    assert.deepEqual(item.reminders, [15]);
+    assert.equal(item.allDay, false);
+    assert.match(item.id, /^cal-.+@/);
+    assert.ok(Number.isFinite(Date.parse(item.start)));
+    assert.ok(Number.isFinite(Date.parse(item.end)));
+    assert.match(item.dayKey, /^2026-06-1[01]$/);
+  }
+
+  // 更新一次（v1 → v2）：所有发生都带新 version；旧版本删除被拒（409）。
+  const p = await patch(id, { title: '版本发生·改', expectedVersion: 1 });
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal(p.body.event.version, 2);
+  body = (await range('?from=2026-06-10&to=2026-06-11')).body;
+  items = eventsOf(body, id);
+  assert.equal(items.length, 2);
+  for (const item of items) {
+    assert.equal(item.version, 2, '更新后 range 的 version 随事件递增');
+    assert.equal(item.title, '版本发生·改');
+  }
+  const staleDelete = await remove(id, 1);
+  assert.equal(staleDelete.status, 409, '用 range 旧 version 删除被拒');
+  assert.equal(staleDelete.body.code, 'version_conflict');
+  const currentDelete = await remove(id, items[0].version);
+  assert.equal(currentDelete.status, 200, '用 range 当前 version 删除成功');
 });
 
 // ============ RRULE 展开 ============

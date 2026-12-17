@@ -142,11 +142,28 @@ async function chat(text, conversationId) {
 }
 
 async function deleteEventByTitle(title) {
-  const list = itemsOf(await getJson('/api/tomorrow/events'));
+  // Phase 1.5B：日程 DELETE 强制 expectedVersion（CAS）。列表只用于按标题定位；版本必须从单条 GET 取当前权威值。
+  const list = itemsOf(await getJson('/api/tomorrow/events?limit=500'));
   const hit = list.find((e) => e.title === title || String(e.title || '').includes(title));
   if (!hit) return { ok: false, error: 'event not found: ' + title };
-  const r = await fetch(BASE + '/api/tomorrow/events/' + encodeURIComponent(hit.id), { method: 'DELETE', headers: { 'x-p5-session': TOKEN, origin: BASE } });
-  return { ok: r.ok, status: r.status };
+  const itemPath = '/api/tomorrow/events/' + encodeURIComponent(hit.id);
+  const fresh = await getJson(itemPath);
+  const version = Number(fresh && fresh.event && fresh.event.version);
+  if (!Number.isSafeInteger(version) || version < 1) {
+    return { ok: false, status: 0, error: 'event version unavailable: ' + title + (fresh && fresh.code ? ' (' + fresh.code + ')' : '') };
+  }
+  const r = await fetch(BASE + itemPath + '?expectedVersion=' + encodeURIComponent(String(version)), {
+    method: 'DELETE',
+    headers: { 'x-p5-session': TOKEN, origin: BASE },
+  });
+  if (r.ok) return { ok: true, status: r.status };
+  const result = { ok: false, status: r.status };
+  try {
+    const body = await r.json();
+    if (body && body.code) result.code = body.code;
+    if (body && body.message) result.error = body.message;
+  } catch { /* 非 JSON 错误响应：仅保留 status */ }
+  return result;
 }
 
 async function runDialog(d, write) {
