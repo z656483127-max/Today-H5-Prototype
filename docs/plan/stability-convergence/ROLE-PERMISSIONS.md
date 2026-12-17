@@ -2,6 +2,7 @@
 
 > Phase 0 · task-25 / task-34 修订版（回应 review-docs 最终 B1、B2 及第一条补充）。
 > 代码读取基线：`593d7ad6`；2026-12-17 Phase 1 改动（如 `058_operation_ledger`、`059_schedule_event_version`、`eventStore`/`eventContract` 的 version/CAS）已随 `bddeb2b9` 合入（task-34 时点为在途补记），不是本矩阵（四角色）的现状来源，已在 README / PHASE0-ACCEPTANCE 另做基线补记。
+> **Phase 1.5A / 1.5B（task-46）边界**：Phase 1.5A 已随 `230c735d` 合入（待复审 / E2E）；Phase 1.5B **批量稳定项目身份 + Skills `writeTaskStep` 单一入口已实现，待复审 / E2E（工作树未提交；不代表已接入真实聊天 / 已上线）**，**旧写入者强制 CAS、非默认 `timeZone` 持久化仍未做**；Skills 单一入口 / `createTask` 证据链属任务写执行路径，不改变本矩阵四角色边界。详见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md) §1.4。
 > **性质**：本文件写的是 **Lead 2026-12-17 已拍板的目标权限边界**，并逐角色列出**当前实现事实**与 gap。**目标规则 ≠ 已强制执行**；凡「当前实现事实」都以 `file:line` 为准，不把整改项写成现状。
 
 ## 0. 角色来源、两类矩阵与「对外」口径

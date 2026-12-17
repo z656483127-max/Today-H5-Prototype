@@ -4,7 +4,7 @@
 > 本文定义 **Phase 1 要落地的目标契约**：动作从提议到回执的状态、确认绑定、幂等、部分成功、写后回读、回执与红线。
 > **现状并不等于本契约**：当前只有零散的校验 / 回执 / 去重；差距逐条列在 §11。凡是「拟增 / 必须 / 不得」都是目标要求，不是已实现能力。
 >
-> **Phase 1 / 1.5A 边界（task-37 追加；不改上文历史核验）**：Phase 1 kernel 已随 `bddeb2b9` 合入（058 账本、059 version/CAS、`calendarKernel` / `operationLedger` / `timeContract`）；§11 的差距表写于 `593d7ad6`，保留为 Phase 1 前的历史记录。**Phase 1.5A 新增的双时钟（`referenceNow` / `executionNow` / `deps.clock`）、migration 060 + `tomorrow_calendar_operation_effects` 原子凭证、UNKNOWN 独立 verification / `reconcileCalendarOperation`、TTL 30s 竞态与 Phase 1.5B 未完成边界，统一见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md)**；**Phase 1.5A 已实现，待复审 / E2E**（工作树含未提交 060 两表 + `calendarKernel` / `operationLedger` / `eventStore` 最终改动；HEAD 仍 `bddeb2b9`）。**不代表已接入真实聊天；Phase 1.5B 未做**。本文件 §3–§10 的状态机 / 确认 / 幂等 / 回读 / 红线目标仍适用，1.5A 不改变其语义。
+> **Phase 1 / 1.5A 边界（task-37 追加；不改上文历史核验）**：Phase 1 kernel 已随 `bddeb2b9` 合入（058 账本、059 version/CAS、`calendarKernel` / `operationLedger` / `timeContract`）；§11 的差距表写于 `593d7ad6`，保留为 Phase 1 前的历史记录。**Phase 1.5A 新增的双时钟（`referenceNow` / `executionNow` / `deps.clock`）、migration 060 + `tomorrow_calendar_operation_effects` 原子凭证、UNKNOWN 独立 verification / `reconcileCalendarOperation`、TTL 30s 竞态与 Phase 1.5B 状态（部分已实现待复审 + 余项），统一见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md)**；**Phase 1.5A 已随 `230c735d` 合入，待复审 / E2E**；**Phase 1.5B：批量稳定项目身份 + Skills `writeTaskStep` 单一入口已实现，待复审 / E2E（工作树未提交；未通过复审、未提交）；旧写入者强制 CAS、非默认 `timeZone` 持久化仍未做**（详见 PHASE1.5 文档 §1.4）。**不代表已接入真实聊天 / 已上线**。本文件 §3–§10 的状态机 / 确认 / 幂等 / 回读 / 红线目标仍适用，1.5A 不改变其语义。
 
 ## 1. 目的与一句话原则
 
@@ -226,7 +226,7 @@ AUTHORIZED → EXECUTING → SUCCEEDED / FAILED / UNKNOWN → VERIFIED → RECEI
 
 ## 11. 当前实现差距（截至 `593d7ad6`，逐条有据）
 
-> 历史记录：此表写于 Phase 1 实现前；Phase 1 kernel 已合入 `bddeb2b9`（058/059、`calendarKernel` / `operationLedger` / `timeContract`）。Phase 1.5A 新增的双时钟 / 060 原子 effect / UNKNOWN 核实已实现、待复审 / E2E，见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md)；本表不回改。
+> 历史记录：此表写于 Phase 1 实现前；Phase 1 kernel 已合入 `bddeb2b9`（058/059、`calendarKernel` / `operationLedger` / `timeContract`）；**Phase 1.5A 已随 `230c735d` 合入，待复审 / E2E**（双时钟 / 060 原子 effect / UNKNOWN 核实）；**Phase 1.5B 的批量稳定项目身份（去出现序号、显式项级键纳入 identity、重复身份整批拒绝 `DUPLICATE_ITEM_IDENTITY`）+ Skills `writeTaskStep` 单一入口已实现，待复审 / E2E（当前工作树未提交；HEAD 仍 `230c735d`）；旧写入者强制 CAS、非默认 `timeZone` 持久化仍未做**。见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md) §1.4；本表不回改。
 
 | # | 差距 | 现状证据 |
 |---|---|---|

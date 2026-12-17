@@ -245,6 +245,9 @@ export async function POST(req) {
     // task_create 工具写正式任务存储（owner 域 SQLite/JSON），不能写 legacy store——
     // 否则回复说「建好了」但任务页读不到（两套存储不通）。
     createTask: async (input) => {
+      // 写入成功后的证据（id/taskId/title/status）。一旦任务本体已落库，后续 due 写入/收尾即使
+      // 失败或抛错，也必须把这份证据带回给调用方（Skills 据此判 partial，不再当成“没建成”重写）。
+      let writtenTask = null;
       try {
         const { storeForOwner } = await import('@/server/tomorrow/application/persistence');
         const store = storeForOwner(session.actor);
@@ -274,6 +277,7 @@ export async function POST(req) {
           // 透传真实原因并带上稳定 code——绝不静默（「建好了」假成功或笼统吞因都不允许）。
           return { ok: false, code: (created && created.code) || 'task.create_failed', message: String((created && (created.error || created.message)) || '任务存储不可用') };
         }
+        writtenTask = { id: taskId, taskId: taskId, title: title, status: 'queued' };
         /* 接缝①：dueAt + 精度（dueTime.js T1 precision）必须真正落到任务。tasks.create 的 INSERT
            不含 due_at 列（JSON 后端同样不带），唯一写入口是 tasks.update，且只收有限 epoch ms / null
            与四值精度——先归一再 update，写失败如实失败，绝不“回复说建好了、时间却没存上”。 */
@@ -281,7 +285,13 @@ export async function POST(req) {
         if ((dueMeta.dueAt !== null || dueMeta.precision !== null) && typeof store.tasks.update === 'function') {
           const updated = store.tasks.update(taskId, { dueAt: dueMeta.dueAt, duePrecision: dueMeta.precision });
           if (!updated || updated.ok === false) {
-            return { ok: false, message: '任务已创建，但截止时间没写进任务：' + String((updated && (updated.error || updated.message)) || '写入失败') };
+            // 任务本体已在库：补 created/task 证据（ok 仍为 false、message 逐字不变），避免被当成未创建而重写。
+            return {
+              ok: false,
+              created: true,
+              task: writtenTask,
+              message: '任务已创建，但截止时间没写进任务：' + String((updated && (updated.error || updated.message)) || '写入失败'),
+            };
           }
         }
         /* P1-D（记忆 ↔ 工作 写入侧链接）：用本轮原文（其次任务标题）检索本人当前生效记忆 topN（≤3，排除污染/失效/taboo），
@@ -315,6 +325,8 @@ export async function POST(req) {
         try { task = typeof store.tasks.get === 'function' ? store.tasks.get(taskId) : null; } catch { task = null; }
         return { ok: true, task: task || { id: taskId, title, status: 'queued', dueAt: dueMeta.dueAt, duePrecision: dueMeta.precision } };
       } catch (e) {
+        // 写入成功后才抛的异常（如 due 归一/update 抛错、收尾异常）：同样带回已在库证据。
+        if (writtenTask) return { ok: false, created: true, task: writtenTask, message: String((e && e.message) || e) };
         return { ok: false, message: String((e && e.message) || e) };
       }
     },

@@ -18,6 +18,10 @@
 //   · findCalendarTargets：返回全部候选、不自动猜第一条、无副作用、排序/大小写/空查询/删除后不可见；
 //   · executeCalendarActions：部分成功（前者保留、后者失败）、只重试失败项不重复前者（同 key 重放验证）、未知项、全失败、空批、
 //     动作组合（update→cancel→stale update）、批级派生键、信封错误；
+//   · Phase 1.5B（复审修订 B1）：token = SHA-256(canonical identity(内容+规范化显式项级 ownOperationId/ownKey))，无 occurrence；
+//     身份完全相同的重复项（同内容同显式键/都无键）批预检整批拒绝 DUPLICATE_ITEM_IDENTITY（零业务写/零账本）；重复同内容动作须给不同项级键；
+//     同顶层 key 重排全部 replay；部分失败后同 key 仅修失败项（成功项自动回放/失败项新 token 执行）；显式键与同内容隐式混用稳定；
+//     显式项级键优先；仅顶层 operationId 模式重排稳定；跨 owner 隔离；
 //   · UNKNOWN：写入抛错 / 写后抛错（实际已写）/ 回读抛错 / 回读不一致 / 账本未能记录成功（pending）→ UNKNOWN 不自动重试、
 //     同 key 重试不重复写（注入 deps 验证 store 调用次数与行数）；账本不可用 → STORAGE_ERROR；getCalendarOperation 返回状态/结果；
 //   · 旧库/手工建表无 version 列兼容：eventView 读 1；update/softDelete 不传 expectedVersion 保持旧行为；传 expectedVersion
@@ -56,6 +60,7 @@ const kernel = await import('./calendarKernel.js');
 const ledger = await import('./operationLedger.js');
 const store = await import('../calendar/eventStore.js');
 const contract = await import('../calendar/eventContract.js');
+const timeContract = await import('../calendar/timeContract.js');
 const { ensureSqlite } = await import('../../store/sqlite.js');
 const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
 
@@ -119,6 +124,7 @@ const countAll = (actor) => db().prepare('SELECT COUNT(*) AS c FROM tomorrow_sch
 const countTitle = (actor, title) => db().prepare('SELECT COUNT(*) AS c FROM tomorrow_schedule_events WHERE owner_id IS ? AND title = ?').get(actor, title).c;
 const ledgerRow = (opId) => db().prepare('SELECT * FROM tomorrow_operation_ledger WHERE id = ?').get(opId);
 const ledgerCount = () => db().prepare('SELECT COUNT(*) AS c FROM tomorrow_operation_ledger').get().c;
+const ledgerCountFor = (actor) => db().prepare('SELECT COUNT(*) AS c FROM tomorrow_operation_ledger WHERE owner_id = ?').get(actor).c;
 const effectRow = (opId) => db().prepare('SELECT * FROM tomorrow_calendar_operation_effects WHERE operation_id = ?').get(opId);
 const effectCount = () => db().prepare('SELECT COUNT(*) AS c FROM tomorrow_calendar_operation_effects').get().c;
 // 某 owner 的 effect 数（effect 表无 owner 列：按 entity_id join schedule_events 的 owner_id；软删/物理删前均统计行）。
@@ -127,8 +133,80 @@ const effectCountFor = (actor) => db().prepare(`SELECT COUNT(*) AS c FROM tomorr
 const verificationRow = (opId) => db().prepare('SELECT * FROM tomorrow_operation_verifications WHERE operation_id = ?').get(opId);
 const verificationCount = () => db().prepare('SELECT COUNT(*) AS c FROM tomorrow_operation_verifications').get().c;
 const verificationCountFor = (opId) => db().prepare('SELECT COUNT(*) AS c FROM tomorrow_operation_verifications WHERE operation_id = ?').get(opId).c;
-// B4：只传顶层 idempotencyKey 时，item operationId = `op-${sha256(actor + '\0' + key).slice(0,32)}#${index}`（混入 actor）。
-const expectedBatchOpId = (actor, key, index) => 'op-' + createHash('sha256').update(actor + '\u0000' + key).digest('hex').slice(0, 32) + '#' + index;
+// ===== Phase 1.5B（复审修订 B1）：批内稳定 token（测试侧独立实现，与 kernel 同口径）=====
+// token = SHA-256(canonical JSON(identity)) 的 64 位 hex（**无 occurrence**）。
+// identity 字段（含规范化显式项级键 ownOperationId/ownKey）：create {action,input,timeZone(effective),ownOperationId,ownKey}；
+// update {action,id,patch,expectedVersion,timeZone(effective),ownOperationId,ownKey}；cancel {action,id,expectedVersion,ownOperationId,ownKey}。
+// now/referenceNow/deps/pendingTtlMs 等非身份字段不进入 identity；身份完全相同的重复项由 kernel 批预检整批拒绝（DUPLICATE_ITEM_IDENTITY）。
+function canonicalForToken(value) {
+  if (value === null) return null;
+  const type = typeof value;
+  if (type === 'string' || type === 'boolean') return value;
+  if (type === 'number') return Number.isFinite(value) ? value : null;
+  if (type === 'bigint') return value.toString();
+  if (Array.isArray(value)) return value.map((item) => (item === undefined ? null : canonicalForToken(item)));
+  if (type === 'object') {
+    if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString() : null;
+    const out = {};
+    for (const key of Object.keys(value).sort()) {
+      const item = value[key];
+      if (item === undefined || typeof item === 'function' || typeof item === 'symbol') continue;
+      out[key] = canonicalForToken(item);
+    }
+    return out;
+  }
+  return null;
+}
+function hashTimeZoneForToken(timeZone) {
+  if (timeZone === undefined || timeZone === null) return timeContract.DEFAULT_TIME_ZONE;
+  if (typeof timeZone === 'string') return timeZone.trim() || timeContract.DEFAULT_TIME_ZONE;
+  return timeZone;
+}
+function batchTokenIdentity(actionKind, rawAction, effectiveTimeZone) {
+  const ownOperationId = typeof rawAction.operationId === 'string' && rawAction.operationId.trim().length > 0 ? rawAction.operationId : null;
+  const ownKey = typeof rawAction.idempotencyKey === 'string' && rawAction.idempotencyKey.trim().length > 0 ? rawAction.idempotencyKey : null;
+  const own = { ownOperationId, ownKey };
+  if (actionKind === 'create') {
+    return {
+      action: 'create',
+      input: rawAction.input === undefined ? null : rawAction.input,
+      timeZone: hashTimeZoneForToken(effectiveTimeZone),
+      ...own,
+    };
+  }
+  if (actionKind === 'update') {
+    return {
+      action: 'update',
+      id: rawAction.id === undefined ? null : rawAction.id,
+      patch: rawAction.patch === undefined ? null : rawAction.patch,
+      expectedVersion: rawAction.expectedVersion === undefined ? null : rawAction.expectedVersion,
+      timeZone: hashTimeZoneForToken(effectiveTimeZone),
+      ...own,
+    };
+  }
+  return {
+    action: 'cancel',
+    id: rawAction.id === undefined ? null : rawAction.id,
+    expectedVersion: rawAction.expectedVersion === undefined ? null : rawAction.expectedVersion,
+    ...own,
+  };
+}
+function batchTokensFor(actions, batchTimeZone) {
+  return actions.map((rawAction) => {
+    if (!rawAction || typeof rawAction !== 'object' || Array.isArray(rawAction)) return null;
+    const rawKind = typeof rawAction.action === 'string' ? rawAction.action.trim().toLowerCase() : '';
+    const actionKind = rawKind === 'delete' ? 'cancel' : rawKind;
+    if (actionKind !== 'create' && actionKind !== 'update' && actionKind !== 'cancel') return null;
+    const effectiveTz = rawAction.timeZone !== undefined ? rawAction.timeZone : batchTimeZone;
+    const identity = batchTokenIdentity(actionKind, rawAction, effectiveTz);
+    return createHash('sha256').update(JSON.stringify(canonicalForToken(identity))).digest('hex');
+  });
+}
+const actorScopedBatchPrefixForTest = (actor, key) => 'op-' + createHash('sha256').update(String(actor) + '\u0000' + String(key)).digest('hex').slice(0, 32);
+// 只传顶层 idempotencyKey 时：opId = actor-scoped 前缀 + ':' + token；itemKey = `${key}:${token}`。
+const expectedBatchOpId = (actor, key, token) => actorScopedBatchPrefixForTest(actor, key) + ':' + token;
+const expectedBatchItemKey = (key, token) => key + ':' + token;
+const expectedTopOpBatchId = (topOpId, token) => String(topOpId) + ':' + token;
 
 // 统一的写操作调用器：每个 tag 派生唯一 operationId / idempotencyKey（可被 extra 覆盖）。
 const createItem = (actor, tag, input, extra = {}) => createCalendarItem({
@@ -794,7 +872,7 @@ test('findCalendarTargets：返回全部候选不自动猜第一条（精确>前
 
 // ==================== 8. executeCalendarActions：部分成功 / 重试 / 未知 / 组合 ====================
 
-test('executeCalendarActions：两项中前者成功后者失败 → 前者保留、后者失败；重试仅失败项（新键）不重复前者；同 key 重放已成功项 replay=true', () => {
+test('executeCalendarActions：两项中前者成功后者失败 → 前者保留、后者失败；重试仅失败项（显式项级键）不重复前者；同 key 重放已成功项 replay=true', () => {
   const actor = 'kernel-batch-owner';
   const good = { action: 'create', operationId: 'op-t8-b1', idempotencyKey: 'key-t8-b1', input: { title: '批量一', start: '2026-12-21T09:00:00+08:00' } };
   const bad = { action: 'create', operationId: 'op-t8-b2', idempotencyKey: 'key-t8-b2', input: { title: '批量二' } };
@@ -834,7 +912,7 @@ test('executeCalendarActions：两项中前者成功后者失败 → 前者保�
   assert.equal(getCalendarOperation({ actor, operationId: 'op-t8-b2' }).status, 'failed');
   assert.equal(ledgerRow('op-t8-b2').error_code, 'TIME_MISSING');
 
-  // 只重试失败项：把失败项修正后换新 key/op；已成功项原样带相同 key/op（replay，不重复写）。
+  // 显式项级键场景：只重试失败项时把失败项修正后换新 key/op；已成功项原样带相同 key/op（replay，不重复写）。
   const fixedBad = { action: 'create', operationId: 'op-t8-b2-fixed', idempotencyKey: 'key-t8-b2-fixed', input: { title: '批量二', start: '2026-12-21T10:00:00+08:00' } };
   const second = executeCalendarActions({ actor, actions: [good, fixedBad], now: at(5) });
   assertSuccessKeys(second, ['ok', 'status', 'receipt', 'items', 'replay']);
@@ -1019,7 +1097,7 @@ test('executeCalendarActions：含未知项 → 聚合 unknown（partial=true）
   assert.equal(countAll('kernel-batch-nokey'), 0);
   assert.equal(db().prepare('SELECT COUNT(*) AS c FROM tomorrow_operation_ledger WHERE owner_id = ?').get('kernel-batch-nokey').c, 0, '缺键项不写账本');
 
-  // —— 批级派生键：顶层 operationId/idempotencyKey → 每项 `${顶层}#${index}`；整批可重放（replay=true，零新增）——
+  // —— 批级派生键（Phase 1.5B）：顶层 operationId/idempotencyKey → 每项 `${顶层}:${token}`（内容稳定 token，非 index）；整批可重放 ——
   const derivedActor = 'kernel-batch-derived';
   const derivedCall = {
     actor: derivedActor,
@@ -1031,12 +1109,20 @@ test('executeCalendarActions：含未知项 → 聚合 unknown（partial=true）
     ],
     now: NOW,
   };
+  const derivedTokens = batchTokensFor(derivedCall.actions);
+  const derivedOp0 = expectedTopOpBatchId('op-t9-batch', derivedTokens[0]);
+  const derivedOp1 = expectedTopOpBatchId('op-t9-batch', derivedTokens[1]);
+  assert.match(derivedOp0, /^op-t9-batch:[0-9a-f]{64}$/);
+  assert.match(derivedOp1, /^op-t9-batch:[0-9a-f]{64}$/);
+  assert.notEqual(derivedOp0, derivedOp1, '不同内容得到不同 token');
   const derived1 = executeCalendarActions(derivedCall);
   assertSuccessKeys(derived1, ['ok', 'status', 'receipt', 'items', 'replay']);
   assert.equal(derived1.status, 'succeeded');
   assert.equal(derived1.replay, false);
-  assert.equal(derived1.items[0].receipt.operationId, 'op-t9-batch#0');
-  assert.equal(derived1.items[1].receipt.operationId, 'op-t9-batch#1');
+  assert.equal(derived1.items[0].receipt.operationId, derivedOp0);
+  assert.equal(derived1.items[1].receipt.operationId, derivedOp1);
+  assert.equal(ledgerRow(derivedOp0).idempotency_key, expectedBatchItemKey('key-t9-batch', derivedTokens[0]));
+  assert.equal(ledgerRow(derivedOp1).idempotency_key, expectedBatchItemKey('key-t9-batch', derivedTokens[1]));
   assert.equal(countTitle(derivedActor, '派生一'), 1);
   assert.equal(countTitle(derivedActor, '派生二'), 1);
   const derived2 = executeCalendarActions({ ...derivedCall, now: at(20) });
@@ -1048,8 +1134,8 @@ test('executeCalendarActions：含未知项 → 聚合 unknown（partial=true）
   assert.equal(derived2.items[0].receipt.entityId, derived1.items[0].receipt.entityId);
   assert.equal(derived2.items[1].receipt.entityId, derived1.items[1].receipt.entityId);
   assert.equal(countAll(derivedActor), 2, '整批重放不重复创建');
-  assert.equal(ledgerRow('op-t9-batch#0').attempts, 1);
-  assert.equal(ledgerRow('op-t9-batch#1').attempts, 1);
+  assert.equal(ledgerRow(derivedOp0).attempts, 1);
+  assert.equal(ledgerRow(derivedOp1).attempts, 1);
 });
 
 // ==================== 9. UNKNOWN / 注入依赖 / 不重复写 / 账本异常 ====================
@@ -1730,26 +1816,30 @@ test('B3 getCalendarOperation：直接 pending 记录未过期返回 pending，�
 
 // ==================== 13. batch 顶层单 key 派生 ====================
 
-test('batch 顶层键派生：只传顶层 idempotencyKey → op-<key>#i + <key>#i；只传顶层 operationId → <opId>#i + <opId>#i#key；项自带键优先；整批重放零新增', () => {
+test('batch 顶层键派生（Phase 1.5B 稳定 token）：顶层 key → actor前缀:<token> + <key>:<token>；顶层 operationId → <opId>:<token> + <opId>:<token>:key；项自带键优先；整批重放零新增', () => {
   const actor = 'kernel-batch-singlekey-owner';
   const onlyKeyActions = [
     { action: 'create', input: { title: '单键一', start: '2026-12-23T09:00:00+08:00' } },
     { action: 'create', input: { title: '单键二', start: '2026-12-23T10:00:00+08:00' } },
   ];
+  const onlyKeyTokens = batchTokensFor(onlyKeyActions);
   const onlyKey = executeCalendarActions({ actor, idempotencyKey: 'only-top-key', actions: onlyKeyActions, now: NOW });
   assertSuccessKeys(onlyKey, ['ok', 'status', 'receipt', 'items', 'replay']);
   assert.equal(onlyKey.status, 'succeeded');
   assert.equal(onlyKey.replay, false);
-  // B4：派生 operationId 混入 actor（sha256(actor+'\0'+key).slice(0,32)），itemKey 仍为 owner 级 `${key}#${index}`。
-  const derived0 = expectedBatchOpId(actor, 'only-top-key', 0);
-  const derived1 = expectedBatchOpId(actor, 'only-top-key', 1);
-  assert.match(derived0, /^op-[0-9a-f]{32}#0$/);
+  // B4 + 1.5B：派生 operationId = actor-scoped 前缀（sha256(actor+'\0'+key).slice(0,32)）+ ':' + 内容稳定 token；
+  // itemKey（owner 级 UNIQUE）= `<顶层key>:<token>`（不再含 index）。
+  const derived0 = expectedBatchOpId(actor, 'only-top-key', onlyKeyTokens[0]);
+  const derived1 = expectedBatchOpId(actor, 'only-top-key', onlyKeyTokens[1]);
+  assert.match(derived0, /^op-[0-9a-f]{32}:[0-9a-f]{64}$/);
+  assert.match(derived1, /^op-[0-9a-f]{32}:[0-9a-f]{64}$/);
+  assert.notEqual(derived0, derived1);
   assert.equal(onlyKey.items[0].receipt.operationId, derived0);
   assert.equal(onlyKey.items[1].receipt.operationId, derived1);
   assert.equal(onlyKey.receipt.items[0].operationId, derived0);
   assert.equal(onlyKey.receipt.items[1].operationId, derived1);
-  assert.equal(ledgerRow(derived0).idempotency_key, 'only-top-key#0');
-  assert.equal(ledgerRow(derived1).idempotency_key, 'only-top-key#1');
+  assert.equal(ledgerRow(derived0).idempotency_key, expectedBatchItemKey('only-top-key', onlyKeyTokens[0]));
+  assert.equal(ledgerRow(derived1).idempotency_key, expectedBatchItemKey('only-top-key', onlyKeyTokens[1]));
   assert.equal(ledgerRow(derived0).status, 'succeeded');
   assert.equal(countAll(actor), 2);
   // 同顶层 idempotencyKey 整批重放 → 全部 replay=true、零新增。
@@ -1764,13 +1854,16 @@ test('batch 顶层键派生：只传顶层 idempotencyKey → op-<key>#i + <key>
   assert.equal(countAll(actor), 2, '整批重放不重复创建');
   assert.equal(ledgerRow(derived0).attempts, 1);
 
-  // 只传顶层 operationId → opId#i / opId#i#key。
+  // 只传顶层 operationId → `<opId>:<token>` / `<opId>:<token>:key`。
   const actor2 = 'kernel-batch-onlyop-owner';
   const onlyOpActions = [{ action: 'create', input: { title: '单操作一', start: '2026-12-23T09:00:00+08:00' } }];
+  const onlyOpToken = batchTokensFor(onlyOpActions)[0];
+  const onlyOpId = expectedTopOpBatchId('only-top-op', onlyOpToken);
   const onlyOp = executeCalendarActions({ actor: actor2, operationId: 'only-top-op', actions: onlyOpActions, now: NOW });
   assert.equal(onlyOp.ok, true, JSON.stringify(onlyOp));
-  assert.equal(onlyOp.items[0].receipt.operationId, 'only-top-op#0');
-  assert.equal(ledgerRow('only-top-op#0').idempotency_key, 'only-top-op#0#key');
+  assert.equal(onlyOp.items[0].receipt.operationId, onlyOpId);
+  assert.match(onlyOpId, /^only-top-op:[0-9a-f]{64}$/);
+  assert.equal(ledgerRow(onlyOpId).idempotency_key, onlyOpId + ':key');
   assert.equal(countAll(actor2), 1);
   const onlyOpReplay = executeCalendarActions({ actor: actor2, operationId: 'only-top-op', actions: onlyOpActions, now: at(10) });
   assert.equal(onlyOpReplay.ok, true);
@@ -1792,7 +1885,7 @@ test('batch 顶层键派生：只传顶层 idempotencyKey → op-<key>#i + <key>
 
 // ==================== 14. B4：batch 顶层 idempotencyKey 派生 operationId 必须混入 actor ====================
 
-test('B4：不同 owner 同顶层 idempotencyKey 各自成功（派生 operationId 含 actor 指纹、itemKey 仍 owner 级）；失败记录占位不阻塞他人；同 owner 重放零重复写', () => {
+test('B4 + Phase 1.5B：不同 owner 同顶层 idempotencyKey 各自成功（派生 operationId 含 actor 指纹 + 内容 token、itemKey 仍 owner 级）；失败记录占位不阻塞他人；同 owner 重放零重复写', () => {
   const key = 'shared-top-key-b4';
   const ownerA = 'kernel-b4-owner-a';
   const ownerB = 'kernel-b4-owner-b';
@@ -1800,14 +1893,16 @@ test('B4：不同 owner 同顶层 idempotencyKey 各自成功（派生 operation
     { action: 'create', input: { title: label + '一', start: '2026-12-23T09:00:00+08:00' } },
     { action: 'create', input: { title: label + '二', start: '2026-12-23T10:00:00+08:00' } },
   ];
-  const opA0 = expectedBatchOpId(ownerA, key, 0);
-  const opA1 = expectedBatchOpId(ownerA, key, 1);
-  const opB0 = expectedBatchOpId(ownerB, key, 0);
-  const opB1 = expectedBatchOpId(ownerB, key, 1);
-  assert.match(opA0, /^op-[0-9a-f]{32}#0$/);
-  assert.match(opB0, /^op-[0-9a-f]{32}#0$/);
+  const tokensA = batchTokensFor(actionsFor('A'));
+  const tokensB = batchTokensFor(actionsFor('B'));
+  const opA0 = expectedBatchOpId(ownerA, key, tokensA[0]);
+  const opA1 = expectedBatchOpId(ownerA, key, tokensA[1]);
+  const opB0 = expectedBatchOpId(ownerB, key, tokensB[0]);
+  const opB1 = expectedBatchOpId(ownerB, key, tokensB[1]);
+  assert.match(opA0, /^op-[0-9a-f]{32}:[0-9a-f]{64}$/);
+  assert.match(opB0, /^op-[0-9a-f]{32}:[0-9a-f]{64}$/);
   assert.notEqual(opA0, opB0, '不同 owner 同顶层 key 派生的 operationId 必不同（不再撞全局 PK）');
-  assert.notEqual(opA0, 'op-' + key + '#0', '不得再用不含 owner 的旧派生公式');
+  assert.notEqual(opA0, 'op-' + key + ':0', '不得再用不含 owner 的旧 index 派生公式');
 
   // owner A 先提交成功。
   const a1 = executeCalendarActions({ actor: ownerA, idempotencyKey: key, actions: actionsFor('A'), now: NOW });
@@ -1828,13 +1923,13 @@ test('B4：不同 owner 同顶层 idempotencyKey 各自成功（派生 operation
   assert.notEqual(b1.items[0].receipt.entityId, a1.items[1].receipt.entityId);
   assert.equal(countAll(ownerA), 2);
   assert.equal(countAll(ownerB), 2);
-  // 账本：operationId 全局唯一且各归其主；itemKey 仍是 owner 级 `${key}#${index}`（不同 owner 可相同）。
+  // 账本：operationId 全局唯一且各归其主；itemKey 仍是 owner 级 `${key}:${token}`（不同 owner 可相同）。
   assert.equal(ledgerRow(opA0).owner_id, ownerA);
-  assert.equal(ledgerRow(opA0).idempotency_key, key + '#0');
-  assert.equal(ledgerRow(opA1).idempotency_key, key + '#1');
+  assert.equal(ledgerRow(opA0).idempotency_key, expectedBatchItemKey(key, tokensA[0]));
+  assert.equal(ledgerRow(opA1).idempotency_key, expectedBatchItemKey(key, tokensA[1]));
   assert.equal(ledgerRow(opB0).owner_id, ownerB);
-  assert.equal(ledgerRow(opB0).idempotency_key, key + '#0');
-  assert.equal(ledgerRow(opB1).idempotency_key, key + '#1');
+  assert.equal(ledgerRow(opB0).idempotency_key, expectedBatchItemKey(key, tokensB[0]));
+  assert.equal(ledgerRow(opB1).idempotency_key, expectedBatchItemKey(key, tokensB[1]));
   assert.equal(ledgerRow(opB0).status, 'succeeded');
   // 账本 owner 隔离：B 查 A 的派生 operationId → NOT_FOUND；A 也查不到 B。
   assertFailure(getCalendarOperation({ actor: ownerB, operationId: opA0 }), 'NOT_FOUND', 404);
@@ -1865,9 +1960,11 @@ test('B4：不同 owner 同顶层 idempotencyKey 各自成功（派生 operation
   const key2 = 'shared-top-key-fail-b4';
   const ownerC = 'kernel-b4-owner-c';
   const ownerD = 'kernel-b4-owner-d';
-  const opC0 = expectedBatchOpId(ownerC, key2, 0);
-  const opD0 = expectedBatchOpId(ownerD, key2, 0);
-  // C 整批失败（缺 start → TIME_MISSING）：账本落 failed 终态占位（owner C、opId=opC0、key=key2#0）。
+  const tokensC = batchTokensFor([{ action: 'create', input: { title: 'C 失败占位' } }]);
+  const tokensD = batchTokensFor([{ action: 'create', input: { title: 'D 成功', start: '2026-12-23T11:00:00+08:00' } }]);
+  const opC0 = expectedBatchOpId(ownerC, key2, tokensC[0]);
+  const opD0 = expectedBatchOpId(ownerD, key2, tokensD[0]);
+  // C 整批失败（缺 start → TIME_MISSING）：账本落 failed 终态占位（owner C、opId=opC0、key=`${key2}:${token}`）。
   const cFail = executeCalendarActions({ actor: ownerC, idempotencyKey: key2, actions: [{ action: 'create', input: { title: 'C 失败占位' } }], now: NOW });
   assert.equal(cFail.ok, false);
   assert.equal(cFail.status, 'failed');
@@ -1876,7 +1973,7 @@ test('B4：不同 owner 同顶层 idempotencyKey 各自成功（派生 operation
   assert.equal(cFail.receipt.items[0].operationId, opC0);
   assert.equal(ledgerRow(opC0).status, 'failed');
   assert.equal(ledgerRow(opC0).owner_id, ownerC);
-  assert.equal(ledgerRow(opC0).idempotency_key, key2 + '#0');
+  assert.equal(ledgerRow(opC0).idempotency_key, expectedBatchItemKey(key2, tokensC[0]));
   assert.equal(countAll(ownerC), 0);
   // D 用同一顶层 key 正常提交 → 派生 operationId 不同，不受 C 的失败占位影响，独立成功（不是 OPERATION_CONFLICT/不是重放失败）。
   const dOk = executeCalendarActions({ actor: ownerD, idempotencyKey: key2, actions: [{ action: 'create', input: { title: 'D 成功', start: '2026-12-23T11:00:00+08:00' } }], now: NOW });
@@ -1902,6 +1999,10 @@ test('B4：不同 owner 同顶层 idempotencyKey 各自成功（派生 operation
   const key3 = 'shared-top-key-reverse-b4';
   const ownerE = 'kernel-b4-owner-e';
   const ownerF = 'kernel-b4-owner-f';
+  const eAction = [{ action: 'create', input: { title: 'E 先成功', start: '2026-12-23T12:00:00+08:00' } }];
+  const fAction = [{ action: 'create', input: { title: 'F 后失败' } }];
+  const eOpId = expectedBatchOpId(ownerE, key3, batchTokensFor(eAction)[0]);
+  const fOpId = expectedBatchOpId(ownerF, key3, batchTokensFor(fAction)[0]);
   const eOk = executeCalendarActions({ actor: ownerE, idempotencyKey: key3, actions: [{ action: 'create', input: { title: 'E 先成功', start: '2026-12-23T12:00:00+08:00' } }], now: NOW });
   assert.equal(eOk.ok, true, JSON.stringify(eOk));
   const fFail = executeCalendarActions({ actor: ownerF, idempotencyKey: key3, actions: [{ action: 'create', input: { title: 'F 后失败' } }], now: NOW });
@@ -1909,9 +2010,9 @@ test('B4：不同 owner 同顶层 idempotencyKey 各自成功（派生 operation
   assert.equal(fFail.status, 'failed');
   assert.equal(fFail.code, 'BATCH_FAILED', 'F 失败原因是自身校验 TIME_MISSING，而不是 OPERATION_CONFLICT');
   assertFailure(fFail.items[0], 'TIME_MISSING', 400);
-  assert.equal(ledgerRow(expectedBatchOpId(ownerF, key3, 0)).owner_id, ownerF);
-  assert.equal(ledgerRow(expectedBatchOpId(ownerF, key3, 0)).status, 'failed');
-  assert.equal(ledgerRow(expectedBatchOpId(ownerE, key3, 0)).status, 'succeeded');
+  assert.equal(ledgerRow(fOpId).owner_id, ownerF);
+  assert.equal(ledgerRow(fOpId).status, 'failed');
+  assert.equal(ledgerRow(eOpId).status, 'succeeded');
   assert.equal(countAll(ownerE), 1);
   assert.equal(countAll(ownerF), 0);
 });
@@ -2689,23 +2790,25 @@ test('P1.5A batch：聚合与每项的时间/凭证均用可信 deps.clock 与 o
   // 可信 clock=at(12)（04:00:12Z）。第 3 项故意传 rawAction.now='2026-12-17T12:30+08'（04:30Z，晚于 start 04:10Z）：
   // 若 rawAction.now 决定合法性会把 start 误判为过去；实际按可信 clock 允许（04:10Z > 04:00:12Z）。
   // 顶层 input.now=at(9999) 也不影响 receipt.at / 账本 / 事件 / effect 时间（全部 at(12)）。
+  const batchActions = [
+    { action: 'create', input: { title: '批一', start: START } },
+    { action: 'create', input: { title: '批二', start: START } },
+    { action: 'create', input: { title: '批三', start: '2026-12-17T12:10:00+08:00' }, now: '2026-12-17T12:30:00+08:00' },
+  ];
+  const batchTokens = batchTokensFor(batchActions);
   const res = executeCalendarActions({
     actor,
     idempotencyKey: key,
     now: at(9999),
     pendingTtlMs: 1,
-    actions: [
-      { action: 'create', input: { title: '批一', start: START } },
-      { action: 'create', input: { title: '批二', start: START } },
-      { action: 'create', input: { title: '批三', start: '2026-12-17T12:10:00+08:00' }, now: '2026-12-17T12:30:00+08:00' },
-    ],
+    actions: batchActions,
   }, { clock: clockAt(12) });
   assert.equal(res.ok, true, JSON.stringify(res));
   assert.equal(res.status, 'succeeded');
   assert.equal(res.items.length, 3);
   assert.equal(res.receipt.at, at(12), '聚合 receipt.at 用可信 clock，不用 input.now');
   for (let i = 0; i < 3; i += 1) {
-    const opId = expectedBatchOpId(actor, key, i);
+    const opId = expectedBatchOpId(actor, key, batchTokens[i]);
     assert.equal(res.items[i].ok, true, 'item ' + i + ': ' + JSON.stringify(res.items[i]));
     assert.equal(res.items[i].receipt.operationId, opId);
     assert.equal(res.items[i].receipt.at, at(12));
@@ -2724,11 +2827,7 @@ test('P1.5A batch：聚合与每项的时间/凭证均用可信 deps.clock 与 o
   // 整批重放：零新增事件/effect，时间仍为原可信时刻。
   const replay = executeCalendarActions({
     actor, idempotencyKey: key, now: at(9999),
-    actions: [
-      { action: 'create', input: { title: '批一', start: START } },
-      { action: 'create', input: { title: '批二', start: START } },
-      { action: 'create', input: { title: '批三', start: '2026-12-17T12:10:00+08:00' }, now: '2026-12-17T12:30:00+08:00' },
-    ],
+    actions: batchActions,
   }, { clock: clockAt(90) });
   assert.equal(replay.ok, true);
   assert.equal(replay.replay, true);
@@ -2752,7 +2851,12 @@ test('P1.5A batch pending TTL：项级重放按可信 clock 计龄（input.now /
   const first = executeCalendarActions({ actor, idempotencyKey: key, actions: actionsRef({}) }, deps);
   assert.equal(first.ok, false);
   assert.equal(first.status, 'unknown');
-  const opId = expectedBatchOpId(actor, key, 0);
+  // 未知项提示：先对账、勿整批重试新键；重试保留同一顶层 key、成功项自动回放（不声称新 key 可安全重跑）。
+  assert.match(first.message, /逐项对账/);
+  assert.match(first.message, /保留同一顶层 key/);
+  assert.match(first.message, /自动回放/);
+  assert.match(first.message, /勿整批重试新键/);
+  const opId = expectedBatchOpId(actor, key, batchTokensFor([{ action: 'create', input: { title: '批 TTL', start: START } }])[0]);
   assert.equal(first.items[0].code, 'OPERATION_UNKNOWN');
   assert.equal(ledgerRow(opId).status, 'pending');
   assert.equal(insertCalls, 1);
@@ -2785,6 +2889,541 @@ test('P1.5A batch pending TTL：项级重放按可信 clock 计龄（input.now /
   assert.equal(row.status, 'unknown');
   assert.equal(row.error_code, 'OPERATION_EXPIRED');
   assert.equal(row.updated_at, at(31), '批项 pending→unknown 用可信时钟');
+});
+
+// ==================== 15b-2. Phase 1.5B：batch 稳定项目身份（内容 token）与部分失败重试 ====================
+
+test('P1.5B 稳定 token 身份字段（复审修订）：create/update/cancel 与 requestHash 一致并纳入规范化 ownOperationId/ownKey（排除 now/referenceNow/pendingTtlMs/deps）；无 occurrence（同身份同 token）；重排稳定', () => {
+  const START_T = '2026-12-24T09:00:00+08:00';
+  // create：input + 有效 timeZone；now/referenceNow/pendingTtlMs 不参与。
+  const cBase = { action: 'create', input: { title: 'token 稳定', start: START_T } };
+  const c0 = batchTokensFor([cBase])[0];
+  assert.match(c0, /^[0-9a-f]{64}$/);
+  assert.equal(batchTokensFor([{ action: 'create', input: { start: START_T, title: 'token 稳定' } }])[0], c0, 'canonical JSON 键序无关');
+  assert.equal(batchTokensFor([{ ...cBase, now: at(999), referenceNow: at(888), pendingTtlMs: 5 }])[0], c0, 'create token 忽略 now/referenceNow/pendingTtlMs');
+  assert.notEqual(batchTokensFor([{ ...cBase, timeZone: 'America/New_York' }])[0], c0, 'create token 含有效 timeZone');
+  assert.equal(batchTokensFor([cBase], 'America/New_York')[0], batchTokensFor([{ ...cBase, timeZone: 'America/New_York' }])[0], '项 timeZone 覆盖顶层时取 effective timeZone');
+  // update：id + patch + expectedVersion + timeZone；now/pendingTtlMs 不参与。
+  const uBase = { action: 'update', id: 'cal-token-u', patch: { title: '改', reminders: [5] }, expectedVersion: 2 };
+  const u0 = batchTokensFor([uBase])[0];
+  assert.equal(batchTokensFor([{ ...uBase, now: at(10), pendingTtlMs: 1 }])[0], u0, 'update token 忽略 now/pendingTtlMs');
+  assert.notEqual(batchTokensFor([{ ...uBase, patch: { title: '改2' } }])[0], u0, 'update token 含 patch');
+  assert.notEqual(batchTokensFor([{ ...uBase, id: 'cal-token-u2' }])[0], u0, 'update token 含 id');
+  assert.notEqual(batchTokensFor([{ ...uBase, expectedVersion: 3 }])[0], u0, 'update token 含 expectedVersion');
+  assert.notEqual(batchTokensFor([{ ...uBase, timeZone: 'America/New_York' }])[0], u0, 'update token 含 timeZone');
+  // cancel：仅 id + expectedVersion；timeZone/now/pendingTtlMs 不参与。
+  const dBase = { action: 'cancel', id: 'cal-token-d', expectedVersion: 4 };
+  const d0 = batchTokensFor([dBase])[0];
+  assert.equal(batchTokensFor([{ ...dBase, timeZone: 'America/New_York', now: at(10), pendingTtlMs: 1 }])[0], d0, 'cancel token 不含 timeZone/now/pendingTtlMs');
+  assert.notEqual(batchTokensFor([{ ...dBase, expectedVersion: 5 }])[0], d0, 'cancel token 含 expectedVersion');
+  assert.notEqual(batchTokensFor([{ ...dBase, id: 'cal-token-d2' }])[0], d0, 'cancel token 含 id');
+  // delete 别名归一为 cancel 身份（与 cancel 同 token）。
+  assert.equal(batchTokensFor([{ action: 'delete', id: 'cal-token-d', expectedVersion: 4 }])[0], d0);
+  // 不同内容重排不改变各自 token；同内容且同显式键/都无键 = identity 相同 = token 相同（无 occurrence；kernel 批预检将整批拒绝）。
+  const a = { action: 'create', input: { title: 'A', start: START_T } };
+  const b = { action: 'create', input: { title: 'B', start: START_T } };
+  const ab = batchTokensFor([a, b]);
+  const ba = batchTokensFor([b, a]);
+  assert.equal(ab[0], ba[1], '重排后 A 的 token 不变');
+  assert.equal(ab[1], ba[0], '重排后 B 的 token 不变');
+  assert.notEqual(ab[0], ab[1]);
+  const dup = batchTokensFor([a, a]);
+  assert.equal(dup[0], dup[1], '同内容且均无显式键 → identity 相同 → token 相同（无 occurrence；批预检拒绝）');
+  assert.equal(dup[0], ab[0], '无 occurrence：token 与出现位置/次数无关');
+  const mixed = batchTokensFor([a, b, a]);
+  assert.equal(mixed[0], ab[0]);
+  assert.equal(mixed[2], ab[0], '同内容无键项 token 相同（不再自动区分；重复身份须由调用方给唯一项级键）');
+  assert.equal(mixed[1], ab[1]);
+  // 显式项级键（规范化 nonEmptyString，否则 null）进入 identity：显式键项与同内容隐式项 token 不同，不再互相消耗。
+  const withOwnOp = { ...a, operationId: 'op-token-a' };
+  const withOwnKey = { ...a, idempotencyKey: 'key-token-a' };
+  const withBoth = { ...a, operationId: 'op-token-a', idempotencyKey: 'key-token-a' };
+  assert.notEqual(batchTokensFor([withOwnOp])[0], ab[0], 'ownOperationId 进入 identity');
+  assert.notEqual(batchTokensFor([withOwnKey])[0], ab[0], 'ownKey 进入 identity');
+  assert.notEqual(batchTokensFor([withBoth])[0], ab[0]);
+  assert.notEqual(batchTokensFor([withOwnOp])[0], batchTokensFor([withOwnKey])[0]);
+  assert.notEqual(batchTokensFor([withBoth])[0], batchTokensFor([withOwnOp])[0]);
+  assert.equal(batchTokensFor([withOwnOp])[0], batchTokensFor([{ ...withOwnOp, now: at(5), pendingTtlMs: 9 }])[0], '显式键项同样忽略非身份字段');
+  assert.equal(batchTokensFor([{ ...a, operationId: '   ', idempotencyKey: 123 }])[0], ab[0], '空白/非字符串显式键规范化为 null（同隐式身份）');
+  const pair = batchTokensFor([withBoth, a]);
+  assert.notEqual(pair[0], pair[1]);
+  assert.equal(pair[0], batchTokensFor([withBoth])[0]);
+  assert.equal(pair[1], ab[0]);
+});
+
+test('P1.5B 全批重排同顶层 key 全部 replay：create/update/cancel 混合、顶层 operationId 仅模式、显式项级键优先', () => {
+  const actor = 'kernel-p15b-reorder-owner';
+  const key = 'p15b-reorder-key';
+  const baseU = createItem(actor, 'p15b-r-base-u', { title: '待更新', start: '2026-12-23T09:00:00+08:00' });
+  const baseD = createItem(actor, 'p15b-r-base-d', { title: '待取消', start: '2026-12-23T10:00:00+08:00' });
+  assert.equal(baseU.ok, true);
+  assert.equal(baseD.ok, true);
+  const idU = baseU.receipt.entityId;
+  const idD = baseD.receipt.entityId;
+  const actions = [
+    { action: 'create', input: { title: '重排新建', start: '2026-12-23T11:00:00+08:00' } },
+    { action: 'update', id: idU, patch: { title: '重排更新' }, expectedVersion: 1 },
+    { action: 'cancel', id: idD, expectedVersion: 1 },
+  ];
+  const tokens = batchTokensFor(actions);
+  const first = executeCalendarActions({ actor, idempotencyKey: key, actions, now: NOW });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const entityByAction = { create: first.items[0].receipt.entityId, update: first.items[1].receipt.entityId, cancel: first.items[2].receipt.entityId };
+  assert.equal(first.items[1].receipt.version, 2);
+  assert.equal(first.items[2].receipt.version, 2);
+  assert.equal(rawRow(idD).deleted_at, NOW);
+  assert.equal(effectRow(expectedBatchOpId(actor, key, tokens[0])).action, 'create');
+  assert.equal(effectRow(expectedBatchOpId(actor, key, tokens[1])).action, 'update');
+  assert.equal(effectRow(expectedBatchOpId(actor, key, tokens[2])).action, 'cancel');
+  const ledgerBefore = ledgerCount();
+  // 调整顺序（cancel → create → update）同顶层 key：每项 token 不变 → 全部 replay=true；不重复写/不重复 +1。
+  const reordered = [actions[2], actions[0], actions[1]];
+  const second = executeCalendarActions({ actor, idempotencyKey: key, actions: reordered, now: at(10) });
+  assert.equal(second.ok, true, JSON.stringify(second));
+  assert.equal(second.replay, true, '全部项 replay 时批级 replay=true');
+  for (let i = 0; i < 3; i += 1) assert.equal(second.items[i].replay, true, 'reordered item ' + i);
+  assert.equal(second.items[0].receipt.action, 'cancel');
+  assert.equal(second.items[0].receipt.entityId, idD);
+  assert.equal(second.items[1].receipt.entityId, entityByAction.create);
+  assert.equal(second.items[2].receipt.entityId, idU);
+  assert.equal(rawRow(idU).version, 2);
+  assert.equal(rawRow(idD).version, 2);
+  assert.equal(countTitle(actor, '重排新建'), 1);
+  assert.equal(ledgerCount(), ledgerBefore, '重排重放零新增账本');
+  for (const t of tokens) assert.equal(ledgerRow(expectedBatchOpId(actor, key, t)).attempts, 1);
+
+  // 只传顶层 operationId 模式：重排仍稳定 → `${topOp}:${token}` / `${opId}:key`。
+  const actor2 = 'kernel-p15b-topop-reorder-owner';
+  const topOp = 'op-p15b-topop-reorder';
+  const opActions = [
+    { action: 'create', input: { title: 'topop-A', start: '2026-12-23T09:00:00+08:00' } },
+    { action: 'create', input: { title: 'topop-B', start: '2026-12-23T10:00:00+08:00' } },
+  ];
+  const opTokens = batchTokensFor(opActions);
+  const opIds = opTokens.map((t) => expectedTopOpBatchId(topOp, t));
+  const opFirst = executeCalendarActions({ actor: actor2, operationId: topOp, actions: opActions, now: NOW });
+  assert.equal(opFirst.ok, true, JSON.stringify(opFirst));
+  assert.equal(opFirst.items[0].receipt.operationId, opIds[0]);
+  assert.equal(opFirst.items[1].receipt.operationId, opIds[1]);
+  assert.equal(ledgerRow(opIds[0]).idempotency_key, opIds[0] + ':key');
+  const opEntityA = opFirst.items[0].receipt.entityId;
+  const opEntityB = opFirst.items[1].receipt.entityId;
+  const opSecond = executeCalendarActions({ actor: actor2, operationId: topOp, actions: [opActions[1], opActions[0]], now: at(10) });
+  assert.equal(opSecond.ok, true, JSON.stringify(opSecond));
+  assert.equal(opSecond.replay, true);
+  assert.equal(opSecond.items[0].receipt.entityId, opEntityB);
+  assert.equal(opSecond.items[1].receipt.entityId, opEntityA);
+  assert.equal(countAll(actor2), 2);
+  const ledgerAfterOp = ledgerCount();
+
+  // 显式项级键优先：ownOp+ownKey / 仅 ownKey / 仅 ownOp，均可与顶层 key 混用；重排后仍全部 replay。
+  const actor3 = 'kernel-p15b-explicit-priority-owner';
+  const key3 = 'p15b-explicit-key';
+  const expActions = [
+    { action: 'create', operationId: 'op-p15b-own-both', idempotencyKey: 'key-p15b-own-both', input: { title: '显式两者', start: '2026-12-23T09:00:00+08:00' } },
+    { action: 'create', idempotencyKey: 'key-p15b-own-key-only', input: { title: '仅显式 item key', start: '2026-12-23T10:00:00+08:00' } },
+    { action: 'create', operationId: 'op-p15b-own-op-only', input: { title: '仅显式 item opId', start: '2026-12-23T11:00:00+08:00' } },
+  ];
+  const expTokens = batchTokensFor(expActions);
+  const expResult = executeCalendarActions({ actor: actor3, idempotencyKey: key3, actions: expActions, now: NOW });
+  assert.equal(expResult.ok, true, JSON.stringify(expResult));
+  assert.equal(expResult.items[0].receipt.operationId, 'op-p15b-own-both');
+  assert.equal(ledgerRow('op-p15b-own-both').idempotency_key, 'key-p15b-own-both');
+  const expKeyOnlyOpId = expectedBatchOpId(actor3, key3, expTokens[1]);
+  assert.equal(expResult.items[1].receipt.operationId, expKeyOnlyOpId);
+  assert.equal(ledgerRow(expKeyOnlyOpId).idempotency_key, 'key-p15b-own-key-only', '项自带 idempotencyKey 优先于 topKey:token');
+  assert.equal(expResult.items[2].receipt.operationId, 'op-p15b-own-op-only');
+  assert.equal(ledgerRow('op-p15b-own-op-only').idempotency_key, expectedBatchItemKey(key3, expTokens[2]), '仅自带 opId 时 itemKey 仍由顶层 key + token 派生');
+  const expReplay = executeCalendarActions({ actor: actor3, idempotencyKey: key3, actions: [expActions[2], expActions[0], expActions[1]], now: at(10) });
+  assert.equal(expReplay.ok, true, JSON.stringify(expReplay));
+  assert.equal(expReplay.replay, true);
+  assert.equal(expReplay.items[0].receipt.entityId, expResult.items[2].receipt.entityId);
+  assert.equal(expReplay.items[1].receipt.entityId, expResult.items[0].receipt.entityId);
+  assert.equal(expReplay.items[2].receipt.entityId, expResult.items[1].receipt.entityId);
+  assert.equal(countAll(actor3), 3);
+  assert.equal(ledgerCount(), ledgerAfterOp + 3);
+});
+
+test('P1.5B 部分失败后保留同一顶层 key、仅修正失败项重试：成功项自动回放不重复、失败项新 token 成功；不冲突；含未改失败项重排匹配原结果', () => {
+  const actor = 'kernel-p15b-partial-retry-owner';
+  const key = 'p15b-partial-retry-key';
+  const good = { action: 'create', input: { title: '成功保留项', start: '2026-12-23T09:00:00+08:00' } };
+  const bad = { action: 'create', input: { title: '待修正项' } }; // 缺 start → TIME_MISSING
+  const badFixed = { action: 'create', input: { title: '待修正项', start: '2026-12-23T10:00:00+08:00' } };
+  const [tGood, tBad] = batchTokensFor([good, bad]);
+  const goodOp = expectedBatchOpId(actor, key, tGood);
+  const badOp = expectedBatchOpId(actor, key, tBad);
+  const first = executeCalendarActions({ actor, idempotencyKey: key, actions: [good, bad], now: NOW });
+  assert.equal(first.ok, false);
+  assert.equal(first.status, 'partial');
+  assert.equal(first.code, 'PARTIAL_FAILURE');
+  assert.equal(first.items[0].ok, true);
+  assert.equal(first.items[0].replay, false);
+  assert.equal(first.items[0].receipt.operationId, goodOp);
+  assertFailure(first.items[1], 'TIME_MISSING', 400);
+  assert.equal(first.receipt.items[1].operationId, badOp);
+  // 更新后的提示文案：明确保留同一顶层 key、仅修正失败项、成功项自动回放；不再声称「用新键重试」。
+  assert.match(first.message, /同一顶层 key/);
+  assert.match(first.message, /仅修正失败项/);
+  assert.match(first.message, /自动回放/);
+  assert.doesNotMatch(first.message, /用新键/);
+  assert.match(first.message, /重复同内容动作/);
+  assert.match(first.message, /项级 operationId 或 idempotencyKey/);
+  assert.equal(countTitle(actor, '成功保留项'), 1);
+  assert.equal(countTitle(actor, '待修正项'), 0);
+  const goodEntity = first.items[0].receipt.entityId;
+  const goodLedgerBefore = { ...ledgerRow(goodOp) };
+  assert.equal(goodLedgerBefore.status, 'succeeded');
+  assert.equal(ledgerRow(badOp).status, 'failed');
+
+  // 同顶层 key，仅把失败项修正为 badFixed：good token 不变（replay），badFixed 新内容→新 token→新身份执行成功。
+  const fixedTokens = batchTokensFor([good, badFixed]);
+  assert.equal(fixedTokens[0], tGood, '未改的成功项 token 不变');
+  assert.notEqual(fixedTokens[1], tBad, '修正后的失败项 token 变化');
+  const fixedOp = expectedBatchOpId(actor, key, fixedTokens[1]);
+  assert.notEqual(fixedOp, badOp);
+  const second = executeCalendarActions({ actor, idempotencyKey: key, actions: [good, badFixed], now: at(10) });
+  assert.equal(second.ok, true, JSON.stringify(second));
+  assert.equal(second.status, 'succeeded');
+  assert.equal(second.replay, false);
+  assert.equal(second.items[0].replay, true, '成功项按稳定 token 自动回放');
+  assert.equal(second.items[0].receipt.entityId, goodEntity);
+  assert.equal(second.items[0].receipt.at, NOW, '回放保留原回执时间');
+  assert.equal(second.items[1].ok, true);
+  assert.equal(second.items[1].replay, false);
+  assert.equal(second.items[1].receipt.operationId, fixedOp);
+  assert.equal(second.items[1].event.title, '待修正项');
+  // 不得出现 IDEMPOTENCY_CONFLICT / OPERATION_CONFLICT；成功项不重复、失败项只补一次。
+  assert.equal(countTitle(actor, '成功保留项'), 1, '成功项没有重复创建');
+  assert.equal(countTitle(actor, '待修正项'), 1, '失败项修正后创建一次');
+  assert.equal(countAll(actor), 2);
+  assert.deepEqual({ ...ledgerRow(goodOp) }, goodLedgerBefore, '成功项账本未被重写（attempts/updatedAt 不变）');
+  assert.equal(ledgerRow(badOp).status, 'failed', '原失败记录保持（旧 token）');
+  assert.equal(ledgerRow(badOp).attempts, 1);
+  assert.equal(ledgerRow(fixedOp).status, 'succeeded');
+  assert.equal(effectRow(fixedOp).action, 'create');
+  assert.equal(effectRow(goodOp).action, 'create');
+
+  // 同一顶层 key 再按新顺序 [badFixed, good] 重放：两项按各自 token 匹配原结果，全部 replay，零新增。
+  const ledgerBeforeReplay = ledgerCount();
+  const reorderedReplay = executeCalendarActions({ actor, idempotencyKey: key, actions: [badFixed, good], now: at(20) });
+  assert.equal(reorderedReplay.ok, true, JSON.stringify(reorderedReplay));
+  assert.equal(reorderedReplay.replay, true);
+  assert.equal(reorderedReplay.items[0].replay, true);
+  assert.equal(reorderedReplay.items[1].replay, true);
+  assert.equal(reorderedReplay.items[0].receipt.entityId, second.items[1].receipt.entityId);
+  assert.equal(reorderedReplay.items[1].receipt.entityId, goodEntity);
+  assert.equal(countAll(actor), 2);
+  assert.equal(ledgerCount(), ledgerBeforeReplay, '重排重放零新增账本');
+
+  // 含未改失败项重排 [bad, good]：bad 仍按原 token replay 原 failed(TIME_MISSING)，good replay 成功；不新建/不重复。
+  const stillFail = executeCalendarActions({ actor, idempotencyKey: key, actions: [bad, good], now: at(30) });
+  assert.equal(stillFail.ok, false);
+  assert.equal(stillFail.status, 'partial');
+  assertFailure(stillFail.items[0], 'TIME_MISSING', 400);
+  assert.equal(stillFail.receipt.items[0].operationId, badOp, '未改失败项仍匹配原失败 token');
+  assert.equal(stillFail.items[1].replay, true);
+  assert.equal(stillFail.items[1].receipt.entityId, goodEntity);
+  assert.equal(countAll(actor), 2);
+  assert.equal(countTitle(actor, '待修正项'), 1, '重排未改失败项不会重复创建已修正项');
+  assert.equal(ledgerCount(), ledgerBeforeReplay);
+
+  // 仅顶层 operationId 模式同样支持部分失败后同 topOp 修正重试（token 稳定、成功项 replay、失败项新 token）。
+  const actor2 = 'kernel-p15b-partial-topop-owner';
+  const topOp = 'op-p15b-partial-topop';
+  const topGood = { action: 'create', input: { title: 'topOp 成功项', start: '2026-12-23T09:00:00+08:00' } };
+  const topBad = { action: 'create', input: { title: 'topOp 待修正项' } };
+  const topBadFixed = { action: 'create', input: { title: 'topOp 待修正项', start: '2026-12-23T10:00:00+08:00' } };
+  const [tg, tb] = batchTokensFor([topGood, topBad]);
+  const tf = batchTokensFor([topGood, topBadFixed])[1];
+  const topFirst = executeCalendarActions({ actor: actor2, operationId: topOp, actions: [topGood, topBad], now: NOW });
+  assert.equal(topFirst.status, 'partial');
+  assert.equal(topFirst.items[0].receipt.operationId, expectedTopOpBatchId(topOp, tg));
+  assert.equal(topFirst.receipt.items[1].operationId, expectedTopOpBatchId(topOp, tb));
+  const topSecond = executeCalendarActions({ actor: actor2, operationId: topOp, actions: [topGood, topBadFixed], now: at(10) });
+  assert.equal(topSecond.ok, true, JSON.stringify(topSecond));
+  assert.equal(topSecond.items[0].replay, true);
+  assert.equal(topSecond.items[0].receipt.entityId, topFirst.items[0].receipt.entityId);
+  assert.equal(topSecond.items[1].replay, false);
+  assert.equal(topSecond.items[1].receipt.operationId, expectedTopOpBatchId(topOp, tf));
+  assert.equal(countAll(actor2), 2);
+  assert.equal(ledgerRow(expectedTopOpBatchId(topOp, tf)).idempotency_key, expectedTopOpBatchId(topOp, tf) + ':key');
+
+  // update 失败项同顶层 key 修正：成功 create 自动回放；失败 update 因内容（expectedVersion）变化得到新 token 成功执行，旧失败记录保留。
+  const actor3 = 'kernel-p15b-partial-update-owner';
+  const key3 = 'p15b-partial-update-key';
+  const base3 = createItem(actor3, 'p15b-pu-base', { title: '待更新目标', start: '2026-12-23T09:00:00+08:00' });
+  assert.equal(base3.ok, true);
+  const id3 = base3.receipt.entityId;
+  const okCreate = { action: 'create', input: { title: '更新重试伴随创建', start: '2026-12-23T10:00:00+08:00' } };
+  const badUpd = { action: 'update', id: id3, patch: { title: '更新失败修正' }, expectedVersion: 99 };
+  const fixedUpd = { ...badUpd, expectedVersion: 1 };
+  const first3 = executeCalendarActions({ actor: actor3, idempotencyKey: key3, actions: [okCreate, badUpd], now: NOW });
+  assert.equal(first3.status, 'partial');
+  assert.equal(first3.items[0].ok, true);
+  assertFailure(first3.items[1], 'VERSION_CONFLICT', 409);
+  const badUpdOp = first3.receipt.items[1].operationId;
+  const second3 = executeCalendarActions({ actor: actor3, idempotencyKey: key3, actions: [okCreate, fixedUpd], now: at(10) });
+  assert.equal(second3.ok, true, JSON.stringify(second3));
+  assert.equal(second3.items[0].replay, true);
+  assert.equal(second3.items[0].receipt.entityId, first3.items[0].receipt.entityId);
+  assert.equal(second3.items[1].replay, false);
+  assert.notEqual(second3.items[1].receipt.operationId, badUpdOp);
+  assert.equal(second3.items[1].receipt.version, 2);
+  assert.equal(rawRow(id3).title, '更新失败修正');
+  assert.equal(effectRow(second3.items[1].receipt.operationId).action, 'update');
+  assert.equal(effectRow(second3.items[1].receipt.operationId).resulting_version, 2);
+  assert.equal(countTitle(actor3, '更新重试伴随创建'), 1);
+  assert.equal(ledgerRow(badUpdOp).status, 'failed');
+  assert.equal(ledgerRow(second3.items[1].receipt.operationId).status, 'succeeded');
+  assert.equal(ledgerRow(second3.items[1].receipt.operationId).idempotency_key, expectedBatchItemKey(key3, batchTokensFor([okCreate, fixedUpd])[1]));
+});
+
+test('P1.5B 复审 B1(a)：同内容「显式整键 A」+「隐式 X」→ identity 含 own keys 故不同；都成功、重排同一顶层 key 全部 replay 不重复/不冲突', () => {
+  const actor = 'kernel-p15b1-a-owner';
+  const key = 'p15b1-a-key';
+  const content = { action: 'create', input: { title: '同内容显式与隐式', start: '2026-12-23T09:00:00+08:00' } };
+  const explicitA = { ...content, operationId: 'op-p15b1-a-explicit', idempotencyKey: 'key-p15b1-a-explicit' };
+  const implicitX = { ...content };
+  const tokens = batchTokensFor([explicitA, implicitX]);
+  assert.notEqual(tokens[0], tokens[1], '显式项级键进入 identity → 与同内容隐式项 token 不同');
+  const xOpId = expectedBatchOpId(actor, key, tokens[1]);
+  const xItemKey = expectedBatchItemKey(key, tokens[1]);
+  const first = executeCalendarActions({ actor, idempotencyKey: key, actions: [explicitA, implicitX], now: NOW });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.status, 'succeeded');
+  assert.equal(first.items[0].receipt.operationId, 'op-p15b1-a-explicit');
+  assert.equal(first.items[1].receipt.operationId, xOpId);
+  const explicitEntity = first.items[0].receipt.entityId;
+  const implicitEntity = first.items[1].receipt.entityId;
+  assert.notEqual(explicitEntity, implicitEntity);
+  assert.equal(ledgerRow('op-p15b1-a-explicit').idempotency_key, 'key-p15b1-a-explicit');
+  assert.equal(ledgerRow(xOpId).idempotency_key, xItemKey);
+  assert.equal(ledgerRow(xOpId).owner_id, actor);
+  assert.equal(countTitle(actor, '同内容显式与隐式'), 2, '显式项与隐式项各创建一条');
+  assert.equal(countAll(actor), 2);
+  assert.equal(effectCountFor(actor), 2);
+  // 重排 [隐式 X, 显式 A] 同顶层 key：显式键纳入 identity → 两项 token/身份稳定 → 全部 replay，不新建/不冲突/不重复。
+  const ledgerBefore = ledgerCount();
+  const reordered = executeCalendarActions({ actor, idempotencyKey: key, actions: [implicitX, explicitA], now: at(10) });
+  assert.equal(reordered.ok, true, JSON.stringify(reordered));
+  assert.equal(reordered.replay, true, '重排后全部 replay');
+  assert.equal(reordered.items[0].replay, true);
+  assert.equal(reordered.items[1].replay, true);
+  assert.equal(reordered.items[0].receipt.operationId, xOpId);
+  assert.equal(reordered.items[0].receipt.entityId, implicitEntity);
+  assert.equal(reordered.items[1].receipt.operationId, 'op-p15b1-a-explicit');
+  assert.equal(reordered.items[1].receipt.entityId, explicitEntity);
+  assert.equal(countTitle(actor, '同内容显式与隐式'), 2, '旧实现会重复创建/冲突；修复后不重复');
+  assert.equal(countAll(actor), 2);
+  assert.equal(ledgerCount(), ledgerBefore, '重排重放零新增账本');
+  assert.equal(ledgerRow(xOpId).attempts, 1);
+  assert.equal(ledgerRow(xOpId).idempotency_key, xItemKey);
+  assert.equal(ledgerRow('op-p15b1-a-explicit').attempts, 1);
+});
+
+test('P1.5B 复审 B1(b)：两个同内容仅 ownOperationId 的项（不同 ownOp）→ identity 不同；itemKey 由含 ownOp 的 token 稳定派生；重排 replay', () => {
+  const actor = 'kernel-p15b1-b-owner';
+  const key = 'p15b1-b-key';
+  const content = { action: 'create', input: { title: '同内容仅 ownOp', start: '2026-12-23T09:00:00+08:00' } };
+  const item1 = { ...content, operationId: 'op-p15b1-b-1' };
+  const item2 = { ...content, operationId: 'op-p15b1-b-2' };
+  const tokens = batchTokensFor([item1, item2]);
+  assert.notEqual(tokens[0], tokens[1], 'ownOperationId 进入 identity → 两个同内容项 token 不同');
+  assert.equal(tokens[0], batchTokensFor([item1])[0]);
+  const key1 = expectedBatchItemKey(key, tokens[0]);
+  const key2 = expectedBatchItemKey(key, tokens[1]);
+  const first = executeCalendarActions({ actor, idempotencyKey: key, actions: [item1, item2], now: NOW });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.items[0].receipt.operationId, 'op-p15b1-b-1');
+  assert.equal(first.items[1].receipt.operationId, 'op-p15b1-b-2');
+  const entity1 = first.items[0].receipt.entityId;
+  const entity2 = first.items[1].receipt.entityId;
+  assert.notEqual(entity1, entity2);
+  assert.equal(ledgerRow('op-p15b1-b-1').idempotency_key, key1, '仅 ownOp 时 itemKey = topKey:token（token 含 ownOp）');
+  assert.equal(ledgerRow('op-p15b1-b-2').idempotency_key, key2);
+  assert.notEqual(key1, key2);
+  assert.equal(countTitle(actor, '同内容仅 ownOp'), 2);
+  const ledgerBefore = ledgerCount();
+  const reordered = executeCalendarActions({ actor, idempotencyKey: key, actions: [item2, item1], now: at(10) });
+  assert.equal(reordered.ok, true, JSON.stringify(reordered));
+  assert.equal(reordered.replay, true);
+  assert.equal(reordered.items[0].receipt.operationId, 'op-p15b1-b-2');
+  assert.equal(reordered.items[0].receipt.entityId, entity2);
+  assert.equal(reordered.items[1].receipt.operationId, 'op-p15b1-b-1');
+  assert.equal(reordered.items[1].receipt.entityId, entity1);
+  assert.equal(countAll(actor), 2);
+  assert.equal(ledgerCount(), ledgerBefore);
+  assert.equal(ledgerRow('op-p15b1-b-1').attempts, 1);
+  assert.equal(ledgerRow('op-p15b1-b-1').idempotency_key, key1);
+});
+
+test('P1.5B 复审 B1(c)：两个同内容仅 ownKey 的项（不同 ownKey）→ identity 不同；opId 由含 ownKey 的 token 稳定派生；重排 replay', () => {
+  const actor = 'kernel-p15b1-c-owner';
+  const key = 'p15b1-c-key';
+  const content = { action: 'create', input: { title: '同内容仅 ownKey', start: '2026-12-23T09:00:00+08:00' } };
+  const item1 = { ...content, idempotencyKey: 'key-p15b1-c-1' };
+  const item2 = { ...content, idempotencyKey: 'key-p15b1-c-2' };
+  const tokens = batchTokensFor([item1, item2]);
+  assert.notEqual(tokens[0], tokens[1], 'ownKey 进入 identity → 两个同内容项 token 不同');
+  const op1 = expectedBatchOpId(actor, key, tokens[0]);
+  const op2 = expectedBatchOpId(actor, key, tokens[1]);
+  assert.notEqual(op1, op2);
+  const first = executeCalendarActions({ actor, idempotencyKey: key, actions: [item1, item2], now: NOW });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.items[0].receipt.operationId, op1, '仅 ownKey 时 opId = actor前缀:token（token 含 ownKey）');
+  assert.equal(first.items[1].receipt.operationId, op2);
+  const entity1 = first.items[0].receipt.entityId;
+  const entity2 = first.items[1].receipt.entityId;
+  assert.notEqual(entity1, entity2);
+  assert.equal(ledgerRow(op1).idempotency_key, 'key-p15b1-c-1');
+  assert.equal(ledgerRow(op2).idempotency_key, 'key-p15b1-c-2');
+  assert.equal(countTitle(actor, '同内容仅 ownKey'), 2);
+  const ledgerBefore = ledgerCount();
+  const reordered = executeCalendarActions({ actor, idempotencyKey: key, actions: [item2, item1], now: at(10) });
+  assert.equal(reordered.ok, true, JSON.stringify(reordered));
+  assert.equal(reordered.replay, true);
+  assert.equal(reordered.items[0].receipt.operationId, op2);
+  assert.equal(reordered.items[0].receipt.entityId, entity2);
+  assert.equal(reordered.items[1].receipt.operationId, op1);
+  assert.equal(reordered.items[1].receipt.entityId, entity1);
+  assert.equal(countAll(actor), 2);
+  assert.equal(ledgerCount(), ledgerBefore);
+  assert.equal(ledgerRow(op1).attempts, 1);
+  assert.equal(ledgerRow(op1).idempotency_key, 'key-p15b1-c-1');
+});
+
+test('P1.5B 复审 B1(d)：重复身份（无键或同键同内容）整批预检拒绝 DUPLICATE_ITEM_IDENTITY——零业务写/零账本/零 effect；混合批中唯一项也不执行', () => {
+  const content = { action: 'create', input: { title: '重复身份内容', start: '2026-12-23T09:00:00+08:00' } };
+  const cases = [
+    ['no-keys', [content, content]],
+    ['same-both-keys', [
+      { ...content, operationId: 'op-p15b1-d-same', idempotencyKey: 'key-p15b1-d-same' },
+      { ...content, operationId: 'op-p15b1-d-same', idempotencyKey: 'key-p15b1-d-same' },
+    ]],
+    ['same-own-op', [
+      { ...content, operationId: 'op-p15b1-d-op' },
+      { ...content, operationId: 'op-p15b1-d-op' },
+    ]],
+    ['same-own-key', [
+      { ...content, idempotencyKey: 'key-p15b1-d-key' },
+      { ...content, idempotencyKey: 'key-p15b1-d-key' },
+    ]],
+    ['nonidentity-fields-differ', [content, { ...content, now: at(5), referenceNow: at(6), pendingTtlMs: 1 }]],
+    ['mixed-with-unique', [
+      { action: 'create', input: { title: '唯一项不应执行', start: '2026-12-23T10:00:00+08:00' } },
+      { ...content, operationId: 'op-p15b1-d-op' },
+      { ...content, operationId: 'op-p15b1-d-op' },
+    ]],
+  ];
+  for (const [tag, actions] of cases) {
+    const actor = 'kernel-p15b1-d-owner-' + tag;
+    const key = 'p15b1-d-key-' + tag;
+    const ledgerBefore = ledgerCount();
+    const effectsBefore = effectCount();
+    const res = executeCalendarActions({ actor, idempotencyKey: key, actions, now: NOW });
+    assert.equal(res.ok, false, tag + ': ' + JSON.stringify(res).slice(0, 300));
+    assert.equal(res.status, 'failed', tag);
+    assert.equal(res.code, 'DUPLICATE_ITEM_IDENTITY', tag);
+    assert.equal(res.code, ERROR_CODES.DUPLICATE_ITEM_IDENTITY, tag);
+    assert.equal(res.retryable, false, tag);
+    assert.equal(res.replay, false, tag);
+    assert.ok(Array.isArray(res.items), tag);
+    assert.equal(res.items.length, actions.length, tag);
+    for (const item of res.items) assertFailure(item, 'DUPLICATE_ITEM_IDENTITY', 400);
+    assert.equal(res.receipt.state, 'failed', tag);
+    assert.equal(res.receipt.partial, false, tag);
+    assert.equal(res.receipt.total, actions.length, tag);
+    assert.equal(res.receipt.succeeded, 0, tag);
+    assert.equal(res.receipt.failed, actions.length, tag);
+    assert.equal(res.receipt.unknown, 0, tag);
+    assert.match(res.message, /重复/, tag);
+    assert.match(res.message, /项级 operationId 或 idempotencyKey/, tag);
+    assert.equal(ledgerCount(), ledgerBefore, tag + ': 零账本写');
+    assert.equal(ledgerCountFor(actor), 0, tag + ': 本 owner 零账本写');
+    assert.equal(countAll(actor), 0, tag + ': 零业务写');
+    assert.equal(effectCount(), effectsBefore, tag + ': 零 effect');
+  }
+  // 仅顶层 operationId 模式：重复身份同样整批拒绝、零写。
+  {
+    const actor = 'kernel-p15b1-d-owner-topop';
+    const res = executeCalendarActions({ actor, operationId: 'op-p15b1-d-batch', actions: [content, content], now: NOW });
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'DUPLICATE_ITEM_IDENTITY');
+    assert.equal(res.items.length, 2);
+    for (const item of res.items) {
+      assertFailure(item, 'DUPLICATE_ITEM_IDENTITY', 400);
+      assert.equal(item.receipt, undefined);
+    }
+    assert.equal(ledgerCountFor(actor), 0);
+    assert.equal(countAll(actor), 0);
+  }
+  // 无顶层键、两个同显式整键同内容项：identity 完全相同 → 同样预检拒绝（不会走到单项冲突/部分写）。
+  {
+    const actor = 'kernel-p15b1-d-owner-notop';
+    const sameFull = { ...content, operationId: 'op-p15b1-d-notop', idempotencyKey: 'key-p15b1-d-notop' };
+    const res = executeCalendarActions({ actor, actions: [sameFull, sameFull], now: NOW });
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'DUPLICATE_ITEM_IDENTITY');
+    assert.equal(ledgerCountFor(actor), 0);
+    assert.equal(countAll(actor), 0);
+  }
+});
+
+test('P1.5B 复审 B1(e)：显式唯一键的两个同内容动作成功且重排 replay；跨 owner 同顶层 key 同内容仍独立', () => {
+  const actor = 'kernel-p15b1-e-owner';
+  const key = 'p15b1-e-key';
+  const content = { action: 'create', input: { title: '同内容显式唯一键', start: '2026-12-23T09:00:00+08:00' } };
+  const a1 = { ...content, operationId: 'op-p15b1-e-1', idempotencyKey: 'key-p15b1-e-1' };
+  const a2 = { ...content, operationId: 'op-p15b1-e-2', idempotencyKey: 'key-p15b1-e-2' };
+  const tokens = batchTokensFor([a1, a2]);
+  assert.notEqual(tokens[0], tokens[1], '不同显式键 → identity/token 不同');
+  const first = executeCalendarActions({ actor, idempotencyKey: key, actions: [a1, a2], now: NOW });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.items[0].receipt.operationId, 'op-p15b1-e-1');
+  assert.equal(first.items[1].receipt.operationId, 'op-p15b1-e-2');
+  const entity1 = first.items[0].receipt.entityId;
+  const entity2 = first.items[1].receipt.entityId;
+  assert.notEqual(entity1, entity2);
+  assert.equal(countTitle(actor, '同内容显式唯一键'), 2);
+  assert.equal(ledgerRow('op-p15b1-e-1').idempotency_key, 'key-p15b1-e-1');
+  assert.equal(ledgerRow('op-p15b1-e-2').idempotency_key, 'key-p15b1-e-2');
+  const ledgerBefore = ledgerCount();
+  const reordered = executeCalendarActions({ actor, idempotencyKey: key, actions: [a2, a1], now: at(10) });
+  assert.equal(reordered.ok, true, JSON.stringify(reordered));
+  assert.equal(reordered.replay, true);
+  assert.equal(reordered.items[0].receipt.operationId, 'op-p15b1-e-2');
+  assert.equal(reordered.items[0].receipt.entityId, entity2);
+  assert.equal(reordered.items[1].receipt.operationId, 'op-p15b1-e-1');
+  assert.equal(reordered.items[1].receipt.entityId, entity1);
+  assert.equal(countAll(actor), 2);
+  assert.equal(ledgerCount(), ledgerBefore);
+  assert.equal(ledgerRow('op-p15b1-e-1').attempts, 1);
+  assert.equal(ledgerRow('op-p15b1-e-2').attempts, 1);
+
+  // 跨 owner：同顶层 key + 相同内容（每批仅一项）→ token 相同、itemKey 相同（owner 级唯一可同），但 opId 前缀含 actor → 不同且各自成功。
+  const keyX = 'p15b1-cross-owner-key';
+  const ownerA = 'kernel-p15b1-cross-owner-a';
+  const ownerB = 'kernel-p15b1-cross-owner-b';
+  const crossAction = { action: 'create', input: { title: '同内容跨 owner', start: '2026-12-23T11:00:00+08:00' } };
+  const crossToken = batchTokensFor([crossAction])[0];
+  const opA = expectedBatchOpId(ownerA, keyX, crossToken);
+  const opB = expectedBatchOpId(ownerB, keyX, crossToken);
+  assert.notEqual(opA, opB, '同内容同顶层 key 不同 owner 的 opId 仍不同（actor 指纹前缀）');
+  const a = executeCalendarActions({ actor: ownerA, idempotencyKey: keyX, actions: [crossAction], now: NOW });
+  const b = executeCalendarActions({ actor: ownerB, idempotencyKey: keyX, actions: [crossAction], now: NOW });
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.equal(a.items[0].receipt.operationId, opA);
+  assert.equal(b.items[0].receipt.operationId, opB);
+  assert.equal(ledgerRow(opA).idempotency_key, expectedBatchItemKey(keyX, crossToken));
+  assert.equal(ledgerRow(opB).idempotency_key, expectedBatchItemKey(keyX, crossToken), 'itemKey 为 owner 级唯一，可相同');
+  assert.equal(ledgerRow(opA).owner_id, ownerA);
+  assert.equal(ledgerRow(opB).owner_id, ownerB);
+  assert.equal(countTitle(ownerA, '同内容跨 owner'), 1);
+  assert.equal(countTitle(ownerB, '同内容跨 owner'), 1);
+  assertFailure(getCalendarOperation({ actor: ownerB, operationId: opA }), 'NOT_FOUND', 404);
+  assertFailure(getCalendarOperation({ actor: ownerA, operationId: opB }), 'NOT_FOUND', 404);
 });
 
 // ==================== 15c. 复审 B5：effect 表缺失 / 060 半回滚 fail-closed ====================

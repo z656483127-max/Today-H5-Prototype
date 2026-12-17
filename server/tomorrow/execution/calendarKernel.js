@@ -69,15 +69,15 @@
 //     · 含未知/未定项：{ ok:false, status:'unknown', code:'OPERATION_UNKNOWN', message, retryable:false, receipt, items, replay }
 //       （聚合结论看 status / receipt.state；只有 succeeded 才代表全部成功；partial 时 receipt.partial=true）
 //     · 批级信封错误（actor 缺失 / actions 非数组 / 批级 timeZone/referenceNow(now) 形状非法）：严格固定 5 键失败形状，不执行任何项。
-//     · 批级操作键：顶层 operationId / idempotencyKey 可单独或同时提供；每项自带键优先。派生规则（index 从 0 起）：
-//         operationId = 项.operationId || (顶层 operationId ? `${顶层operationId}#${index}` :
-//                       (顶层 idempotencyKey ? `op-${sha256(actor + '\0' + 顶层idempotencyKey).slice(0,32)}#${index}` : null))
-//         idempotencyKey = 项.idempotencyKey || (顶层 idempotencyKey ? `${顶层idempotencyKey}#${index}` :
-//                       (operationId ? `${operationId}#key` : null))
-//       只传顶层 idempotencyKey 时派生带 actor 指纹的独立 operationId（operationId 是全局 PK：不同 owner 同 key 必不同，
-//       互不冲突、不能互相预占位；同 owner 同 key 确定性一致可重放）；itemKey 仍是 owner 级 UNIQUE（`${key}#${index}`，跨 owner 可相同）。
-//       只传顶层 operationId 时键为 `${opId}#${index}#key`（显式 operationId 由调用方保证全局唯一）。
-//       两者都没有且项也未自带 → 该项 INVALID_INPUT（不写账本）。
+//     · 批级操作键（Phase 1.5B 复审修订：内容+显式键稳定 token，非数组下标；**无 occurrence 自动区分**）：顶层 operationId / idempotencyKey 可单独/同时提供；项自带键优先。
+//       token = SHA-256(canonical JSON(identity)) 的 64 位 hex；identity 与单项 requestHash 字段一致（去掉 now/referenceNow/deps/pendingTtlMs 等非身份字段）
+//       **并纳入规范化显式项级键 ownOperationId/ownKey**：create {action,input,timeZone(effective),ownOperationId,ownKey}；
+//       update {action,id,patch,expectedVersion,timeZone(effective),ownOperationId,ownKey}；cancel {action,id,expectedVersion,ownOperationId,ownKey}。
+//         operationId = 项.operationId || (顶层 operationId ? `${topOpId}:${token}` : (顶层 idempotencyKey ? `op-${sha256(actor+'\0'+topKey).slice(0,32)}:${token}` : null))
+//         idempotencyKey = 项.idempotencyKey || (顶层 idempotencyKey ? `${topKey}:${token}` : (operationId ? `${operationId}:key` : null))
+//       owner 隔离：仅顶层 key 的 opId 前缀混入 actor；itemKey 为 owner 级 UNIQUE `${topKey}:${token}`；仅顶层 operationId：`${topOpId}:${token}` / `${opId}:key`。
+//       **重复身份拒绝**：批预检若两项 identity 完全相同（同内容且同显式项级键/都无键）→ 整批拒绝 DUPLICATE_ITEM_IDENTITY（status:'failed'，零业务写/零账本写），
+//       要求重复同内容动作分别提供不同的项级 operationId/idempotencyKey；重试协议：同顶层 key 重排/仅修失败项可 replay，成功项自动回放，失败项内容变化→新 token 执行。
 //
 // 依赖注入（仅测试/对账用）：所有导出函数接受可选第二参数 deps（或入参里的 deps 字段），可覆盖
 //   { ledger:{beginOperation,completeOperation,getOperation,findOperationByIdempotency,getOperationVerification,saveOperationVerification},
@@ -136,6 +136,7 @@ export const ERROR_CODES = Object.freeze({
   STORAGE_BUSY: 'STORAGE_BUSY',
   PARTIAL_FAILURE: 'PARTIAL_FAILURE',
   BATCH_FAILED: 'BATCH_FAILED',
+  DUPLICATE_ITEM_IDENTITY: 'DUPLICATE_ITEM_IDENTITY',
 });
 
 export const CALENDAR_ACTIONS = Object.freeze({ CREATE: 'create', UPDATE: 'update', CANCEL: 'cancel' });
@@ -305,14 +306,102 @@ function hashTimeZone(timeZone) {
   return timeZone;
 }
 
-// B4：只传顶层 idempotencyKey 时，派生 item operationId 必须混入 actor。
-// operationId 是账本全局主键：若只用 key 派生（op-<key>#i），不同 owner 用同一顶层 key 会撞主键——第二个 owner 被
+// B4 + Phase 1.5B（复审修订）：只传顶层 idempotencyKey 时，派生 item operationId 前缀必须混入 actor。
+// operationId 是账本全局主键：若只用 key 派生，不同 owner 用同一顶层 key 会撞主键——第二个 owner 被
 // OPERATION_CONFLICT 拒绝，且先到者可用失败记录占位阻塞他人。这里取 sha256(actor + '\0' + key).slice(0,32) 作为
 // owner+key 的稳定指纹：同 owner 同 key 确定性一致（整批可重放），不同 owner 必不同（互不冲突、无法预占位）。
-// itemKey 仍为 owner 级 UNIQUE（`${key}#${index}`，不同 owner 可相同）。
+// itemKey 仍为 owner 级 UNIQUE（`${topKey}:${token}`，跨 owner 可相同）；item 身份后缀为稳定 token（内容 + 规范化显式项级键）。
 function actorScopedBatchOperationPrefix(actor, batchKeyPrefix) {
   const digest = createHash('sha256').update(String(actor) + '\u0000' + String(batchKeyPrefix)).digest('hex').slice(0, 32);
   return 'op-' + digest;
+}
+
+// Phase 1.5B（复审修订 B1）：batch 隐式派生改为「内容 + 显式项级键 稳定 token」；**不再用 occurrence 自动区分重复项**。
+// identity 字段（与单项 requestHash 字段一致；排除 now/referenceNow/deps/pendingTtlMs 等非身份字段）：
+//   create → { action:'create', input, timeZone(effective), ownOperationId, ownKey }
+//   update → { action:'update', id, patch, expectedVersion, timeZone(effective), ownOperationId, ownKey }
+//   cancel → { action:'cancel', id, expectedVersion, ownOperationId, ownKey }
+// ownOperationId/ownKey 为规范化后的显式项级键（nonEmptyString 原样，否则 null）：显式键项因此与同内容隐式项身份不同、互不消耗 occurrence。
+// token = SHA-256(canonical JSON(identity)) 的 64 位小写 hex。身份完全相同的重复项（同内容且同显式键/都无键）在批预检被整批拒绝
+// （DUPLICATE_ITEM_IDENTITY，零业务写/零账本写）；重复同内容动作必须由调用方分别提供不同的项级 operationId/idempotencyKey。
+function normalizeOwnItemKey(value) {
+  return nonEmptyString(value) ? value : null;
+}
+
+function batchActionIdentity(actionKind, rawAction, effectiveTimeZone, ownOperationId, ownKey) {
+  const own = {
+    ownOperationId: ownOperationId === undefined ? null : ownOperationId,
+    ownKey: ownKey === undefined ? null : ownKey,
+  };
+  if (actionKind === CALENDAR_ACTIONS.CREATE) {
+    return {
+      action: CALENDAR_ACTIONS.CREATE,
+      input: rawAction.input === undefined ? null : rawAction.input,
+      timeZone: hashTimeZone(effectiveTimeZone),
+      ...own,
+    };
+  }
+  if (actionKind === CALENDAR_ACTIONS.UPDATE) {
+    return {
+      action: CALENDAR_ACTIONS.UPDATE,
+      id: rawAction.id === undefined ? null : rawAction.id,
+      patch: rawAction.patch === undefined ? null : rawAction.patch,
+      expectedVersion: rawAction.expectedVersion === undefined ? null : rawAction.expectedVersion,
+      timeZone: hashTimeZone(effectiveTimeZone),
+      ...own,
+    };
+  }
+  return {
+    action: CALENDAR_ACTIONS.CANCEL,
+    id: rawAction.id === undefined ? null : rawAction.id,
+    expectedVersion: rawAction.expectedVersion === undefined ? null : rawAction.expectedVersion,
+    ...own,
+  };
+}
+
+// 由 (token, 规范化 own keys, 顶层上下文) 派生本项最终 operationId / idempotencyKey。
+// 显式项级键最高优先：ownOperationId 优先于派生 opId；ownKey 优先于派生 itemKey（仅给一个键时另一个仍按 token 稳定派生）。
+function deriveBatchItemKeys({ ownOperationId, ownKey, token, batchOperationId, derivedOperationPrefix, batchKeyPrefix }) {
+  const itemOperationId = ownOperationId
+    || (batchOperationId ? (token ? batchOperationId + ':' + token : null) : null)
+    || (derivedOperationPrefix ? (token ? derivedOperationPrefix + ':' + token : null) : null);
+  const itemKey = ownKey
+    || (batchKeyPrefix
+      ? (token ? batchKeyPrefix + ':' + token : null)
+      : (itemOperationId ? itemOperationId + ':key' : null));
+  return { itemOperationId, itemKey };
+}
+
+// 预扫描整批动作：为每个可识别对象项计算 actionKind / 规范化 own keys / token / identityKey，并按 identityKey 分组。
+// 非对象/不支持动作 → plan=null（逐项处理仍给 INVALID_INPUT）；内容无法 canonical（循环引用等）→ token=null（不派生身份，逐项走原校验失败）。
+// groups: identityKey → [indices]；任一组长度 >1 即存在「身份完全相同」的重复项（同内容且同显式键/都无键）→ 调用方整批拒绝。
+function planBatchItemIdentities(actions, batchTimeZone) {
+  const plans = [];
+  const groups = new Map();
+  for (let index = 0; index < actions.length; index += 1) {
+    const rawAction = actions[index];
+    if (!isPlainObject(rawAction)) { plans.push(null); continue; }
+    const rawKind = typeof rawAction.action === 'string' ? rawAction.action.trim().toLowerCase() : '';
+    const actionKind = rawKind === 'delete' ? CALENDAR_ACTIONS.CANCEL : rawKind;
+    if (actionKind !== CALENDAR_ACTIONS.CREATE && actionKind !== CALENDAR_ACTIONS.UPDATE && actionKind !== CALENDAR_ACTIONS.CANCEL) {
+      plans.push(null);
+      continue;
+    }
+    const effectiveTimeZone = rawAction.timeZone !== undefined ? rawAction.timeZone : batchTimeZone;
+    const ownOperationId = normalizeOwnItemKey(rawAction.operationId);
+    const ownKey = normalizeOwnItemKey(rawAction.idempotencyKey);
+    try {
+      const identity = batchActionIdentity(actionKind, rawAction, effectiveTimeZone, ownOperationId, ownKey);
+      const identityKey = JSON.stringify(canonical(identity));
+      const token = createHash('sha256').update(identityKey).digest('hex');
+      plans.push({ actionKind, ownOperationId, ownKey, token, identityKey });
+      if (!groups.has(identityKey)) groups.set(identityKey, []);
+      groups.get(identityKey).push(index);
+    } catch {
+      plans.push({ actionKind, ownOperationId, ownKey, token: null, identityKey: null });
+    }
+  }
+  return { plans, groups };
 }
 
 function inDateRange(ms) {
@@ -1702,6 +1791,60 @@ function executeCalendarActionsInner(input, depsOverride) {
   // 仅顶层 idempotencyKey 派生 operationId 时使用的 actor-scoped 前缀（B4；同 owner 同 key 稳定，不同 owner 不同）。
   const derivedOperationPrefix = batchKeyPrefix ? actorScopedBatchOperationPrefix(actor, batchKeyPrefix) : null;
   const batchTimeZone = input.timeZone;
+  // Phase 1.5B（复审修订 B1）：预扫描整批动作 → 稳定 token（内容 + 规范化显式项级键；无 occurrence、与下标无关）。
+  const { plans: itemPlans, groups: identityGroups } = planBatchItemIdentities(input.actions, batchTimeZone);
+  // 批预检：若存在 identity 完全相同的重复项（同内容且同显式项级键/都无键），整批拒绝并返回 DUPLICATE_ITEM_IDENTITY；
+  // 不执行任何项、不写业务/账本/effect。要求调用方为重复的同内容动作分别提供不同的项级 operationId 或 idempotencyKey。
+  const duplicateGroups = [];
+  for (const indices of identityGroups.values()) {
+    if (indices.length > 1) duplicateGroups.push(indices);
+  }
+  if (duplicateGroups.length > 0) {
+    const dupLabels = duplicateGroups.map((indices) => indices.map((i) => 'actions[' + i + ']').join('、')).join('；');
+    const dupMessage = '批内存在身份完全相同的重复项（同内容且同显式项级 operationId/idempotencyKey，或均未提供项级键）：'
+      + dupLabels + '；整批未执行（零业务写/零账本写）；请为重复的同内容动作分别提供不同的项级 operationId 或 idempotencyKey 后重试';
+    const dupItems = [];
+    const dupOperationIds = [];
+    for (let index = 0; index < input.actions.length; index += 1) {
+      const rawAction = input.actions[index];
+      const plan = itemPlans[index];
+      const ownOperationId = plan ? plan.ownOperationId : (isPlainObject(rawAction) ? normalizeOwnItemKey(rawAction.operationId) : null);
+      const ownKey = plan ? plan.ownKey : (isPlainObject(rawAction) ? normalizeOwnItemKey(rawAction.idempotencyKey) : null);
+      const { itemOperationId } = deriveBatchItemKeys({
+        ownOperationId, ownKey, token: plan ? plan.token : null, batchOperationId, derivedOperationPrefix, batchKeyPrefix,
+      });
+      dupOperationIds.push(itemOperationId || null);
+      const group = duplicateGroups.find((indices) => indices.includes(index));
+      const itemMessage = group
+        ? '本项与 ' + group.filter((i) => i !== index).map((i) => 'actions[' + i + ']').join('、')
+          + ' 身份完全相同（同内容且同显式项级键/均未给键）；重复动作须分别提供不同的项级 operationId 或 idempotencyKey；整批未执行'
+        : '整批因其他项重复身份被拒绝，本项未执行；请为重复的同内容动作分别提供不同的项级 operationId 或 idempotencyKey 后重试';
+      dupItems.push(failure('DUPLICATE_ITEM_IDENTITY', itemMessage, 400, false));
+    }
+    const dupReceiptItems = dupItems.map((item, i) => ({
+      ok: false,
+      operationId: dupOperationIds[i] || null,
+      code: item.code,
+      message: item.message,
+      status: item.status,
+      retryable: item.retryable === true,
+    }));
+    const dupReceipt = {
+      operationId: batchOperationId,
+      action: 'execute',
+      entityId: null,
+      version: null,
+      state: 'failed',
+      at: clockProbe.iso,
+      partial: false,
+      total: dupItems.length,
+      succeeded: 0,
+      failed: dupItems.length,
+      unknown: 0,
+      items: dupReceiptItems,
+    };
+    return { ok: false, status: 'failed', code: 'DUPLICATE_ITEM_IDENTITY', message: dupMessage, retryable: false, receipt: dupReceipt, items: dupItems, replay: false };
+  }
 
   const items = [];
   const itemOperationIds = [];
@@ -1718,13 +1861,17 @@ function executeCalendarActionsInner(input, depsOverride) {
         const actionKind = rawKind === 'delete' ? CALENDAR_ACTIONS.CANCEL : rawKind;
         const ownOperationId = nonEmptyString(rawAction.operationId) ? rawAction.operationId : null;
         const ownKey = nonEmptyString(rawAction.idempotencyKey) ? rawAction.idempotencyKey : null;
-        // 批级键派生（B4）：项自带优先；显式顶层 operationId → `${opId}#${index}`（调用方保证全局唯一）；
-        // 仅顶层 idempotencyKey → `op-${sha256(actor+'\0'+key).slice(0,32)}#${index}`（混入 actor，不同 owner 不撞全局主键、
-        // 不可被他人预占位）；itemKey 仍 owner 级 UNIQUE = `${顶层key}#${index}`（不同 owner 可相同）。
-        itemOperationId = ownOperationId
-          || (batchOperationId ? batchOperationId + '#' + index : null)
-          || (derivedOperationPrefix ? derivedOperationPrefix + '#' + index : null);
-        const itemKey = ownKey || (batchKeyPrefix ? batchKeyPrefix + '#' + index : (itemOperationId ? itemOperationId + '#key' : null));
+        // Phase 1.5B（复审修订 B1）批级键派生：项自带键最高优先；无项级键/仅缺一个时用稳定 token（identity 含 ownOperationId/ownKey，非 index、无 occurrence）：
+        //   · 显式顶层 operationId → `${opId}:${token}`；无顶层 key 时 itemKey → `${itemOperationId}:key`；
+        //   · 仅顶层 idempotencyKey → opId = `op-${sha256(actor+'\0'+key).slice(0,32)}:${token}`（混入 actor 隔离，不同 owner 不撞全局主键）；
+        //     itemKey（owner 级 UNIQUE）= `${顶层key}:${token}`；
+        //   · 顶层 opId 与 key 同时存在 → opId `${opId}:${token}`、itemKey `${key}:${token}`；
+        //   · 显式项级 operationId / idempotencyKey 各自最高优先；仅给一个键时另一个由 token 稳定派生（token 已含 ownOperationId/ownKey）。
+        // 不同内容/显式键/顺序变化不改变未变项身份；重复身份已在批预检整批拒绝（不会走到这里）。
+        const planToken = itemPlans[index] && typeof itemPlans[index].token === 'string' ? itemPlans[index].token : null;
+        const derivedKeys = deriveBatchItemKeys({ ownOperationId, ownKey, token: planToken, batchOperationId, derivedOperationPrefix, batchKeyPrefix });
+        itemOperationId = derivedKeys.itemOperationId;
+        const itemKey = derivedKeys.itemKey;
         if (!itemOperationId || !itemKey) {
           itemOperationId = itemOperationId || null;
           itemResult = batchItemFailure(index, 'INVALID_INPUT', '缺少 operationId/idempotencyKey（每项必须有独立幂等身份）');
@@ -1820,10 +1967,10 @@ function executeCalendarActionsInner(input, depsOverride) {
   }
   const code = status === 'unknown' ? 'OPERATION_UNKNOWN' : (status === 'partial' ? 'PARTIAL_FAILURE' : 'BATCH_FAILED');
   const message = status === 'unknown'
-    ? '批量执行中有 ' + unknownCount + ' 项结果未知（未自动重试），成功 ' + okCount + ' 项已保留，已知失败 ' + failedKnown + ' 项；请先对账，勿整批重试新键'
+    ? '批量执行中有 ' + unknownCount + ' 项结果未知（未自动重试），成功 ' + okCount + ' 项已保留，已知失败 ' + failedKnown + ' 项；请先逐项对账，勿整批重试新键；重试时保留同一顶层 key，仅处理失败项，已成功项会按内容自动回放（不重复执行）；重复同内容动作须为每项提供不同的项级 operationId 或 idempotencyKey'
     : (status === 'partial'
-      ? '部分成功：成功 ' + okCount + ' 项已保留，失败 ' + failedKnown + ' 项未生效；可用相同 key 重放已成功项，仅对失败项用新键修正后重试'
-      : '全部失败：' + failedKnown + ' 项均未生效');
+      ? '部分成功：成功 ' + okCount + ' 项已保留，失败 ' + failedKnown + ' 项未生效；请保留同一顶层 key，仅修正失败项后重试（已成功项按内容自动回放，不会重复执行）；重复同内容动作须为每项提供不同的项级 operationId 或 idempotencyKey'
+      : '全部失败：' + failedKnown + ' 项均未生效；可保留同一顶层 key，修正失败项后重试；重复同内容动作须为每项提供不同的项级 operationId 或 idempotencyKey');
   // 批量非全成功：失败信封字段 + 逐项 items/receipt（部分成功必须逐项可核对，不能只给一个聚合布尔）。
   return { ok: false, status, code, message, retryable: false, receipt, items, replay };
 }

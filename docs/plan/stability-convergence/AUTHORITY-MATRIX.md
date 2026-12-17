@@ -149,9 +149,9 @@
 - 现状重点（B2）：`memory_steward` **不能宣称「已不能自动转正候选」**——`auto_memory_sweep` 与 `TOMORROW_MEMORY_AUTO_COMMIT` 是两条现存自动生效路径（详见 [`ROLE-PERMISSIONS.md`](./ROLE-PERMISSIONS.md) §4、§5）。
 - "chat 唯一对外"仅指 LLM 角色层；系统本身仍发通知 / 回执 / 系统模板消息（`workDelivery`、`application/chat` 回执落库、`agentTasks` 的 `deliver` / `ask`），不算其它角色对外发言。
 
-### 2.10 Phase 1.5A 执行证据分层（ledger / effect / verification / 当前实体）
+### 2.10 Phase 1.5A / 1.5B 执行证据分层（ledger / effect / verification / 当前实体；1.5B 批次稳定身份）
 
-> 实现状态：Phase 1.5A **已实现，待复审 / E2E**（工作树含未提交 060 + `calendarKernel` / `operationLedger` / `eventStore` 改动；HEAD `bddeb2b9`）；**未接入真实聊天**。完整口径见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md) §4–§6。
+> **实现状态（task-49 终校）**：**Phase 1.5A 已随 `230c735d` 合入，待复审 / E2E**（060 原子 effect、双时钟、UNKNOWN 核实、B5 fail-closed 等）；**Phase 1.5B 批量稳定项目身份 + Skills `writeTaskStep` 单一入口已实现，待复审 / E2E（当前工作树未提交；HEAD 仍 `230c735d`；未通过复审、未提交）**；**旧写入者强制 CAS、非默认 `timeZone` 持久化仍未做**；**未接入真实聊天 / 未上线**。Phase 1.5B 批次身份：`token=SHA-256(canonical identity)`（identity 含规范化显式 `ownOperationId`/`ownKey`；无出现序号）；重复完全同身份项整批预检拒绝 `DUPLICATE_ITEM_IDENTITY`（零业务写 / 零账本 / 零 effect）；详见 [`PHASE1.5-EXECUTION-RELIABILITY.md`](./PHASE1.5-EXECUTION-RELIABILITY.md) §1.4、§4–§6。
 
 | 证据 | 位置 | 说明 / 判定 |
 |---|---|---|

@@ -78,22 +78,139 @@ function stepsFromChecklist(text) {
   return steps;
 }
 
-// 写待办：优先用入口注入的 ctx.createTask（正常应用层实现），失败时回落到 L3 写入口。
-// 两条路都失败 → 如实告诉用户“没写成”，不假装成功。
-async function writeTaskStep(ctx, input) {
-  if (ctx && typeof ctx.createTask === 'function') {
+// 写待办：只允许一个写入入口，绝不“失败后换一条路再写一遍”。
+// - 只要入口注入了 ctx.createTask（正常应用层路径），就只调用它一次：无论返回 ok:false、抛异常，
+//   还是响应形状无法判断，都绝不再回落 createOwnerTask 或其他写入口。否则可能把已落库的任务
+//   再建一份（重复），或绕过明确的拒绝（如积压上限/权限拒绝）。
+// - 仅当 ctx 完全没有 createTask（旧调用方）时，才沿用 createOwnerTask(ctx.actor, input) 回退。
+//
+// 写入结果按“证据”区分，不是所有非 ok 都等于“没写成”：
+//   written : ok:true → 任务已完整写入；
+//   partial : ok:false 但响应带已在库证据（created:true / task.id / task.taskId / taskId）
+//             → 任务本体已创建、部分信息（如截止时间）或收尾失败；不重写，如实说明“已创建但不完整”；
+//   failed  : 明确的 ok:false 且没有任何已写入证据（纯失败/拒绝）→ 未写入；
+//   unknown : 抛异常或响应无法确认 → 可能已写入；不重试、不报成功，提示用户去任务页核对。
+const WRITE_OUTCOMES = Object.freeze({ WRITTEN: 'written', PARTIAL: 'partial', FAILED: 'failed', UNKNOWN: 'unknown' });
+
+function responseTaskId(response) {
+  if (!response || typeof response !== 'object') return null;
+  const task = response.task && typeof response.task === 'object' ? response.task : null;
+  const candidates = [task && task.id, task && task.taskId, response.taskId];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 120);
+  }
+  return null;
+}
+
+/** 把一次 createTask 响应归类为 written / partial / failed / unknown（纯函数，便于测试与复用）。 */
+export function classifyTaskWriteResponse(response) {
+  if (!response || typeof response !== 'object') {
+    return { outcome: WRITE_OUTCOMES.UNKNOWN, source: 'createTask', code: 'skill.write_unconfirmed', taskId: null };
+  }
+  const taskId = responseTaskId(response);
+  // 只有明确的 ok:true 才算“已写入”；其它非布尔值无法确认 → 走 unknown，不报成功。
+  if (response.ok === true) {
+    return { outcome: WRITE_OUTCOMES.WRITTEN, source: 'createTask', code: null, taskId };
+  }
+  if (response.ok === false) {
+    if (response.created === true || taskId) {
+      // 明确失败但响应已给出“任务在库”的证据：只算部分写入，绝不重写或当未建。
+      return { outcome: WRITE_OUTCOMES.PARTIAL, source: 'createTask', code: 'skill.task_created_partial', taskId };
+    }
+    return {
+      outcome: WRITE_OUTCOMES.FAILED,
+      source: 'createTask',
+      code: typeof response.code === 'string' && response.code ? response.code : null,
+      taskId: null,
+    };
+  }
+  // ok 缺失/不是布尔值：无法确认是否写入 → unknown，不重试、不报成功。
+  return { outcome: WRITE_OUTCOMES.UNKNOWN, source: 'createTask', code: 'skill.write_unconfirmed', taskId };
+}
+
+/**
+ * 写一条待办并返回结构化结果：{ outcome, source, code, taskId, message? }。
+ * 关键不变量：ctx.createTask 存在时，本函数无论结果如何都不会调用 createOwnerTask（也不重试）。
+ */
+export async function writeTaskStep(ctx, input) {
+  const injected = ctx ? ctx.createTask : undefined;
+  if (typeof injected === 'function') {
+    let response;
     try {
-      const response = await ctx.createTask(input);
-      if (response && response.ok) return true;
-    } catch {
-      /* 注入实现失败：走回落 */
+      // 每个步骤只调用一次；不做任何自动重试。用 .call(ctx, ...) 保留 method-style ctx 的 this 绑定
+      // （等价于原 ctx.createTask(input)；先取出函数再裸调会丢失 this，导致依赖 this 的实现失败）。
+      response = await injected.call(ctx, input);
+    } catch (error) {
+      // 已尝试注入入口：可能已写入但没拿到确认；绝不回落第二写入口。
+      return {
+        outcome: WRITE_OUTCOMES.UNKNOWN,
+        source: 'createTask',
+        code: 'skill.write_outcome_unknown',
+        taskId: null,
+        message: String((error && error.message) || error).slice(0, 160),
+      };
+    }
+    return classifyTaskWriteResponse(response);
+  }
+  if (injected !== undefined && injected !== null) {
+    // 声明了 createTask 却不是函数：入口配置异常，同样绝不回退第二写入口（结果无法确认）。
+    return { outcome: WRITE_OUTCOMES.UNKNOWN, source: 'createTask', code: 'skill.create_task_invalid', taskId: null };
+  }
+  // 仅当 ctx 完全没有 createTask（未声明 / null / undefined）时才允许旧回退。
+  if (ctx && typeof ctx.actor === 'string' && ctx.actor.trim()) {
+    try {
+      const response = createOwnerTask(ctx.actor, input);
+      return { ...classifyTaskWriteResponse(response), source: 'owner_fallback' };
+    } catch (error) {
+      return {
+        outcome: WRITE_OUTCOMES.UNKNOWN,
+        source: 'owner_fallback',
+        code: 'skill.write_outcome_unknown',
+        taskId: null,
+        message: String((error && error.message) || error).slice(0, 160),
+      };
     }
   }
-  if (ctx && typeof ctx.actor === 'string' && ctx.actor.trim()) {
-    const response = createOwnerTask(ctx.actor, input);
-    if (response && response.ok) return true;
+  return { outcome: WRITE_OUTCOMES.FAILED, source: 'none', code: 'skill.write_unavailable', taskId: null };
+}
+
+function writeStatusOf(total, counts) {
+  if (!total) return 'not_requested';
+  if (counts.written === total) return 'written';
+  if (counts.unknown > 0) return 'unknown';
+  if (counts.failed === total || counts.written + counts.partial === 0) return 'failed';
+  return 'partial';
+}
+
+// todo_breakdown 写入后的追加文案：数字与结果一一对应；既有三类文案逐字兼容，
+// partial / unknown 再也不冒充“全部写好”或“全部没写成”。
+function todoWriteSummary(total, counts) {
+  const { written, partial, failed, unknown } = counts;
+  const confirmed = written + partial;
+  if (written === total) return '\n\n已写入待办：' + total + ' 条。';
+  if (failed === total) return '\n\n待办这次没写成（任务存储写入失败），以上步骤可直接复制使用。';
+  if (partial === 0 && unknown === 0 && written > 0) {
+    return '\n\n已写入待办：' + written + '/' + total + ' 条（其余写入失败，可手动添加）。';
   }
-  return false;
+  const notes = [];
+  if (partial > 0) notes.push('其中 ' + partial + ' 条已创建但部分信息（如截止时间）未写入，请到任务页核对');
+  if (failed > 0) notes.push(failed + ' 条写入失败，可手动添加');
+  if (unknown > 0) notes.push(unknown + ' 条写入结果未确认（可能已创建，请先到任务页核对，不要重复添加）');
+  if (confirmed > 0) {
+    // 有 partial 时不能声称“已全部写好”：只报“已创建”，并附上未写入/失败/未确认说明。
+    const head = partial > 0
+      ? '待办已创建：' + confirmed + '/' + total + ' 条'
+      : '已写入待办：' + confirmed + '/' + total + ' 条';
+    return '\n\n' + head + '；' + notes.join('；') + '。';
+  }
+  if (unknown === 0) {
+    return '\n\n待办这次没写成：' + failed + ' 条写入失败，可手动添加；以上步骤可直接复制使用。';
+  }
+  if (failed === 0) {
+    return '\n\n待办写入情况未确认：' + unknown + ' 条可能已创建，请先到任务页核对，不要重复添加；以上步骤可直接复制使用。';
+  }
+  // 既有失败又有 unknown：可能已有任务落库，绝不能一句“没写成”把整批当失败（也不谎称写入成功）。
+  return '\n\n待办这次有 ' + failed + ' 条写入失败；另有 ' + unknown + ' 条写入结果未确认（可能已创建，请先到任务页核对，不要重复添加）；以上步骤可直接复制使用。';
 }
 
 const RUNNERS = {
@@ -135,19 +252,40 @@ const RUNNERS = {
     if (!result.ok) return result;
     const steps = stepsFromChecklist(result.text);
     let text = result.text;
-    const created = [];
-    if (args.createTasks === true && steps.length) {
+    const counts = { written: 0, partial: 0, failed: 0, unknown: 0 };
+    const writeResults = [];
+    const willWrite = args.createTasks === true && steps.length > 0;
+    if (willWrite) {
       for (const step of steps) {
-        const written = await writeTaskStep(ctx, { title: step.slice(0, 120), dueAt: args.deadline || undefined });
-        if (written) created.push(step);
+        // 每个步骤只尝试写一次；入口选择/失败归类全部在 writeTaskStep 内（绝不二次写入/自动重试）。
+        const write = await writeTaskStep(ctx, { title: step.slice(0, 120), dueAt: args.deadline || undefined });
+        const outcome = write && write.outcome === 'written'
+          ? 'written'
+          : write && write.outcome === 'partial'
+            ? 'partial'
+            : write && write.outcome === 'failed'
+              ? 'failed'
+              : 'unknown';
+        counts[outcome] += 1;
+        writeResults.push({ title: step, outcome, ...(write && write.taskId ? { taskId: write.taskId } : {}) });
       }
-      text += created.length === steps.length
-        ? '\n\n已写入待办：' + created.length + ' 条。'
-        : created.length === 0
-          ? '\n\n待办这次没写成（任务存储写入失败），以上步骤可直接复制使用。'
-          : '\n\n已写入待办：' + created.length + '/' + steps.length + ' 条（其余写入失败，可手动添加）。';
+      text += todoWriteSummary(steps.length, counts);
     }
-    return { ok: true, text, data: { steps, createdCount: created.length } };
+    return {
+      ok: true,
+      text,
+      data: {
+        steps,
+        // createdCount = 已确认在库（完整写入 written + 部分写入 partial）；不是“调用次数”。
+        createdCount: counts.written + counts.partial,
+        writtenCount: counts.written,
+        partialCount: counts.partial,
+        failedCount: counts.failed,
+        unknownCount: counts.unknown,
+        writeStatus: writeStatusOf(willWrite ? steps.length : 0, counts),
+        ...(willWrite ? { writeResults } : {}),
+      },
+    };
   },
 
   async data_table(args, ctx) {
