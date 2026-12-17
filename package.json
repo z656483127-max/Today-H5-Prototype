@@ -58,6 +58,7 @@
     "lib/chat-style-wiring.test.mjs",
     "lib/labelProducer.test.mjs",
     "lib/llm-circuit-retry.test.mjs",
+    "lib/llm-error-diagnostics.test.mjs",
     "lib/llm-fallback.test.mjs",
     "lib/llm-matrix.test.mjs",
     "lib/llm-suite-tools.test.mjs",

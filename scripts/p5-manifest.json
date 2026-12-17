@@ -22,6 +22,7 @@
     "lib/chat-style-wiring.test.mjs",
     "lib/labelProducer.test.mjs",
     "lib/llm-circuit-retry.test.mjs",
+    "lib/llm-error-diagnostics.test.mjs",
     "lib/llm-fallback.test.mjs",
     "lib/llm-matrix.test.mjs",
     "lib/llm-suite-tools.test.mjs",
@@ -642,6 +643,7 @@
     "lib/chat-style-wiring.test.mjs": "43a4b78f881be3f46179d5337455e8fb50ea5a003a96d9cbe4cd58e7826bc89a",
     "lib/labelProducer.test.mjs": "320b47d61227a088622bf241cd45a4a66dd227d4823e226d6a861cf524a276a0",
     "lib/llm-circuit-retry.test.mjs": "159112d8192de2d45de6df602949a37c5ab392d8cc8eff6dc62dd405c275a48c",
+    "lib/llm-error-diagnostics.test.mjs": "612264fcc0dc9ef2162726c22fc7014611e1301c1edbef35f444e95c304ccfc5",
     "lib/llm-fallback.test.mjs": "7b920cc967f2faed6bef3626f55e39eb555a7e7bf2598d3fe3e4559079f6c1b5",
     "lib/llm-matrix.test.mjs": "93c5067487b82029f12fe574ab296242e7e8f54b635c0c216032318d1451a820",
     "lib/llm-suite-tools.test.mjs": "62671efc05576e70d2d36ec99bcfd41af71e0a354a25b3ed41bf2be4c71abd3a",
@@ -1233,7 +1235,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 5005,
+  "cases": 5008,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
