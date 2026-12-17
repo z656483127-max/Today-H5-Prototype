@@ -1,9 +1,10 @@
-// calendarKernel-process-crash.test.mjs —— P0 证据：060 原子 effect 的真实子进程恢复测试（task-94 强杀 + task-95 TTL 慢执行竞态 + task-96 同 key 多进程并发）。
+// calendarKernel-process-crash.test.mjs —— P0 证据：060 原子 effect 的真实子进程恢复测试（task-94 强杀 + task-95 TTL 慢执行竞态 + task-96 同 key 多进程并发 + task-102 跨进程 Batch 部分失败/乱序重试）。
 //
 // 目标：不注入 fake 假崩溃，而是真正 spawn 子进程、真实 temp SQLite、真实迁移 058/059/060/061 及 060 触发器、
 // 真实 eventStore / calendarKernel / operationLedger；场景 1–5 在关键时点用 SIGKILL 强制终止子进程，场景 6 为
 // 「慢执行者在 TTL 超时核实后才迟到提交」竞态（不 kill）；场景 7 为 N 个真实子进程对同一 actor/opId/key/input
-// 同时调用 createCalendarItem 的同 key 并发（不 kill，等统一 GO 放行）；均由父进程用全新 SQLite 连接检查恢复/最终结果。
+// 同时调用 createCalendarItem 的同 key 并发（不 kill，等统一 GO 放行）；场景 8 为真实跨进程 executeCalendarActions
+// 批量部分失败/乱序重试/单项修正（不 kill，每轮全新子进程）；均由父进程用全新 SQLite 连接检查恢复/最终结果。
 //
 // 真实进程退出（场景 1–5 证明的事实）：
 //   · 每个场景独立 mkdtemp 临时目录；STORE_DATA_DIR 指向该目录，绝不触仓库 data/、生产数据或网络。
@@ -32,6 +33,13 @@
 //     失败并在诊断中给出分布，绝不放宽；OPERATION_PENDING 409 retryable:true 的 child 之后逐个（全新子进程）同 key
 //     重试应收敛为 success replay:true 且不新写；最终再同 key 重试同样 replay 同一 entityId/version，同 opId 新 key
 //     →OPERATION_CONFLICT 不写。
+//   · 场景 8（非强杀；真实跨进程 Batch）：每轮用全新子进程 + 全新 SQLite 连接调用真实 executeCalendarActions，固定
+//     deps.clock NOW（合法未来 start）。轮 1 显式项级 opId/key：[A 成功, B 缺 start 失败(TIME_MISSING), C 成功] →
+//     status partial、succeeded 2 / failed 1；A/C 各 1 event+effect+succeeded ledger，B 无 event/effect、ledger failed。
+//     轮 2 新进程乱序 [C, A, B-fixed（新 opId/key + 完整 start）] → succeeded；C/A replay:true 同 entity/version=1，
+//     B-fixed replay:false 新 entity；3 event/3 effect/4 ledger。轮 3a 新进程重放轮 2 整批 → 全部 replay:true 不新写；
+//     轮 3b 新进程重发轮 1 原批 [A,B,C] → A/C replay:true 同 entity，B 旧 failed replay（TIME_MISSING）不改 DB；
+//     最终 snapshot 与轮 2 后逐字段一致（event/effect/ledger/verification 全部不变，attempts/updated_at 不变）。
 //   · 各阶段之后的 getCalendarOperation / reconcileCalendarOperation / 同 key 重试均在「全新子进程 + 全新连接」里执行，
 //     时钟为受控可信 deps.clock；父进程在每次子进程之后用新的 DatabaseSync 连接逐字段核对 DB。
 //
@@ -302,6 +310,13 @@ const verifyChildSource = [
   '    const retrySameKey = buildRetry(spec.idempotencyKey, spec.afterMs);',
   "    const retryOtherKey = buildRetry(spec.idempotencyKey + '-other', spec.afterMs);",
   "    payload = { phase: 'retry-create', pid: process.pid, retrySameKey, retryOtherKey };",
+  "  } else if (spec.phase === 'execute-batch') {",
+  '    // 场景 8：真实跨进程批处理；固定可信 deps.clock（spec.nowMs）驱动全部 item 的 TTL/时间戳/回执。',
+  '    const input = { actor: spec.actor, actions: spec.actions, now: spec.nowIso };',
+  '    if (spec.batchOperationId) input.operationId = spec.batchOperationId;',
+  '    if (spec.batchIdempotencyKey) input.idempotencyKey = spec.batchIdempotencyKey;',
+  '    const result = kernel.executeCalendarActions(input, { clock: clockAt(spec.nowMs) });',
+  "    payload = { phase: 'execute-batch', pid: process.pid, result };",
   '  } else {',
   "    throw new Error('unknown verify phase: ' + spec.phase);",
   '  }',
@@ -571,6 +586,11 @@ function assertFailureShape(res, { code, status, retryable }, label) {
   assert.equal(typeof res.message, 'string', `${label}: message 必须是字符串`);
   assert.ok(res.message.length > 0, `${label}: message 必须非空`);
   assert.deepEqual(Object.keys(res).sort(), FAILURE_KEYS, `${label}: 单条失败返回必须固定 5 键`);
+}
+
+function assertExactKeys(obj, keys, label) {
+  assert.ok(obj && typeof obj === 'object' && !Array.isArray(obj), `${label}: 必须是对象：${JSON.stringify(obj)}`);
+  assert.deepEqual(Object.keys(obj).sort(), [...keys].sort(), `${label}: 键集不符（实际 ${JSON.stringify(Object.keys(obj).sort())}）`);
 }
 
 function assertPendingRetry(res, label) {
@@ -1753,6 +1773,408 @@ test('场景7 真实多进程同 key 并发 create（N=4，统一 GO 同时放�
     t.diagnostic(`${label} 汇总 ${JSON.stringify({ n: N, preRetry: distributionBeforeRetries, retrySummary, finalCounts: { events: 1, effects: 1, ledger: 1 } })}`);
   } finally {
     for (const state of states) terminateStray(state);
+    cleanupScenario(scenario);
+  }
+});
+
+// ===========================================================================
+// 场景 8（task-102）：真实跨进程 Batch —— 部分失败 → 新进程乱序重试/单项修正 → 重放全 replay 不新写
+// ===========================================================================
+test('场景8 真实跨进程 executeCalendarActions Batch：轮1[A成功,B缺start失败,C成功] partial2/1；轮2新进程乱序[C,A,B-fixed新op/key]全成功（A/C replay:true 同 entity，B-fixed replay:false 新建）；轮3全 replay 与旧批重放均零新增写入，最终 3 event/3 effect/4 ledger 且 snapshot 逐字段一致', { timeout: 120000 }, async (t) => {
+  const scenario = prepareScenario('s8-cross-process-batch');
+  const label = '场景8';
+  try {
+    const actor = 'crash-s8-batch-actor';
+    const titleA = '跨进程批A（成功）';
+    const titleB = '跨进程批B（缺 start）';
+    const titleC = '跨进程批C（成功）';
+    const titleBFixed = '跨进程批B（修正后）';
+    const START_A = '2026-12-22T09:00:00+08:00';
+    const START_C = '2026-12-22T11:00:00+08:00';
+    const START_BFIX = '2026-12-22T10:30:00+08:00';
+    const START_A_ISO = new Date(START_A).toISOString();
+    const START_C_ISO = new Date(START_C).toISOString();
+    const START_BFIX_ISO = new Date(START_BFIX).toISOString();
+    const OP_A = 'op-b8-a';
+    const OP_B = 'op-b8-b';
+    const OP_C = 'op-b8-c';
+    const OP_BFIX = 'op-b8-b-fixed';
+    const KEY_A = 'key-b8-a';
+    const KEY_B = 'key-b8-b';
+    const KEY_C = 'key-b8-c';
+    const KEY_BFIX = 'key-b8-b-fixed';
+    const CREATE_RECEIPT_KEYS = ['action', 'allDay', 'at', 'end', 'entityId', 'operationId', 'reminders', 'start', 'state', 'timeZone', 'title', 'version'];
+    const BATCH_RECEIPT_KEYS = ['action', 'at', 'entityId', 'failed', 'items', 'operationId', 'partial', 'state', 'succeeded', 'total', 'unknown', 'version'];
+    const ACTIONS = {
+      A: { action: 'create', operationId: OP_A, idempotencyKey: KEY_A, input: { title: titleA, start: START_A } },
+      B: { action: 'create', operationId: OP_B, idempotencyKey: KEY_B, input: { title: titleB } }, // 缺 start → 确定性 TIME_MISSING（不依赖模拟抛错）
+      C: { action: 'create', operationId: OP_C, idempotencyKey: KEY_C, input: { title: titleC, start: START_C } },
+      BFIX: { action: 'create', operationId: OP_BFIX, idempotencyKey: KEY_BFIX, input: { title: titleBFixed, start: START_BFIX } },
+    };
+    // 每轮发送独立副本（避免引用共享/误改）；轮 2 使用乱序 [C, A, B-fixed]。
+    const round1Actions = [ACTIONS.A, ACTIONS.B, ACTIONS.C].map((a) => ({ ...a, input: { ...a.input } }));
+    const round2Actions = [ACTIONS.C, ACTIONS.A, ACTIONS.BFIX].map((a) => ({ ...a, input: { ...a.input } }));
+
+    // 每轮都是全新真实子进程 + 全新 SQLite 连接，调用真实 executeCalendarActions；固定可信 deps.clock NOW。
+    const runBatch = async (tag, actions) => {
+      const payload = await runVerifyChild({
+        scenarioDir: scenario.dir, storeDir: scenario.storeDir,
+        label: `${label}·${tag} execute-batch 子进程`, phase: 'execute-batch',
+        spec: { actor, actions, nowIso: NOW, nowMs: NOW_MS },
+      });
+      assert.equal(payload.phase, 'execute-batch');
+      return payload.result;
+    };
+
+    // 父进程每次用全新 DatabaseSync 连接抓取全量 snapshot（含真实 schema/触发器/integrity 校验）。
+    const captureDb = (stage) => withDb(scenario.storeDir, `${label}·${stage}`, (db) => {
+      assertReal060Schema(db, `${label}·${stage}`);
+      assertIntegrityOk(db, `${label}·${stage}`);
+      return {
+        events: listEvents(db, actor),
+        effects: listEffects(db),
+        ledger: listLedger(db),
+        verifications: db.prepare('SELECT * FROM tomorrow_operation_verifications ORDER BY operation_id ASC').all().map((r) => ({ ...r })),
+      };
+    });
+    const findEvent = (snap, id) => snap.events.find((e) => e.id === id);
+    const findEffect = (snap, opId) => snap.effects.find((e) => e.operation_id === opId);
+    const findLedger = (snap, opId) => snap.ledger.find((l) => l.id === opId);
+
+    const assertBatchItemSuccess = (item, { opId, entityId, title, startIso, replay }, where) => {
+      assertExactKeys(item, ['ok', 'status', 'receipt', 'event', 'replay'], `${where}: 单项成功结果键集`);
+      assert.equal(item.ok, true, `${where}: item.ok`);
+      assert.equal(item.status, 'succeeded', `${where}: item.status`);
+      assert.equal(item.replay, replay, `${where}: item.replay`);
+      const r = item.receipt;
+      assertExactKeys(r, CREATE_RECEIPT_KEYS, `${where}: 单项 receipt 键集`);
+      assert.equal(r.operationId, opId, `${where}: receipt.operationId`);
+      assert.equal(r.action, 'create', `${where}: receipt.action`);
+      assert.equal(r.entityId, entityId, `${where}: receipt.entityId`);
+      assert.equal(r.version, 1, `${where}: receipt.version 必须为 1`);
+      assert.equal(r.state, 'succeeded', `${where}: receipt.state`);
+      assert.equal(r.at, NOW, `${where}: receipt.at 必须为固定 NOW`);
+      assert.equal(r.title, title, `${where}: receipt.title`);
+      assert.equal(r.start, startIso, `${where}: receipt.start`);
+      assert.equal(r.end, null, `${where}: receipt.end`);
+      assert.equal(r.allDay, false, `${where}: receipt.allDay`);
+      assert.equal(r.timeZone, 'Asia/Shanghai', `${where}: receipt.timeZone`);
+      assert.deepEqual(r.reminders, [], `${where}: receipt.reminders`);
+      const ev = item.event;
+      assert.ok(ev && typeof ev === 'object', `${where}: 缺少 event`);
+      assert.equal(ev.id, entityId, `${where}: event.id`);
+      assert.equal(ev.title, title, `${where}: event.title`);
+      assert.equal(ev.start, startIso, `${where}: event.start`);
+      assert.equal(ev.end, null, `${where}: event.end`);
+      assert.equal(ev.allDay, false, `${where}: event.allDay`);
+      assert.equal(ev.timeZone, 'Asia/Shanghai', `${where}: event.timeZone`);
+      assert.deepEqual(ev.reminders, [], `${where}: event.reminders`);
+      assert.equal(ev.version, 1, `${where}: event.version 必须为 1`);
+      assert.equal(ev.createdAt, NOW, `${where}: event.createdAt`);
+      assert.equal(ev.updatedAt, NOW, `${where}: event.updatedAt`);
+    };
+    const assertReceiptItemSuccess = (ri, { opId, entityId, replay }, where) => {
+      assertExactKeys(ri, ['ok', 'operationId', 'action', 'entityId', 'version', 'state', 'replay'], `${where}: 聚合 receipt 成功项键集`);
+      assert.equal(ri.ok, true);
+      assert.equal(ri.operationId, opId);
+      assert.equal(ri.action, 'create');
+      assert.equal(ri.entityId, entityId);
+      assert.equal(ri.version, 1);
+      assert.equal(ri.state, 'succeeded');
+      assert.equal(ri.replay, replay, `${where}: 聚合 receipt 项 replay`);
+    };
+    const assertReceiptItemFailed = (ri, { opId, code, status }, where) => {
+      assertExactKeys(ri, ['ok', 'operationId', 'code', 'message', 'status', 'retryable'], `${where}: 聚合 receipt 失败项键集`);
+      assert.equal(ri.ok, false);
+      assert.equal(ri.operationId, opId);
+      assert.equal(ri.code, code);
+      assert.equal(ri.status, status);
+      assert.equal(ri.retryable, false);
+      assert.equal(typeof ri.message, 'string');
+      assert.ok(ri.message.length > 0);
+    };
+    const assertLedgerSucceeded = (row, { opId, key, entityId }, where) => {
+      assert.ok(row, `${where}: 缺少账本行（${opId}）`);
+      assert.equal(row.id, opId);
+      assert.equal(row.owner_id, actor);
+      assert.equal(row.idempotency_key, key);
+      assert.equal(row.kind, 'calendar.create');
+      assert.equal(row.status, 'succeeded', `${where}: ledger 必须 succeeded`);
+      assert.equal(row.error_code, null);
+      assert.equal(row.error_message, null);
+      assert.equal(row.attempts, 1, `${where}: attempts 必须保持 1（重放/跨进程重试不递增）`);
+      assert.equal(row.created_at, NOW);
+      assert.equal(row.updated_at, NOW, `${where}: updated_at 必须保持原值 NOW（未被重放改写）`);
+      const stored = JSON.parse(row.result_json);
+      assert.equal(stored.ok, true);
+      assert.equal(stored.status, 'succeeded');
+      assert.equal(stored.replay, false, `${where}: 账本落盘的原始成功结果应为 replay:false`);
+      assert.equal(stored.receipt.operationId, opId);
+      assert.equal(stored.receipt.entityId, entityId);
+      assert.equal(stored.receipt.version, 1);
+      assert.equal(stored.event.id, entityId);
+      assert.equal(stored.event.version, 1);
+    };
+    const assertLedgerFailed = (row, { opId, key, code }, where) => {
+      assert.ok(row, `${where}: 缺少账本行（${opId}）`);
+      assert.equal(row.id, opId);
+      assert.equal(row.owner_id, actor);
+      assert.equal(row.idempotency_key, key);
+      assert.equal(row.kind, 'calendar.create');
+      assert.equal(row.status, 'failed', `${where}: ledger 必须 failed`);
+      assert.equal(row.error_code, code, `${where}: failure error_code`);
+      assert.equal(typeof row.error_message, 'string');
+      assert.ok(row.error_message.length > 0);
+      assert.equal(row.attempts, 1);
+      assert.equal(row.created_at, NOW);
+      assert.equal(row.updated_at, NOW);
+      const stored = JSON.parse(row.result_json);
+      assert.equal(stored.ok, false);
+      assert.equal(stored.code, code);
+      assert.equal(stored.status, 400);
+      assert.equal(stored.retryable, false);
+      assert.deepEqual(Object.keys(stored).sort(), FAILURE_KEYS, `${where}: 账本失败结果应为固定 5 键`);
+    };
+    const assertEventRow = (ev, { entityId, title, startIso, opId }, where) => {
+      assert.ok(ev, `${where}: 缺少 event（${entityId}）`);
+      assert.equal(ev.id, entityId);
+      assert.equal(ev.owner_id, actor);
+      assert.equal(ev.title, title);
+      assert.equal(ev.start_at, startIso);
+      assert.equal(ev.end_at, null);
+      assert.equal(ev.all_day, 0);
+      assert.equal(ev.location, null);
+      assert.equal(ev.repeat_rule, null);
+      assert.equal(ev.reminders_json, '[]');
+      assert.equal(ev.time_zone, 'Asia/Shanghai');
+      assert.equal(ev.version, 1, `${where}: event.version 必须为 1`);
+      assert.equal(ev.created_at, NOW);
+      assert.equal(ev.updated_at, NOW);
+      assert.equal(ev.deleted_at, null);
+      assert.equal(ev.operation_id, opId, `${where}: provenance operation_id`);
+      assert.equal(ev.operation_action, 'create', `${where}: provenance operation_action`);
+    };
+
+    // ══════════════════ 轮 1：新进程 + 新连接，[A 成功, B 缺 start 失败, C 成功] → partial 2/1 ══════════════════
+    const r1 = await runBatch('轮1', round1Actions);
+    assertExactKeys(r1, ['ok', 'status', 'code', 'message', 'retryable', 'receipt', 'items', 'replay'], `${label}·轮1 聚合结果键集`);
+    assert.equal(r1.ok, false);
+    assert.equal(r1.status, 'partial', `${label}·轮1 status 必须 partial`);
+    assert.equal(r1.code, 'PARTIAL_FAILURE');
+    assert.equal(r1.retryable, false);
+    assert.equal(r1.replay, false);
+    assert.equal(typeof r1.message, 'string');
+    assert.match(r1.message, /部分成功|失败/, `${label}·轮1 message 应说明部分成功/失败`);
+    assertExactKeys(r1.receipt, BATCH_RECEIPT_KEYS, `${label}·轮1 聚合 receipt 键集`);
+    assert.equal(r1.receipt.operationId, null);
+    assert.equal(r1.receipt.action, 'execute');
+    assert.equal(r1.receipt.entityId, null);
+    assert.equal(r1.receipt.version, null);
+    assert.equal(r1.receipt.state, 'partial');
+    assert.equal(r1.receipt.at, NOW);
+    assert.equal(r1.receipt.partial, true);
+    assert.equal(r1.receipt.total, 3);
+    assert.equal(r1.receipt.succeeded, 2, `${label}·轮1 succeeded 必须 2`);
+    assert.equal(r1.receipt.failed, 1, `${label}·轮1 failed 必须 1`);
+    assert.equal(r1.receipt.unknown, 0);
+    assert.equal(r1.items.length, 3);
+    assert.equal(r1.receipt.items.length, 3);
+    const entityA = r1.items[0].receipt.entityId;
+    const entityC = r1.items[2].receipt.entityId;
+    assert.ok(typeof entityA === 'string' && entityA.length > 0);
+    assert.ok(typeof entityC === 'string' && entityC.length > 0);
+    assert.notEqual(entityA, entityC, `${label}·轮1 A/C 必须是不同实体`);
+    assertBatchItemSuccess(r1.items[0], { opId: OP_A, entityId: entityA, title: titleA, startIso: START_A_ISO, replay: false }, `${label}·轮1 items[0] A`);
+    assertReceiptItemSuccess(r1.receipt.items[0], { opId: OP_A, entityId: entityA, replay: false }, `${label}·轮1 receipt.items[0] A`);
+    assertFailureShape(r1.items[1], { code: 'TIME_MISSING', status: 400, retryable: false }, `${label}·轮1 items[1] B`);
+    assert.match(r1.items[1].message, /start|缺失|必填|TIME_MISSING/i, `${label}·轮1 B 失败消息应指向缺 start`);
+    assertReceiptItemFailed(r1.receipt.items[1], { opId: OP_B, code: 'TIME_MISSING', status: 400 }, `${label}·轮1 receipt.items[1] B`);
+    assertBatchItemSuccess(r1.items[2], { opId: OP_C, entityId: entityC, title: titleC, startIso: START_C_ISO, replay: false }, `${label}·轮1 items[2] C`);
+    assertReceiptItemSuccess(r1.receipt.items[2], { opId: OP_C, entityId: entityC, replay: false }, `${label}·轮1 receipt.items[2] C`);
+
+    const snap1 = captureDb('轮1后');
+    assert.equal(snap1.events.length, 2, `${label}·轮1后 只应有 A/C 两个日程（B 失败不写业务）`);
+    assert.equal(snap1.effects.length, 2, `${label}·轮1后 只应有 A/C 两条 effect`);
+    assert.equal(snap1.ledger.length, 3, `${label}·轮1后 ledger 应 3 条（A/C succeeded + B failed）`);
+    assert.equal(snap1.verifications.length, 0);
+    assert.deepEqual(snap1.events.map((e) => e.title).sort(), [titleA, titleC].sort(), `${label}·轮1后 不得存在 B 的业务行`);
+    assertEventRow(findEvent(snap1, entityA), { entityId: entityA, title: titleA, startIso: START_A_ISO, opId: OP_A }, `${label}·轮1后 A`);
+    assertEventRow(findEvent(snap1, entityC), { entityId: entityC, title: titleC, startIso: START_C_ISO, opId: OP_C }, `${label}·轮1后 C`);
+    assert.deepEqual(snap1.effects, [
+      { operation_id: OP_A, entity_id: entityA, action: 'create', resulting_version: 1, created_at: NOW },
+      { operation_id: OP_C, entity_id: entityC, action: 'create', resulting_version: 1, created_at: NOW },
+    ], `${label}·轮1后 effects 必须仅 A/C create v1`);
+    assert.deepEqual(snap1.ledger.map((l) => l.id), [OP_A, OP_B, OP_C], `${label}·轮1后 ledger 行集合`);
+    assertLedgerSucceeded(findLedger(snap1, OP_A), { opId: OP_A, key: KEY_A, entityId: entityA }, `${label}·轮1后 ledger A`);
+    assertLedgerFailed(findLedger(snap1, OP_B), { opId: OP_B, key: KEY_B, code: 'TIME_MISSING' }, `${label}·轮1后 ledger B`);
+    assertLedgerSucceeded(findLedger(snap1, OP_C), { opId: OP_C, key: KEY_C, entityId: entityC }, `${label}·轮1后 ledger C`);
+    const ledgerBOriginal = findLedger(snap1, OP_B);
+
+    // ══════════════════ 轮 2：新进程 + 新连接，乱序 [C, A, B-fixed 新 op/key] → 全成功；A/C replay 同 entity，B-fixed 新建 ══════════════════
+    const r2 = await runBatch('轮2', round2Actions);
+    assertExactKeys(r2, ['ok', 'status', 'receipt', 'items', 'replay'], `${label}·轮2 聚合结果键集`);
+    assert.equal(r2.ok, true, `${label}·轮2 必须全成功：${JSON.stringify(r2).slice(0, 600)}`);
+    assert.equal(r2.status, 'succeeded');
+    assert.equal(r2.replay, false, `${label}·轮2 含 B-fixed 新执行，聚合 replay 必须 false`);
+    assertExactKeys(r2.receipt, BATCH_RECEIPT_KEYS, `${label}·轮2 聚合 receipt 键集`);
+    assert.equal(r2.receipt.operationId, null);
+    assert.equal(r2.receipt.action, 'execute');
+    assert.equal(r2.receipt.entityId, null);
+    assert.equal(r2.receipt.version, null);
+    assert.equal(r2.receipt.state, 'succeeded');
+    assert.equal(r2.receipt.at, NOW);
+    assert.equal(r2.receipt.partial, false);
+    assert.equal(r2.receipt.total, 3);
+    assert.equal(r2.receipt.succeeded, 3);
+    assert.equal(r2.receipt.failed, 0);
+    assert.equal(r2.receipt.unknown, 0);
+    assert.equal(r2.items.length, 3);
+    assert.equal(r2.receipt.items.length, 3);
+    // 乱序 [C, A, B-fixed]：C/A 必须命中轮1账本重放（replay:true，同 entity/version=1，保留原 receipt.at=NOW）。
+    assertBatchItemSuccess(r2.items[0], { opId: OP_C, entityId: entityC, title: titleC, startIso: START_C_ISO, replay: true }, `${label}·轮2 items[0] C`);
+    assertReceiptItemSuccess(r2.receipt.items[0], { opId: OP_C, entityId: entityC, replay: true }, `${label}·轮2 receipt.items[0] C`);
+    assertBatchItemSuccess(r2.items[1], { opId: OP_A, entityId: entityA, title: titleA, startIso: START_A_ISO, replay: true }, `${label}·轮2 items[1] A`);
+    assertReceiptItemSuccess(r2.receipt.items[1], { opId: OP_A, entityId: entityA, replay: true }, `${label}·轮2 receipt.items[1] A`);
+    const entityBFixed = r2.items[2].receipt.entityId;
+    assert.ok(typeof entityBFixed === 'string' && entityBFixed.length > 0);
+    assert.notEqual(entityBFixed, entityA, `${label}·轮2 B-fixed 必须是新实体（不得复用 A）`);
+    assert.notEqual(entityBFixed, entityC, `${label}·轮2 B-fixed 必须是新实体（不得复用 C）`);
+    assertBatchItemSuccess(r2.items[2], { opId: OP_BFIX, entityId: entityBFixed, title: titleBFixed, startIso: START_BFIX_ISO, replay: false }, `${label}·轮2 items[2] B-fixed`);
+    assertReceiptItemSuccess(r2.receipt.items[2], { opId: OP_BFIX, entityId: entityBFixed, replay: false }, `${label}·轮2 receipt.items[2] B-fixed`);
+
+    const snap2 = captureDb('轮2后');
+    assert.equal(snap2.events.length, 3, `${label}·轮2后 必须恰好 3 条 event（A/C/B-fixed）`);
+    assert.equal(snap2.effects.length, 3, `${label}·轮2后 必须恰好 3 条 effect`);
+    assert.equal(snap2.ledger.length, 4, `${label}·轮2后 必须恰好 4 条 ledger（A/C succeeded + B 旧 failed + B-fixed succeeded）`);
+    assert.equal(snap2.verifications.length, 0);
+    assert.deepEqual(snap2.events.map((e) => e.title).sort(), [titleA, titleBFixed, titleC].sort(), `${label}·轮2后 业务行必须为 A/B-fixed/C，旧 B 仍无行`);
+    // A/C 业务行、effect、ledger 与轮1 snapshot 逐字段一致（乱序 replay 不重写）。
+    assert.deepEqual(findEvent(snap2, entityA), findEvent(snap1, entityA), `${label}·轮2后 A event 必须与轮1逐字段一致`);
+    assert.deepEqual(findEvent(snap2, entityC), findEvent(snap1, entityC), `${label}·轮2后 C event 必须与轮1逐字段一致`);
+    assert.deepEqual(findEffect(snap2, OP_A), findEffect(snap1, OP_A), `${label}·轮2后 A effect 必须与轮1逐字段一致`);
+    assert.deepEqual(findEffect(snap2, OP_C), findEffect(snap1, OP_C), `${label}·轮2后 C effect 必须与轮1逐字段一致`);
+    assert.deepEqual(findLedger(snap2, OP_A), findLedger(snap1, OP_A), `${label}·轮2后 A ledger 必须逐字段不变（attempts=1/updated_at 不变）`);
+    assert.deepEqual(findLedger(snap2, OP_C), findLedger(snap1, OP_C), `${label}·轮2后 C ledger 必须逐字段不变（attempts=1/updated_at 不变）`);
+    assert.deepEqual(findLedger(snap2, OP_B), ledgerBOriginal, `${label}·轮2后 B 旧 failed ledger 不得被覆盖/改写`);
+    assertEventRow(findEvent(snap2, entityBFixed), { entityId: entityBFixed, title: titleBFixed, startIso: START_BFIX_ISO, opId: OP_BFIX }, `${label}·轮2后 B-fixed`);
+    assert.deepEqual(snap2.effects, [
+      { operation_id: OP_A, entity_id: entityA, action: 'create', resulting_version: 1, created_at: NOW },
+      { operation_id: OP_BFIX, entity_id: entityBFixed, action: 'create', resulting_version: 1, created_at: NOW },
+      { operation_id: OP_C, entity_id: entityC, action: 'create', resulting_version: 1, created_at: NOW },
+    ], `${label}·轮2后 effects 必须为 A / B-fixed / C 各 create v1`);
+    assert.deepEqual(snap2.ledger.map((l) => l.id), [OP_A, OP_B, OP_BFIX, OP_C], `${label}·轮2后 ledger 行集合`);
+    assertLedgerSucceeded(findLedger(snap2, OP_A), { opId: OP_A, key: KEY_A, entityId: entityA }, `${label}·轮2后 ledger A`);
+    assertLedgerFailed(findLedger(snap2, OP_B), { opId: OP_B, key: KEY_B, code: 'TIME_MISSING' }, `${label}·轮2后 ledger B`);
+    assertLedgerSucceeded(findLedger(snap2, OP_BFIX), { opId: OP_BFIX, key: KEY_BFIX, entityId: entityBFixed }, `${label}·轮2后 ledger B-fixed`);
+    assertLedgerSucceeded(findLedger(snap2, OP_C), { opId: OP_C, key: KEY_C, entityId: entityC }, `${label}·轮2后 ledger C`);
+
+    // ══════════════════ 轮 3a：再开新进程重放轮 2 乱序整批 → 全部 replay:true，DB snapshot 逐字段不变 ══════════════════
+    const r3a = await runBatch('轮3a', round2Actions);
+    assertExactKeys(r3a, ['ok', 'status', 'receipt', 'items', 'replay'], `${label}·轮3a 聚合结果键集`);
+    assert.equal(r3a.ok, true);
+    assert.equal(r3a.status, 'succeeded');
+    assert.equal(r3a.replay, true, `${label}·轮3a 整批全部命中账本重放，聚合 replay 必须 true`);
+    assert.equal(r3a.receipt.state, 'succeeded');
+    assert.equal(r3a.receipt.partial, false);
+    assert.equal(r3a.receipt.total, 3);
+    assert.equal(r3a.receipt.succeeded, 3);
+    assert.equal(r3a.receipt.failed, 0);
+    assert.equal(r3a.receipt.unknown, 0);
+    assert.equal(r3a.receipt.at, NOW);
+    assert.equal(r3a.items.length, 3);
+    assert.equal(r3a.receipt.items.length, 3);
+    assertBatchItemSuccess(r3a.items[0], { opId: OP_C, entityId: entityC, title: titleC, startIso: START_C_ISO, replay: true }, `${label}·轮3a items[0] C`);
+    assertReceiptItemSuccess(r3a.receipt.items[0], { opId: OP_C, entityId: entityC, replay: true }, `${label}·轮3a receipt.items[0] C`);
+    assertBatchItemSuccess(r3a.items[1], { opId: OP_A, entityId: entityA, title: titleA, startIso: START_A_ISO, replay: true }, `${label}·轮3a items[1] A`);
+    assertReceiptItemSuccess(r3a.receipt.items[1], { opId: OP_A, entityId: entityA, replay: true }, `${label}·轮3a receipt.items[1] A`);
+    assertBatchItemSuccess(r3a.items[2], { opId: OP_BFIX, entityId: entityBFixed, title: titleBFixed, startIso: START_BFIX_ISO, replay: true }, `${label}·轮3a items[2] B-fixed`);
+    assertReceiptItemSuccess(r3a.receipt.items[2], { opId: OP_BFIX, entityId: entityBFixed, replay: true }, `${label}·轮3a receipt.items[2] B-fixed`);
+    const snap3a = captureDb('轮3a后');
+    assert.deepEqual(snap3a, snap2, `${label}·轮3a 全 replay 后 DB（events/effects/ledger/verifications）必须与轮2后逐字段一致`);
+
+    // ══════════════════ 轮 3b：再开新进程重发旧轮 1 原批 [A, B, C] → A/C replay 同 entity；B 旧 failed 重放，不新写 ══════════════════
+    const r3b = await runBatch('轮3b', round1Actions);
+    assertExactKeys(r3b, ['ok', 'status', 'code', 'message', 'retryable', 'receipt', 'items', 'replay'], `${label}·轮3b 聚合结果键集`);
+    assert.equal(r3b.ok, false);
+    assert.equal(r3b.status, 'partial', `${label}·轮3b 旧批含旧 failed B，聚合仍为 partial`);
+    assert.equal(r3b.code, 'PARTIAL_FAILURE');
+    assert.equal(r3b.retryable, false);
+    assert.equal(r3b.replay, false);
+    assert.equal(typeof r3b.message, 'string');
+    assert.ok(r3b.message.length > 0);
+    assertExactKeys(r3b.receipt, BATCH_RECEIPT_KEYS, `${label}·轮3b 聚合 receipt 键集`);
+    assert.equal(r3b.receipt.state, 'partial');
+    assert.equal(r3b.receipt.partial, true);
+    assert.equal(r3b.receipt.total, 3);
+    assert.equal(r3b.receipt.succeeded, 2);
+    assert.equal(r3b.receipt.failed, 1);
+    assert.equal(r3b.receipt.unknown, 0);
+    assert.equal(r3b.receipt.at, NOW);
+    assert.equal(r3b.items.length, 3);
+    assert.equal(r3b.receipt.items.length, 3);
+    assertBatchItemSuccess(r3b.items[0], { opId: OP_A, entityId: entityA, title: titleA, startIso: START_A_ISO, replay: true }, `${label}·轮3b items[0] A`);
+    assertReceiptItemSuccess(r3b.receipt.items[0], { opId: OP_A, entityId: entityA, replay: true }, `${label}·轮3b receipt.items[0] A`);
+    assertFailureShape(r3b.items[1], { code: 'TIME_MISSING', status: 400, retryable: false }, `${label}·轮3b items[1] B 旧失败重放`);
+    assert.match(r3b.items[1].message, /start|缺失|必填|TIME_MISSING/i, `${label}·轮3b B 旧失败消息应与原失败一致`);
+    assertReceiptItemFailed(r3b.receipt.items[1], { opId: OP_B, code: 'TIME_MISSING', status: 400 }, `${label}·轮3b receipt.items[1] B`);
+    assertBatchItemSuccess(r3b.items[2], { opId: OP_C, entityId: entityC, title: titleC, startIso: START_C_ISO, replay: true }, `${label}·轮3b items[2] C`);
+    assertReceiptItemSuccess(r3b.receipt.items[2], { opId: OP_C, entityId: entityC, replay: true }, `${label}·轮3b receipt.items[2] C`);
+    const snap3b = captureDb('轮3b后');
+    assert.deepEqual(snap3b, snap2, `${label}·轮3b 旧批重放后 DB（events/effects/ledger/verifications）必须与轮2后逐字段一致`);
+    assert.deepEqual(snap3b, snap3a, `${label}·轮3b 后 DB 必须与轮3a后逐字段一致`);
+
+    // ══════════════════ 最终逐字段核对：3 event / 3 effect / 4 ledger / 0 verification，attempts/updated_at 全部不变 ══════════════════
+    withDb(scenario.storeDir, `${label}·最终`, (db) => {
+      assertReal060Schema(db, `${label}·最终`);
+      assertIntegrityOk(db, `${label}·最终`);
+      assert.equal(countRows(db, 'tomorrow_schedule_events'), 3, `${label}: 最终全局 event 必须 3 条`);
+      assert.equal(countRows(db, 'tomorrow_calendar_operation_effects'), 3, `${label}: 最终全局 effect 必须 3 条`);
+      assert.equal(countRows(db, 'tomorrow_operation_ledger'), 4, `${label}: 最终全局 ledger 必须 4 条`);
+      assert.equal(countRows(db, 'tomorrow_operation_verifications'), 0, `${label}: 最终不得产生 verification`);
+      assert.deepEqual(listLedger(db).map((l) => l.id), [OP_A, OP_B, OP_BFIX, OP_C], `${label}: 最终 ledger 行集合不得新增/缺失`);
+      for (const opId of [OP_A, OP_B, OP_BFIX, OP_C]) {
+        const l = ledgerRow(db, opId);
+        assert.ok(l, `${label}: 缺少最终 ledger ${opId}`);
+        assert.equal(l.attempts, 1, `${label}: ${opId} attempts 必须保持 1（跨进程重放不改写账本）`);
+        assert.equal(l.created_at, NOW, `${label}: ${opId} created_at 必须为 NOW`);
+        assert.equal(l.updated_at, NOW, `${label}: ${opId} updated_at 必须保持 NOW 不变`);
+        assert.equal(l.owner_id, actor);
+        assert.equal(l.kind, 'calendar.create');
+      }
+      assert.equal(ledgerRow(db, OP_A).status, 'succeeded');
+      assert.equal(ledgerRow(db, OP_B).status, 'failed', `${label}: 旧 B 最终仍为 failed`);
+      assert.equal(ledgerRow(db, OP_B).error_code, 'TIME_MISSING', `${label}: 旧 B error_code 仍 TIME_MISSING`);
+      assert.equal(ledgerRow(db, OP_BFIX).status, 'succeeded');
+      assert.equal(ledgerRow(db, OP_C).status, 'succeeded');
+      const evs = listEvents(db, actor);
+      assert.equal(evs.length, 3);
+      const byOp = new Map(evs.map((e) => [e.operation_id, e]));
+      assert.deepEqual([...byOp.keys()].sort(), [OP_A, OP_BFIX, OP_C], `${label}: 业务 provenance 只有 A/B-fixed/C`);
+      assert.equal(byOp.get(OP_A).id, entityA);
+      assert.equal(byOp.get(OP_BFIX).id, entityBFixed);
+      assert.equal(byOp.get(OP_C).id, entityC);
+      for (const [opId, entityId] of [[OP_A, entityA], [OP_BFIX, entityBFixed], [OP_C, entityC]]) {
+        assert.equal(byOp.get(opId).version, 1, `${label}: ${opId} 最终 version 必须仍 1`);
+        assert.equal(effectRow(db, opId).entity_id, entityId, `${label}: ${opId} effect.entity_id 必须对应`);
+        assert.equal(effectRow(db, opId).action, 'create', `${label}: ${opId} effect.action=create`);
+        assert.equal(effectRow(db, opId).resulting_version, 1, `${label}: ${opId} effect.resulting_version=1`);
+      }
+      assert.equal(effectRow(db, OP_B), undefined, `${label}: 旧 B failed 不得有 effect`);
+      assert.equal(evs.some((e) => e.operation_id === OP_B), false, `${label}: 旧 B failed 不得有业务行`);
+      for (const ev of evs) {
+        assert.equal(ev.version, 1, `${label}: ${ev.operation_id} 最终 event.version 必须仍 1`);
+        assert.equal(ev.deleted_at, null);
+      }
+    });
+
+    t.diagnostic(`${label} 汇总 ${JSON.stringify({
+      round1: { status: r1.status, succeeded: r1.receipt.succeeded, failed: r1.receipt.failed, entities: 2 },
+      round2: { status: r2.status, replay: r2.replay, itemReplays: r2.items.map((i) => i.replay === true), entities: 3 },
+      round3a: { status: r3a.status, replay: r3a.replay, itemReplays: r3a.items.map((i) => i.replay === true) },
+      round3b: { status: r3b.status, itemResults: r3b.items.map((i) => (i.ok ? `replay:${i.replay}` : i.code)) },
+      finalCounts: { events: snap3b.events.length, effects: snap3b.effects.length, ledger: snap3b.ledger.length, verifications: snap3b.verifications.length },
+    })}`);
+  } finally {
     cleanupScenario(scenario);
   }
 });
