@@ -2889,5 +2889,26 @@
     "responsibility": "Phase 1 日历/提醒确定性执行内核：幂等、版本 CAS、写后回读、UNKNOWN、部分成功、owner 隔离，复用 registry 以外的领域服务；待 Phase 2 接入主链",
     "evidenceLine": 115,
     "evidence": "export const CALENDAR_KERNEL_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/readModels/turnState.js",
+    "layer": 3,
+    "responsibility": "Phase2A Turn Engine 只读日程状态读取模型（L3）：每次调用经真实 calendar/eventStore.listScheduleEvents 新鲜读取 actor 未软删日程，按 start ASC 输出紧凑白名单字段与 hasMore/returned/limit/readAt；不缓存、不写库，非法入参显式抛错、读取异常不吞。",
+    "evidenceLine": 31,
+    "evidence": "export function readTurnScheduleState(actor, { nowMs = Date.now(), limit = 50 } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/turnEngine/tools.js",
+    "layer": 4,
+    "responsibility": "turnEngine 只读工具层（L4）：唯一 allowlist get_calendar_state 的 function schema、严格参数校验、白名单事件投影；每次调用新鲜读取注入的 readScheduleState(actor,{nowMs,limit:50})；写工具/未知工具 fail-closed；无任何写函数、零模块依赖。",
+    "evidenceLine": 187,
+    "evidence": "export async function executeReadOnlyTurnTool(name, rawArgs, context = {}) {"
+  },
+  {
+    "file": "server/tomorrow/turnEngine/loop.js",
+    "layer": 4,
+    "responsibility": "turnEngine 最小只读 tool-call 循环（L4）：首轮 toolChoice required 强制读取、assistant.tool_calls 原文与 role tool 回填、只信 allowlist；模型/参数/读取/轮数/调用数失败 fail-closed；历史仅收最近 12 条 user/assistant 字符串；callModel 与 readScheduleState 全部依赖注入。",
+    "evidenceLine": 168,
+    "evidence": "export async function runReadOnlyTurn({"
   }
 ]

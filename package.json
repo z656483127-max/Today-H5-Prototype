@@ -641,6 +641,8 @@
     "server/tomorrow/timingInfer.test.mjs",
     "server/tomorrow/today-next-timezone.test.mjs",
     "server/tomorrow/tomorrowClient.test.mjs",
+      "server/tomorrow/turn-state.test.mjs",
+      "server/tomorrow/turn-engine.test.mjs",
     "server/tomorrow/ui-views.test.mjs",
     "server/tomorrow/usage-sqlite.test.mjs",
     "server/tomorrow/usageLedger.test.mjs",
