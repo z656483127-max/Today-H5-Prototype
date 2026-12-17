@@ -399,3 +399,80 @@ test('审计 F16 / T3：plan 缺失（决策异常降级）时也最多 1 问；
   const persona = fs.readFileSync(new URL('../../lib/prompts.js', import.meta.url), 'utf8');
   assert.doesNotMatch(persona, /最多三个/);
 });
+
+// ———————————————— 同类问题审计第二批（F7 / F9 / F10）————————————————
+test('审计 F7：灵感不对库存机械套句——琐事不做时间线/拆步骤、非会议不出会前清单、1 项安排不做可视化页；有依据的照出', () => {
+  const NOW = Date.parse('2026-12-15T02:00:00Z');
+  const at = (s) => Date.parse(s);
+  const r = S.suggestionsFromSignals({
+    owner: 'rp-f7', now: NOW, businessDate: '2026-12-15', timezone: 'Asia/Shanghai',
+    openTasks: [
+      { id: 'k1', title: '买牛奶', status: 'queued', taskType: 'plan', dueAt: at('2026-12-16T10:00:00+08:00') },
+      { id: 'k2', title: '带豆包去洗澡', status: 'queued', taskType: 'plan', dueAt: at('2026-12-19T10:00:00+08:00') },
+      { id: 'k3', title: '倒垃圾', status: 'queued', taskType: 'plan', dueAt: null },
+      { id: 'k4', title: '车将', status: 'queued', taskType: 'plan', dueAt: null },
+      { id: 'k5', title: '提交季度报告', status: 'queued', taskType: 'plan', dueAt: at('2026-12-18T10:00:00+08:00') },
+      { id: 'k6', title: '整理年度复盘材料', status: 'queued', taskType: 'plan', dueAt: null },
+    ],
+    todayEvents: [{ id: 'v1', title: '睡觉', startAt: '2026-12-15T22:00:00+08:00', allDay: false }],
+    weekEvents: [
+      { id: 'v2', title: '和老婆吃饭', startAt: '2026-12-17T19:00:00+08:00', allDay: false },
+      { id: 'v3', title: '妈妈生日', startAt: '2026-12-18T00:00:00+08:00', allDay: true },
+      { id: 'v4', title: '客户方案评审会', startAt: '2026-12-17T10:00:00+08:00', allDay: false },
+    ],
+    eligibleUserFacts: [], pendingExtract: [], pendingHold: [], artifacts: [], projects: [], recentTopics: [],
+  }, { now: NOW, limit: 50 });
+  const all = r.items;
+  const texts = all.map((i) => i.text);
+  for (const bad of [/「买牛奶」.*时间线/, /「带豆包去洗澡」.*时间线/, /「倒垃圾」.*拆成/, /「车将」.*拆成/, /「和老婆吃饭」.*会前清单/, /「妈妈生日」.*会前清单/, /把今天的 1 项安排做成可视化页/]) {
+    assert.ok(!texts.some((t) => bad.test(t)), bad + ' 不应出现: ' + JSON.stringify(texts));
+  }
+  assert.ok(texts.some((t) => /「提交季度报告」.*时间线/.test(t)), '要准备的事照出时间线: ' + JSON.stringify(texts));
+  assert.ok(texts.some((t) => /「客户方案评审会」准备一份会前清单/.test(t)), '会议照出会前清单: ' + JSON.stringify(texts));
+  assert.equal(S.suggestionValueGate({ template: 'task-breakdown', subjectTitle: '整理年度复盘材料' }).action, 'show');
+  for (const [template, subjectTitle] of [['task-timeline', '买牛奶'], ['task-timeline', '带豆包去洗澡'], ['task-breakdown', '倒垃圾'], ['task-breakdown', '车将'], ['event-prep', '和老婆吃饭'], ['event-prep', '妈妈生日'], ['event-prep', '牙医复诊']]) {
+    assert.equal(S.suggestionValueGate({ template, subjectTitle }).action, 'skip', template + ' ' + subjectTitle);
+  }
+  assert.equal(S.suggestionValueGate({ template: 'event-prep', subjectTitle: '客户方案评审会' }).action, 'show');
+  assert.equal(S.suggestionValueGate({ template: 'today-visual', itemCount: 2 }).action, 'show');
+  assert.equal(S.suggestionValueGate({ template: 'today-visual', itemCount: 1 }).action, 'skip');
+  assert.ok(r.dropped.byValue >= 5, JSON.stringify(r.dropped));
+});
+
+test('审计 F9：宾语前置的交付请求照常交付；明说不要/做完了的不交付', () => {
+  for (const t of ['今天的日报帮我写一下', '周报你帮我弄一下', '会议纪要整理一下', 'PPT帮我做出来']) {
+    const p = plan(t);
+    assert.equal(p.mode, 'deliver', t);
+    assert.equal(p.artifact_allowed, true, t);
+  }
+  for (const t of ['我的周报不用写', '周报别写了', '日报写好了', '这份报告写得怎么样']) {
+    assert.equal(plan(t).artifact_allowed, false, t);
+  }
+});
+
+test('审计 F10：重复附件只在「上次真看过且没隔太久」时成立——上次没回复/隔了很久都按正常附件处理', async () => {
+  const { REPEAT_WINDOW_MS } = await import('./application/chatFiles.js');
+  const env = { STORE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'rp-f10-')) };
+  const T0 = Date.parse('2026-12-17T05:00:00Z');
+  const parse = async () => ({ ok: true, text: '米黄墙', format: 'image', mime: 'image/jpeg', bytes: 9 });
+  const opts = (ms) => ({ env, nowMs: ms, parse, ocr: parse, upload: async () => ({ ok: false, code: 'off' }) });
+  const img = Buffer.from('f10-image').toString('base64');
+  const a = await addChatFile('rp-f10', { name: 'IMG_7.jpg', mime: 'image/jpeg', base64: img }, opts(T0));
+  attachToTurn('rp-f10', [a.file.fileId], 'c10', { env, nowMs: T0 });
+  // 隔了超过窗口再发同一张：不算重复
+  const late = T0 + REPEAT_WINDOW_MS + 60_000;
+  const b = await addChatFile('rp-f10', { name: 'IMG_7.jpg', mime: 'image/jpeg', base64: img }, opts(late));
+  const bt = attachToTurn('rp-f10', [b.file.fileId], 'c10', { env, nowMs: late });
+  assert.equal(chatFilesContext('rp-f10', 'c10', bt.files, { env, nowMs: late }).repeated, undefined, '隔太久不算重复');
+  // 窗口内再发：服务层标重复，但上一次那条后面没有助手回复（失败/没回）→ 仍按正常附件看
+  const soon = late + 60_000;
+  const c = await addChatFile('rp-f10', { name: 'IMG_7.jpg', mime: 'image/jpeg', base64: img }, opts(soon));
+  const ct = attachToTurn('rp-f10', [c.file.fileId], 'c10', { env, nowMs: soon });
+  const ctx = chatFilesContext('rp-f10', 'c10', ct.files, { env, nowMs: soon });
+  assert.equal(ctx.repeated, true);
+  const marker = '〔附件：IMG_7.jpg · 图片 · 9 B〕';
+  const failedBefore = reply([{ role: 'user', content: '帮我看看这份文件\n' + marker }, { role: 'user', content: '帮我看看这份文件\n' + marker }], { attachmentContext: ctx });
+  assert.notEqual(failedBefore.responsePlan.flags.repeatAttachment, true, '上次没看成：这次是重试');
+  const answered = reply(['帮我看看这份文件\n' + marker, '这张图是米黄墙。', '帮我看看这份文件\n' + marker], { attachmentContext: ctx });
+  assert.equal(answered.responsePlan.flags.repeatAttachment, true, '上次真看过：简短说刚看过');
+});

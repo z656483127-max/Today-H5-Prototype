@@ -85,7 +85,7 @@ test.after(() => {
 function richSignals() {
   const tasks = [
     { id: 't-today', title: '交季度报告', status: 'queued', taskType: 'plan', dueAt: at('2026-12-15T12:00:00+08:00'), createdAt: '2026-12-10T00:00:00Z' },
-    { id: 't-soon', title: '带豆包去洗澡', status: 'queued', taskType: 'plan', dueAt: at('2026-12-19T10:00:00+08:00'), createdAt: '2026-12-11T00:00:00Z' },
+    { id: 't-soon', title: '准备季度汇报材料', status: 'queued', taskType: 'plan', dueAt: at('2026-12-19T10:00:00+08:00'), createdAt: '2026-12-11T00:00:00Z' },
     { id: 't-overdue', title: '交房租', status: 'queued', taskType: 'plan', dueAt: at('2026-12-13T10:00:00+08:00'), createdAt: '2026-12-08T00:00:00Z' },
     { id: 't-undated', title: '给客户回电话', status: 'queued', taskType: 'plan', dueAt: null, createdAt: '2026-12-12T00:00:00Z' },
     { id: 't-proj', title: '整理照护记录', status: 'queued', taskType: 'plan', dueAt: null, createdAt: '2026-12-09T00:00:00Z', projectId: 'p-care' },
@@ -94,7 +94,7 @@ function richSignals() {
   ];
   const events = [
     { id: 'e-today', title: '产品评审会', startAt: '2026-12-15T14:00:00+08:00', allDay: false },
-    { id: 'e-soon', title: '牙医复诊', startAt: '2026-12-18T10:00:00+08:00', allDay: false },
+    { id: 'e-soon', title: '客户方案评审会', startAt: '2026-12-18T10:00:00+08:00', allDay: false },
     { id: 'e-test', title: '验收用日程·可删除', startAt: '2026-12-15T15:00:00+08:00', allDay: false },
   ];
   const facts = [
@@ -180,15 +180,20 @@ test('空账号：3–5 条诚实起步，appropriate，无来源、不假装个
 test('有真实数据但今天无到期任务/日程：不出「今天的安排做成可视化页」，也不说「今天有…」', () => {
   const signals = {
     owner: 'owner-b', now: NOW, businessDate: '2026-12-15',
-    openTasks: [{ id: 't-future', title: '带豆包去洗澡', status: 'queued', taskType: 'plan', dueAt: at('2026-12-19T10:00:00+08:00') }],
+    // 审计 F7：时间线只给需要准备的事；「带豆包去洗澡」这类日常小事不套（见下方断言）。
+    openTasks: [
+      { id: 't-future', title: '提交季度报告', status: 'queued', taskType: 'plan', dueAt: at('2026-12-19T10:00:00+08:00') },
+      { id: 't-chore', title: '带豆包去洗澡', status: 'queued', taskType: 'plan', dueAt: at('2026-12-18T10:00:00+08:00') },
+    ],
     eligibleUserFacts: [{ factId: 'f-1', text: '用户养的柯基犬豆包很粘人。', type: 'fact', scope: 'global', subject: 'self', certainty: 'confirmed', sensitivity: 'normal' }],
     todayEvents: [], weekEvents: [], pendingExtract: [], artifacts: [], projects: [], recentTopics: [],
   };
   const r = S.suggestionsFromSignals(signals, { now: NOW, limit: 5 });
   assert.ok(!r.items.some((i) => /可视化|可视化页|把今天的/.test(i.text)), '无今天安排不得出可视化页: ' + JSON.stringify(r.items.map((i) => i.text)));
   assert.ok(!r.items.some((i) => /^今天有|今天到期/.test(i.text)));
-  const timeline = r.items.find((i) => i.kind === 'task' && /带豆包去洗澡/.test(i.text));
+  const timeline = r.items.find((i) => i.kind === 'task' && /提交季度报告/.test(i.text));
   assert.ok(timeline, '应出真实到期任务的时间线: ' + JSON.stringify(r.items.map((i) => i.text)));
+  assert.ok(!r.items.some((i) => /带豆包去洗澡/.test(i.text)), '日常小事不套准备时间线: ' + JSON.stringify(r.items.map((i) => i.text)));
   assert.match(timeline.text, /还有 4 天/);
   assert.equal(timeline.action, 'visual');
   assert.equal(timeline.route.composer, 'chat');
@@ -282,7 +287,7 @@ test('所有候选（换完所有批次）：覆盖任务时间线/过期任务/
   assert.ok(overdue && overdue.sourceRefs[0].id === 't-overdue');
   const breakdown = all.find((i) => i.kind === 'task' && i.action === 'chat' && /拆成待办步骤/.test(i.text));
   assert.ok(breakdown, '无截止任务应出拆步骤');
-  const timeline = all.find((i) => i.kind === 'task' && i.action === 'visual' && /带豆包去洗澡/.test(i.text));
+  const timeline = all.find((i) => i.kind === 'task' && i.action === 'visual' && /准备季度汇报材料/.test(i.text));
   assert.ok(timeline);
   const pools = { tasks: [{ id: 't-today' }, { id: 't-soon' }, { id: 't-overdue' }, { id: 't-undated' }, { id: 't-proj' }], events: [{ id: 'e-today' }, { id: 'e-soon' }], facts: [{ _id: 'f-ok1' }, { _id: 'f-ok2' }, { _id: 'f-ok3' }], pending: [{ id: 'p-1' }], artifacts: [{ id: 'art-1' }, { id: 'art-2' }], projects: [{ id: 'p-care' }], conversations: [{ id: 'c-1' }] };
   assert.deepEqual(S.validateSourceRefs(all, pools), []);
@@ -556,14 +561,14 @@ function seedAll() {
   // 任务（demo 单 owner：owner_id=null 是既有 tasks.list 口径；真账号模式同路由走 owner 分区）
   const create = store.store.tasks.create;
   assert.equal(create({ id: 'it-today', name: '整理周报素材', description: '整理周报素材', status: 'queued', taskType: 'plan', dueAt: bounds.startMs + 12 * 3600000 }).ok, true);
-  assert.equal(create({ id: 'it-soon', name: '带豆包去洗澡', description: '带豆包去洗澡', status: 'queued', taskType: 'plan', dueAt: bounds.startMs + 3 * DAY + 12 * 3600000 }).ok, true);
+  assert.equal(create({ id: 'it-soon', name: '准备季度汇报材料', description: '准备季度汇报材料', status: 'queued', taskType: 'plan', dueAt: bounds.startMs + 3 * DAY + 12 * 3600000 }).ok, true);
   assert.equal(create({ id: 'it-overdue', name: '取快递', description: '取快递', status: 'queued', taskType: 'plan', dueAt: bounds.startMs - 2 * DAY + 12 * 3600000 }).ok, true);
   assert.equal(create({ id: 'it-undated', name: '给客户回电话', description: '给客户回电话', status: 'queued', taskType: 'plan', dueAt: null }).ok, true);
   assert.equal(create({ id: 'it-test', name: '回归测试·交材料', description: '回归测试·交材料', status: 'queued', taskType: 'plan', dueAt: bounds.startMs + 12 * 3600000 }).ok, true);
   // 日程
   const cal1 = calendarApp.scheduleEntry(ACTOR, { title: '产品评审会', startAt: iso(bounds.startMs + 14 * 3600000) });
   assert.equal(cal1.status, 200, JSON.stringify(cal1.body));
-  const cal2 = calendarApp.scheduleEntry(ACTOR, { title: '牙医复诊', startAt: iso(bounds.startMs + 3 * DAY + 10 * 3600000) });
+  const cal2 = calendarApp.scheduleEntry(ACTOR, { title: '客户方案评审会', startAt: iso(bounds.startMs + 3 * DAY + 10 * 3600000) });
   assert.equal(cal2.status, 200, JSON.stringify(cal2.body));
   const cal3 = calendarApp.scheduleEntry(ACTOR, { title: '验收用日程·可删除', startAt: iso(bounds.startMs + 15 * 3600000) });
   assert.equal(cal3.status, 200, JSON.stringify(cal3.body));
