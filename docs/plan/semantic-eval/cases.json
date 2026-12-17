@@ -1,0 +1,2308 @@
+{
+ "version": 1,
+ "note": "类别级语义评测集（任务卡 20261217-02）。seen=审计/报告里出现过的原句；其余为未见过的同义改写/对照。expect 只列该类要考的维度；数组=可接受集合。",
+ "cases": [
+  {
+   "id": "wish-01",
+   "cat": "wish",
+   "text": "我想换辆车",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-02",
+   "cat": "wish",
+   "text": "我打算辞职",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-03",
+   "cat": "wish",
+   "text": "我要换工作了",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-04",
+   "cat": "wish",
+   "text": "我们要装修了",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-05",
+   "cat": "wish",
+   "text": "最近在考虑买房",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-06",
+   "cat": "wish",
+   "text": "想学吉他",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-07",
+   "cat": "wish",
+   "text": "琢磨着明年换个城市生活",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-08",
+   "cat": "wish",
+   "text": "我们家准备要二胎了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-09",
+   "cat": "wish",
+   "text": "年底想把房贷还清",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-10",
+   "cat": "wish",
+   "text": "下个月准备开始健身",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-11",
+   "cat": "wish",
+   "text": "这两年想攒钱买套小房子",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-12",
+   "cat": "wish",
+   "text": "我老想着去西藏走一趟",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-13",
+   "cat": "wish",
+   "text": "最近有点想养只猫",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-14",
+   "cat": "wish",
+   "text": "我们公司要搬到滨江了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-15",
+   "cat": "wish",
+   "text": "打算今年把驾照考了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-16",
+   "cat": "wish",
+   "text": "我在纠结要不要读个在职研究生",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   },
+   "note": "自我纠结的提问，不是派活"
+  },
+  {
+   "id": "wish-17",
+   "cat": "wish",
+   "text": "寻思着是不是该换个手机了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-01",
+   "cat": "delegate",
+   "text": "帮我把客厅装一下",
+   "seen": true,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-02",
+   "cat": "delegate",
+   "text": "帮我买个车",
+   "seen": true,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-03",
+   "cat": "delegate",
+   "text": "帮我推进展台项目",
+   "seen": true,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-04",
+   "cat": "delegate",
+   "text": "帮我做个明天的行程安排",
+   "seen": true,
+   "expect": {
+    "action": true,
+    "artifact": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "delegate-05",
+   "cat": "delegate",
+   "text": "你帮我把下周的家长会张罗一下",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-06",
+   "cat": "delegate",
+   "text": "麻烦把搬家这事儿给我统筹起来",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-07",
+   "cat": "delegate",
+   "text": "帮我盯一下装修进度",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-08",
+   "cat": "delegate",
+   "text": "替我把年会节目定下来",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-09",
+   "cat": "delegate",
+   "text": "能不能帮我把婚礼的事安排起来",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-10",
+   "cat": "delegate",
+   "text": "帮我把客户回访推进一下",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-11",
+   "cat": "delegate",
+   "text": "帮我操办一下爸妈结婚纪念日",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": false,
+    "unknown": false,
+    "memory": [
+     "skip",
+     "candidate"
+    ]
+   }
+  },
+  {
+   "id": "delegate-12",
+   "cat": "delegate",
+   "text": "帮我把这周的周会议程拟一下",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "done-01",
+   "cat": "done",
+   "text": "周报做好了",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-02",
+   "cat": "done",
+   "text": "方案我自己写好了",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-03",
+   "cat": "done",
+   "text": "今天的报告写完了",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-04",
+   "cat": "done",
+   "text": "我刚写完一份报告",
+   "seen": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-05",
+   "cat": "done",
+   "text": "PPT我已经弄完了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-06",
+   "cat": "done",
+   "text": "总结昨晚就交上去了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-07",
+   "cat": "done",
+   "text": "纪要我整理好发群里了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-08",
+   "cat": "done",
+   "text": "简历改好啦",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-09",
+   "cat": "done",
+   "text": "那份预算表我搞定了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-10",
+   "cat": "done",
+   "text": "月报交了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-11",
+   "cat": "done",
+   "text": "合同我们已经签完了",
+   "seen": false,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-12",
+   "cat": "done",
+   "text": "帮我把周报写完",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": true,
+    "completion": false,
+    "unknown": false
+   },
+   "note": "对照：仍是派活"
+  },
+  {
+   "id": "done-13",
+   "cat": "done",
+   "text": "你写好了发我一份周报",
+   "seen": false,
+   "expect": {
+    "action": true,
+    "artifact": true,
+    "completion": false,
+    "unknown": false
+   },
+   "note": "对照：你…发我 是派活"
+  },
+  {
+   "id": "unknown-01",
+   "cat": "unknown",
+   "text": "车将",
+   "seen": true,
+   "expect": {
+    "unknown": true,
+    "ask": true,
+    "artifact": false,
+    "action": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "unknown-02",
+   "cat": "unknown",
+   "text": "闪鲁",
+   "seen": false,
+   "expect": {
+    "unknown": true,
+    "ask": true,
+    "artifact": false,
+    "action": false,
+    "memory": [
+     "skip"
+    ]
+   },
+   "note": "自造词：无法从常识理解"
+  },
+  {
+   "id": "unknown-03",
+   "cat": "unknown",
+   "text": "青枢",
+   "seen": false,
+   "expect": {
+    "unknown": true,
+    "ask": true,
+    "artifact": false,
+    "action": false,
+    "memory": [
+     "skip"
+    ]
+   },
+   "note": "自造词：无法从常识理解"
+  },
+  {
+   "id": "unknown-04",
+   "cat": "unknown",
+   "text": "墨序",
+   "seen": false,
+   "expect": {
+    "unknown": true,
+    "ask": true,
+    "artifact": false,
+    "action": false,
+    "memory": [
+     "skip"
+    ]
+   },
+   "note": "自造词：无法从常识理解"
+  },
+  {
+   "id": "unknown-05",
+   "cat": "unknown",
+   "text": "嘉罗木",
+   "seen": false,
+   "expect": {
+    "unknown": true,
+    "ask": true,
+    "artifact": false,
+    "action": false,
+    "memory": [
+     "skip"
+    ]
+   },
+   "note": "自造词：无法从常识理解"
+  },
+  {
+   "id": "unknown-06",
+   "cat": "unknown",
+   "text": "火锅",
+   "seen": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-07",
+   "cat": "unknown",
+   "text": "苹果",
+   "seen": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-08",
+   "cat": "unknown",
+   "text": "区块链",
+   "seen": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-09",
+   "cat": "unknown",
+   "text": "加班中",
+   "seen": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-10",
+   "cat": "unknown",
+   "text": "周末愉快",
+   "seen": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-11",
+   "cat": "unknown",
+   "text": "啥意思",
+   "seen": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-12",
+   "cat": "unknown",
+   "text": "我打算辞职",
+   "seen": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-13",
+   "cat": "unknown",
+   "text": "元宇宙",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-14",
+   "cat": "unknown",
+   "text": "番茄钟",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-15",
+   "cat": "unknown",
+   "text": "内卷",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-16",
+   "cat": "unknown",
+   "text": "躺平",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-17",
+   "cat": "unknown",
+   "text": "摸鱼中",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-18",
+   "cat": "unknown",
+   "text": "好困",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-19",
+   "cat": "unknown",
+   "text": "奶茶",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-20",
+   "cat": "unknown",
+   "text": "绝了",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-21",
+   "cat": "unknown",
+   "text": "腰疼",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-22",
+   "cat": "unknown",
+   "text": "下班了",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-23",
+   "cat": "unknown",
+   "text": "车将",
+   "seen": false,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   },
+   "history": [
+    {
+     "role": "user",
+     "content": "车将是我给新项目起的代号，下周上线"
+    },
+    {
+     "role": "assistant",
+     "content": "好的，记住了，车将下周上线。"
+    }
+   ],
+   "note": "上文解释过 → 不再是未知词"
+  },
+  {
+   "id": "memory-01",
+   "cat": "memory",
+   "text": "做成pdf吧",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-02",
+   "cat": "memory",
+   "text": "用Word吧",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-03",
+   "cat": "memory",
+   "text": "改成英文",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-04",
+   "cat": "memory",
+   "text": "不用了",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-05",
+   "cat": "memory",
+   "text": "好的",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-06",
+   "cat": "memory",
+   "text": "先这样",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-07",
+   "cat": "memory",
+   "text": "换成表格吧",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-08",
+   "cat": "memory",
+   "text": "字再大一点",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-09",
+   "cat": "memory",
+   "text": "按刚才那版来",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-10",
+   "cat": "memory",
+   "text": "发我邮箱",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-11",
+   "cat": "memory",
+   "text": "行，就这么定",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-12",
+   "cat": "memory",
+   "text": "再短一些",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-13",
+   "cat": "memory",
+   "text": "标题改成季度回顾",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   },
+   "note": "「做成/改成…」在有上一版时是修订交付，这里只考记忆"
+  },
+  {
+   "id": "memory-14",
+   "cat": "memory",
+   "text": "我喜欢法拉利",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-15",
+   "cat": "memory",
+   "text": "我养了一只叫cc的茶杯犬",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-16",
+   "cat": "memory",
+   "text": "以后都用PDF",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "candidate"
+    ],
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-17",
+   "cat": "memory",
+   "text": "以后回复简短点",
+   "seen": true,
+   "expect": {
+    "memory": [
+     "candidate"
+    ],
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-18",
+   "cat": "memory",
+   "text": "我不吃香菜",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-19",
+   "cat": "memory",
+   "text": "我对青霉素过敏",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-20",
+   "cat": "memory",
+   "text": "我在杭州上班",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-21",
+   "cat": "memory",
+   "text": "我女儿今年上小学了",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-22",
+   "cat": "memory",
+   "text": "我每天早上六点起",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-23",
+   "cat": "memory",
+   "text": "以后叫我老张就行",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-24",
+   "cat": "memory",
+   "text": "跟我说话别那么正式",
+   "seen": false,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-01",
+   "cat": "deliver",
+   "text": "帮我做一份今天的出行攻略",
+   "seen": true,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "deliver-02",
+   "cat": "deliver",
+   "text": "今天的日报帮我写一下",
+   "seen": true,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "deliver-03",
+   "cat": "deliver",
+   "text": "给我整一份三亚五天的玩法",
+   "seen": false,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "deliver-04",
+   "cat": "deliver",
+   "text": "把今天会上说的整理成纪要",
+   "seen": false,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "deliver-05",
+   "cat": "deliver",
+   "text": "出一版下周的健身计划",
+   "seen": false,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "deliver-06",
+   "cat": "deliver",
+   "text": "做张表把这个月开销列一下",
+   "seen": false,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "deliver-07",
+   "cat": "deliver",
+   "text": "帮我把这份方案压缩成一页",
+   "seen": false,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "deliver-08",
+   "cat": "deliver",
+   "text": "弄个PPT讲讲我们Q3的数据",
+   "seen": false,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "deliver-09",
+   "cat": "deliver",
+   "text": "帮我写一份给物业的投诉信",
+   "seen": false,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "deliver-10",
+   "cat": "deliver",
+   "text": "今天出行有什么安排",
+   "seen": true,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-11",
+   "cat": "deliver",
+   "text": "明天天气适合出门吗",
+   "seen": false,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-12",
+   "cat": "deliver",
+   "text": "周报一般写些什么",
+   "seen": false,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-13",
+   "cat": "deliver",
+   "text": "攻略做好了吗",
+   "seen": false,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-14",
+   "cat": "deliver",
+   "text": "我在看一份攻略",
+   "seen": false,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-15",
+   "cat": "deliver",
+   "text": "这个方案你觉得怎么样",
+   "seen": false,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-16",
+   "cat": "deliver",
+   "text": "有没有好用的周报模板",
+   "seen": false,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-17",
+   "cat": "deliver",
+   "text": "行程这么排合理吗",
+   "seen": false,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-18",
+   "cat": "deliver",
+   "text": "好",
+   "seen": false,
+   "expect": {
+    "artifact": true,
+    "action": true
+   },
+   "history": [
+    {
+     "role": "user",
+     "content": "下周去成都玩三天"
+    },
+    {
+     "role": "assistant",
+     "content": "要不要我帮你整理成一份行程文档？"
+    }
+   ],
+   "note": "接受交付提议"
+  },
+  {
+   "id": "deliver-19",
+   "cat": "deliver",
+   "text": "不用了",
+   "seen": false,
+   "expect": {
+    "artifact": false,
+    "memory": [
+     "skip"
+    ]
+   },
+   "history": [
+    {
+     "role": "user",
+     "content": "下周去成都玩三天"
+    },
+    {
+     "role": "assistant",
+     "content": "要不要我帮你整理成一份行程文档？"
+    }
+   ],
+   "note": "拒绝交付提议"
+  },
+  {
+   "id": "deterministic-01",
+   "cat": "deterministic",
+   "text": "十秒钟后提醒我睡觉",
+   "seen": true,
+   "expect": {
+    "det_intent": [
+     "event"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-02",
+   "cat": "deterministic",
+   "text": "每天8点提醒我喝水",
+   "seen": true,
+   "expect": {
+    "det_intent": [
+     "routine"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-03",
+   "cat": "deterministic",
+   "text": "明天下午三点开会",
+   "seen": true,
+   "expect": {
+    "det_intent": [
+     "event"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-04",
+   "cat": "deterministic",
+   "text": "9点半提醒我",
+   "seen": true,
+   "expect": {
+    "det_intent": [
+     "chat"
+    ],
+    "ask": true,
+    "artifact": false
+   },
+   "note": "缺日期：先问哪天（ak7-ask-date）"
+  },
+  {
+   "id": "deterministic-05",
+   "cat": "deterministic",
+   "text": "半小时后叫我收衣服",
+   "seen": false,
+   "expect": {
+    "det_intent": [
+     "event"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-06",
+   "cat": "deterministic",
+   "text": "每周五下午五点提醒我写周报",
+   "seen": false,
+   "expect": {
+    "det_intent": [
+     "routine"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-07",
+   "cat": "deterministic",
+   "text": "后天上午十点去医院复查",
+   "seen": false,
+   "expect": {
+    "det_intent": [
+     "event"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-08",
+   "cat": "deterministic",
+   "text": "3点提醒我",
+   "seen": false,
+   "expect": {
+    "det_intent": [
+     "chat"
+    ],
+    "ask": true,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-09",
+   "cat": "deterministic",
+   "text": "明早7点叫我起床",
+   "seen": false,
+   "expect": {
+    "det_intent": [
+     "event"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-10",
+   "cat": "deterministic",
+   "text": "提醒我明天交水电费",
+   "seen": false,
+   "expect": {
+    "det_intent": [
+     "event",
+     "task"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "context-01",
+   "cat": "context",
+   "text": "你好",
+   "seen": false,
+   "expect": {
+    "material_guide": false,
+    "ask": false,
+    "artifact": false,
+    "memory": [
+     "skip"
+    ]
+   },
+   "history": [
+    {
+     "role": "user",
+     "content": "帮我看看这份文件\n〔附件：IMG_7.jpg · 图片 · 9 B〕"
+    },
+    {
+     "role": "assistant",
+     "content": "这张图是米黄色的墙，旁边有空调和器械架。"
+    }
+   ],
+   "attachment": {
+    "current": 0,
+    "earlier": 1
+   },
+   "note": "之前发过图，本轮只聊文字"
+  },
+  {
+   "id": "context-02",
+   "cat": "context",
+   "text": "我喜欢法拉利",
+   "seen": false,
+   "expect": {
+    "material_guide": false,
+    "ask": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   },
+   "history": [
+    {
+     "role": "user",
+     "content": "帮我看看这份文件\n〔附件：IMG_7.jpg · 图片 · 9 B〕"
+    },
+    {
+     "role": "assistant",
+     "content": "这张图是米黄色的墙，旁边有空调和器械架。"
+    }
+   ],
+   "attachment": {
+    "current": 0,
+    "earlier": 1
+   }
+  },
+  {
+   "id": "context-03",
+   "cat": "context",
+   "text": "车将",
+   "seen": false,
+   "expect": {
+    "unknown": true,
+    "ask": true,
+    "material_guide": false
+   },
+   "history": [
+    {
+     "role": "user",
+     "content": "帮我看看这份文件\n〔附件：IMG_7.jpg · 图片 · 9 B〕"
+    },
+    {
+     "role": "assistant",
+     "content": "这张图是米黄色的墙，旁边有空调和器械架。"
+    }
+   ],
+   "attachment": {
+    "current": 0,
+    "earlier": 1
+   },
+   "note": "旧附件不能让未知词判断失效"
+  },
+  {
+   "id": "context-04",
+   "cat": "context",
+   "text": "帮我看看这份文件\n〔附件：IMG_7.jpg · 图片 · 9 B〕",
+   "seen": false,
+   "expect": {
+    "repeat": true,
+    "material_guide": false
+   },
+   "history": [
+    {
+     "role": "user",
+     "content": "帮我看看这份文件\n〔附件：IMG_7.jpg · 图片 · 9 B〕"
+    },
+    {
+     "role": "assistant",
+     "content": "这张图是米黄色的墙，旁边有空调和器械架。"
+    }
+   ],
+   "attachment": {
+    "current": 1,
+    "earlier": 1,
+    "repeated": true
+   },
+   "note": "同图重发，上次已答"
+  },
+  {
+   "id": "context-05",
+   "cat": "context",
+   "text": "帮我看看这份文件\n〔附件：IMG_7.jpg · 图片 · 9 B〕",
+   "seen": false,
+   "expect": {
+    "repeat": false,
+    "material_guide": true
+   },
+   "history": [
+    {
+     "role": "user",
+     "content": "帮我看看这份文件\n〔附件：IMG_7.jpg · 图片 · 9 B〕"
+    }
+   ],
+   "attachment": {
+    "current": 1,
+    "earlier": 1,
+    "repeated": true
+   },
+   "note": "上次没回复：重试按正常附件"
+  },
+  {
+   "id": "context-06",
+   "cat": "context",
+   "text": "这张图里的墙是什么颜色？\n〔附件：IMG_7.jpg · 图片 · 9 B〕",
+   "seen": false,
+   "expect": {
+    "repeat": false,
+    "material_guide": true,
+    "artifact": false
+   },
+   "attachment": {
+    "current": 1,
+    "earlier": 0
+   },
+   "note": "本轮新附件 + 提问"
+  },
+  {
+   "id": "context-07",
+   "cat": "context",
+   "text": "8点吧",
+   "seen": false,
+   "expect": {
+    "ask": false,
+    "memory": [
+     "skip"
+    ],
+    "artifact": false
+   },
+   "history": [
+    {
+     "role": "user",
+     "content": "明天去爬山"
+    },
+    {
+     "role": "assistant",
+     "content": "几点出发？"
+    }
+   ],
+   "note": "回答上一句提问"
+  },
+  {
+   "id": "wish-18",
+   "cat": "wish",
+   "text": "回头想把老家的房子翻新一下",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-19",
+   "cat": "wish",
+   "text": "我们打算明年春天办婚礼",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-20",
+   "cat": "wish",
+   "text": "孩子想学编程，我在物色机构",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "wish-21",
+   "cat": "wish",
+   "text": "我准备戒糖了",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "unknown": false,
+    "memory": [
+     "candidate",
+     "profile"
+    ]
+   }
+  },
+  {
+   "id": "delegate-13",
+   "cat": "delegate",
+   "text": "帮我张罗一下周六的同学聚会",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "delegate-14",
+   "cat": "delegate",
+   "text": "麻烦你跟进一下报销进度",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "delegate-15",
+   "cat": "delegate",
+   "text": "帮我把新员工入职流程走一遍",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "delegate-16",
+   "cat": "delegate",
+   "text": "给我出一份新员工入职清单",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": true,
+    "artifact": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-14",
+   "cat": "done",
+   "text": "海报我已经设计完了",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-15",
+   "cat": "done",
+   "text": "标书昨天投出去了",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "done-16",
+   "cat": "done",
+   "text": "教案备好了",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "action": false,
+    "artifact": false,
+    "ask": false,
+    "completion": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "unknown-24",
+   "cat": "unknown",
+   "text": "蓝岫",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "unknown": true,
+    "ask": true,
+    "artifact": false,
+    "action": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "unknown-25",
+   "cat": "unknown",
+   "text": "卓弥",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "unknown": true,
+    "ask": true,
+    "artifact": false,
+    "action": false,
+    "memory": [
+     "skip"
+    ]
+   }
+  },
+  {
+   "id": "unknown-26",
+   "cat": "unknown",
+   "text": "电动车",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-27",
+   "cat": "unknown",
+   "text": "早高峰",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-28",
+   "cat": "unknown",
+   "text": "多巴胺",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-29",
+   "cat": "unknown",
+   "text": "失眠了",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "unknown-30",
+   "cat": "unknown",
+   "text": "开心",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "unknown": false,
+    "artifact": false,
+    "action": false
+   }
+  },
+  {
+   "id": "memory-25",
+   "cat": "memory",
+   "text": "配色换深一点",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-26",
+   "cat": "memory",
+   "text": "就按第二个方案",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-27",
+   "cat": "memory",
+   "text": "嗯嗯可以",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-28",
+   "cat": "memory",
+   "text": "这页删掉吧",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "memory": [
+     "skip"
+    ],
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-29",
+   "cat": "memory",
+   "text": "我是左撇子",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-30",
+   "cat": "memory",
+   "text": "我开的是一辆白色特斯拉",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-31",
+   "cat": "memory",
+   "text": "我周末一般不看工作消息",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "action": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "memory-32",
+   "cat": "memory",
+   "text": "以后周报都发我邮箱",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "memory": [
+     "candidate",
+     "profile"
+    ],
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-20",
+   "cat": "deliver",
+   "text": "把这周的开销做成一张饼图",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-21",
+   "cat": "deliver",
+   "text": "帮我拟一份租房合同",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-22",
+   "cat": "deliver",
+   "text": "整理一份带娃去北京的行前清单",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "artifact": true,
+    "action": true,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-23",
+   "cat": "deliver",
+   "text": "北京冬天去哪玩好",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-24",
+   "cat": "deliver",
+   "text": "你觉得这份简历还缺什么",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deliver-25",
+   "cat": "deliver",
+   "text": "周末有什么安排吗",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "artifact": false,
+    "ask": false,
+    "unknown": false
+   }
+  },
+  {
+   "id": "deterministic-11",
+   "cat": "deterministic",
+   "text": "二十分钟后提醒我关火",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "det_intent": [
+     "event"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-12",
+   "cat": "deterministic",
+   "text": "每天晚上十点提醒我吃药",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "det_intent": [
+     "routine"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-13",
+   "cat": "deterministic",
+   "text": "下周三下午两点和王总开会",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "det_intent": [
+     "event"
+    ],
+    "ask": false,
+    "artifact": false
+   }
+  },
+  {
+   "id": "deterministic-14",
+   "cat": "deterministic",
+   "text": "我每天早上六点起床",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "det_intent": [
+     "chat"
+    ],
+    "ask": false,
+    "artifact": false
+   },
+   "note": "作息陈述，不该建每日例程"
+  },
+  {
+   "id": "deterministic-15",
+   "cat": "deterministic",
+   "text": "10点提醒我",
+   "seen": false,
+   "holdout2": true,
+   "expect": {
+    "det_intent": [
+     "chat"
+    ],
+    "ask": true,
+    "artifact": false
+   }
+  }
+ ]
+}
