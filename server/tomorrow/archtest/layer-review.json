@@ -2907,8 +2907,8 @@
   {
     "file": "server/tomorrow/turnEngine/loop.js",
     "layer": 4,
-    "responsibility": "turnEngine 最小只读 tool-call 循环（L4；最终回答不做内容检测；Phase2C-2 两域强制先读）：任何最终回答前必须分别成功调用 get_calendar_state 与 get_task_state 各至少一次（按成功工具名记录 scheduleRead/taskRead 覆盖），只读一域就 final→TURN_REQUIRED_READ_MISSING；首轮 toolChoice required，缺任务域→对象 toolChoice {type:\"function\",function:{name:\"get_task_state\"}}、缺日程域→对象 {…get_calendar_state}、两域都缺→required、两域齐→auto（每轮重算；忽略强制工具 fail-closed，触顶→TURN_MAX_TOOL_ROUNDS）；assistant.tool_calls 原文回填（出站深拷贝）、只信两工具 allowlist；模型/参数/读取/轮数/调用数失败 fail-closed（6 码）；response.ok 严格、actor 非空 string、nowMs 极值安全；validateReadOnlyTurnInput 导出；历史仅最近 12 条 user/assistant；callModel 与两 reader 全部依赖注入；prompt 明确两域各读一次/同轮可并行/缺域强制补读。",
-    "evidenceLine": 290,
+    "responsibility": "turnEngine 最小只读 tool-call 循环（L4；最终回答不做内容检测；Phase2C-3 两域完整快照覆盖）：任何最终回答前 get_calendar_state 与 get_task_state 必须各至少一次成功且为完整快照读（无有效 query：缺失/空串/纯空白，trim 后为空；且生效 limit===50；缺省 20 或更小 limit 不算）；仅完整快照成功调用置 scheduleRead/taskRead 覆盖，带 query/较小 limit 的成功调用仍执行并计 reads/审计但不置覆盖（重复/别名/query 不可绕过）；limit:50 且 hasMore:true 仍算覆盖（不猜缺失内容）；只读一域或仅局部读就 final→TURN_REQUIRED_READ_MISSING；首轮 toolChoice required，之后按缺失域强制对象 toolChoice（缺任务→{name:\"get_task_state\"}、缺日程→{name:\"get_calendar_state\"}；两域都缺完整覆盖时：一域仅局部读过→强制另一域，两域都只局部读过→先强制 get_calendar_state，都未读过→required）；两域完整覆盖后 auto（每轮重算；忽略强制工具 fail-closed，触顶→TURN_MAX_TOOL_ROUNDS）；assistant.tool_calls 原文回填（出站深拷贝）、只信两工具 allowlist；6 失败码、上限、历史 12 条 user/assistant、严格 actor/ok/nowMs、validateReadOnlyTurnInput 导出、两 reader 必填依赖注入不变；prompt 明确完整快照（无 query + limit:50）才满足、局部查询可额外使用、hasMore 不猜。",
+    "evidenceLine": 310,
     "evidence": "export async function runReadOnlyTurn(options = {}) {"
   },
   {
