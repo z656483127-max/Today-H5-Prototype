@@ -1,44 +1,47 @@
-# Phase 2A — 只读 Turn Engine 契约 / 边界 / 验证口径
+# Phase 2A / 2B-1 — 只读 Turn Engine 契约 / 边界 / 验证口径
 
-> 文档：`task-63`（Phase2A 只读验证文档；按 task-62 / task-63 最终实现校正）。只写 `docs/plan/stability-convergence/**`；不改代码 / package / manifest / test，不提交。
+> 文档：`task-63`（Phase2A 只读验证文档；按 task-62 / task-63 实现校正）+ `task-73`（**Phase2B-1 最终收敛：严格性加固 + shadow 薄入口**；按 task-72 最终结果更新，**不含 claimGuard**）。只写 `docs/plan/stability-convergence/**`；不改代码 / package / manifest / test，不提交。
 >
-> 代码基线：HEAD **`4aebab83`**（Phase1.5B 时区持久化 061 最终实现已合入）；当前工作树**未提交（staged，待复审）**：新增 `readModels/turnState.js`、`turnEngine/tools.js`、`turnEngine/loop.js`、`turn-state.test.mjs`、`turn-engine.test.mjs` + 测试 / 架构登记（`package.json`、`scripts/p5-manifest.json`、`archtest/fiveLayers.mjs`、`archtest/layer-review.json`）。**Phase2A 仍待复审，不写成已通过复审或已提交。**
+> 代码基线：HEAD **`f9ca8e68`**（Phase2A `feat(turn): add read-only schedule Turn Engine` 已合入）；当前工作树 **staged（未提交，待复审 / 验证）**：**Phase2B-1 最终范围 = 严格性加固（`loop.js` / `tools.js`）+ 新 `turnEngine/shadow.js`（L4 薄入口）**；`loop.js` 导出 `validateReadOnlyTurnInput(options)`（`:211`）、`runReadOnlyTurn(options={})` 先校验（`:246`）；无 `turnEngine/claimGuard.js`、无 guard 集成。`turn-engine.test.mjs` **24→33（+9：strictness / shadow / validate）**，`turn-state.test.mjs` 8 不变；`scripts/p5-manifest.json` 5232→**5241**（+9；`files` 621 不变、无新测试文件）；`archtest/fiveLayers.mjs` additions **4 文件**（state3 / tools4 / loop4 / shadow4；additions size 416）；`archtest/layer-review.json` **416 entries（行）**，evidenceLine **state31 / tools197 / loop246 / shadow34**。**Phase2A 已随 `f9ca8e68` 合入；Phase2B-1 待复审 / 验证，不写成已通过复审 / 已提交 / 已上线。**
 >
-> 文档状态：**已实现，待复审 / 验证**。定向测试 32/32、archtest 20/20 为 task-63 提供口径（文档 Agent 未运行）；P5 全量待 Lead 实跑。
+> 文档状态：**Phase2A 基础已随 `f9ca8e68` 合入；Phase2B-1 最终收敛（严格性 + shadow）已实现 staged，待复审 / 验证**。定向测试 **41/41**（turn-state 8 + turn-engine 33；**loop/tools 全 fake；turn-state 真实 eventStore + 临时 SQLite；无真实 LLM**）、**archtest 20/20**（task-73 / Lead 实测口径，文档 Agent 未重复运行）；P5 全量 / build 由 Lead 实跑（待补结果）。**仍非生产接入：不接生产聊天 / 路由 / UI / reply、不调真实 LLM、不读写生产 DB、不返回用户路径。**
 
 ## 1. 目标与范围
 
-**Phase 2A = 只读日程垂直切片的最小 Turn Engine 验证**：用确定性代码把“模型只能只读读取当前账号日程状态、首轮必须先读、不能写入”做成可单测的小闭环，为 Phase 2B shadow / 受控接入提供契约与安全边界。
+**Phase 2A = 只读日程垂直切片的最小 Turn Engine 验证**：用确定性代码把“模型只能只读读取当前账号日程状态、首轮必须先读、不能写入”做成可单测的小闭环。**Phase 2B-1（最终收敛）= 严格性加固（actor / response.ok / 出站深拷贝 / nowMs 安全范围 / `validateReadOnlyTurnInput` 导出）+ 只读 shadow 薄入口（`shadow.js`，先预校验再转调 loop）**；**仍不是生产接入 / 真实 LLM / 写入能力 / 真实 shadow 接线**。
 
 **在范围内**
 
-- L3 只读读取模型 `readModels/turnState.js`：从真实 `eventStore.listScheduleEvents` 新鲜读取当前 actor 的活跃日程快照。
-- L4 只读工具层 `turnEngine/tools.js`：唯一 allowlist 工具 `get_calendar_state` + 严格参数校验 + 安全字段投影 + 只读失败码。
-- L4 最小原生 tool-call 循环 `turnEngine/loop.js`：`required` 首轮强制读 → `auto` 后续轮 → 回填 tool 结果 → 最终回答；轮数 / 单轮调用数 / 历史 / 依赖全部有界。
-- 对应测试与架构登记：`turn-state.test.mjs`、`turn-engine.test.mjs`；`fiveLayers.mjs` additions 3 文件、`layer-review.json` 3 entries、`package.json` / `scripts/p5-manifest.json` 测试登记。
+- L3 只读读取模型 `readModels/turnState.js`：从真实 `eventStore.listScheduleEvents` 新鲜读取当前 actor 的活跃日程快照（Phase2A，已随 `f9ca8e68` 合入）。
+- L4 只读工具层 `turnEngine/tools.js`：唯一 allowlist 工具 `get_calendar_state` + 严格参数校验 + 安全字段投影 + 只读失败码（Phase2B-1 加固：上下文校验后 actor 仅非空 string / nowMs 安全范围）。
+- L4 最小原生 tool-call 循环 `turnEngine/loop.js`：`required` 首轮强制读 → `auto` 后续轮 → 回填 tool 结果 → 最终回答；轮数 / 单轮调用数 / 历史 / 依赖全部有界；Phase2B-1 增加 actor 严格、`response.ok` 仅 `undefined`/`true`、出站 messages 深拷贝 `tool_calls`、nowMs 安全范围、**`validateReadOnlyTurnInput(options)` 导出**（`:211`，`runReadOnlyTurn(options={})` 先校验 `:246`）；**仍为 6 个失败码（无 TURN_WRITE_CLAIM_BLOCKED）**。
+- **L4 shadow 薄入口 `turnEngine/shadow.js`**（Phase2B-1 新增，仅 import `./loop.js`）：`runShadowReadOnlyTurn(options)` **先 `validateReadOnlyTurnInput` 预校验再转调 `runReadOnlyTurn`**（全部依赖注入），返回 `{...turnResult, mode:TURN_SHADOW_MODE('shadow'), readOnly:true}`（后置固定）；仅入口预校验失败 → `SHADOW_INVALID_INPUT`（固定中文、不调用依赖）；通过后运行时异常 → `SHADOW_FAILED`（固定文案、不回显原错、不宣称未调用模型）；不自行调真实 LLM / DB、不接生产、不返回用户路径。
+- 对应测试与架构登记：`turn-state.test.mjs`（8）、`turn-engine.test.mjs`（**33** = Phase2A 24 + **9** strictness / shadow / validate）；`fiveLayers.mjs` additions **4 文件**（state3 / tools4 / loop4 / shadow4）、`layer-review.json` **416 entries（行）**（evidenceLine state31 / tools197 / loop246 / shadow34）、`package.json` / `scripts/p5-manifest.json` 测试登记。
 
-**明确不在范围内（不要写成已做）**
+**明确不在范围内（不要写成已做 / 已发布）**
 
-- **未接入生产聊天 / 路由 / chat/reply**；未接 `lib/tools` runner、未创建任何新 HTTP 路由或 UI。
-- **不调真实 LLM**：`callModel` 全部依赖注入，测试全为 fake；无模型 SDK / 网络调用。
-- **不开放任何真实写入**：没有 create / update / delete / set reminder / task / memory 写工具或写函数；不调用写 store / kernel / ledger / 通知 / 提醒投递。
-- **不改 `data/app.sqlite`**：只读 `listScheduleEvents` 查询；测试使用独立临时库 / fake，不触碰生产数据。
+- **未接入生产聊天 / 路由 / UI / chat/reply**；未接 `lib/tools` runner、未创建任何新 HTTP 路由；**shadow 薄入口不返回用户路径**，调用方只能用于离线对照 / 评测 / 日志审计，不得把返回的 content 直接展示或当作已生效动作。
+- **不调真实 LLM**：`callModel` 全部依赖注入；**loop/tools 全 fake；turn-state 真实 eventStore + 临时 SQLite**；无模型 SDK / 网络调用；**真实 LLM E2E / 真实聊天未做**。
+- **不开放任何真实写入**：没有 create / update / delete / set reminder / task / memory 写工具或写函数；不调用写 store / kernel / ledger / 通知 / 提醒投递。**只读安全边界 = 工具 allowlist（仅 `get_calendar_state`）+ 无写工具 / 无写函数 + 依赖注入 + 静态无写入口；不把 system prompt / 任何文本检测当作安全边界。**
+- **不读写生产 DB**：`readTurnScheduleState` 只读 `listScheduleEvents` 查询；测试使用独立临时库 / fake，不触碰生产 `data/app.sqlite`；shadow 不自行读库 / 写库。
 - 不含任务、记忆、提醒投递、流式输出、多用户其他域；不含生产多轮会话状态持久化。
-- **真实 LLM E2E / 真实聊天未做**；下一步为 **Phase 2B shadow / 受控接入**（需另行实现与复审）。
+- **下一步才是真正的 shadow 接线 / 受控接入与更多域**（Phase2B-1 只提供严格性 + shadow 薄入口，不完成接线与产品化）。
+- **范围裁决（已撤回，不是本轮功能）**：曾评估 deterministic 写入完成声明检测（claimGuard）；多轮独立复审发现基于正则 / 词表的声明检测持续存在自然句误杀 / 漏判，决定**不发布、已撤回集成**。`turnEngine/claimGuard.js` **不存在**，loop 不调用 guard，**无 `TURN_WRITE_CLAIM_BLOCKED` / 该错误码**，最终回答仅校验非空字符串并**原样返回**；未来若要声明层防护需另行设计（不在本轮）。详见 §6。
 
 ## 2. 文件 / 层级 / 登记
 
 | 文件 | 层级 | 角色 | 关键导出 / 证据位置 |
 |---|---|---|---|
 | `server/tomorrow/readModels/turnState.js` | **L3** | 只读日程状态读取模型（真实 eventStore 快照投影，无缓存 / 无写） | `readTurnScheduleState`（`:31`）；`layer-review` evidenceLine **31** |
-| `server/tomorrow/turnEngine/tools.js` | **L4** | 只读工具层：唯一 allowlist `get_calendar_state`、参数 schema / 校验、字段白名单、只读失败码 | `executeReadOnlyTurnTool`（`:187`）、`parseTurnReadToolArgs`、`TURN_READ_TOOLS`；evidenceLine **187** |
-| `server/tomorrow/turnEngine/loop.js` | **L4** | 最小只读原生 tool-call 循环：强制首读、tool 回填、失败 fail-closed、历史 / 轮数有界 | `runReadOnlyTurn`（`:168`）、`buildTurnSystemPrompt`；evidenceLine **168** |
-| `server/tomorrow/turn-state.test.mjs` | 测试 | L3 读取模型测试（8 个 test） | `turn-state.test.mjs` 8 |
-| `server/tomorrow/turn-engine.test.mjs` | 测试 | tools + loop + prompt + 静态依赖边界测试（24 个 test） | `turn-engine.test.mjs` 24 |
+| `server/tomorrow/turnEngine/tools.js` | **L4** | 只读工具层：唯一 allowlist `get_calendar_state`、参数 schema / 校验、字段白名单、只读失败码；Phase2B-1 严格 actor / nowMs | `executeReadOnlyTurnTool`（`:197`）、`parseTurnReadToolArgs`、`TURN_READ_TOOLS`；evidenceLine **197** |
+| `server/tomorrow/turnEngine/loop.js` | **L4** | 最小只读原生 tool-call 循环：强制首读、tool 回填、失败 fail-closed、历史 / 轮数有界；Phase2B-1 严格性 / 深拷贝 / `validateReadOnlyTurnInput`；**无 guard 集成 / 6 失败码** | `validateReadOnlyTurnInput`（`:211`）、`runReadOnlyTurn`（`:246`）、`buildTurnSystemPrompt`；evidenceLine **246** |
+| `server/tomorrow/turnEngine/shadow.js` | **L4** | **Phase2B-1 新增**：shadow 只读薄入口（仅 import `./loop.js`；先 `validateReadOnlyTurnInput` 再只转调 `runReadOnlyTurn`；仅入口校验失败 `SHADOW_INVALID_INPUT`；运行时异常 `SHADOW_FAILED`；不抛；不接生产；不附加任何内容检测 / 拦截） | `TURN_SHADOW_MODE='shadow'`（`:28`）、`runShadowReadOnlyTurn`（`:34`）；evidenceLine **34** |
+| `server/tomorrow/turn-state.test.mjs` | 测试 | L3 读取模型测试（8 个 test；真实 eventStore + 临时 SQLite；Phase2A 起不变） | `turn-state.test.mjs` 8 |
+| `server/tomorrow/turn-engine.test.mjs` | 测试 | tools + loop + prompt + 静态依赖 + **Phase2B-1 新增 9：response.ok 严格、出站深拷贝、nowMs 极端、最终回答仅非空字符串（2）、shadow 4（等价 / 业务失败透传 / 非法输入 / 错误壳）**（共 33 个 test = 24 + 9；Phase2A 24 保留，含必要 strictness 断言调整） | `turn-engine.test.mjs` 33 |
 
-- `server/tomorrow/archtest/fiveLayers.mjs`：`additions.set` 登记上述 **3 个文件**（`readModels/turnState.js` → 3；`turnEngine/tools.js` → 4；`turnEngine/loop.js` → 4）。
-- `server/tomorrow/archtest/layer-review.json`：追加 3 条 review entry，`evidenceLine` 分别为 **state 31 / tools 187 / loop 168**（与源码导出行逐字对齐）。
-- `package.json` 的 `p5TestFiles` 与 `scripts/p5-manifest.json` 的 `files` / `hashes` 均新增 `turn-state.test.mjs`、`turn-engine.test.mjs`；manifest 当前 **`cases: 5232`**、**`files` 621**。
+- `server/tomorrow/archtest/fiveLayers.mjs`：`additions.set` 登记 **4 个文件**（`readModels/turnState.js` → 3；`turnEngine/tools.js` → 4；`turnEngine/loop.js` → 4；`turnEngine/shadow.js` → 4）；**additions size 416**。
+- `server/tomorrow/archtest/layer-review.json`：**416 entries（行）**（覆盖全部 additions）；`evidenceLine` 分别为 **state 31 / tools 197 / loop 246 / shadow 34**（与源码导出行逐字对齐）；**无 claimGuard 层登记**。
+- `package.json` 的 `p5TestFiles` 与 `scripts/p5-manifest.json` 的 `files` / `hashes` 已登记 `turn-state.test.mjs`、`turn-engine.test.mjs`（Phase2A / 本轮均无新测试文件）；manifest 当前 **`cases: 5241`**、**`files` 621**（5232→5241 **+9**；files 621 不变）。
 - 无新表 / 无迁移 / 无 dual-track 变更（不改 dual-track 文档）。
 
 ## 3. L3 读取模型：`readTurnScheduleState`
@@ -107,7 +110,7 @@
 
 执行顺序（确定性代码兜底）：
 
-1. **allowlist 先于一切**：名称不是 `get_calendar_state`（未知 / 写工具名 / 空白 / 非字符串）→ `{ok:false, code:'TURN_TOOL_NOT_ALLOWED'}`，**0 读取**、不解析参数、不执行。
+1. **上下文合法时，allowlist 先于参数解析 / 读取**：先校验注入上下文（缺 `readScheduleState` / actor 非非空 string / nowMs 非法 → `TypeError`，见下）；上下文合法后，名称不是 `get_calendar_state`（未知 / 写工具名 / 空白 / 非字符串）→ `{ok:false, code:'TURN_TOOL_NOT_ALLOWED'}`，**0 读取**、不解析参数、不执行。
 2. **参数校验**：非法 → `{ok:false, code:'TURN_TOOL_ARGS_INVALID'}`，**0 读取**。
 3. 仅合法后才调用注入的 `readScheduleState(actor, { nowMs, limit: 50 })`；**每次工具执行新鲜读取，不缓存**；固定向上游要 50 条（`TURN_READ_MAX_LIMIT`），再在本层做 query 过滤与最终 `limit` 截断。
 4. 读取抛错 / 返回非对象 / `ok !== true` / `events` 非数组 → `{ok:false, code:'TURN_READ_FAILED', message:'读取当前日程状态失败。'}`（固定安全文案，不泄露原始异常 / 路径 / 空数据猜测）；空日程 `events: []` 是合法读取。
@@ -115,7 +118,7 @@
    - `events` 仅 `TURN_EVENT_FIELDS` 白名单字段（`id/title/start/end/allDay/timeZone/repeat/reminders/version/updatedAt`）；内部字段剥离。
    - `hasMore = matched.length > parsed.limit || snapshot.hasMore === true`（被 limit 截断，或上游 50 条快照本身被截断）；`returned = events.length`。
    - `readAt` / `timeZone` 缺失时安全回退为 `new Date(nowMs).toISOString()` / `'Asia/Shanghai'`。
-- 仅当**注入上下文本身非法**（缺 `readScheduleState`、`actor` 为 null/undefined、`nowMs` 非有限 / 非法时间）才抛 `TypeError`（编程错误，不是模型可触发路径）。
+- 仅当**注入上下文本身非法**才抛 `TypeError`（编程错误，不是模型可触发路径）：缺 `readScheduleState`；**`actor` 不是非空字符串**（`typeof actor !== 'string' || actor.trim() === ''`；空串 / 纯空白 / 数字 / 对象 / 布尔 / null / undefined 均拒绝）；**`nowMs` 非有限 / 非 number / 超出 Date 范围 / 或 `nowMs+8h`（上海墙钟）溢出**（安全范围 `[-8.64e15, 8.64e15−8h]`，见 §6.3）。
 - **零模块 import**（无 fs / db / 网络 / LLM / readModels）；唯一读依赖是注入函数；无写入口。
 
 ### 4.4 失败码（tools 层）
@@ -131,22 +134,28 @@
 **签名**：
 
 ```js
+// loop.js:211 导出；入口校验集中于此（非法 → 固定中文 TypeError，0 依赖）
+validateReadOnlyTurnInput(options = {})
+
+// loop.js:246；入口第一行调用 validateReadOnlyTurnInput(options)
 runReadOnlyTurn({
   actor, text, history = [], nowMs = Date.now(),
   callModel, readScheduleState,
   maxToolRounds = 4, maxToolCallsPerRound = 3, maxHistory = 12,
-})
+} = {})
 ```
 
 ### 5.1 依赖注入与模块边界
 
-- `callModel`、`readScheduleState` **全部由调用方注入**；`loop.js` 只 `import` 同层 `./tools.js`，**不 import** `lib/llm` / `fs` / db / 网络 / `readModels` / 写入口；无 `require` / 动态 import / re-export。
-- `tools.js` **零 import**；三模块均无 `process.env` 开关、无缓存、无写函数、无写动词命名导出。
-- 静态测试验证导出的运行时面固定、只读工具 allowlist 只有 `get_calendar_state`、无写工具名。
+- `callModel`、`readScheduleState` **全部由调用方注入**；`loop.js` 只 `import` 同层 `./tools.js`，**不 import** `lib/llm` / `fs` / db / 网络 / `readModels` / 写入口 / 任何 guard；无 `require` / 动态 import / re-export；**无内容检测 / 拦截 / claimGuard 集成**。
+- `tools.js` **零 import**；`shadow.js` 仅 `import ./loop.js`（`runReadOnlyTurn` + `validateReadOnlyTurnInput`）；各模块均无 `process.env` 开关、无缓存、无写函数、无写动词命名导出。
+- `loop.js` 导出：`runReadOnlyTurn`（`:246`）、**`validateReadOnlyTurnInput`（`:211`，供 shadow 区分入口参数校验失败 vs 运行时异常）**、`buildTurnSystemPrompt`、`DEFAULT_MAX_TOOL_ROUNDS` / `DEFAULT_MAX_TOOL_CALLS_PER_ROUND` / `TURN_HISTORY_LIMIT` / `TURN_ERROR_CODES`。
+- 静态测试验证导出的运行时面固定、只读工具 allowlist 只有 `get_calendar_state`、无写工具名；`shadow` 只转调 loop、不自行调 LLM/DB、不附加任何内容检测。
 
-### 5.2 入参校验（编程错误 → `TypeError`，不调用任何依赖）
+### 5.2 入参校验（`validateReadOnlyTurnInput(options)` 导出；编程错误 → `TypeError`，不调用任何依赖）
 
-- `actor` 为 null/undefined；`text` 非字符串或 trim 后为空；`callModel` / `readScheduleState` 非函数；`nowMs` 非有限 / 非法时间；`maxToolRounds` / `maxToolCallsPerRound` 非正整数；`maxHistory` 非非负整数；`history`（非 undefined/null 时）非数组 → 抛 `TypeError`。
+- **集中校验**：`validateReadOnlyTurnInput(options = {})`（`:211`）负责全部入口校验并返回规范化字段；`runReadOnlyTurn(options = {})`（`:246`）入口第一行调用它，非法即抛 `TypeError`、**0 依赖调用**；`shadow.js` 也先调用同一函数。
+- **Phase2B-1 严格口径**：`options` 必须为非 null / 非数组对象（null / 数组 / 原始值 / 函数等 → **固定中文 `TypeError`**，不泄露原生英文错误）；`actor` 仅为非空字符串（`trim()` 后非空）才合法（空串 / 纯空白 / number / object / bool 等一律 `TypeError`、零依赖调用；合法字符串原样透传、不擅自 trim / 改写；与 `tools` / `turnState` 的非空 string 口径一致）。`text` 非字符串或 trim 后为空；`callModel` / `readScheduleState` 非函数；**`nowMs` 非有限 number / 超出 Date 范围 / `nowMs+8h` 溢出（安全范围 `[-8.64e15, 8.64e15−8h]`）**；`maxToolRounds` / `maxToolCallsPerRound` 非正整数；`maxHistory` 非非负整数；`history`（非 undefined/null 时）非数组 → 抛 `TypeError`，不调用依赖。
 - `history` 只接受 `{role:'user'|'assistant', content:string（trim 后非空）}`；`system` / `developer` / `tool`、非字符串 / 数组 content、空内容、非对象项一律丢弃；只取最近 `maxHistory`（默认 **12**）条并重建为仅 `{role, content}` 新对象，**剥离调用方塞入的 `tool_calls` / `tool_call_id` / `name` 等全部字段**。
 - 当前用户 `text` 永远排在 messages 最后。
 
@@ -155,13 +164,13 @@ runReadOnlyTurn({
 - 每次调用 `callModel({ messages, tools: TURN_READ_TOOLS, toolChoice, temperature: 0 })`：
   - **首次（`modelCalls === 0`）`toolChoice: 'required'`**，强制先调用 `get_calendar_state`；
   - 之后每次 `toolChoice: 'auto'`（仍带同一 tools，允许继续按需读取）；`temperature` 始终 0。
-  - `messages` 为当次快照：`[system, ...最近合法 history(user/assistant 纯文本), user(text), (assistant 带原始 tool_calls, role:'tool' 回填)...]`；调用方修改收到数组不影响内部状态。
+  - `messages` 为当次**深拷贝**快照：`[system, ...最近合法 history(user/assistant 纯文本), user(text), (assistant 带 tool_calls 深拷贝, role:'tool' 回填)...]`；出站 `tool_calls`（含 `function`、嵌套对象 / 数组、附加字段）逐层复制（循环引用用 WeakMap 兜底）；`callModel` 修改收到的嵌套对象 / 数组不会污染内部 messages 或后续轮次；内部仍保存模型返回的 `tool_calls` **原文**。
 - 模型响应：`{ ok?, content?, toolCalls: Array<{id, type:'function', function:{name, arguments}}> }`：
-  - `ok === false` / 抛错或 reject / 非对象 / 数组 / 缺 `toolCalls` 数组 → **`TURN_MODEL_FAILED`**。
+  - **Phase2B-1 `response.ok` 严格口径**：仅 `undefined` 或 `=== true` 可继续；`false` / `0` / `'false'` / `null` / `''` / `1` / `'true'` / 对象 / 数组等任何其他值 → **`TURN_MODEL_FAILED`**；抛错或 reject / 非对象 / 数组 / 缺 `toolCalls` 数组同样 `TURN_MODEL_FAILED`。
   - `toolCalls` 非空：先检查轮数 / 单轮调用数，再整批 ① 名称 allowlist → ② envelope（`function.name` 非空 string、`id` 非空 string、`type` 缺省按 `function`、给出则必须 `'function'`；重复 id 不阻断、`arguments` 可为 JSON 字符串或已解析普通对象/undefined）→ ③ 参数严格校验（与 tools 层同一 `parseTurnReadToolArgs`）。
-  - `toolCalls` 为空：若尚未成功读取（`reads === 0` 或 `rounds === 0`）→ **`TURN_REQUIRED_READ_MISSING`**（模型直接作答 / 自称已读取 / 自称已写入都不算读取）；若已至少成功读一轮且 `content` 为非空字符串 → 成功最终回答；空 / 非字符串 content → `TURN_MODEL_FAILED`。
+  - `toolCalls` 为空：若尚未成功读取（`reads === 0` 或 `rounds === 0`）→ **`TURN_REQUIRED_READ_MISSING`**（模型直接作答 / 自称已读取 / 自称已写入都不算读取）；若已至少成功读一轮且 `content` 为非空字符串 → 成功最终回答，**仅校验非空字符串并原样返回**（不做任何写入声明 / 内容检测；无 guard）；空 / 非字符串 content → `TURN_MODEL_FAILED`。
 - **整批全有或全无**：某轮任一调用未知/写工具 → 整批 **0 读取**、`TURN_TOOL_NOT_ALLOWED`、不再调模型；任一参数非法 → 整批 0 读取、`TURN_TOOL_ARGS_INVALID`、不再调模型；任一读取失败 → `TURN_READ_FAILED` 立即停止、不再调模型、失败不返回 `content`。
-- 成功执行时：`assistant` 消息回填 `{role:'assistant', content: string|null, tool_calls: rawToolCalls}`（**原文同一数组引用**，不重建 / 不归一）；每个调用回填 `{role:'tool', tool_call_id: rawCall.id, content: JSON.stringify(result)}`；**每次调用都新鲜调用 `readScheduleState`**（不缓存，多轮多调用各自读取最新状态）。
+- 成功执行时：内部 `assistant` 消息回填 `{role:'assistant', content: string|null, tool_calls: rawToolCalls}`（保存模型返回的**原文同一数组引用**，不重建 / 不归一）；出站给 `callModel` 时再做深拷贝（见上）；每个调用回填 `{role:'tool', tool_call_id: rawCall.id, content: JSON.stringify(result)}`；**每次调用都新鲜调用 `readScheduleState`**（不缓存，多轮多调用各自读取最新状态）。
 
 ### 5.4 轮数 / 调用数上限
 
@@ -173,7 +182,7 @@ runReadOnlyTurn({
 
 ### 5.5 系统 prompt（`buildTurnSystemPrompt(nowMs)`）
 
-纯函数；非法 `nowMs` 抛 `TypeError`。包含：
+纯函数；**Phase2B-1 严格 nowMs**：须为有限 number 且安全范围 `[-8.64e15, 8.64e15−8h]`（`8.64e15 − 28,800,000`），`nowMs` 与 `nowMs+8h` 均可构造合法 Date；否则抛 `TypeError`，**不输出 NaN 墙钟**。包含：
 
 - 当前时刻 **UTC ISO 8601** 与 **Asia/Shanghai（UTC+08:00）墙钟**；相对时间一律以当前时间为准。
 - 只允许 `get_calendar_state`（含 query / limit 说明）。
@@ -197,49 +206,97 @@ runReadOnlyTurn({
 | `TURN_REQUIRED_READ_MISSING` | 尚未成功读取却返回最终回答（含首轮无工具、未读即答） | 0 读取、不再调模型；不采信模型自称已读 / 已写 |
 | `TURN_MAX_TOOL_ROUNDS` | 超过工具轮数 / 单轮调用数上限 | 超限批次不读、不再调模型 |
 
-## 6. 安全边界与已知限制（如实列出）
+> **共 6 个失败码**（Phase2B-1 不变）；**无写入声明拦截错误码 / 无 `TURN_WRITE_CLAIM_BLOCKED`**（claimGuard 已评估但撤回，见 §6.1）。
 
-### 6.1 确定性只读保障
+## 6. Phase 2B-1 最终收敛：严格性加固 + shadow 薄入口（无 claimGuard）
 
-- 唯一工具 allowlist 只有 `get_calendar_state`；无任何写工具 / 写函数 / 写 entry import；静态测试锁定 `tools.js` 零 import、`loop.js` 仅 `./tools.js`，排除 fs / db / 网络 / LLM / `readModels` / 写入口。
-- 名称 allowlist、参数、envelope、轮数 / 调用数校验均在读取前完成；任何非法整批 0 读取；读取失败 fail-closed、不猜数据。
-- `actor` / `nowMs` 只来自调用方注入上下文，模型 args / history / text 不能覆盖；`history` 清洗剥离 `tool_calls` / `system` / `tool` 等，防伪造工具回填。
+> **Phase2B-1 状态（task-72 最终 / task-73 文档）**：已实现（staged，未提交），待复审 / 验证；**仍非生产接入**——不接生产聊天 / 路由 / UI / reply、不调真实 LLM、不读写生产 DB、不返回用户路径、零写入、不改 `data/app.sqlite`。最终范围**只有两项**：① 严格性加固（`loop.js` / `tools.js`）；② 新 `shadow.js`（L4 薄入口）。`turn-engine.test.mjs` 24→**33（+9）**，`turn-state` 8 不变；manifest 5232→**5241（+9）**，files 621 不变；archtest 20/20；定向 **41/41**；additions 4 文件 / size 416；layer-review 416 entries（行）。
+
+### 6.1 范围裁决：claimGuard 已评估但撤回（不发布 / 不集成 / 不存在）
+
+- **裁决事实**：本轮曾评估 deterministic 写入完成声明检测方案（claimGuard）；经多轮独立复审，基于正则 / 词表的声明检测**持续存在自然句误杀 / 漏判**，因此决定**不发布、已撤回集成**，不进入 Phase2B-1，也不作为风险接受项保留。
+- **当前仓库事实**：`server/tomorrow/turnEngine/claimGuard.js` **不存在**；`loop.js` **不调用任何 guard / 不集成任何写入声明检测**；`TURN_ERROR_CODES` 仍为 **6 个**，**无 `TURN_WRITE_CLAIM_BLOCKED` / 任何写入声明拦截错误码**；`archtest/fiveLayers.mjs` / `layer-review.json` **无 claimGuard 层登记**；`turn-engine.test.mjs` 不包含 claimGuard 测试。
+- **最终回答语义**：loop 只在已成功读 ≥1 次后校验最终 `content` 为**非空字符串**；通过后**原样返回**（不做任何内容检测 / 拦截 / 改写），空 / 非字符串 content → `TURN_MODEL_FAILED`。**不得在任何现行文档把已撤回的 claimGuard 写成已发布功能、风险接受项、错误码或层登记。**
+- **只读安全边界**：仍是 **工具 allowlist（仅 `get_calendar_state`）+ 无写工具 / 无写函数 / 静态无写入口 + 依赖注入（callModel / readScheduleState 全部注入）+ 轮数 / 调用数 / 历史有界 + 首轮强制读取**；**不把 system prompt、任何文本检测或模型口头承诺当作安全边界**。
+- **未来**：若要声明层防护，需另行设计（不在本轮 / 不在 Phase2B-1）；本轮的只读边界不依赖任何自然语言检测。
+
+### 6.2 严格性加固
+
+| 项 | Phase2B-1 最终口径 | 实现 / 位置 |
+|---|---|---|
+| 入口校验导出 | `validateReadOnlyTurnInput(options = {})` 集中校验并返回规范化字段；`runReadOnlyTurn(options = {})` 首行调用；`shadow.js` 先调用同一函数区分入口校验失败 / 运行时异常；非法 → 固定中文 `TypeError`（`options` 为 null / 数组 / 原始值 / 函数等拒绝；不泄露原生英文错误）；**0 依赖调用** | `loop.js:211`（导出）、`loop.js:246-248`（run 入口） |
+| `actor` | **仅非空 string（`trim()` 后非空）合法**；null / undefined / 空串 / 纯空白 / 数字 / 对象 / 布尔 → `TypeError`，**0 依赖调用**；合法字符串**原样透传**（不擅自 trim / 改写）；`loop` 与 `tools` 同口径（`turnState` 本已要求非空 string） | `loop.js:226`；`tools.js:200-202`；`turnState.js` |
+| `response.ok` | **仅 `undefined` 或 `=== true` 可继续**；`false` / `0` / `'false'` / `null` / `''` / `1` / `'true'` / 对象 / 数组等任何其他值 → **`TURN_MODEL_FAILED`**（不信任、不继续） | `loop.js:286-287` |
+| 出站 messages / `tool_calls` | 每次调用 `callModel` 传 **深拷贝** `messages`：`tool_calls` 及其 `function`、嵌套对象 / 数组、附加字段逐层复制（WeakMap 兜底循环引用）；`callModel` 修改收到的嵌套对象 / 数组**不污染内部 messages 或后续轮次**；内部回填仍保存模型返回的 `tool_calls` **原文** | `cloneOutboundValue` / `snapshotMessagesForModel`（`loop.js:181-203`） |
+| `nowMs` | 有限 number，且 **`[-8.64e15, 8.64e15−8h]`**（`8.64e15 − 28,800,000`），`nowMs` 与 `nowMs+8h`（上海墙钟）均可构造合法 Date；极端值 → `TypeError`，**不输出 NaN 墙钟**；`loop` / `tools` / `buildTurnSystemPrompt` 同口径（`tools` 上下文同口径；`turnState` 仍为有限合法 Date 校验不变） | `loop.js:104-112,230,135-140`；`tools.js:187-191,203` |
+
+### 6.3 `turnEngine/shadow.js`：shadow 只读薄入口（L4，仅 import `./loop.js`）
+
+- **导出**：`TURN_SHADOW_MODE = 'shadow'`（`:28`，与返回 `mode` 一致；旧 `'shadow-readonly'` 约定废弃）、`runShadowReadOnlyTurn(options = {})`（`:34`）。
+- **唯一依赖 / 边界**：仅 `import { runReadOnlyTurn, validateReadOnlyTurnInput } from './loop.js'`；**自身不直接调用 `callModel` / `readScheduleState`**，不创建真实 LLM / DB / 网络客户端、不读环境变量、不写任何存储、不缓存、不重试、不落盘、不接生产聊天 / 路由 / UI / reply、**不返回用户路径**（调用方只能用于离线对照 / 评测 / 日志审计；不得把 `content` 直接展示或当作已生效动作）；**不附加任何内容检测 / 拦截**。
+- **流程**：① 先 `validateReadOnlyTurnInput(options)` 入口参数预校验；② 通过后只 `await runReadOnlyTurn(options)`；③ 返回 `{ ...turnResult, mode: TURN_SHADOW_MODE, readOnly: true }`（`mode/readOnly` 后置固定，不可被 turn 结果覆盖；`mode === 'shadow'` 与常量一致）。
+- **正常 / 业务失败透传**：turn 结果原样透传并附加 `{ mode:'shadow', readOnly:true }`：
+  - 成功：`{ ...turn 成功字段, mode:'shadow', readOnly:true }`（含 `ok:true/content/rounds/reads/modelCalls/toolCalls`）；
+  - 业务失败：`{ ...turn 失败字段, mode:'shadow', readOnly:true }`（含 `TURN_TOOL_NOT_ALLOWED` / `TURN_READ_FAILED` / `TURN_MODEL_FAILED` / `TURN_MAX_TOOL_ROUNDS` 等；无 `content`）。
+- **仅入口参数预校验失败 → `SHADOW_INVALID_INPUT`**：`validateReadOnlyTurnInput` 抛错（`options` 为 null / 数组 / 原始值 / 函数；`actor` 非非空字符串；`text` 为空；`callModel` / `readScheduleState` 非函数；`nowMs` 极端；`history` 非数组；`maxToolRounds` / `maxToolCallsPerRound` / `maxHistory` 非法等）→ **不调用任何依赖、不抛出**，返回固定中文安全壳：
+  `{ mode:'shadow', readOnly:true, ok:false, code:'SHADOW_INVALID_INPUT', message:'shadow 只读入口入参无效，未调用模型或读取依赖，未执行任何写入。' }`
+  **`runShadowReadOnlyTurn(null)` 同样安全中文**；不回显原始 `error.message` / 入参 / 堆栈。
+- **通过预校验后的运行时异常 → `SHADOW_FAILED`**：如 `options` 带抛错 getter 等导致 `runReadOnlyTurn` 仍抛出 → **不抛出**，返回固定安全壳：
+  `{ mode:'shadow', readOnly:true, ok:false, code:'SHADOW_FAILED', message:'shadow 只读入口运行时失败，已安全停止（未执行任何写入）。' }`
+  **不回显原始 `error.message` / 异常详情 / 入参、不宣称“未调用模型”**（异常发生时依赖可能已经被调用过），仅说明已安全停止、未执行任何写入。
+- **只读边界**：仍只读日程；shadow 不改变 loop 的任何只读、首读、轮数、历史、allowlist、错误码语义；无新写能力；无 guard / 内容检测。
+
+### 6.4 边界 / 不做项 / 下一步
+
+- 仍只读日程；不含任务 / 记忆 / 提醒投递 / 流式 / 多用户其他域；不接生产聊天 / 路由 / UI / reply；不调真实 LLM；不读写生产 DB；不返回用户路径；**真实 LLM E2E / 真实聊天未做**。
+- **下一步**：真正的 shadow 接线 / 受控接入与更多域（Phase2B-1 只提供严格性 + shadow 薄入口，不完成接线 / 产品化；真实 LLM E2E / 写能力不在本轮）。
+- **6 个失败码不变**：`TURN_TOOL_NOT_ALLOWED`、`TURN_TOOL_ARGS_INVALID`、`TURN_READ_FAILED`、`TURN_MODEL_FAILED`、`TURN_REQUIRED_READ_MISSING`、`TURN_MAX_TOOL_ROUNDS`；**无写入声明拦截错误码**（见 §6.1）。
+- 不改变 Phase1.5B 的 timeZone / 061 / CAS / B1/B2/B3 口径；不新增 dual-track 表或迁移。
+
+## 7. 安全边界与已知限制（如实列出）
+
+### 7.1 确定性只读保障
+
+- 唯一工具 allowlist 只有 `get_calendar_state`；无任何写工具 / 写函数 / 写 entry import；静态测试锁定 `tools.js` 零 import、`loop.js` 仅 `./tools.js`、`shadow.js` 仅 `./loop.js`，排除 fs / db / 网络 / LLM / `readModels` / 写入口；**无 claimGuard / 无内容检测依赖**。
+- 注入上下文校验（`validateReadOnlyTurnInput` / tools 上下文 → 固定中文 `TypeError`）先于工具处理；上下文合法时，名称 allowlist 先于参数解析 / 读取，参数、envelope、轮数 / 调用数校验均在读取前完成；任何非法整批 0 读取；读取失败 fail-closed、不猜数据。
+- `actor` / `nowMs` 只来自调用方注入上下文，模型 args / history / text 不能覆盖；`history` 清洗剥离 `tool_calls` / `system` / `tool` 等，防伪造工具回填；actor 严格非空 string（loop / tools）且 nowMs 安全范围避免极端值 / NaN 墙钟；出站 `tool_calls` 深拷贝、内部回填原文；`response.ok` 仅 `undefined`/`true` 可继续。
 - 每次工具调用新鲜读取真实 eventStore；无缓存、无快照共享、无写库、不改 `data/app.sqlite`。
-- L3/L4 不经过 kernel / ledger / effect / 写路径；Phase2A 与 Phase1.5B 写路径无耦合。
+- L3/L4 不经过 kernel / ledger / effect / 写路径；Phase2A / Phase2B-1 与 Phase1.5B 写路径无耦合。
+- **只读安全不依赖自然语言检测**：本轮曾评估的 claimGuard 已撤回、不发布 / 不集成 / 不存在（见 §6.1）；最终回答仅校验非空字符串并原样返回。
 
-### 6.2 范围与功能边界
+### 7.2 范围与功能边界
 
 - **只读日程**：不覆盖任务（task_create 等）、记忆、提醒投递 / 通知、流式响应、多用户其他域、会话状态持久化；不实现任何写操作。
-- **未接入生产聊天 / 路由**；不调真实 LLM；**真实 LLM E2E / 真实聊天未做**；当前只是可单测的核心模块 + 注入式循环。
+- **未接入生产聊天 / 路由 / UI / reply**；不调真实 LLM；**真实 LLM E2E / 真实聊天未做**；shadow 薄入口不返回用户路径、不自行调 LLM/DB；当前只是可单测的核心模块 + 注入式循环 + 薄包装。
 - **首轮强制读**：首次 `callModel` 始终 `toolChoice:'required'`；若模型首轮没有工具调用（即使文本声称已读 / 已写）→ `TURN_REQUIRED_READ_MISSING`，0 读取、不再调模型。
-- 只读模式遇到写入请求：system prompt 要求明确告知“当前只读验证模式不能修改”；确定性工具面也不存在任何写能力；不把模型口头承诺当写证据。
+- 只读模式遇到写入请求：system prompt 要求明确告知“当前只读验证模式不能修改”；确定性工具面也不存在任何写能力；不把模型口头承诺当写证据；**最终回答不做任何写入声明 / 内容检测（claimGuard 已撤回）**，只读安全边界仍是 allowlist / 无写工具 / 依赖注入 / 静态无写入口。
 - **分页 / 查询限制**：tools 固定向上游读取前 50 条（`limit:50`）再过滤 / 截断；`query` 只对这批快照按 title 子串（不区分大小写）过滤。上游超过 50 条时 `snapshot.hasMore=true` → 工具 `hasMore=true`（结果可能不完整）；**query 不保证覆盖 50 条之后的匹配项**，模型应如实说明不完整、不猜测。
-- `turnState` 的 `nowMs` 仅用于 `readAt`；不对日程做 now 过滤 / 未来窗口过滤；返回所有当前未软删日程（受 limit 截断），是否过去/未来由模型依据 prompt 当前时间判断。
+- `turnState` 的 `nowMs` 仅用于 `readAt`；不对日程做 now 过滤 / 未来窗口过滤；返回所有当前未软删日程（受 limit 截断），是否过去 / 未来由模型依据 prompt 当前时间判断。
 - **时区口径**：`readTurnScheduleState` 顶层 `timeZone` 固定 `Asia/Shanghai`（读取 / 日历口径，不是事件时区）；每条 event 自带 `timeZone`；不在此层做时区换算 / 多时区重复 / dayKey 计算；与 Phase1.5B 的 rrule/dayKey/range 上海口径一致。
 - owner 隔离 / 软删 / start ASC 排序沿用 `eventStore.listScheduleEvents`；demo owner 口径沿用 eventStore（`owner_id IS NULL` 等既有规则），非新增逻辑；`actor` 非空校验用于 fail-closed 防止缺失 actor 读 demo 行。
-- `loop` 对非法编程入参抛 `TypeError`；`tools` 仅上下文非法抛 `TypeError`；模型 / 工具预期内失败返回 `{ok:false, code, message}`，不抛异常。
+- `loop` / `validateReadOnlyTurnInput` 对非法编程入参抛 `TypeError`（0 依赖）；`tools` 仅上下文非法抛 `TypeError`；`shadow` 仅入口预校验失败收敛为 `SHADOW_INVALID_INPUT`，通过预校验后的运行时异常收敛为 `SHADOW_FAILED`，均不抛；模型 / 工具预期内失败返回 `{ok:false, code, message}`，不抛异常。
 
-### 6.3 后续 / 待复审
+### 7.3 后续 / 待复审
 
-- **仍待复审 / 待验证**：不写成已通过复审、已提交或已上线；P5 全量待 Lead 实跑。
-- **Phase 2B 下一步**：shadow / 受控接入（真实聊天接线前的受控验证；真实 LLM E2E / 真实聊天 / 写能力等不在 Phase2A）。
-- Phase2A 不改变 Phase1.5B 的 timeZone / 061 / CAS / B1/B2/B3 口径；也不新增 dual-track 表或迁移。
+- **仍待复审 / 待验证**：不写成已通过复审、已提交或已上线；Phase2A 已随 `f9ca8e68` 合入；Phase2B-1 工作树 staged、未提交、待复审；P5 全量 / build 由 Lead 实跑（待补结果）。
+- **下一步**：真正的 shadow 接线 / 受控接入与更多域（真实聊天接线前的受控验证；真实 LLM E2E / 真实聊天 / 写能力不在 Phase2B-1；Phase2B-1 仅提供严格性 + shadow 薄入口）。
+- Phase2A / Phase2B-1 不改变 Phase1.5B 的 timeZone / 061 / CAS / B1/B2/B3 口径；也不新增 dual-track 表或迁移。
 
-## 7. 验证口径与测试
+## 8. 验证口径与测试
 
-### 7.1 测试文件 / 用例数
+### 8.1 测试文件 / 用例数
 
 | 文件 | 用例数 | 覆盖 |
 |---|---|---|
-| `server/tomorrow/turn-state.test.mjs` | **8** | 空库默认参数；两 owner 隔离 + soft-delete 过滤 + `start ASC` + 紧凑字段 + 零写入；新鲜读取（更新 / 排序 / 软删立即反映、返回副本）；`limit` / `hasMore` 用 `limit+1` 探测（含恰好等于总数、51 条只返前 50 且 `hasMore=true`）；默认 / 上限 50 与 `limit=51` 被拒；非法 limit（不 clamp、不读库）与合法边界；非法 actor / nowMs 显式抛错；SQLite 读错原样上抛不吞、入参校验先于读库 |
-| `server/tomorrow/turn-engine.test.mjs` | **24** | tools：唯一冻结 schema、allowlist、参数校验、query / limit 边界、白名单投影、`hasMore` 语义、写 / 未知工具 0 读取、读取失败 fail-closed、空日程合法；loop：首轮 required → tool 回填 → auto 回答、多轮多调用新鲜读取、未读即答 / 自称已写拒绝、写工具整批 0 读、坏参数整批 0 读、读失败不猜、模型失败 / 空回答、轮数 4 / 单轮 3 上限与 4×3=12 / 5 次模型调用上界、用满轮后仍可最终回答、历史仅最近 12 条 user/assistant 纯文本并剥 tool_calls/system/tool、actor/nowMs 不可被模型覆盖、入参非法 TypeError、系统 prompt 内容、静态零外部依赖、envelope 宽容仅非安全字段、空日程读取后可答 |
-| **定向合计** | **32** | 全 fake（fake `callModel` / fake `readScheduleState` / 临时库）；**无真实 LLM** |
+| `server/tomorrow/turn-state.test.mjs` | **8**（Phase2A 起不变） | 真实 eventStore + 临时 SQLite：空库默认参数；两 owner 隔离 + soft-delete 过滤 + `start ASC` + 紧凑字段 + 零写入；新鲜读取（更新 / 排序 / 软删立即反映、返回副本）；`limit` / `hasMore` 用 `limit+1` 探测（含恰好等于总数、51 条只返前 50 且 `hasMore=true`）；默认 / 上限 50 与 `limit=51` 被拒；非法 limit（不 clamp、不读库）与合法边界；非法 actor / nowMs 显式抛错；SQLite 读错原样上抛不吞、入参校验先于读库 |
+| `server/tomorrow/turn-engine.test.mjs` | **33**（Phase2A 24 + **9** strictness / shadow / validate） | **Phase2A 24 保留（含必要 strictness 断言调整：actor 严格 / nowMs 安全范围 / `validateReadOnlyTurnInput` 导出 / 静态依赖收窄为 tools 无 import、loop 仅 tools、shadow 仅 loop）**：tools：唯一冻结 schema、allowlist、参数校验、query / limit 边界、白名单投影、`hasMore` 语义、写 / 未知工具 0 读取、读取失败 fail-closed、空日程合法；loop：首轮 required → tool 回填 → auto 回答、多轮多调用新鲜读取、未读即答 / 自称已写拒绝、写工具整批 0 读、坏参数整批 0 读、读失败不猜、模型失败 / 空回答、轮数 4 / 单轮 3 上限与 4×3=12 / 5 次模型调用上界、用满轮后仍可最终回答、历史仅最近 12 条 user/assistant 纯文本并剥 tool_calls/system/tool、actor/nowMs 不可被模型覆盖、入参非法 TypeError、系统 prompt 内容、静态零外部依赖、envelope 宽容仅非安全字段、空日程读取后可答。**Phase2B-1 新增 9**：① `response.ok` 严格（仅 undefined/true；false/0/'false'/null/''/1/'true'/对象/数组 → `TURN_MODEL_FAILED`）；② 出站 messages 深拷贝 `tool_calls`（callModel 改写不污染内部 / 后续轮次，内部回填原文）；③ 极端 nowMs 不输出 NaN 墙钟、越界抛 TypeError、loop/tools 拒绝极端上下文；④ 空 / 空白 / 非字符串最终回答仍 `TURN_MODEL_FAILED`；⑤ 最终回答只校验非空字符串并原样返回（**不做写入声明检测**；工具面仍只有只读 allowlist）；⑥ shadow 与 `runReadOnlyTurn` 等价（透传全部 turn 字段并附加 mode/readOnly）、`TURN_SHADOW_MODE='shadow'` 常量；⑦ shadow 业务失败透传（`TURN_TOOL_NOT_ALLOWED` / `TURN_REQUIRED_READ_MISSING` / `TURN_MODEL_FAILED`，保持 mode/readOnly 且无 content）；⑧ shadow 非法输入不抛、安全返回 `SHADOW_INVALID_INPUT`、不调用任何注入依赖、不回显原始入参；⑨ shadow 错误壳（仅入口校验失败 `SHADOW_INVALID_INPUT`；运行时异常 `SHADOW_FAILED`，固定文案、不回显原始错误、不宣称未调用模型；mode 与常量一致；`runShadowReadOnlyTurn(null)` 安全中文；`validateReadOnlyTurnInput` 拒绝 null / 数组 / 原始值 / 函数并抛固定中文 TypeError） |
+| **定向合计** | **41** | **loop/tools 全 fake；turn-state 真实 eventStore + 临时 SQLite；无真实 LLM**；turn-state 8 不变 |
 
-### 7.2 架构 / 全量验证
+### 8.2 架构 / 全量验证
 
-- **archtest**：20/20（`dependencies` 3 + `fiveLayers` 7 + `kernel` 4 + `layerReview` 3 + `p0` 3）；`fiveLayers.mjs` additions 3 文件已登记；`layer-review.json` 3 entries evidenceLine = state 31 / tools 187 / loop 168（与源码逐字一致）。
-- **定向测试**：32/32（task-63 提供口径；文档 Agent 未运行测试）。
-- **P5 全量**：**待 Lead 实跑**（未执行）；当前 manifest **`cases: 5232`**、**`files` 621**。
-- **计数**：manifest `cases` 由 5200 → **5232**（**+32**：turn-state 8 + turn-engine 24）；`files` **621**（新增 2 个 test 文件）；历史值 5141 / 5144 / 5155 / 5160 / 5177 / 5187 / 5195 / 5200 保留不覆盖。
-- 回归要求（复审 / Lead 实跑口径）：定向 32/32、archtest 20/20、P5 全量；保持 `data/app.sqlite` 不写入（测试隔离）；无真实 LLM / 网络调用；不回归 Phase1.5B 时区 / CAS / 写路径。
-- 文档 Agent 已核对：manifest `cases=5232`、`files` 621；测试声明数 `turn-state` 8 / `turn-engine` 24；archtest 5 文件共 20 test；`layer-review` evidenceLine 与源码导出行一致；**未运行测试、未声称通过复审**。
+- **archtest**：**20/20**（`dependencies` 3 + `fiveLayers` 7 + `kernel` 4 + `layerReview` 3 + `p0` 3）；`fiveLayers.mjs` additions **4 个文件**已登记（`readModels/turnState.js` → 3；`turnEngine/tools.js` → 4；`turnEngine/loop.js` → 4；`turnEngine/shadow.js` → 4；**additions size 416**）；`layer-review.json` **416 entries（行）**，evidenceLine = **state 31 / tools 197 / loop 246 / shadow 34**（与源码逐字一致；**无 claimGuard 层登记**）。
+- **定向测试**：**41/41**（turn-state 8 + turn-engine 33；loop/tools 全 fake；turn-state 真实 eventStore + 临时 SQLite；无真实 LLM；task-73 / Lead 实测口径）。
+- **P5 全量 / build**：**待 Lead 实跑**（未执行 / 待补结果）；当前 manifest **`cases: 5241`**、**`files` 621**。
+- **计数**：manifest `cases` 由 5232 → **5241**（**+9**；turn-state 8 不变，turn-engine 24→33）；`files` **621** 不变（无新测试文件）。较 task-60 时点 5200 累计 **+41**（Phase2A +32 + Phase2B-1 +9；另 5187→5200 为 timezone +13）；历史值 5141 / 5144 / 5155 / 5160 / 5177 / 5187 / 5195 / 5200 / 5232 保留不覆盖。
+- 回归要求（复审 / Lead 实跑口径）：定向 **41/41**、archtest **20/20**、P5 全量 / build；保持 `data/app.sqlite` 不写入（测试隔离 / 不读写生产 DB）；无真实 LLM / 网络调用 / 不返回用户路径；不回归 Phase1.5B 时区 / CAS / 写路径与 Phase2A 只读行为。
+- 文档 Agent 已核对：manifest `cases=5241`、`files` 621；测试声明数 `turn-state` **8** / `turn-engine` **33**；archtest 5 文件共 **20** test；`fiveLayers` additions size **416**；`layer-review` 416 entries；evidenceLine 与源码导出行一致（state31 / tools197 / loop246 / shadow34）；**未运行测试、未声称通过复审**；定向 41/41、archtest 20/20 为 task-73 / Lead 实测口径；P5 全量 / build 待 Lead 实跑。

@@ -1,10 +1,12 @@
-// Phase2A Turn Engine 契约/安全测试（只读循环，全部注入 fake callModel / fake readScheduleState）。
+// Phase2A/2B-1 Turn Engine 契约/安全测试（只读循环 + 严格性加固 + shadow 薄入口；
+// 全部注入 fake callModel / fake readScheduleState）。
 // 不调真实 LLM、不读真实数据库、不启动服务；node --test server/tomorrow/turn-engine.test.mjs。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as toolsModule from './turnEngine/tools.js';
 import * as loopModule from './turnEngine/loop.js';
+import * as shadowModule from './turnEngine/shadow.js';
 import {
   TURN_READ_ARGS_MAX_LENGTH,
   TURN_READ_DEFAULT_LIMIT,
@@ -25,11 +27,17 @@ import {
   TURN_HISTORY_LIMIT,
   buildTurnSystemPrompt,
   runReadOnlyTurn,
+  validateReadOnlyTurnInput,
 } from './turnEngine/loop.js';
+import { TURN_SHADOW_MODE, runShadowReadOnlyTurn } from './turnEngine/shadow.js';
 
 const NOW = Date.UTC(2026, 11, 17, 0, 30, 0); // 2026-12-17T00:30:00.000Z = Asia/Shanghai 08:30:00
 const NOW_ISO = new Date(NOW).toISOString();
 const SH_TZ = 'Asia/Shanghai';
+// 可安全生成上海墙钟（+08:00）的最大/最小 nowMs：Date 最大时间值 8.64e15 ms 给 +8h 位移留余量。
+const MAX_DATE_MS = 8.64e15;
+const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
+const MAX_SHIFTED_MS = MAX_DATE_MS - SHANGHAI_OFFSET_MS;
 
 function evt(id, title, extra = {}) {
   return {
@@ -544,8 +552,6 @@ test('tools: 空日程是合法读取；readAt/timeZone 缺失时有安全回退
   for (const leaked of ['secret', 'owner', 'deletedAt']) assert.equal(leaked in res2.events[0], false, leaked);
 });
 
-// ───────────────────────────── loop.js ─────────────────────────────
-
 test('loop: 首轮 required 强制读取 → assistant.tool_calls 原文 + role tool 回填 → 第二轮 auto 最终回答', async () => {
   const rawCalls = [readCall({}, 'call_read_1')];
   const events = [evt('e1', '季度评审会', { secret: 'TOP-SECRET' }), evt('e2', '晨会')];
@@ -599,7 +605,11 @@ test('loop: 首轮 required 强制读取 → assistant.tool_calls 原文 + role 
   const assistantMessage = second.messages[4];
   assert.deepEqual(Object.keys(assistantMessage).sort(), ['content', 'role', 'tool_calls']);
   assert.equal(assistantMessage.content, null);
-  assert.equal(assistantMessage.tool_calls, rawCalls); // 原文：同一数组、同一 arguments 字符串，不重建/不归一
+  // Phase2B-1：出站 messages 深拷贝 tool_calls（不共享引用，防 callModel 改写嵌套对象污染内部）；内部回填仍保存原文。
+  assert.deepEqual(assistantMessage.tool_calls, rawCalls);
+  assert.notEqual(assistantMessage.tool_calls, rawCalls);
+  assert.notEqual(assistantMessage.tool_calls[0], rawCalls[0]);
+  assert.notEqual(assistantMessage.tool_calls[0].function, rawCalls[0].function);
   assert.equal(assistantMessage.tool_calls[0].function.arguments, '{}');
   const toolMessage = second.messages[5];
   assert.deepEqual(second.messages.filter((m) => m.role === 'tool').length, 1);
@@ -630,7 +640,7 @@ test('loop: 每次工具调用都新鲜读取（多轮多调用不缓存），�
   const model = makeModel(
     { ok: true, content: '稍等，我查一下。', toolCalls: rawRound1 },
     { ok: true, content: null, toolCalls: rawRound2 },
-    finalResponse('晨会已改期到周五，另外还有评审会复盘。'),
+    finalResponse('晨会现在的标题是“晨会（改期到周五）”，另外还有评审会复盘。'),
   );
   const res = await runReadOnlyTurn({
     actor: 'u-1',
@@ -672,7 +682,8 @@ test('loop: 每次工具调用都新鲜读取（多轮多调用不缓存），�
   assert.deepEqual(p2.events.map((e) => e.title), ['评审会']);
   assert.equal(p2.returned, 1);
   assert.equal(p2.hasMore, false);
-  assert.equal(secondReq.messages[2].tool_calls, rawRound1); // 原文
+  assert.deepEqual(secondReq.messages[2].tool_calls, rawRound1); // 原文内容（出站为深拷贝）
+  assert.notEqual(secondReq.messages[2].tool_calls, rawRound1);
   assert.equal(secondReq.messages[2].content, '稍等，我查一下。'); // 工具轮 assistant content 原文保留
 
   // 第 3 次模型调用看到第二轮的 2 条新回填：必须反映新快照（不是第一轮缓存的旧数据）。
@@ -689,7 +700,8 @@ test('loop: 每次工具调用都新鲜读取（多轮多调用不缓存），�
   assert.deepEqual(p4.events.map((e) => e.title), ['评审会复盘']);
   assert.equal(p4.returned, 1);
   assert.equal(p4.hasMore, false);
-  assert.equal(thirdReq.messages[5].tool_calls, rawRound2);
+  assert.deepEqual(thirdReq.messages[5].tool_calls, rawRound2);
+  assert.notEqual(thirdReq.messages[5].tool_calls, rawRound2);
 });
 
 test('loop: 模型首轮直接回答（toolCalls:[]）→ TURN_REQUIRED_READ_MISSING、0 读取、不再调模型；自称已写入也不算读取', async () => {
@@ -1080,7 +1092,8 @@ test('loop: 单轮调用上限与总调用上限有界 fail-closed（默认每�
       { name: 'get_calendar_state', args: { limit: 1 }, ok: true },
     ]);
     const req2 = model.calls[1];
-    assert.equal(req2.messages[2].tool_calls, round1Response.toolCalls); // 原文引用回填
+    assert.deepEqual(req2.messages[2].tool_calls, round1Response.toolCalls); // 原文内容（出站为深拷贝）
+    assert.notEqual(req2.messages[2].tool_calls, round1Response.toolCalls);
     assert.equal(req2.messages[3].tool_call_id, 'a');
     assert.equal(req2.messages[4].tool_call_id, 'b');
     assert.equal(JSON.parse(req2.messages[3].content).returned, 2);
@@ -1251,9 +1264,20 @@ test('loop: actor/nowMs 只来自注入上下文（不来自 args/历史/text）
     assert.equal(res.code, TURN_ERROR_CODES.TURN_TOOL_ARGS_INVALID, rawArgs);
     assert.equal(reader.calls.length, 0, rawArgs);
   }
-  // 其他非空 actor（对象）原样透传，引擎不擅自改写。
+  // Phase2B-1：actor 严格为非空字符串（trim 后非空）；空串/空白/number/object/bool 等一律 TypeError、零依赖调用。
+  for (const badActor of ['', '   ', '\t\n', 0, 1, true, false, { ownerId: 'actor-B' }, ['actor-B'], () => 'actor-B']) {
+    const reader = makeReader(snapshot([]));
+    const model = makeModel(toolResponse(readCall({}, 'c1')), finalResponse('不应到达'));
+    await assert.rejects(
+      () => runReadOnlyTurn({ actor: badActor, text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader }),
+      TypeError,
+    );
+    assert.equal(reader.calls.length, 0);
+    assert.equal(model.calls.length, 0);
+  }
+  // 合法字符串 actor（含首尾空白但 trim 后非空）原样透传给读依赖，引擎不擅自 trim/改写。
   {
-    const actor = { ownerId: 'actor-B' };
+    const actor = '  actor-B  ';
     const reader = makeReader(snapshot([]));
     const model = makeModel(toolResponse(readCall({}, 'c1')), finalResponse('没有日程。'));
     const res = await runReadOnlyTurn({ actor, text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader });
@@ -1271,6 +1295,12 @@ test('loop: 入参非法抛 TypeError 且不调用 callModel/readScheduleState�
     {},
     { ...base, actor: null },
     { ...base, actor: undefined },
+    { ...base, actor: '' },
+    { ...base, actor: '   ' },
+    { ...base, actor: 0 },
+    { ...base, actor: false },
+    { ...base, actor: {} },
+    { ...base, actor: ['u-1'] },
     { ...base, text: '' },
     { ...base, text: '   ' },
     { ...base, text: 123 },
@@ -1293,6 +1323,13 @@ test('loop: 入参非法抛 TypeError 且不调用 callModel/readScheduleState�
     { ...base, maxHistory: 1.5 },
     { ...base, history: 'bad' },
     { ...base, history: {} },
+    // 极端 nowMs：原 Date 合法但 +8h 上海墙钟溢出（会输出 NaN 墙钟）→ TypeError；超出 Date 范围同样拒绝。
+    { ...base, nowMs: MAX_SHIFTED_MS + 1 },
+    { ...base, nowMs: MAX_DATE_MS },
+    { ...base, nowMs: -MAX_DATE_MS - 1 },
+    { ...base, nowMs: Number.MAX_SAFE_INTEGER },
+    { ...base, nowMs: -Number.MAX_SAFE_INTEGER },
+    { ...base, nowMs: 1e20 },
   ];
   for (const input of bads) await assert.rejects(() => runReadOnlyTurn(input), TypeError);
   await assert.rejects(() => runReadOnlyTurn(), TypeError);
@@ -1302,7 +1339,13 @@ test('loop: 入参非法抛 TypeError 且不调用 callModel/readScheduleState�
   const execBase = { readScheduleState: reader, actor: 'u-1', nowMs: NOW };
   await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...execBase, readScheduleState: null }), TypeError);
   await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...execBase, actor: null }), TypeError);
+  for (const badActor of ['', '   ', 0, false, {}, ['u-1']]) {
+    await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...execBase, actor: badActor }), TypeError);
+  }
   await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...execBase, nowMs: NaN }), TypeError);
+  await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...execBase, nowMs: MAX_SHIFTED_MS + 1 }), TypeError);
+  await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...execBase, nowMs: MAX_DATE_MS }), TypeError);
+  await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...execBase, nowMs: -MAX_DATE_MS - 1 }), TypeError);
   await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}'), TypeError);
   assert.equal(reader.calls.length, 0);
 });
@@ -1332,16 +1375,19 @@ test('prompt: 中文系统提示含 UTC ISO 与上海墙钟、强制先读、禁
   assert.throws(() => buildTurnSystemPrompt('x'), TypeError);
 });
 
-test('static: 运行时零外部依赖（tools 无 import；loop 仅 ./tools.js），无 fs/db/网络/LLM/readModels/写函数', () => {
-  const toolsSrc = readFileSync(new URL('./turnEngine/tools.js', import.meta.url), 'utf8');
-  const loopSrc = readFileSync(new URL('./turnEngine/loop.js', import.meta.url), 'utf8');
-  const toolsCode = stripComments(toolsSrc);
-  const loopCode = stripComments(loopSrc);
+test('static: 运行时零外部依赖（tools 无 import；loop 仅 ./tools.js；shadow 仅 ./loop.js），无 fs/db/网络/LLM/readModels/写函数', () => {
+  const sources = {
+    'tools.js': readFileSync(new URL('./turnEngine/tools.js', import.meta.url), 'utf8'),
+    'loop.js': readFileSync(new URL('./turnEngine/loop.js', import.meta.url), 'utf8'),
+    'shadow.js': readFileSync(new URL('./turnEngine/shadow.js', import.meta.url), 'utf8'),
+  };
+  const codes = Object.fromEntries(Object.entries(sources).map(([name, src]) => [name, stripComments(src)]));
 
-  // 依赖图：tools.js 零 import；loop.js 只 import 同层 ./tools.js；无 re-export/动态 import/require。
-  assert.deepEqual(importSpecifiers(toolsSrc), []);
-  assert.deepEqual(importSpecifiers(loopSrc), ['./tools.js']);
-  for (const [label, src] of [['tools.js', toolsSrc], ['loop.js', loopSrc]]) {
+  // 依赖图：tools 零 import；loop 只 import 同层 ./tools.js；shadow 只 import ./loop.js；无 re-export/动态 import/require。
+  assert.deepEqual(importSpecifiers(sources['tools.js']), []);
+  assert.deepEqual(importSpecifiers(sources['loop.js']), ['./tools.js']);
+  assert.deepEqual(importSpecifiers(sources['shadow.js']), ['./loop.js']);
+  for (const [label, src] of Object.entries(sources)) {
     assert.equal(/^\s*export\s+[^;]*?\bfrom\s+['"]/m.test(src), false, label + ' 不应有 re-export');
     assert.equal(/\bimport\s*\(/.test(src), false, label + ' 不应有动态 import');
     assert.equal(/\brequire\s*\(/.test(stripComments(src)), false, label + ' 不应有 require');
@@ -1365,11 +1411,11 @@ test('static: 运行时零外部依赖（tools 无 import；loop 仅 ./tools.js�
     /\banthropic\b/i,
     /\bwriteFileSync\b/,
   ];
-  for (const [label, code] of [['tools.js', toolsCode], ['loop.js', loopCode]]) {
+  for (const [label, code] of Object.entries(codes)) {
     for (const re of forbidden) assert.equal(re.test(code), false, label + ' 命中禁止模式 ' + re);
   }
 
-  // 运行时导出面：清单精确固定；无写函数/写动词命名；两个执行入口均为 async function。
+  // 运行时导出面：清单精确固定；能力层（tools/loop/shadow）无写函数/写动词命名；执行入口均为 async function。
   assert.deepEqual(Object.keys(toolsModule).sort(), [
     'TURN_EVENT_FIELDS',
     'TURN_READ_ARGS_MAX_LENGTH',
@@ -1390,20 +1436,41 @@ test('static: 运行时零外部依赖（tools 无 import；loop 仅 ./tools.js�
     'TURN_HISTORY_LIMIT',
     'buildTurnSystemPrompt',
     'runReadOnlyTurn',
+    'validateReadOnlyTurnInput',
   ]);
+  assert.deepEqual(Object.keys(shadowModule).sort(), ['TURN_SHADOW_MODE', 'runShadowReadOnlyTurn']);
   const writeVerb = /(?:^|_)(?:create|update|delete|remove|insert|patch|set|save|write|add|send|post|put|apply|writefile|writefilesync)(?:_|$)/i;
-  for (const [label, names] of [['tools', Object.keys(toolsModule)], ['loop', Object.keys(loopModule)]]) {
+  for (const [label, names] of [
+    ['tools', Object.keys(toolsModule)],
+    ['loop', Object.keys(loopModule)],
+    ['shadow', Object.keys(shadowModule)],
+  ]) {
     for (const name of names) assert.equal(writeVerb.test(name), false, label + ' 导出名疑似写函数: ' + name);
   }
   assert.equal(toolsModule.executeReadOnlyTurnTool.constructor.name, 'AsyncFunction');
   assert.equal(loopModule.runReadOnlyTurn.constructor.name, 'AsyncFunction');
+  assert.equal(shadowModule.runShadowReadOnlyTurn.constructor.name, 'AsyncFunction');
+  // shadow 是薄入口：先 validateReadOnlyTurnInput 预校验，再只转调 runReadOnlyTurn(options)；自身不直接调用 callModel/readScheduleState、不创建任何客户端/默认依赖。
+  assert.equal(/\bcallModel\s*\(/.test(codes['shadow.js']), false);
+  assert.equal(/\breadScheduleState\s*\(/.test(codes['shadow.js']), false);
+  assert.equal(/\brunReadOnlyTurn\s*\(/.test(codes['shadow.js']), true);
+  assert.equal(/\bvalidateReadOnlyTurnInput\s*\(/.test(codes['shadow.js']), true);
+  assert.equal(TURN_SHADOW_MODE, 'shadow');
   // allowlist 运行时只含一个只读工具，绝不含写工具名。
   assert.deepEqual(TURN_READ_TOOLS.map((t) => t.function.name), ['get_calendar_state']);
   for (const writeTool of ['task_create', 'task_update', 'task_delete', 'delete_event', 'update_event', 'create_event', 'set_reminder', 'memory_add', 'memory_delete']) {
     assert.equal(TURN_READ_TOOLS.some((t) => t.function.name === writeTool), false, writeTool);
     assert.equal(isTurnReadToolName(writeTool), false, writeTool);
   }
-  // 文档化口径：tools.js 的失败码与 loop.js 的 TURN_ERROR_CODES 对同一字符串一致。
+  // 文档化口径：TURN_ERROR_CODES 恰为 6 码（工具名/参数/读取/模型/必须读取/轮数）；与 tools.js 失败码一致。
+  assert.deepEqual(Object.keys(TURN_ERROR_CODES).sort(), [
+    'TURN_MAX_TOOL_ROUNDS',
+    'TURN_MODEL_FAILED',
+    'TURN_READ_FAILED',
+    'TURN_REQUIRED_READ_MISSING',
+    'TURN_TOOL_ARGS_INVALID',
+    'TURN_TOOL_NOT_ALLOWED',
+  ]);
   assert.equal(TURN_ERROR_CODES.TURN_TOOL_NOT_ALLOWED, TURN_TOOL_ERROR_CODES.TURN_TOOL_NOT_ALLOWED);
   assert.equal(TURN_ERROR_CODES.TURN_TOOL_ARGS_INVALID, TURN_TOOL_ERROR_CODES.TURN_TOOL_ARGS_INVALID);
   assert.equal(TURN_ERROR_CODES.TURN_READ_FAILED, TURN_TOOL_ERROR_CODES.TURN_READ_FAILED);
@@ -1430,7 +1497,8 @@ test('loop: 信封宽容仅限非安全字段 —— type 缺省按 function、�
     ]);
     assert.equal(reader.calls.length, 2);
     const req2 = model.calls[1];
-    assert.equal(req2.messages[2].tool_calls, rawCalls);
+    assert.deepEqual(req2.messages[2].tool_calls, rawCalls);
+    assert.notEqual(req2.messages[2].tool_calls, rawCalls);
     assert.equal(req2.messages[3].tool_call_id, 'dup');
     assert.equal(req2.messages[4].tool_call_id, 'dup');
     assert.equal(JSON.parse(req2.messages[3].content).returned, 2);
@@ -1450,6 +1518,12 @@ test('loop: 信封宽容仅限非安全字段 —— type 缺省按 function、�
     assert.equal(res.reads, 0);
   }
 });
+
+
+
+// ───────────────────────── Phase2B-1：严格性加固（ok / 深拷贝 / 极端 nowMs） + 最终回答原样返回 ─────────────────────────
+
+
 
 test('loop: 空日程读取（events:[]）是有效读取；模型可据此最终回答，tool 回填为合法空结果 JSON', async () => {
   const reader = makeReader({ ok: true, readAt: NOW_ISO, timeZone: SH_TZ, events: [], hasMore: false, returned: 0, limit: 50 });
@@ -1478,4 +1552,435 @@ test('loop: 空日程读取（events:[]）是有效读取；模型可据此最�
   });
   // 空结果没有被当作读取失败：模型拿到的 tool 回填是 ok:true + 空 events，由 prompt 约束“无数据不要猜”。
   assert.equal(JSON.parse(toolMsg.content).ok, true);
+});
+
+test('loop: response.ok 严格 —— 仅 undefined 或 true 可继续；false/0/\'false\'/null/\'\'/1/\'true\'/对象/数组均 TURN_MODEL_FAILED', async () => {
+  const badOk = [false, 0, -1, 'false', 'true', null, '', 1, {}, [], [true]];
+  for (const okValue of badOk) {
+    const reader = makeReader(snapshot([evt('e1', '晨会')]));
+    const model = makeModel({ ok: okValue, content: null, toolCalls: [readCall({}, 'c1')] }, finalResponse('有一场晨会。'));
+    const res = await runReadOnlyTurn({ actor: 'u-1', text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader });
+    assert.equal(res.ok, false, JSON.stringify(okValue));
+    assert.equal(res.code, TURN_ERROR_CODES.TURN_MODEL_FAILED, JSON.stringify(okValue));
+    assert.equal(res.modelCalls, 1, JSON.stringify(okValue));
+    assert.equal(res.rounds, 0, JSON.stringify(okValue));
+    assert.equal(res.reads, 0, JSON.stringify(okValue));
+    assert.equal(reader.calls.length, 0, JSON.stringify(okValue));
+    assert.equal(model.calls.length, 1, JSON.stringify(okValue));
+    assert.equal('content' in res, false, JSON.stringify(okValue));
+  }
+  // ok:true 与 ok 缺省（undefined）都可正常完成完整流程。
+  for (const first of [
+    { ok: true, content: null, toolCalls: [readCall({}, 'c1')] },
+    { content: null, toolCalls: [readCall({}, 'c1')] },
+  ]) {
+    const reader = makeReader(snapshot([evt('e1', '晨会')]));
+    const model = makeModel(first, { content: '今天有一场晨会。', toolCalls: [] });
+    const res = await runReadOnlyTurn({ actor: 'u-1', text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader });
+    assert.equal(res.ok, true);
+    assert.equal(res.content, '今天有一场晨会。');
+    assert.equal(res.rounds, 1);
+    assert.equal(res.reads, 1);
+    assert.equal(res.modelCalls, 2);
+  }
+});
+
+test('loop: 出站 messages 深拷贝 tool_calls —— callModel 改写收到的嵌套对象/数组不污染内部 messages 与后续轮次', async () => {
+  const rawCalls = [
+    {
+      id: 'c1',
+      type: 'function',
+      index: 0,
+      function: { name: 'get_calendar_state', arguments: '{"query":"晨会"}', note: 'orig-fn' },
+      meta: { tags: ['orig'] },
+    },
+  ];
+  const reader = makeReader(snapshot([evt('e1', '晨会'), evt('e2', '评审会')]));
+  let sawMutatedView = false;
+  const model = makeModel(
+    { ok: true, content: '先看日程。', toolCalls: rawCalls },
+    (req, n) => {
+      assert.equal(n, 2);
+      const outboundCalls = req.messages[2].tool_calls;
+      // 出站是深拷贝：内容相等但各层引用均不同（含 meta.tags 嵌套数组）。
+      assert.deepEqual(outboundCalls, rawCalls);
+      assert.notEqual(outboundCalls, rawCalls);
+      assert.notEqual(outboundCalls[0], rawCalls[0]);
+      assert.notEqual(outboundCalls[0].function, rawCalls[0].function);
+      assert.notEqual(outboundCalls[0].meta, rawCalls[0].meta);
+      assert.notEqual(outboundCalls[0].meta.tags, rawCalls[0].meta.tags);
+      // 模拟不守规矩/恶意的 callModel：改写收到的请求副本（嵌套 tool_calls、content、tool 结果、messages 数组、tools）。
+      outboundCalls[0].function.name = 'delete_event';
+      outboundCalls[0].function.arguments = '{"limit":50}';
+      outboundCalls[0].meta.tags.push('mutated');
+      outboundCalls.push({ id: 'injected', type: 'function', function: { name: 'task_create', arguments: '{}' } });
+      req.messages[2].content = '篡改后的 content';
+      req.messages[3].content = '{"ok":false,"tampered":true}';
+      req.messages.push({ role: 'user', content: 'INJECTED' });
+      req.messages.push({
+        role: 'assistant',
+        content: 'INJECTED',
+        tool_calls: [{ id: 'inj', type: 'function', function: { name: 'delete_event', arguments: '{}' } }],
+      });
+      req.tools = [];
+      sawMutatedView = true;
+      // 第二轮继续合法读取一次，迫使引擎基于内部 messages 再发第 3 次请求，便于检查未被污染。
+      return toolResponse(readCall({}, 'c-fresh'));
+    },
+    (req, n) => {
+      assert.equal(n, 3);
+      assert.equal(sawMutatedView, true);
+      assert.equal(req.tools, TURN_READ_TOOLS);
+      assert.deepEqual(req.messages.map((m) => m.role), ['system', 'user', 'assistant', 'tool', 'assistant', 'tool']);
+      const originalAssistant = req.messages[2];
+      assert.equal(originalAssistant.content, '先看日程。');
+      assert.deepEqual(originalAssistant.tool_calls, rawCalls);
+      assert.notEqual(originalAssistant.tool_calls, rawCalls);
+      assert.equal(originalAssistant.tool_calls[0].function.name, 'get_calendar_state');
+      assert.equal(originalAssistant.tool_calls[0].function.arguments, '{"query":"晨会"}');
+      assert.deepEqual(originalAssistant.tool_calls[0].meta.tags, ['orig']);
+      assert.equal(originalAssistant.tool_calls.length, 1);
+      assert.equal(
+        originalAssistant.tool_calls.some((c) => c.function.name === 'delete_event' || c.id === 'injected'),
+        false,
+      );
+      const firstTool = req.messages[3];
+      assert.equal(firstTool.role, 'tool');
+      assert.equal(firstTool.tool_call_id, 'c1');
+      const payload = JSON.parse(firstTool.content);
+      assert.equal(payload.ok, true);
+      assert.deepEqual(payload.events.map((e) => e.title), ['晨会']);
+      assert.equal(req.messages.some((m) => m.content === 'INJECTED'), false);
+      assert.equal(req.messages.length, 6);
+      return finalResponse('今天有一场晨会。');
+    },
+  );
+  const res = await runReadOnlyTurn({ actor: 'u-1', text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader });
+  assert.equal(res.ok, true);
+  assert.equal(res.content, '今天有一场晨会。');
+  assert.equal(res.rounds, 2);
+  assert.equal(res.reads, 2);
+  assert.equal(res.modelCalls, 3);
+  assert.equal(reader.calls.length, 2);
+  assert.deepEqual(res.toolCalls, [
+    { name: 'get_calendar_state', args: { query: '晨会' }, ok: true },
+    { name: 'get_calendar_state', args: {}, ok: true },
+  ]);
+  // 原始模型响应对象/原始 rawCalls 也未被污染（出站是深拷贝）。
+  assert.deepEqual(rawCalls[0].function, { name: 'get_calendar_state', arguments: '{"query":"晨会"}', note: 'orig-fn' });
+  assert.deepEqual(rawCalls[0].meta.tags, ['orig']);
+  assert.equal(rawCalls.length, 1);
+});
+
+test('prompt/nowMs: 极端 nowMs 不输出 NaN 墙钟、越界抛 TypeError；loop/tools 同口径拒绝极端上下文', async () => {
+  assert.equal(MAX_SHIFTED_MS, 8639999971200000);
+  const promptMax = buildTurnSystemPrompt(MAX_SHIFTED_MS);
+  assert.equal(promptMax.includes(new Date(MAX_SHIFTED_MS).toISOString()), true);
+  assert.equal(promptMax.includes('+275760-09-12T16:00:00.000Z'), true);
+  assert.equal(promptMax.includes('275760-09-13 00:00:00'), true);
+  assert.equal(promptMax.includes('NaN'), false);
+  const promptMin = buildTurnSystemPrompt(-MAX_DATE_MS);
+  assert.equal(promptMin.includes(new Date(-MAX_DATE_MS).toISOString()), true);
+  assert.equal(promptMin.includes('-271821-04-20T00:00:00.000Z'), true);
+  assert.equal(promptMin.includes('-271821-04-20 08:00:00'), true);
+  assert.equal(promptMin.includes('NaN'), false);
+  for (const badNow of [
+    MAX_SHIFTED_MS + 1,
+    MAX_DATE_MS,
+    Number.MAX_SAFE_INTEGER,
+    -MAX_DATE_MS - 1,
+    -Number.MAX_SAFE_INTEGER,
+    1e20,
+    NaN,
+    Infinity,
+    -Infinity,
+    '123',
+    null,
+  ]) {
+    assert.throws(() => buildTurnSystemPrompt(badNow), TypeError, String(badNow));
+  }
+  // loop：极端 nowMs 在入口抛 TypeError、不调用任何依赖；边界内合法值透传给读依赖且 prompt 无 NaN。
+  {
+    const reader = makeReader(snapshot([]));
+    const model = makeModel(toolResponse(readCall({}, 'c1')), finalResponse('今天没有安排。'));
+    const base = { actor: 'u-1', text: '今天有什么安排？', callModel: model, readScheduleState: reader };
+    for (const badNow of [MAX_SHIFTED_MS + 1, MAX_DATE_MS, -MAX_DATE_MS - 1, Number.MAX_SAFE_INTEGER]) {
+      await assert.rejects(() => runReadOnlyTurn({ ...base, nowMs: badNow }), TypeError);
+    }
+    assert.equal(model.calls.length, 0);
+    assert.equal(reader.calls.length, 0);
+    const res = await runReadOnlyTurn({ ...base, nowMs: MAX_SHIFTED_MS });
+    assert.equal(res.ok, true);
+    assert.equal(reader.calls.length, 1);
+    assert.equal(reader.calls[0].opts.nowMs, MAX_SHIFTED_MS);
+    assert.equal(model.calls[0].messages[0].content.includes('275760-09-13 00:00:00'), true);
+    assert.equal(model.calls[0].messages[0].content.includes('NaN'), false);
+  }
+  // tools：同口径（原 Date 合法但 +8h 溢出仍 TypeError、0 读取）；边界内合法值正常读取并按 nowMs 回退 readAt。
+  {
+    const reader = makeReader({ ok: true, events: [] });
+    const ctx = { readScheduleState: reader, actor: 'u-1' };
+    await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...ctx, nowMs: MAX_SHIFTED_MS + 1 }), TypeError);
+    await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...ctx, nowMs: MAX_DATE_MS }), TypeError);
+    await assert.rejects(() => executeReadOnlyTurnTool('get_calendar_state', '{}', { ...ctx, nowMs: -MAX_DATE_MS - 1 }), TypeError);
+    assert.equal(reader.calls.length, 0);
+    const okMax = await executeReadOnlyTurnTool('get_calendar_state', '{}', { ...ctx, nowMs: MAX_SHIFTED_MS });
+    assert.equal(okMax.ok, true);
+    assert.equal(okMax.readAt, '+275760-09-12T16:00:00.000Z');
+    const okMin = await executeReadOnlyTurnTool('get_calendar_state', '{}', { ...ctx, nowMs: -MAX_DATE_MS });
+    assert.equal(okMin.ok, true);
+    assert.equal(okMin.readAt, '-271821-04-20T00:00:00.000Z');
+    assert.equal(reader.calls.length, 2);
+  }
+});
+
+test('loop: 空/空白/非字符串最终回答仍是 TURN_MODEL_FAILED（最终回答仅校验非空字符串）', async () => {
+  for (const badFinal of [
+    finalResponse(''),
+    finalResponse('   '),
+    { ok: true, content: null, toolCalls: [] },
+    { ok: true, content: 123, toolCalls: [] },
+    { ok: true, toolCalls: [] },
+  ]) {
+    const reader = makeReader(snapshot([evt('e1', '晨会')]));
+    const model = makeModel(toolResponse(readCall({}, 'c1')), badFinal);
+    const res = await runReadOnlyTurn({ actor: 'u-1', text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader });
+    assert.equal(res.ok, false);
+    assert.equal(res.code, TURN_ERROR_CODES.TURN_MODEL_FAILED);
+    assert.equal('content' in res, false);
+  }
+});
+
+test('loop: 最终回答只校验非空字符串，content 原样返回（不做写入声明检测；工具面仍只有只读 allowlist）', async () => {
+  for (const final of [
+    '好的。',
+    '今天有一场晨会。',
+    '好的，已帮你设置提前15分钟提醒。',
+    '已删除这场会议。',
+  ]) {
+    const reader = makeReader(snapshot([evt('e1', '晨会')]));
+    const model = makeModel(toolResponse(readCall({}, 'c1')), finalResponse(final));
+    const res = await runReadOnlyTurn({ actor: 'u-1', text: '处理一下日程', nowMs: NOW, callModel: model, readScheduleState: reader });
+    assert.equal(res.ok, true, final);
+    assert.equal(res.content, final, final);
+    assert.equal(res.rounds, 1, final);
+    assert.equal(res.reads, 1, final);
+    assert.equal(res.modelCalls, 2, final);
+    assert.equal(reader.calls.length, 1, final);
+  }
+});
+
+
+
+// ───────────────────────── Phase2B-1：shadow.js（只读薄入口、错误外壳、validate 预校验） ─────────────────────────
+
+
+
+test('shadow: runShadowReadOnlyTurn 与 runReadOnlyTurn 等价（透传全部 turn 字段并附加 mode/readOnly），TURN_SHADOW_MODE 常量', async () => {
+  assert.equal(TURN_SHADOW_MODE, 'shadow');
+  const make = () => {
+    const reader = makeReader(snapshot([evt('e1', '晨会')]));
+    const model = makeModel(toolResponse(readCall({ query: '晨会' }, 'c1')), finalResponse('今天有一场晨会。'));
+    return { reader, model };
+  };
+  const direct = make();
+  const shadowed = make();
+  const options = { actor: 'u-1', text: '今天有什么安排？', nowMs: NOW };
+  const directRes = await runReadOnlyTurn({ ...options, callModel: direct.model, readScheduleState: direct.reader });
+  const shadowRes = await runShadowReadOnlyTurn({ ...options, callModel: shadowed.model, readScheduleState: shadowed.reader });
+  assert.equal(directRes.ok, true);
+  assert.equal('mode' in directRes, false);
+  assert.equal('readOnly' in directRes, false);
+  assert.equal(shadowRes.mode, 'shadow');
+  assert.equal(shadowRes.mode, TURN_SHADOW_MODE);
+  assert.equal(shadowRes.readOnly, true);
+  const { mode, readOnly, ...rest } = shadowRes;
+  assert.equal(mode, 'shadow');
+  assert.equal(readOnly, true);
+  assert.deepEqual(rest, directRes);
+  assert.equal(shadowed.reader.calls.length, direct.reader.calls.length);
+  assert.equal(shadowed.model.calls.length, direct.model.calls.length);
+  assert.deepEqual(shadowed.reader.calls, direct.reader.calls);
+  assert.deepEqual(shadowed.model.calls[0].messages, direct.model.calls[0].messages);
+  assert.equal(shadowed.model.calls[1].messages[0].content, direct.model.calls[1].messages[0].content);
+});
+
+test('shadow: 业务失败透传（TURN_TOOL_NOT_ALLOWED / TURN_REQUIRED_READ_MISSING / TURN_MODEL_FAILED），保持 mode/readOnly 且无 content', async () => {
+  // 写工具尝试仍 fail-closed；shadow 只透传结果，不执行、不续调模型。
+  {
+    const reader = makeReader(snapshot([evt('e1', '晨会')]));
+    const model = makeModel(toolResponse(toolCall('delete_event', { id: 'e1' }, 'w1')), finalResponse('不应到达'));
+    const res = await runShadowReadOnlyTurn({ actor: 'u-1', text: '删了会议', nowMs: NOW, callModel: model, readScheduleState: reader });
+    assert.equal(res.ok, false);
+    assert.equal(res.code, TURN_ERROR_CODES.TURN_TOOL_NOT_ALLOWED);
+    assert.equal(res.mode, 'shadow');
+    assert.equal(res.readOnly, true);
+    assert.equal(reader.calls.length, 0);
+    assert.equal(model.calls.length, 1);
+    assert.equal('content' in res, false);
+  }
+  // 业务失败（未读即答 / 模型抛错）原样透传，不抛出、不泄露异常。
+  {
+    const reader = makeReader(snapshot([evt('e1', '晨会')]));
+    const model = makeModel(finalResponse('今天没有安排。'));
+    const res = await runShadowReadOnlyTurn({ actor: 'u-1', text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader });
+    assert.equal(res.ok, false);
+    assert.equal(res.code, TURN_ERROR_CODES.TURN_REQUIRED_READ_MISSING);
+    assert.equal(res.mode, 'shadow');
+    assert.equal(res.readOnly, true);
+    assert.equal(res.rounds, 0);
+    assert.equal(res.reads, 0);
+    assert.equal(res.modelCalls, 1);
+    assert.equal('content' in res, false);
+  }
+  {
+    const reader = makeReader(snapshot([evt('e1', '晨会')]));
+    const model = makeModel(new Error('SECRET_SHADOW'));
+    const res = await runShadowReadOnlyTurn({ actor: 'u-1', text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader });
+    assert.equal(res.ok, false);
+    assert.equal(res.code, TURN_ERROR_CODES.TURN_MODEL_FAILED);
+    assert.equal(res.mode, 'shadow');
+    assert.equal(res.readOnly, true);
+    assert.equal(JSON.stringify(res).includes('SECRET_SHADOW'), false);
+  }
+});
+
+test('shadow: 非法输入不抛出，安全返回 SHADOW_INVALID_INPUT；不调用任何注入依赖、不回显原始入参', async () => {
+  const reader = makeReader(snapshot([evt('e1', '晨会')]));
+  const model = makeModel(toolResponse(readCall({}, 'c1')), finalResponse('不应到达'));
+  const base = { actor: 'u-1', text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader };
+  const invalidInputs = [
+    undefined,
+    null,
+    'x',
+    42,
+    [],
+    {},
+    { ...base, actor: null },
+    { ...base, actor: {} },
+    { ...base, actor: '' },
+    { ...base, actor: '   ' },
+    { ...base, text: '' },
+    { ...base, history: 'SECRET-INPUT-TEXT' },
+    { ...base, callModel: null },
+    { ...base, readScheduleState: 'nope' },
+    { ...base, nowMs: MAX_SHIFTED_MS + 1 },
+    { ...base, nowMs: NaN },
+    { ...base, history: 'bad' },
+  ];
+  for (const input of invalidInputs) {
+    const pending = input === undefined ? runShadowReadOnlyTurn() : runShadowReadOnlyTurn(input);
+    assert.equal(pending instanceof Promise, true);
+    const res = await pending; // 必须 resolve，不得 reject
+    assert.equal(res.ok, false);
+    assert.equal(res.mode, 'shadow');
+    assert.equal(res.readOnly, true);
+    assert.equal(res.code, 'SHADOW_INVALID_INPUT');
+    assert.equal(typeof res.message, 'string');
+    assert.equal(res.message.length > 0, true);
+    assert.deepEqual(Object.keys(res).sort(), ['code', 'message', 'mode', 'ok', 'readOnly']);
+    assert.equal('content' in res, false);
+    assert.equal(JSON.stringify(res).includes('SECRET-INPUT-TEXT'), false);
+  }
+  assert.equal(model.calls.length, 0);
+  assert.equal(reader.calls.length, 0);
+});
+
+test('shadow: 错误外壳 —— 仅入口校验失败 SHADOW_INVALID_INPUT；运行时异常 SHADOW_FAILED（固定文案、不回显原始错误、不宣称未调用模型）；mode 与常量一致', async () => {
+  assert.equal(TURN_SHADOW_MODE, 'shadow');
+  const reader = makeReader(snapshot([evt('e1', '晨会')]));
+  const model = makeModel(toolResponse(readCall({}, 'c1')), finalResponse('今天有一场晨会。'));
+
+  // loop 导出的入口校验：null/数组/原始值/函数固定中文 TypeError，不泄露原生英文错误；合法入参返回规范化字段。
+  for (const badOptions of [null, [], 'x', 42, () => {}]) {
+    assert.throws(
+      () => validateReadOnlyTurnInput(badOptions),
+      (error) => error instanceof TypeError && /入参必须是对象/.test(error.message) && !/Cannot destructure/.test(error.message),
+      String(badOptions),
+    );
+  }
+  assert.throws(() => validateReadOnlyTurnInput({}), TypeError);
+  assert.throws(() => validateReadOnlyTurnInput({ actor: 'u-1', text: 'x', callModel: model, readScheduleState: reader, nowMs: NaN }), TypeError);
+  const normalized = validateReadOnlyTurnInput({ actor: 'u-1', text: 'x', callModel: model, readScheduleState: reader, nowMs: NOW });
+  assert.equal(normalized.actor, 'u-1');
+  assert.equal(normalized.text, 'x');
+  assert.equal(normalized.nowMs, NOW);
+  assert.equal(normalized.maxToolRounds, DEFAULT_MAX_TOOL_ROUNDS);
+  assert.equal(normalized.maxToolCallsPerRound, DEFAULT_MAX_TOOL_CALLS_PER_ROUND);
+  assert.equal(normalized.maxHistory, TURN_HISTORY_LIMIT);
+
+  // runShadowReadOnlyTurn(null)：安全结果、不抛错、不出现原生英文错误。
+  {
+    const res = await runShadowReadOnlyTurn(null);
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'SHADOW_INVALID_INPUT');
+    assert.equal(res.mode, TURN_SHADOW_MODE);
+    assert.equal(res.readOnly, true);
+    assert.deepEqual(Object.keys(res).sort(), ['code', 'message', 'mode', 'ok', 'readOnly']);
+    assert.equal(typeof res.message, 'string');
+    assert.equal(/[A-Za-z]{4,}/.test(res.message.replace(/^shadow/, '')), false); // 除品牌名 shadow 外无英文原生错误
+    assert.equal(/Cannot|destructure|TypeError|is not|undefined/i.test(res.message), false);
+    assert.equal(res.message.includes('入参无效'), true);
+  }
+  // 入口参数校验失败：不调用任何依赖 → SHADOW_INVALID_INPUT（固定中文文案，明确未调用模型/读取依赖）。
+  {
+    const base = { actor: 'u-1', text: '今天有什么安排？', nowMs: NOW, callModel: model, readScheduleState: reader };
+    const badInputs = [
+      { ...base, actor: {} },
+      { ...base, text: '' },
+      { ...base, nowMs: MAX_SHIFTED_MS + 1 },
+      { ...base, history: 'bad' },
+    ];
+    for (const input of badInputs) {
+      const res = await runShadowReadOnlyTurn(input);
+      assert.equal(res.ok, false);
+      assert.equal(res.code, 'SHADOW_INVALID_INPUT');
+      assert.equal(res.mode, TURN_SHADOW_MODE);
+      assert.equal(res.readOnly, true);
+      assert.equal(res.message.includes('入参无效'), true);
+      assert.equal(res.message.includes('未调用模型'), true);
+      assert.deepEqual(Object.keys(res).sort(), ['code', 'message', 'mode', 'ok', 'readOnly']);
+    }
+    assert.equal(model.calls.length, 0);
+    assert.equal(reader.calls.length, 0);
+  }
+  // 运行时异常（预校验通过后由 history 项 content getter 抛 TypeError）→ SHADOW_FAILED，固定安全文案，
+  // 不回显原始错误，不宣称“未调用模型/未调用任何依赖”。
+  {
+    const trap = {
+      role: 'user',
+      get content() {
+        throw new TypeError('SECRET_RUNTIME_NATIVE_DETAIL');
+      },
+    };
+    const runtimeModel = makeModel(toolResponse(readCall({}, 'c1')), finalResponse('不应到达'));
+    const runtimeReader = makeReader(snapshot([evt('e1', '晨会')]));
+    const pending = runShadowReadOnlyTurn({
+      actor: 'u-1',
+      text: '今天有什么安排？',
+      nowMs: NOW,
+      history: [trap],
+      callModel: runtimeModel,
+      readScheduleState: runtimeReader,
+    });
+    assert.equal(pending instanceof Promise, true);
+    const res = await pending; // 必须 resolve，不得 reject
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'SHADOW_FAILED');
+    assert.notEqual(res.code, 'SHADOW_INVALID_INPUT');
+    assert.equal(res.mode, TURN_SHADOW_MODE);
+    assert.equal(res.readOnly, true);
+    assert.deepEqual(Object.keys(res).sort(), ['code', 'message', 'mode', 'ok', 'readOnly']);
+    assert.equal('content' in res, false);
+    const dumped = JSON.stringify(res);
+    assert.equal(dumped.includes('SECRET_RUNTIME_NATIVE_DETAIL'), false);
+    assert.equal(/TypeError|Cannot|SECRET|getter/i.test(res.message), false);
+    assert.equal(res.message.includes('运行时失败'), true);
+    assert.equal(res.message.includes('已安全停止'), true);
+    assert.equal(res.message.includes('未执行任何写入'), true);
+    assert.equal(res.message.includes('未调用模型'), false); // 运行时失败不宣称未调用模型
+    assert.equal(res.message.includes('未调用任何依赖'), false);
+    assert.equal(runtimeModel.calls.length, 0);
+    assert.equal(runtimeReader.calls.length, 0);
+  }
 });

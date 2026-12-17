@@ -2900,15 +2900,22 @@
   {
     "file": "server/tomorrow/turnEngine/tools.js",
     "layer": 4,
-    "responsibility": "turnEngine 只读工具层（L4）：唯一 allowlist get_calendar_state 的 function schema、严格参数校验、白名单事件投影；每次调用新鲜读取注入的 readScheduleState(actor,{nowMs,limit:50})；写工具/未知工具 fail-closed；无任何写函数、零模块依赖。",
-    "evidenceLine": 187,
+    "responsibility": "turnEngine 只读工具层（L4）：唯一 allowlist get_calendar_state 的 function schema、严格参数校验、白名单事件投影；每次调用新鲜读取注入的 readScheduleState(actor,{nowMs,limit:50})；写工具/未知工具 fail-closed；actor 非空 string 与 nowMs 极值严格校验；无任何写函数、零模块依赖。",
+    "evidenceLine": 197,
     "evidence": "export async function executeReadOnlyTurnTool(name, rawArgs, context = {}) {"
   },
   {
     "file": "server/tomorrow/turnEngine/loop.js",
     "layer": 4,
-    "responsibility": "turnEngine 最小只读 tool-call 循环（L4）：首轮 toolChoice required 强制读取、assistant.tool_calls 原文与 role tool 回填、只信 allowlist；模型/参数/读取/轮数/调用数失败 fail-closed；历史仅收最近 12 条 user/assistant 字符串；callModel 与 readScheduleState 全部依赖注入。",
-    "evidenceLine": 168,
-    "evidence": "export async function runReadOnlyTurn({"
+    "responsibility": "turnEngine 最小只读 tool-call 循环（L4；claimGuard 已撤回，不集成任何写入声明检测）：首轮 toolChoice required 强制读取、assistant.tool_calls 原文回填（出站深拷贝）、只信 allowlist；模型/参数/读取/轮数/调用数失败 fail-closed（TURN_ERROR_CODES 6 码）；response.ok 严格（仅 undefined/true）、actor 非空 string、nowMs 极值安全；validateReadOnlyTurnInput 导出供 shadow 区分入口校验/运行时错误；历史仅收最近 12 条 user/assistant 字符串；callModel 与 readScheduleState 全部依赖注入；最终回答仅校验非空字符串并原样返回。",
+    "evidenceLine": 246,
+    "evidence": "export async function runReadOnlyTurn(options = {}) {"
+  },
+  {
+    "file": "server/tomorrow/turnEngine/shadow.js",
+    "layer": 4,
+    "responsibility": "turnEngine shadow 只读薄入口（L4，仅 import ./loop.js）：先 validateReadOnlyTurnInput 再只转调 runReadOnlyTurn（callModel/readScheduleState 全注入），不自行调真实 LLM/不读写 DB/不接生产/不返回用户路径；返回 {...turn, mode:TURN_SHADOW_MODE(\"shadow\"), readOnly:true}；仅入口参数校验失败 SHADOW_INVALID_INPUT，其它运行时异常固定 SHADOW_FAILED（不回显原始错误、不宣称未调用模型）。",
+    "evidenceLine": 34,
+    "evidence": "export async function runShadowReadOnlyTurn(options = {}) {"
   }
 ]

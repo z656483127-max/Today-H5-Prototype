@@ -11,6 +11,9 @@
 //      不读取。任一非法参数整批不读（由 loop 在整批预校验后派发）。
 //   3. 读取只经调用方注入的 readScheduleState(actor, { nowMs, limit: 50 })，每次执行都新鲜读取、不缓存；
 //      actor 与 nowMs 只来自调用方上下文（loop 入参），绝不从模型 args 读取或覆盖——模型无法换账号或改时间。
+//      Phase2B-1 严格口径：actor 必须是非空字符串（trim 后非空；空串/空白/number/object/bool 等一律 TypeError，与真实
+//      readTurnScheduleState 的 string 要求一致），原样透传；nowMs 必须是有限时间戳且移位到 Asia/Shanghai（+08:00）后
+//      仍是合法 Date（避免极端值在墙钟/回退 ISO 处产生 NaN），否则 TypeError。
 //      模型只能影响 query（标题子串）与 limit（返回条数，最终最多 50）。
 //   4. 读取抛错 / 返回 ok!==true / events 非数组 → {ok:false, code:'TURN_READ_FAILED'}（fail-closed，不猜数据）。
 //      读取失败详情不回传模型、不外泄（message 固定安全文案，不含原始异常/路径）。
@@ -20,7 +23,7 @@
 //   6. 本模块无任何模块依赖（不引入文件系统/数据库/网络/模型 SDK/readModels）；唯一读依赖是注入函数。
 //
 // 失败约定：预期内的拒绝/失败一律“返回” {ok:false, code, message}，不抛异常；只有调用方上下文本身非法
-// （缺 readScheduleState、actor 为空、nowMs 非法）才抛 TypeError（编程错误，不是模型可触发的路径）。
+// （缺 readScheduleState、actor 非非空字符串、nowMs 非法/极端）才抛 TypeError（编程错误，不是模型可触发的路径）。
 //
 // 导出：
 //   TURN_READ_TOOL_NAME / TURN_READ_TOOLS / TURN_TOOL_ERROR_CODES / TURN_EVENT_FIELDS
@@ -37,7 +40,11 @@ export const TURN_READ_QUERY_MAX_LENGTH = 80;
 // 合法参数 JSON 最长约百余字符（query<=80 等）；给原始 arguments 字符串一个宽松上限，防止超长垃圾输入。
 export const TURN_READ_ARGS_MAX_LENGTH = 2048;
 
-// 失败码（tools 层负责的三个；loop 层另有模型/轮数失败码，见 loop.js 的 TURN_ERROR_CODES）。
+// nowMs 安全范围：JS Date 最大时间值 ±8.64e15 ms；上海墙钟 = UTC+8 位移，正极值须给位移留出余量。
+const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
+const MAX_DATE_MS = 8.64e15;
+
+// 失败码（tools 层负责的三个；loop 层另有模型/必须读取/轮数失败码，见 loop.js 的 TURN_ERROR_CODES）。
 export const TURN_TOOL_ERROR_CODES = Object.freeze({
   TURN_TOOL_NOT_ALLOWED: 'TURN_TOOL_NOT_ALLOWED',
   TURN_TOOL_ARGS_INVALID: 'TURN_TOOL_ARGS_INVALID',
@@ -176,8 +183,11 @@ function safeEventView(event) {
   return view;
 }
 
+// 严格时间戳校验：有限 number、未超出 Date 范围、且 nowMs 与 nowMs+8h（上海墙钟）都可构造合法 Date。
 function validTimestamp(nowMs) {
-  return typeof nowMs === 'number' && Number.isFinite(nowMs) && !Number.isNaN(new Date(nowMs).getTime());
+  if (typeof nowMs !== 'number' || !Number.isFinite(nowMs)) return false;
+  if (nowMs < -MAX_DATE_MS || nowMs > MAX_DATE_MS - SHANGHAI_OFFSET_MS) return false;
+  return !Number.isNaN(new Date(nowMs).getTime()) && !Number.isNaN(new Date(nowMs + SHANGHAI_OFFSET_MS).getTime());
 }
 
 // 执行唯一允许的只读工具（或拒绝任何其他工具名）。
@@ -187,8 +197,10 @@ function validTimestamp(nowMs) {
 export async function executeReadOnlyTurnTool(name, rawArgs, context = {}) {
   const { readScheduleState, actor, nowMs = Date.now() } = context || {};
   if (typeof readScheduleState !== 'function') throw new TypeError('executeReadOnlyTurnTool 需要注入 readScheduleState 函数');
-  if (actor === null || actor === undefined) throw new TypeError('executeReadOnlyTurnTool 需要非空 actor');
-  if (!validTimestamp(nowMs)) throw new TypeError('executeReadOnlyTurnTool 需要有限的时间戳 nowMs');
+  if (typeof actor !== 'string' || actor.trim() === '') {
+    throw new TypeError('executeReadOnlyTurnTool 需要非空字符串 actor');
+  }
+  if (!validTimestamp(nowMs)) throw new TypeError('executeReadOnlyTurnTool 需要有限且可安全生成上海墙钟的时间戳 nowMs');
 
   // allowlist 先于一切：未知/写工具不解析参数、不读取、不执行。
   if (!isTurnReadToolName(name)) {

@@ -584,6 +584,8 @@ additions.set('server/tomorrow/responsePlan.js', 'shared-contract');
 additions.set('server/tomorrow/readModels/turnState.js', 3);
 additions.set('server/tomorrow/turnEngine/tools.js', 4);
 additions.set('server/tomorrow/turnEngine/loop.js', 4);
+// Phase2B-1: shadow readonly wrapper (loop only), same L4 layer. claimGuard was withdrawn from release.
+additions.set('server/tomorrow/turnEngine/shadow.js', 4);
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

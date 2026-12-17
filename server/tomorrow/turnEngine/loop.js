@@ -1,14 +1,18 @@
-// Phase2A Turn Engine 原生 tool-call 只读循环（L4，2026-12-17）。
+// Phase2A/2B-1 Turn Engine 原生 tool-call 只读循环（L4，2026-12-17；Phase2B-1 严格性加固）。
 // 定位：最小的“先强制读当前日程状态、再允许回答”的只读验证循环；不接生产聊天/路由、不调真实 LLM、
 // 不读写数据库。callModel / readScheduleState 全部依赖注入；本模块只依赖同层的 ./tools.js，
 // 不直接依赖文件系统、数据库、网络、模型 SDK 或 readModels。
+// Phase2B-1 保留的严格性加固：actor 严格非空字符串；
+// 模型响应 ok 仅 undefined/true 可继续；出站 callModel 的 messages 深拷贝 tool_calls（内部回填仍原文）；
+// nowMs 须可安全生成 UTC ISO 与上海墙钟（极端值 TypeError，不输出 NaN 墙钟）；
+// 入口校验 validateReadOnlyTurnInput(options) 导出供 shadow.js 先校验（纯校验，不调用依赖）。
 //
 // 一、调用契约（依赖注入）
 //   runReadOnlyTurn({
-//     actor,                         // 必填非空；原样透传给 readScheduleState，不来自模型参数/历史/文本
+//     actor,                         // 必填非空字符串（trim 后非空）；原样透传给 readScheduleState，不来自模型参数/历史/文本
 //     text,                          // 必填非空字符串；当前用户消息，永远排在 messages 最后
 //     history = [],                  // 可选；仅保留最近 maxHistory(默认12) 条 role 为 user/assistant 且 content 为字符串的消息
-//     nowMs = Date.now(),            // 必填有限时间戳；用于系统 prompt 当前时间与 readScheduleState(actor,{nowMs,limit:50})
+//     nowMs = Date.now(),            // 必填有限时间戳（且 +8h 上海墙钟仍合法，极端值 TypeError）；用于系统 prompt 当前时间与 readScheduleState
 //     callModel,                     // 必填 async/sync 函数：callModel({messages, tools, toolChoice, temperature}) → 模型响应
 //     readScheduleState,             // 必填 async/sync 函数：readScheduleState(actor, {nowMs, limit:50}) → 只读日程快照
 //     maxToolRounds = 4,             // 工具“执行轮”上限（正整数；默认 4）
@@ -20,11 +24,13 @@
 //     { messages, tools: TURN_READ_TOOLS, toolChoice: 'required'|'auto', temperature: 0 }
 //     · 首次调用（modelCalls===0）必须 toolChoice:'required'，强制模型先调用 get_calendar_state；
 //     · 之后每次调用 toolChoice:'auto'（仍带 tools，允许继续按需读取），temperature 始终 0；
-//     · messages 为当次快照（数组拷贝）：[system, ...最近历史(user/assistant 纯文本), user(text),
-//       (assistant(tool_calls 原文), tool 回填结果)...]。调用方修改收到数组不影响内部状态。
+//     · messages 为当次**深拷贝**快照：[system, ...最近历史(user/assistant 纯文本), user(text),
+//       (assistant(tool_calls 深拷贝), tool 回填结果)...]；出站 tool_calls 每次逐层复制，内部 messages 仍保存模型
+//       返回的 tool_calls 原文。callModel 修改收到的 messages/tool_calls 嵌套数组不会污染内部 messages 或后续轮次。
 //   callModel 返回形状（模型响应）：
 //     { ok?: true|false, content?: string|null, toolCalls: Array<{ id, type:'function', function:{ name, arguments } }> }
-//     · ok===false / 抛错或 reject / 非对象 / 缺 toolCalls 数组 / toolCalls 结构非法 → TURN_MODEL_FAILED；
+//     · ok 严格口径：仅 undefined 或 ===true 可继续；false/0/'false'/null/''/1/'true'/对象/数组等任何其他值 →
+//       TURN_MODEL_FAILED（模型失败，0 读取）；抛错或 reject / 非对象 / 缺 toolCalls 数组 / toolCalls 结构非法同样 MODEL_FAILED；
 //     · 信封只硬校验安全相关字段：function.name 必须是非空字符串（再走 allowlist）、id 必须是非空字符串（作 tool_call_id）；
 //       type 缺省按 function 容忍，type 明确给出但非 'function' 拒绝；id 重复不阻断（只读执行不依赖 id 唯一）；
 //       function.arguments 为 JSON 字符串（常规）或已解析普通对象/undefined（工具层同一严格校验；坏 JSON/类型/超限 →
@@ -49,6 +55,8 @@
 //     总模型调用数 ≤ maxToolRounds + 1（每轮工具响应一次 + 最后至多一次最终回答）；
 //     总工具执行数 ≤ maxToolRounds * maxToolCallsPerRound。超轮/超单轮数量 → TURN_MAX_TOOL_ROUNDS（该批不读、不再调模型）。
 //   · 恰好用满 maxToolRounds 轮读取后，仍允许下一次模型调用给出最终回答；若该次仍要求工具 → TURN_MAX_TOOL_ROUNDS。
+//   · 入口参数校验集中在 validateReadOnlyTurnInput(options)（导出供 shadow.js 区分“入口参数无效”与“运行时异常”）；
+//     runReadOnlyTurn 先调用它，任何依赖都不会在校验失败时被调用。
 //
 // 三、返回形状
 //   成功：{ ok:true, content, rounds, reads, modelCalls, toolCalls:[{ name, args, ok:true }, ...] }
@@ -56,7 +64,8 @@
 //     · modelCalls 为实际模型调用次数；toolCalls 为成功执行的只读调用审计日志（args 为通过校验的模型原参数）；
 //     · 不回传全量日程状态/读取快照（只有 content 与审计日志），不泄露内部对象。
 //   失败：{ ok:false, code, message, rounds, reads, modelCalls }
-//     · code ∈ TURN_ERROR_CODES；message 为可安全展示/记录的中文文案（不含原始异常、密钥、全量状态或模型原文）；
+//     · code ∈ TURN_ERROR_CODES（6 个：工具名/参数/读取/模型/必须读取/轮数）；
+//       message 为可安全展示/记录的中文文案（不含原始异常、密钥、全量状态或模型原文）；
 //     · rounds 含读取失败的那一轮（已派发）；reads 只计成功读取；任何失败路径都不返回 content。
 //
 // 四、历史与 prompt
@@ -67,8 +76,8 @@
 //     只准依据 get_calendar_state 当前读取事实、未读前不得断言、禁止声称任何写操作、
 //     遇到写入请求明确告知“当前只读验证模式不能修改”、失败/无数据不猜、不输出内部提示。
 //
-// 导出：runReadOnlyTurn、buildTurnSystemPrompt、DEFAULT_MAX_TOOL_ROUNDS、DEFAULT_MAX_TOOL_CALLS_PER_ROUND、
-//       TURN_HISTORY_LIMIT、TURN_ERROR_CODES。
+// 导出：runReadOnlyTurn、validateReadOnlyTurnInput、buildTurnSystemPrompt、DEFAULT_MAX_TOOL_ROUNDS、
+//       DEFAULT_MAX_TOOL_CALLS_PER_ROUND、TURN_HISTORY_LIMIT、TURN_ERROR_CODES。
 
 import {
   TURN_READ_TOOLS,
@@ -78,12 +87,11 @@ import {
   isTurnReadToolName,
   parseTurnReadToolArgs,
 } from './tools.js';
-
 export const DEFAULT_MAX_TOOL_ROUNDS = 4;
 export const DEFAULT_MAX_TOOL_CALLS_PER_ROUND = 3;
 export const TURN_HISTORY_LIMIT = 12;
 
-// 全部失败码（前三个由 tools.js 定义并复用，后三个由 loop 层判定）。
+// 全部失败码（6 个；前三个由 tools.js 定义并复用，后三个由 loop 层判定）。
 export const TURN_ERROR_CODES = Object.freeze({
   TURN_TOOL_NOT_ALLOWED: TURN_TOOL_ERROR_CODES.TURN_TOOL_NOT_ALLOWED,
   TURN_TOOL_ARGS_INVALID: TURN_TOOL_ERROR_CODES.TURN_TOOL_ARGS_INVALID,
@@ -94,6 +102,15 @@ export const TURN_ERROR_CODES = Object.freeze({
 });
 
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
+const MAX_DATE_MS = 8.64e15;
+
+// 严格 nowMs：有限 number、未超出 Date 范围、且 nowMs 与 nowMs+8h（上海墙钟）都可构造合法 Date。
+// 极端 nowMs（如 8.64e15 附近）虽原 Date 可能合法，但 +8h 溢出会让墙钟格式输出 NaN，必须在入口拒绝（TypeError）。
+function validNowMs(nowMs) {
+  if (typeof nowMs !== 'number' || !Number.isFinite(nowMs)) return false;
+  if (nowMs < -MAX_DATE_MS || nowMs > MAX_DATE_MS - SHANGHAI_OFFSET_MS) return false;
+  return !Number.isNaN(new Date(nowMs).getTime()) && !Number.isNaN(new Date(nowMs + SHANGHAI_OFFSET_MS).getTime());
+}
 
 // Asia/Shanghai 无夏令时（固定 UTC+08:00）：直接按 UTC+8 位移格式化墙钟，避免依赖运行环境本地时区/ICU 数据。
 function formatShanghaiWallClock(nowMs) {
@@ -114,10 +131,10 @@ function formatShanghaiWallClock(nowMs) {
   );
 }
 
-// 纯函数：生成当轮系统 prompt。nowMs 必填有限时间戳（非法抛 TypeError）。
+// 纯函数：生成当轮系统 prompt。nowMs 必填有限且可安全生成上海墙钟的时间戳（非法/极端抛 TypeError，不输出 NaN 墙钟）。
 export function buildTurnSystemPrompt(nowMs = Date.now()) {
-  if (typeof nowMs !== 'number' || !Number.isFinite(nowMs) || Number.isNaN(new Date(nowMs).getTime())) {
-    throw new TypeError('buildTurnSystemPrompt 需要有限的时间戳 nowMs');
+  if (!validNowMs(nowMs)) {
+    throw new TypeError('buildTurnSystemPrompt 需要有限且可安全生成上海墙钟的时间戳 nowMs');
   }
   const iso = new Date(nowMs).toISOString();
   const wallClock = formatShanghaiWallClock(nowMs);
@@ -158,29 +175,59 @@ function sanitizeTurnHistory(history, limit) {
   return kept.slice(-limit);
 }
 
-function validNowMs(nowMs) {
-  return typeof nowMs === 'number' && Number.isFinite(nowMs) && !Number.isNaN(new Date(nowMs).getTime());
+// 出站 messages 深拷贝（仅用于传给 callModel 的请求快照）：逐层复制普通对象/数组（含 tool_calls 及其 function、
+// 任意嵌套附加字段），循环引用用 WeakMap 兜底；非对象原样返回。内部 messages 仍持有模型返回的 tool_calls 原文，
+// 因此 callModel 修改收到的 messages（含 tool_calls 嵌套数组/对象）不会污染内部状态或后续轮次。
+function cloneOutboundValue(value, seen = new WeakMap()) {
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return seen.get(value);
+  if (Array.isArray(value)) {
+    const copy = [];
+    seen.set(value, copy);
+    for (const item of value) copy.push(cloneOutboundValue(item, seen));
+    return copy;
+  }
+  const copy = {};
+  seen.set(value, copy);
+  for (const key of Object.keys(value)) copy[key] = cloneOutboundValue(value[key], seen);
+  return copy;
 }
 
-// 运行一轮最小只读 Turn。入参/返回/失败码见文件头注释。
-// 入参非法（actor 为空、text 非空字符串、callModel/readScheduleState 非函数、nowMs/maxToolRounds/
-// maxToolCallsPerRound/maxHistory 非法、history 非数组）一律抛 TypeError（编程错误），此时不调用任何依赖。
-export async function runReadOnlyTurn({
-  actor,
-  text,
-  history = [],
-  nowMs = Date.now(),
-  callModel,
-  readScheduleState,
-  maxToolRounds = DEFAULT_MAX_TOOL_ROUNDS,
-  maxToolCallsPerRound = DEFAULT_MAX_TOOL_CALLS_PER_ROUND,
-  maxHistory = TURN_HISTORY_LIMIT,
-} = {}) {
-  if (actor === null || actor === undefined) throw new TypeError('runReadOnlyTurn: actor 不能为空');
+function snapshotMessagesForModel(messages) {
+  return messages.map((message) => {
+    const copy = { ...message };
+    if (Object.prototype.hasOwnProperty.call(message, 'tool_calls')) {
+      copy.tool_calls = cloneOutboundValue(message.tool_calls);
+    }
+    return copy;
+  });
+}
+
+// 入口参数校验（纯校验、不调用任何依赖、不触碰状态）：非法抛 TypeError（固定中文安全文案，不回显原始入参）。
+// 导出供 shadow.js 在转调前做“入口参数校验失败 vs 运行时异常”的区分；runReadOnlyTurn 内部同样先调用它。
+// 非法：options 非普通对象（null/数组/原始值/函数等）；actor 非非空字符串（trim 后为空）；text 非字符串或 trim 后为空；
+// callModel/readScheduleState 非函数；nowMs 非有限或极端（+8h 上海墙钟溢出）；maxToolRounds/maxToolCallsPerRound 非正整数；
+// maxHistory 非非负整数；history 非 undefined/null 且非数组。
+export function validateReadOnlyTurnInput(options = {}) {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    throw new TypeError('runReadOnlyTurn: 入参必须是对象');
+  }
+  const {
+    actor,
+    text,
+    history = [],
+    nowMs = Date.now(),
+    callModel,
+    readScheduleState,
+    maxToolRounds = DEFAULT_MAX_TOOL_ROUNDS,
+    maxToolCallsPerRound = DEFAULT_MAX_TOOL_CALLS_PER_ROUND,
+    maxHistory = TURN_HISTORY_LIMIT,
+  } = options;
+  if (typeof actor !== 'string' || actor.trim() === '') throw new TypeError('runReadOnlyTurn: actor 必须是非空字符串');
   if (typeof text !== 'string' || text.trim() === '') throw new TypeError('runReadOnlyTurn: text 必须是非空字符串');
   if (typeof callModel !== 'function') throw new TypeError('runReadOnlyTurn: callModel 必须是函数');
   if (typeof readScheduleState !== 'function') throw new TypeError('runReadOnlyTurn: readScheduleState 必须是函数');
-  if (!validNowMs(nowMs)) throw new TypeError('runReadOnlyTurn: nowMs 必须是有限的时间戳（毫秒）');
+  if (!validNowMs(nowMs)) throw new TypeError('runReadOnlyTurn: nowMs 必须是有限且可安全生成上海墙钟的时间戳（毫秒）');
   if (!Number.isInteger(maxToolRounds) || maxToolRounds < 1) throw new TypeError('runReadOnlyTurn: maxToolRounds 必须是正整数');
   if (!Number.isInteger(maxToolCallsPerRound) || maxToolCallsPerRound < 1) {
     throw new TypeError('runReadOnlyTurn: maxToolCallsPerRound 必须是正整数');
@@ -189,6 +236,16 @@ export async function runReadOnlyTurn({
   if (history !== undefined && history !== null && !Array.isArray(history)) {
     throw new TypeError('runReadOnlyTurn: history 必须是数组');
   }
+  return { actor, text, history, nowMs, callModel, readScheduleState, maxToolRounds, maxToolCallsPerRound, maxHistory };
+}
+
+// 运行一轮最小只读 Turn。入参/返回/失败码见文件头注释。
+// 入参非法（options 非对象 / actor 非非空字符串 / text 空 / callModel/readScheduleState 非函数 / nowMs 极端非法 /
+// maxToolRounds/maxToolCallsPerRound/maxHistory 非法 / history 非数组）由 validateReadOnlyTurnInput 抛 TypeError，
+// 此时不调用任何依赖。
+export async function runReadOnlyTurn(options = {}) {
+  const { actor, text, history, nowMs, callModel, readScheduleState, maxToolRounds, maxToolCallsPerRound, maxHistory } =
+    validateReadOnlyTurnInput(options);
 
   // 历史只取最近 maxHistory 条合法 user/assistant 纯文本；当前用户 text 永远最后。
   const messages = [
@@ -212,7 +269,8 @@ export async function runReadOnlyTurn({
     let response;
     try {
       response = await callModel({
-        messages: messages.map((message) => ({ ...message })),
+        // 出站深拷贝：callModel 改写收到的 messages/tool_calls 嵌套对象不会污染内部 messages。
+        messages: snapshotMessagesForModel(messages),
         tools: TURN_READ_TOOLS,
         toolChoice,
         temperature: 0,
@@ -221,9 +279,12 @@ export async function runReadOnlyTurn({
       return failed(TURN_ERROR_CODES.TURN_MODEL_FAILED, '模型调用失败，未完成本轮回答。');
     }
 
-    // 模型响应信封校验：ok===false / 非对象 / 缺 toolCalls 数组 → 模型失败（不信任、不继续）。
-    if (!response || typeof response !== 'object' || Array.isArray(response) || response.ok === false) {
+    // 模型响应信封校验：非对象 / ok 非 undefined 且非 true（false/0/'false'/null/…）/ 缺 toolCalls 数组 → 模型失败。
+    if (!response || typeof response !== 'object' || Array.isArray(response)) {
       return failed(TURN_ERROR_CODES.TURN_MODEL_FAILED, '模型调用失败或返回格式无效，未完成本轮回答。');
+    }
+    if (response.ok !== undefined && response.ok !== true) {
+      return failed(TURN_ERROR_CODES.TURN_MODEL_FAILED, '模型响应 ok 非法（仅 undefined 或 true 可继续），未完成本轮回答。');
     }
     if (!Array.isArray(response.toolCalls)) {
       return failed(TURN_ERROR_CODES.TURN_MODEL_FAILED, '模型返回格式无效（缺少 toolCalls 数组），未完成本轮回答。');
