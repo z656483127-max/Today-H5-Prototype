@@ -15,6 +15,10 @@ name: ci
 
 on:
   push:
+    # gpt/ 分支统一在开 PR 及后续更新时跑完整门禁。开 PR 前可手动运行。
+    # 显式保留标签推送及其他分支（包括 master 和 DSH）的原有触发。
+    branches-ignore: ['gpt/**']
+    tags: ['**']
   pull_request:
   workflow_dispatch:
 

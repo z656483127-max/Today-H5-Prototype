@@ -31,6 +31,11 @@ test('existing 644 files / 755 dirs are tightened to 600 / 700; symlinks not fol
     fs.writeFileSync(path.join(sub, 'app.sqlite-wal'), '', { mode: 0o644 });
     const victim = path.join(outside, 'victim.txt');
     fs.writeFileSync(victim, 'x', { mode: 0o644 });
+    // 创建时 mode 仍受 umask 过滤，显式构造需要修复的历史权限。
+    fs.chmodSync(sub, 0o755);
+    for (const file of [victim, path.join(root, 'messages.json'), path.join(sub, 'app.sqlite-wal')]) {
+      fs.chmodSync(file, 0o644);
+    }
     fs.symlinkSync(victim, path.join(root, 'link'));
     const r = hardenDataPermissions({ env: { STORE_DATA_DIR: root }, setUmask: false });
     assert.equal(r.applied, true);
@@ -43,6 +48,13 @@ test('existing 644 files / 755 dirs are tightened to 600 / 700; symlinks not fol
     assert.equal(mode(victim), 0o644, 'symlink target outside data dir untouched');
     const again = hardenDataPermissions({ env: { STORE_DATA_DIR: root }, setUmask: false });
     assert.equal(again.changed, 0, 'idempotent');
+
+    // 硬链接与目录外文件共享权限，无法只收紧其中一个路径。
+    fs.linkSync(victim, path.join(sub, 'shared'));
+    const linked = hardenDataPermissions({ env: { STORE_DATA_DIR: root }, setUmask: false });
+    assert.equal(mode(victim), 0o644, 'hard link target outside data dir untouched');
+    assert.equal(linked.changed, 0);
+    assert.deepEqual(linked.errors, ['MULTIPLE_HARD_LINKS']);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });

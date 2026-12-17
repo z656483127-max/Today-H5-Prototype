@@ -22,6 +22,12 @@ export function dataRoots(env = process.env, cwd = process.cwd()) {
 
 function tighten(target, mode, stat, out) {
   if ((stat.mode & 0o777) === mode) return;
+  // chmod 作用于 inode，无法确认其他硬链接是否在数据目录内。
+  // 交给运维核实，启动日志中不暴露用户文件名。
+  if (stat.isFile() && stat.nlink > 1) {
+    out.errors.push('MULTIPLE_HARD_LINKS');
+    return;
+  }
   try { fs.chmodSync(target, mode); out.changed++; } catch (e) { out.errors.push(target + ': ' + e.code); }
 }
 
@@ -40,6 +46,7 @@ export function hardenDataPermissions({ env = process.env, cwd = process.cwd(), 
       const dir = stack.pop();
       let dst;
       try { dst = fs.lstatSync(dir); } catch { continue; }
+      if (!dst.isDirectory()) continue; // 入栈后可能已被替换为链接
       tighten(dir, DIR_MODE, dst, out);
       let names;
       try { names = fs.readdirSync(dir); } catch (e) { out.errors.push(dir + ': ' + e.code); continue; }
