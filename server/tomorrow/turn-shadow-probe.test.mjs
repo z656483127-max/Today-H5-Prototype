@@ -1,12 +1,14 @@
 // Phase2B-2/2C-1 手动只读 shadow 探针测试（node:test）。unit 全部 fake callModel / reader；不调真实外部 LLM 服务、不读真实 DB、不启动服务。
 // 覆盖：runTurnShadowProbe 成功/业务失败/安全投影/非法输入/无写副作用；CLI 无 key/未启用/非法 stdin/超 64KiB/import 守卫；
 // 可控 provider 失败（仅向本地 127.0.0.1 已关闭端口发起一次真实失败连接，验证 exit0 安全 stdout 且 stderr 固定常量/为空）；
-// CLI main 专用诊断静默窗口 helper 的恢复语义；导出 runTurnShadowProbe 不吞调用方并发 warning/console。
-// 除 provider 失败用例外，其余 CLI spawn 用例只走「配置缺失」或「配置就绪但输入非法」提前拒绝路径，不发起任何网络请求。
-// 所有 CLI 用例都把 STORE_DATA_DIR 指向临时目录下不存在的路径，断言进程未创建它。
+// CLI main 专用诊断静默窗口 helper 的恢复语义；导出 runTurnShadowProbe 不吞调用方并发 warning/console；
+// Phase2C-2 本地 127.0.0.1 mock HTTP E2E（真实 CLI + lib/llm + 两个真实 reader + 临时 STORE，三请求固化对象 toolChoice 强制补读/忽略补读 fail-closed）。
+// 除 provider 失败与本地 mock HTTP E2E 用例外，其余 CLI spawn 用例只走「配置缺失」或「配置就绪但输入非法」提前拒绝路径，不发起任何网络请求。
+// 不读 DB 的 CLI 用例把 STORE_DATA_DIR 指向临时目录下不存在的路径并断言未创建；E2E 用例用临时 STORE 并断言仅既有 app.sqlite 初始化。
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -1334,3 +1336,387 @@ test('runTurnShadowProbe(Phase2C-2): 只读日程后忽略强制补读任务直�
     assert.equal(serialized.includes(secret), false, '失败 report 不应包含模型原文/任务/日程：' + secret);
   }
 });
+
+// ============================ Phase2C-2 本地 mock HTTP E2E：真实 CLI + lib/llm + 两个真实 reader ============================
+
+// 临时 demo STORE 初始化的既有示例任务标题；E2E 中这些标题会通过真实 readTurnTaskState 进入工具结果/模型请求，
+// 但绝不能出现在 CLI 的 stdout report 或 stderr 中。
+const DEMO_TASK_TITLES = [
+  '查 Today 能力与 Muse 区别',
+  '做 Agent 产品差异化 HTML 页',
+  '查 Today 背后团队信息',
+  '确认图片与视频生成能力',
+  '做「你眼中的我」个人画像页',
+  '设今天下午买白板提醒',
+  '查 Today 云端运行环境',
+  '输出 Today 全功能复刻结构清单',
+];
+
+// OpenAI/DeepSeek chat/completions 兼容响应（lib/llm 解析 choices[0].message.content/tool_calls）。
+function mockCompletion({ content = null, toolCalls = null } = {}) {
+  const message = { role: 'assistant', content };
+  if (toolCalls) message.tool_calls = toolCalls;
+  return {
+    id: 'chatcmpl-turn-shadow-e2e',
+    object: 'chat.completion',
+    created: Math.floor(NOW / 1000),
+    model: 'deepseek-chat',
+    choices: [
+      {
+        index: 0,
+        message,
+        finish_reason: toolCalls && toolCalls.length > 0 ? 'tool_calls' : 'stop',
+      },
+    ],
+    usage: { prompt_tokens: 12, completion_tokens: 6, total_tokens: 18 },
+  };
+}
+
+function mockToolCall(id, name, args = {}) {
+  return { id, type: 'function', function: { name, arguments: JSON.stringify(args) } };
+}
+
+// 在测试进程内起 127.0.0.1 随机端口 mock HTTP 服务，收集每次请求的真实 body（含 messages/tools/tool_choice）后按 index 响应。
+// 返回的 close() 会关闭全部连接并带 1s 兜底，避免 keep-alive/测试失败时挂起。
+async function startMockProvider(handler) {
+  const requests = [];
+  const server = createHttpServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('error', () => {});
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      let body = null;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        body = null;
+      }
+      const entry = { method: req.method, url: req.url, headers: { ...req.headers }, raw, body };
+      const index = requests.length;
+      requests.push(entry);
+      let payload;
+      try {
+        payload = handler(entry, index, requests);
+      } catch {
+        payload = { error: { type: 'mock_handler_error', message: 'mock handler error' } };
+      }
+      const isError = !payload || typeof payload !== 'object' || payload.error;
+      const json = JSON.stringify(payload || { error: { type: 'mock_empty', message: 'mock empty response' } });
+      res.writeHead(isError ? 500 : 200, {
+        'content-type': 'application/json; charset=utf-8',
+        'content-length': Buffer.byteLength(json),
+      });
+      res.end(json);
+    });
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+  const address = server.address();
+  const port = address && typeof address === 'object' ? address.port : 0;
+  if (!port) {
+    server.close();
+    throw new Error('mock provider 端口分配失败');
+  }
+  let closed = false;
+  return {
+    port,
+    requests,
+    close: async () => {
+      if (closed) return;
+      closed = true;
+      try {
+        server.closeAllConnections?.();
+      } catch {}
+      await new Promise((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        const timer = setTimeout(done, 1000);
+        timer.unref?.();
+        server.close(() => {
+          clearTimeout(timer);
+          done();
+        });
+      });
+    },
+  };
+}
+
+// E2E CLI 环境：真实 lib/llm.complete + 两个真实 reader + 临时 demo STORE；DEEPSEEK_BASE_URL 只指向测试进程内的 127.0.0.1 mock。
+function mockCliEnv(storeDir, port, apiKey) {
+  return cleanEnv({
+    STORE_DATA_DIR: storeDir,
+    DEEPSEEK_API_KEY: apiKey,
+    REAL_MODEL_ENABLED: '1',
+    DEEPSEEK_BASE_URL: 'http://127.0.0.1:' + port,
+    LLM_RETRY_DELAYS_MS: '0',
+    LLM_COMPLETE_TIMEOUT_MS: '5000',
+    TOMORROW_AUTHN_ENABLED: '0',
+  });
+}
+
+// 断言 messages 中的 assistant.tool_calls 与紧随其后的 role:'tool' 回填按 id 一一成对，且顺序/名称符合 expected。
+function assertAssistantToolPairs(messages, expected) {
+  const calls = [];
+  for (let i = 0; i < messages.length; i += 1) {
+    const message = messages[i];
+    if (!message || message.role !== 'assistant' || !Array.isArray(message.tool_calls)) continue;
+    for (const call of message.tool_calls) {
+      calls.push({ id: call.id, name: call.function && call.function.name });
+    }
+    const following = messages.slice(i + 1, i + 1 + message.tool_calls.length);
+    assert.equal(following.length, message.tool_calls.length, 'assistant.tool_calls 后应紧跟同数量 role:tool 回填');
+    for (let j = 0; j < message.tool_calls.length; j += 1) {
+      assert.equal(following[j].role, 'tool', 'tool_call 回填顺序应为 role:tool');
+      assert.equal(following[j].tool_call_id, message.tool_calls[j].id, 'tool_call_id 应与 assistant.tool_calls 的 id 成对');
+    }
+  }
+  assert.deepEqual(calls, expected, 'assistant.tool_calls 的顺序/名称应与预期一致');
+}
+
+test(
+  'CLI E2E（本地 mock HTTP）：真实 CLI+lib/llm+两个真实 reader；3 请求 required→对象强制 get_task_state→auto；report rounds2/reads2/modelCalls3、stderr 空、无泄漏、tool 回填成对',
+  { timeout: 20000 },
+  async (t) => {
+    const tmp = makeProbeTemp();
+    t.after(tmp.cleanup);
+    const storeDir = path.join(tmp.root, 'store');
+    const secretKey = 'sk-e2e-mock-only-secret-8421';
+    const secretActor = 'actor-E2E-SECRET-8421';
+    const secretText = 'SECRET_E2E_TEXT_今天有什么安排和任务？';
+    const finalContent = '日程与任务均已读取。';
+
+    const mock = await startMockProvider((entry, index) => {
+      if (index === 0) return mockCompletion({ toolCalls: [mockToolCall('call_cal_1', 'get_calendar_state', {})] });
+      if (index === 1) return mockCompletion({ toolCalls: [mockToolCall('call_task_1', 'get_task_state', {})] });
+      return mockCompletion({ content: finalContent });
+    });
+    t.after(() => mock.close());
+
+    assert.equal(existsSync(storeDir), false, 'E2E 开始前临时 STORE 不应存在');
+    const input = JSON.stringify({ actor: secretActor, text: secretText, nowMs: NOW });
+    const result = await runCli(input, mockCliEnv(storeDir, mock.port, secretKey));
+
+    assert.equal(result.code, 0, '真实 CLI 应 exit0（业务成功）: ' + result.stderr);
+    assert.equal(result.signal, null);
+    assert.equal(result.stderr, '', '本地 mock 成功 E2E 的 CLI stderr 必须为空');
+    assert.ok(result.stdout.endsWith('\n'), 'stdout 应为单行 JSON（带换行）');
+    const lines = result.stdout.trim().split('\n');
+    assert.equal(lines.length, 1, 'stdout 必须只有一行 report');
+
+    // ---- 收集到的真实请求体：3 次请求、统一 tools/temperature/stream/auth，tool_choice 依次 required → 对象 → auto ----
+    assert.equal(mock.requests.length, 3, '真实 CLI 应恰好发出 3 次模型请求');
+    for (const [i, request] of mock.requests.entries()) {
+      const label = '请求#' + (i + 1);
+      assert.equal(request.method, 'POST', label + ' method');
+      assert.equal(request.url, '/chat/completions', label + ' path');
+      assert.equal(request.headers.authorization, 'Bearer ' + secretKey, label + ' Authorization');
+      assert.ok(request.body && typeof request.body === 'object', label + ' body 应为 JSON 对象');
+      assert.equal(request.body.model, 'deepseek-chat', label + ' model');
+      assert.equal(request.body.stream, false, label + ' stream');
+      assert.equal(request.body.temperature, 0, label + ' temperature');
+      assert.deepEqual(
+        request.body.tools.map((tool) => tool.function && tool.function.name),
+        ['get_calendar_state', 'get_task_state'],
+        label + ' tools 应同时含 get_calendar_state / get_task_state',
+      );
+      assert.ok(
+        request.body.messages.some((message) => message.role === 'user' && message.content === secretText),
+        label + ' messages 应包含当前用户 text',
+      );
+    }
+
+    const first = mock.requests[0].body;
+    assert.equal(first.tool_choice, 'required', '第1请求 tool_choice 必须为字符串 required');
+    assert.equal(typeof first.tool_choice, 'string');
+    assert.deepEqual(first.messages.map((message) => message.role), ['system', 'user']);
+    assert.equal(first.messages[1].content, secretText);
+    assert.equal(first.messages.some((message) => message.role === 'tool'), false, '第1请求尚无 tool 回填');
+    // 仅允许两个只读工具；system prompt 同时告知两域都要读。
+    assert.equal(first.messages[0].role, 'system');
+    assert.ok(first.messages[0].content.includes('get_calendar_state'));
+    assert.ok(first.messages[0].content.includes('get_task_state'));
+
+    const second = mock.requests[1].body;
+    assert.deepEqual(
+      second.tool_choice,
+      { type: 'function', function: { name: 'get_task_state' } },
+      '第2请求 tool_choice 必须精确为对象 {type:"function",function:{name:"get_task_state"}}',
+    );
+    assert.equal(typeof second.tool_choice, 'object', '第2请求 tool_choice 不应是字符串');
+    assert.equal(Array.isArray(second.tool_choice), false);
+    assert.notEqual(second.tool_choice, 'required');
+    assert.notEqual(second.tool_choice, 'auto');
+    assert.deepEqual(second.messages.map((message) => message.role), ['system', 'user', 'assistant', 'tool']);
+    assertAssistantToolPairs(second.messages, [{ id: 'call_cal_1', name: 'get_calendar_state' }]);
+    assert.equal(second.messages[2].tool_calls[0].function.arguments, '{}');
+    const calendarResult = JSON.parse(second.messages[3].content);
+    assert.equal(calendarResult.ok, true, '第2请求中 calendar 工具回填应为 ok:true');
+    assert.ok(Array.isArray(calendarResult.events), 'calendar 工具结果应含 events 数组');
+    assert.equal(calendarResult.returned, calendarResult.events.length);
+    assert.equal(calendarResult.timeZone, 'Asia/Shanghai');
+    assert.equal('tasks' in calendarResult, false, 'calendar 工具结果不应混入 tasks');
+    assert.equal(second.messages[3].tool_call_id, 'call_cal_1');
+
+    const third = mock.requests[2].body;
+    assert.equal(third.tool_choice, 'auto', '第3请求（两域齐后）tool_choice 必须为字符串 auto');
+    assert.equal(typeof third.tool_choice, 'string');
+    assert.deepEqual(third.messages.map((message) => message.role), [
+      'system',
+      'user',
+      'assistant',
+      'tool',
+      'assistant',
+      'tool',
+    ]);
+    assertAssistantToolPairs(third.messages, [
+      { id: 'call_cal_1', name: 'get_calendar_state' },
+      { id: 'call_task_1', name: 'get_task_state' },
+    ]);
+    assert.equal(third.messages[4].tool_calls[0].function.arguments, '{}');
+    const taskResult = JSON.parse(third.messages[5].content);
+    assert.equal(taskResult.ok, true, '第3请求中 task 工具回填应为 ok:true');
+    assert.ok(Array.isArray(taskResult.tasks), 'task 工具结果应含 tasks 数组');
+    assert.equal(taskResult.returned, taskResult.tasks.length);
+    assert.ok(taskResult.tasks.length > 0, '临时 demo STORE 应初始化既有示例任务，真实 readTurnTaskState 返回非空任务');
+    assert.ok(
+      taskResult.tasks.some((task) => task.title === DEMO_TASK_TITLES[0]),
+      'task 工具结果应来自真实 readTurnTaskState 的既有 demo 任务',
+    );
+    assert.equal(taskResult.timeZone, 'Asia/Shanghai');
+    assert.equal('events' in taskResult, false, 'task 工具结果不应混入 events');
+    assert.equal(third.messages[5].tool_call_id, 'call_task_1');
+
+    // ---- CLI 输出：安全 report（两域两轮两读三次模型调用、两个工具审计），无敏感/全量状态泄漏 ----
+    const report = JSON.parse(lines[0]);
+    assert.deepEqual(report, {
+      probeVersion: 1,
+      mode: 'shadow',
+      readOnly: true,
+      ok: true,
+      content: finalContent,
+      rounds: 2,
+      reads: 2,
+      modelCalls: 3,
+      toolCalls: [
+        { name: 'get_calendar_state', args: {}, ok: true },
+        { name: 'get_task_state', args: {}, ok: true },
+      ],
+    });
+    assert.equal('events' in report, false);
+    assert.equal('tasks' in report, false);
+    assert.equal('actor' in report, false);
+    const combined = result.stdout + result.stderr;
+    for (const forbidden of [
+      secretActor,
+      secretText,
+      secretKey,
+      'Bearer ',
+      'app.sqlite',
+      'STORE_DATA_DIR',
+      'events',
+      'tasks',
+      'readTurnScheduleState',
+      'readTurnTaskState',
+      ...DEMO_TASK_TITLES,
+    ]) {
+      assert.equal(combined.includes(forbidden), false, 'CLI stdout/stderr 不应泄漏 ' + forbidden);
+    }
+
+    // ---- 真实 reader 已访问临时 STORE：只初始化既有 app.sqlite，不触碰生产库/不产生额外文件 ----
+    assert.equal(existsSync(storeDir), true, '真实 reader 应在临时 STORE 初始化数据库');
+    assert.equal(existsSync(path.join(storeDir, 'app.sqlite')), true, '临时 STORE 应初始化既有 app.sqlite');
+    assert.deepEqual(readdirSync(storeDir).sort(), ['app.sqlite'], '临时 STORE 下应仅有既有 app.sqlite 初始化');
+  },
+);
+
+test(
+  'CLI E2E（本地 mock HTTP）：第2请求忽略对象 toolChoice 直接 final → exit0 安全 TURN_REQUIRED_READ_MISSING、无 content/toolCalls、stderr 空、仅 app.sqlite 初始化',
+  { timeout: 20000 },
+  async (t) => {
+    const tmp = makeProbeTemp();
+    t.after(tmp.cleanup);
+    const storeDir = path.join(tmp.root, 'store');
+    const secretKey = 'sk-e2e-mock-only-secret-8422';
+    const secretActor = 'actor-E2E-SECRET-8422';
+    const secretText = 'SECRET_E2E_TEXT_只读日程后忽略补读任务';
+    const ignoredFinal = 'SECRET_IGNORED_FINAL_不应出现在 report';
+
+    const mock = await startMockProvider((entry, index) => {
+      if (index === 0) return mockCompletion({ toolCalls: [mockToolCall('call_cal_1', 'get_calendar_state', {})] });
+      if (index === 1) return mockCompletion({ content: ignoredFinal });
+      return mockCompletion({ content: 'unexpected extra request' });
+    });
+    t.after(() => mock.close());
+
+    const input = JSON.stringify({ actor: secretActor, text: secretText, nowMs: NOW });
+    const result = await runCli(input, mockCliEnv(storeDir, mock.port, secretKey));
+
+    assert.equal(result.code, 0, '真实二进制强制补读 fail-closed 仍应 exit0 输出安全 report: ' + result.stderr);
+    assert.equal(result.signal, null);
+    assert.equal(result.stderr, '', 'fail-closed E2E 的 CLI stderr 必须为空');
+    assert.ok(result.stdout.endsWith('\n'));
+    const lines = result.stdout.trim().split('\n');
+    assert.equal(lines.length, 1);
+    assert.equal(mock.requests.length, 2, '模型忽略对象 toolChoice 直接 final 后应停止在 2 次请求');
+
+    assert.equal(mock.requests[0].body.tool_choice, 'required');
+    assert.deepEqual(
+      mock.requests[1].body.tool_choice,
+      { type: 'function', function: { name: 'get_task_state' } },
+      '第2请求仍必须以对象 toolChoice 强制 get_task_state',
+    );
+    assert.equal(typeof mock.requests[1].body.tool_choice, 'object');
+    assert.deepEqual(mock.requests[1].body.messages.map((message) => message.role), [
+      'system',
+      'user',
+      'assistant',
+      'tool',
+    ]);
+    assertAssistantToolPairs(mock.requests[1].body.messages, [{ id: 'call_cal_1', name: 'get_calendar_state' }]);
+    const calendarResult = JSON.parse(mock.requests[1].body.messages[3].content);
+    assert.equal(calendarResult.ok, true);
+    assert.ok(Array.isArray(calendarResult.events));
+    assert.equal('tasks' in calendarResult, false);
+
+    const report = JSON.parse(lines[0]);
+    assert.deepEqual(report, {
+      probeVersion: 1,
+      mode: 'shadow',
+      readOnly: true,
+      ok: false,
+      code: 'TURN_REQUIRED_READ_MISSING',
+      message: '模型未先读取当前日程和任务状态，已拒绝直接作答。',
+      rounds: 1,
+      reads: 1,
+      modelCalls: 2,
+    });
+    assert.equal('content' in report, false);
+    assert.equal('toolCalls' in report, false);
+    const combined = result.stdout + result.stderr;
+    for (const forbidden of [
+      secretActor,
+      secretText,
+      secretKey,
+      'Bearer ',
+      ignoredFinal,
+      'app.sqlite',
+      'events',
+      'tasks',
+      ...DEMO_TASK_TITLES,
+    ]) {
+      assert.equal(combined.includes(forbidden), false, 'fail-closed CLI 输出不应泄漏 ' + forbidden);
+    }
+
+    // 仅 calendar 域成功读取触发既有 eventStore ensure；task 域未读取。临时 STORE 只应有既有 app.sqlite。
+    assert.equal(existsSync(storeDir), true);
+    assert.equal(existsSync(path.join(storeDir, 'app.sqlite')), true);
+    assert.deepEqual(readdirSync(storeDir).sort(), ['app.sqlite'], '临时 STORE 下应仅有既有 app.sqlite 初始化');
+  },
+);
