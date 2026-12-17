@@ -1,10 +1,10 @@
-// calendarKernel-process-crash.test.mjs —— P0 证据：060 原子 effect 的真实子进程强制终止恢复测试（task-94）。
+// calendarKernel-process-crash.test.mjs —— P0 证据：060 原子 effect 的真实子进程恢复测试（task-94 强杀 + task-95 TTL 慢执行竞态）。
 //
 // 目标：不注入 fake 假崩溃，而是真正 spawn 子进程、真实 temp SQLite、真实迁移 058/059/060/061 及 060 触发器、
-// 真实 eventStore / calendarKernel / operationLedger；在关键时点用 SIGKILL 强制终止子进程，再由父进程用
-// 全新 SQLite 连接 / 全新验证子进程检查恢复结果。
+// 真实 eventStore / calendarKernel / operationLedger；场景 1–5 在关键时点用 SIGKILL 强制终止子进程，场景 6 为
+// 「慢执行者在 TTL 超时核实后才迟到提交」竞态（不 kill）；均由父进程用全新 SQLite 连接 / 全新验证子进程检查恢复结果。
 //
-// 真实进程退出（本文件证明的事实）：
+// 真实进程退出（场景 1–5 证明的事实）：
 //   · 每个场景独立 mkdtemp 临时目录；STORE_DATA_DIR 指向该目录，绝不触仓库 data/、生产数据或网络。
 //   · 子进程脚本写入测试 temp（不进入仓库，也不进入运行时/layer 模块图），用绝对 file URL 引用真实生产模块。
 //   · 子进程在完成关键步骤后原子落 READY 标记（含自身 pid），随后在 Atomics.wait 上永久阻塞——不注册任何
@@ -14,7 +14,12 @@
 //   · 场景 2/3/4/5 在真实 kernel 写入口上包装真实 store 方法，分别在「真实写入已提交并返回后」/「调用真实写入前」
 //     READY 并阻塞，父进程强杀。kill 后 SQLite 使用与生产一致的 WAL + synchronous=NORMAL，新连接自动恢复/忽略
 //     未提交 WAL 帧。
-//   · kill 后的 getCalendarOperation / reconcileCalendarOperation / 同 key 重试均在「全新子进程 + 全新连接」里执行，
+//   · 场景 6（非强杀；真实慢执行者竞态）：子进程在 ledger pending 后、真实 insert 前 READY 并同步轮询 GO（Atomics.wait
+//     小间隔，带超时）；父进程在子仍暂停时用 NOW+31s get→unknown、reconcile→confirmed_not_committed/no_effect，再写 GO
+//     放行；子进程用固定 deps.clock NOW（exec2 合法）继续真实 insert→业务+effect 提交，因 ledger 已是 unknown 终态，
+//     kernel 返回 OPERATION_UNKNOWN 409（terminal_conflict，绝不假成功）；父进程再用 NOW+45s reconcile→confirmed_committed
+//     覆盖旧核实（仍 1 行），ledger 保持 unknown/OPERATION_EXPIRED 不变。
+//   · 各阶段之后的 getCalendarOperation / reconcileCalendarOperation / 同 key 重试均在「全新子进程 + 全新连接」里执行，
 //     时钟为受控可信 deps.clock；父进程在每次子进程之后用新的 DatabaseSync 连接逐字段核对 DB。
 //
 // 依赖的既有语义（与 calendarKernel.test.mjs 同口径，不在本文件重新设计）：
@@ -96,12 +101,26 @@ const crashChildSource = [
   '  // 主线程永久阻塞：无优雅退出钩子、无超时自退；父进程只能通过强杀终止本进程。',
   '  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);',
   '}',
-  'function mark(payload) {',
-  '  // 原子发布 READY（先写临时文件再 rename，父进程不会读到半截 JSON），随后永久阻塞。',
+  'function publish(payload) {',
+  '  // 原子发布 READY（先写临时文件再 rename，父进程不会读到半截 JSON）。',
   '  const target = spec.readyFile;',
   '  fs.writeFileSync(target + ".tmp", JSON.stringify({ ...payload, mode: spec.mode, pid: process.pid }));',
   '  fs.renameSync(target + ".tmp", target);',
+  '}',
+  'function mark(payload) {',
+  '  publish(payload);',
   '  blockForever();',
+  '}',
+  'function waitForGo() {',
+  '  // 慢执行者模式（非强杀）：同步轮询 GO 文件（Atomics.wait 小间隔），不退出、不永久阻塞；自带超时防 forever wait。',
+  '  if (typeof spec.goFile !== "string" || !spec.goFile) throw new Error("slow mode requires goFile");',
+  '  const waitMs = Number.isFinite(spec.waitTimeoutMs) && spec.waitTimeoutMs > 0 ? spec.waitTimeoutMs : 60000;',
+  '  const deadline = Date.now() + waitMs;',
+  '  const sleeper = new Int32Array(new SharedArrayBuffer(4));',
+  '  while (!fs.existsSync(spec.goFile)) {',
+  '    if (Date.now() > deadline) throw new Error("SLOW_CHILD_GO_TIMEOUT after " + waitMs + "ms");',
+  '    Atomics.wait(sleeper, 0, 0, 15);',
+  '  }',
   '}',
   'async function main() {',
   "  if (spec.mode === 'uncommitted-tx') {",
@@ -149,6 +168,26 @@ const crashChildSource = [
   '    };',
   '    const result = kernel.createCalendarItem({ actor: spec.actor, operationId: spec.operationId, idempotencyKey: spec.idempotencyKey, input: spec.input, now: spec.nowIso }, deps);',
   "    throw new Error('create-before-write returned without blocking: ' + JSON.stringify(result));",
+  '  }',
+  "  if (spec.mode === 'slow-before-write') {",
+  '    // 慢执行者竞态（task-95；非强杀）：固定 deps.clock NOW 在 exec2 新鲜校验处合法通过（kernel 在调用 store 前采样 exec2），',
+  '    // 包装的真实 insertScheduleEvent 在真正写入前 READY 并同步等 GO；GO 放行后才调用真实 store 做迟到提交。',
+  '    let realInserted = null;',
+  '    const deps = {',
+  '      ...baseDeps,',
+  '      store: {',
+  '        insertScheduleEvent: (actor, value, opts) => {',
+  "          publish({ phase: 'slow-before-insert-paused', operationId: spec.operationId });",
+  '          waitForGo();',
+  '          realInserted = store.insertScheduleEvent(actor, value, opts);',
+  '          return realInserted;',
+  '        },',
+  '      },',
+  '    };',
+  '    const result = kernel.createCalendarItem({ actor: spec.actor, operationId: spec.operationId, idempotencyKey: spec.idempotencyKey, input: spec.input, now: spec.nowIso }, deps);',
+  '    // 迟到提交完成：把 kernel 最终返回与真实插入结果回传父进程（退出码 0 正常退出，非 kill）。',
+  '    fs.writeFileSync(spec.resultFile, JSON.stringify({ phase: "slow-child-finished", pid: process.pid, result, inserted: realInserted ? { id: realInserted.id, version: realInserted.version, title: realInserted.title } : null }));',
+  '    process.exit(0);',
   '  }',
   "  if (spec.mode === 'update-after-write' || spec.mode === 'cancel-after-write') {",
   '    // 先用真实 create 建基线（账本 succeeded），再执行真实 update/cancel；包装方法在真实写提交返回后 READY 并阻塞。',
@@ -210,6 +249,11 @@ const verifyChildSource = [
   '    const getFresh = kernel.getCalendarOperation({ actor: spec.actor, operationId: spec.operationId, now: spec.nowIso }, { clock: clockAt(spec.freshMs) });',
   '    const getExpired = kernel.getCalendarOperation({ actor: spec.actor, operationId: spec.operationId, now: spec.nowIso }, { clock: clockAt(spec.expiredMs) });',
   "    payload = { phase: 'get', pid: process.pid, retryFresh, getFresh, getExpired };",
+  "  } else if (spec.phase === 'reconcile-only') {",
+  '    // 慢执行者暂停期间：仅 reconcile + getCalendarOperation（不重试），先落当时口径的 not_committed 独立核实。',
+  '    const reconcile = kernel.reconcileCalendarOperation({ actor: spec.actor, operationId: spec.operationId, now: spec.nowIso }, { clock: clockAt(spec.verifiedMs) });',
+  '    const getAfter = kernel.getCalendarOperation({ actor: spec.actor, operationId: spec.operationId, now: spec.nowIso }, { clock: clockAt(spec.afterMs) });',
+  "    payload = { phase: 'reconcile-only', pid: process.pid, reconcile, getAfter };",
   "  } else if (spec.phase === 'reconcile') {",
   '    // 1) reconcile 可信时钟 at(45)；2) getCalendarOperation 读取独立核实；3) 同 key 重试；4) 同 opId 新 key 重试。',
   '    const reconcile = kernel.reconcileCalendarOperation({ actor: spec.actor, operationId: spec.operationId, now: spec.nowIso }, { clock: clockAt(spec.verifiedMs) });',
@@ -394,6 +438,12 @@ async function runVerifyChild({ scenarioDir, storeDir, label, phase, spec }) {
     terminateStray(state);
     throw error;
   }
+}
+
+function releaseSlowChild(goFile) {
+  // 场景 6 放行信号：原子写 GO 文件（临时文件 + rename），child 同步轮询看到后继续真实 insert；绝不 kill。
+  fs.writeFileSync(goFile + '.tmp', JSON.stringify({ go: true, at: new Date().toISOString() }));
+  fs.renameSync(goFile + '.tmp', goFile);
 }
 
 // ===========================================================================
@@ -600,8 +650,7 @@ function assertCommittedReconcile(payload, { actor, opId, entityId, action, resu
   assertConflictOtherKey(retryOtherKey, `${label}: reconcile 后同 opId 新 key`);
 }
 
-function assertNotCommittedReconcile(payload, { actor, opId }, label) {
-  const { reconcile, getAfter, retryAfter, retryOtherKey } = payload;
+function assertNotCommittedView(reconcile, getAfter, { actor, opId, verifiedAt }, label) {
   assert.equal(reconcile.ok, true, `${label}: reconcile.ok：${JSON.stringify(reconcile)}`);
   assert.equal(reconcile.status, 'unknown', `${label}: reconcile.status 必须保持 unknown`);
   assert.equal(reconcile.operationId, opId, `${label}: reconcile.operationId`);
@@ -622,11 +671,11 @@ function assertNotCommittedReconcile(payload, { actor, opId }, label) {
   assert.equal(v.resultingVersion, null, `${label}: 无 effect 时 verification.resultingVersion 必须 null`);
   assert.equal(v.currentState, null, `${label}: 无 effect 时 verification.currentState 必须 null`);
   assert.equal(v.currentVersion, null, `${label}: 无 effect 时 verification.currentVersion 必须 null`);
-  assert.equal(v.verifiedAt, VERIFIED_AT, `${label}: verification.verifiedAt 必须用可信时钟 at(45)`);
+  assert.equal(v.verifiedAt, verifiedAt, `${label}: verification.verifiedAt 必须用可信时钟 ${verifiedAt}`);
   assert.equal(v.evidence.type, 'no_effect', `${label}: evidence.type 必须 no_effect`);
   assert.equal(v.evidence.source, 'tomorrow_calendar_operation_effects', `${label}: evidence.source`);
   assert.equal(v.evidence.operationId, opId, `${label}: evidence.operationId`);
-  assert.equal(v.evidence.checkedAt, VERIFIED_AT, `${label}: evidence.checkedAt 必须用可信时钟 at(45)`);
+  assert.equal(v.evidence.checkedAt, verifiedAt, `${label}: evidence.checkedAt 必须用可信时钟 ${verifiedAt}`);
   assert.equal(typeof v.evidence.note, 'string', `${label}: evidence.note 必须是字符串`);
   assert.ok(v.evidence.note.length > 0, `${label}: evidence.note 必须非空`);
   assert.deepEqual(Object.keys(v.evidence).sort(), NO_EFFECT_EVIDENCE_KEYS, `${label}: no_effect evidence 键集`);
@@ -639,6 +688,11 @@ function assertNotCommittedReconcile(payload, { actor, opId }, label) {
   assert.equal(getAfter.record.errorCode, 'OPERATION_EXPIRED', `${label}: getAfter.record.errorCode`);
   assert.equal(getAfter.record.updatedAt, EXPIRED_AT, `${label}: getAfter 不得改 ledger.updatedAt`);
   assert.deepEqual(getAfter.verification, v, `${label}: getCalendarOperation 必须返回最新核实`);
+}
+
+function assertNotCommittedReconcile(payload, { actor, opId }, label) {
+  const { reconcile, getAfter, retryAfter, retryOtherKey } = payload;
+  assertNotCommittedView(reconcile, getAfter, { actor, opId, verifiedAt: VERIFIED_AT }, label);
   assertUnknownRetry(retryAfter, `${label}: reconcile 后同 key 重试`);
   assertConflictOtherKey(retryOtherKey, `${label}: reconcile 后同 opId 新 key`);
 }
@@ -653,7 +707,7 @@ function assertVerificationRowMatches(db, opId, expectedEvidence, expected, labe
   assert.equal(row.resulting_version, expected.resultingVersion, `${label}: verification.resulting_version`);
   assert.equal(row.current_state, expected.currentState, `${label}: verification.current_state`);
   assert.equal(row.current_version, expected.currentVersion, `${label}: verification.current_version`);
-  assert.equal(row.verified_at, VERIFIED_AT, `${label}: verification.verified_at`);
+  assert.equal(row.verified_at, expected.verifiedAt ?? VERIFIED_AT, `${label}: verification.verified_at`);
   const evidence = JSON.parse(row.evidence_json);
   assert.deepEqual(evidence, expectedEvidence, `${label}: DB evidence_json 必须与 reconcile 返回 evidence 一致`);
   assert.equal(countRows(db, 'tomorrow_operation_verifications'), expected.total ?? 1, `${label}: verification 行数`);
@@ -1183,6 +1237,224 @@ test('场景5 cancel（软删）提交后账本完成前被 SIGKILL：真实 del
       }, '场景5');
     });
   } finally {
+    cleanupScenario(scenario);
+  }
+});
+
+// ===========================================================================
+// 场景 6（task-95）：真实慢执行者 TTL 竞态 —— 不是强杀：暂停 → TTL 过期 unknown → not_committed → 放行迟到提交 → committed 覆盖
+// ===========================================================================
+test('场景6 真实慢执行者 TTL 竞态（非强杀）：暂停中 get→unknown、reconcile→not_committed/no_effect；GO 放行后迟到提交返回 OPERATION_UNKNOWN（不假成功）、ledger 保持 unknown/OPERATION_EXPIRED、event+effect 各1；二次 reconcile→confirmed_committed 覆盖旧核实为 operation_effect，重试不新写', { timeout: 120000 }, async () => {
+  const scenario = prepareScenario('s6-slow-race');
+  const label = '场景6';
+  const actor = 'crash-s6-actor';
+  const opId = 'op-crash-s6-slow';
+  const key = 'key-crash-s6-slow';
+  const title = '慢执行者 TTL 后迟到提交';
+  const input = { title, start: START };
+  const readyFile = path.join(scenario.dir, 'ready.json');
+  const goFile = path.join(scenario.dir, 'go.flag');
+  const resultFile = path.join(scenario.dir, 'slow-result.json');
+  const specPath = path.join(scenario.dir, 'slow-spec.json');
+  let state = null;
+  try {
+    // 真实慢执行子进程：固定 deps.clock=NOW（exec1/exec2 都用同一固定 NOW，start 为合法未来时间）；
+    // 包装的真实 insertScheduleEvent 在真正写入之前 READY 并同步轮询 GO（不 kill、不永久阻塞）。
+    fs.writeFileSync(specPath, JSON.stringify({
+      mode: 'slow-before-write', actor, operationId: opId, idempotencyKey: key, input,
+      nowIso: NOW, nowMs: NOW_MS, readyFile, goFile, resultFile, waitTimeoutMs: 60000,
+    }));
+    state = spawnChild(CRASH_SCRIPT, specPath, scenario.storeDir, `${label}·慢执行子进程`);
+    const ready = await waitForMarker(state, readyFile, `${label}·等待 READY`, 20000);
+    assert.equal(ready.pid, state.child.pid, `${label}: READY 必须由慢执行子进程写出`);
+    assert.equal(ready.phase, 'slow-before-insert-paused', `${label}: READY 必须在 ledger pending 后、真实 insert 前`);
+    assert.equal(ready.operationId, opId);
+    // 与场景 1–5 不同：这里绝不 kill；READY 后 child 仍存活并同步轮询 GO。
+    assert.equal(state.child.exitCode, null, `${label}: READY 后慢执行子进程必须仍存活（不是强杀场景）`);
+    assert.equal(state.child.signalCode, null, `${label}: READY 后慢执行子进程必须未被信号终止`);
+    assert.equal(fs.existsSync(goFile), false, `${label}: 放行前 GO 文件不得存在`);
+
+    // ── 暂停态（超时前）：真实 ledger pending；无业务行/effect/verification ──
+    withDb(scenario.storeDir, `${label}·暂停中（TTL 前）`, (db) => {
+      assertReal060Schema(db, `${label}·暂停中（TTL 前）`);
+      assertIntegrityOk(db, `${label}·暂停中（TTL 前）`);
+      assertPendingLedgerRow(db, opId, { actor, key, kind: 'calendar.create' }, `${label}·暂停中（TTL 前）`);
+      assert.equal(countRows(db, 'tomorrow_operation_ledger'), 1);
+      assert.equal(countRows(db, 'tomorrow_schedule_events'), 0, `${label}: 暂停在真实 insert 之前，不得有业务行`);
+      assert.equal(countRows(db, 'tomorrow_calendar_operation_effects'), 0, `${label}: 暂停在真实 insert 之前，不得有 effect`);
+      assert.equal(countRows(db, 'tomorrow_operation_verifications'), 0);
+    });
+
+    const verifySpec = {
+      actor, operationId: opId, idempotencyKey: key, kind: 'create', input,
+      nowIso: NOW, entityId: null,
+      freshMs: FRESH_MS, expiredMs: EXPIRED_MS, verifiedMs: VERIFIED_MS, afterMs: AFTER_MS,
+    };
+
+    // ── 子仍暂停：全新验证子进程 get。TTL 内同 key 重试/get 仍 pending；NOW+31s get 收敛 unknown/OPERATION_EXPIRED ──
+    const getPayload = await runVerifyChild({ scenarioDir: scenario.dir, storeDir: scenario.storeDir, label: `${label}·暂停中 get 验证子进程`, phase: 'get', spec: verifySpec });
+    assert.equal(getPayload.phase, 'get');
+    assertPendingRetry(getPayload.retryFresh, `${label}: 暂停中 TTL 内同 key 重试`);
+    assertPendingGet(getPayload.getFresh, { actor, opId }, `${label}: 暂停中 TTL 内 get`);
+    assertExpiredGet(getPayload.getExpired, { actor, opId }, `${label}: 暂停中 NOW+31s get`);
+
+    let expiredLedgerFull;
+    withDb(scenario.storeDir, `${label}·暂停中 get 后`, (db) => {
+      assertIntegrityOk(db, `${label}·暂停中 get 后`);
+      expiredLedgerFull = captureExpiredLedger(db, opId, `${label}·暂停中 get 后`);
+      assert.equal(expiredLedgerFull.kind, 'calendar.create');
+      assert.equal(expiredLedgerFull.owner_id, actor);
+      assert.equal(expiredLedgerFull.idempotency_key, key);
+      assert.equal(countRows(db, 'tomorrow_operation_ledger'), 1);
+      assert.equal(countRows(db, 'tomorrow_schedule_events'), 0, `${label}: get/收敛不得写业务行`);
+      assert.equal(countRows(db, 'tomorrow_calendar_operation_effects'), 0, `${label}: get/收敛不得产生 effect`);
+      assert.equal(countRows(db, 'tomorrow_operation_verifications'), 0, `${label}: 仅 get 收敛不得写核实`);
+    });
+    assert.equal(state.child.exitCode, null, `${label}: get/收敛期间慢执行子进程必须仍暂停存活`);
+    assert.equal(fs.existsSync(goFile), false, `${label}: get 后仍未放行`);
+
+    // ── 子仍暂停：首次 reconcile（clock NOW+31s）→ confirmed_not_committed / no_effect（当时确实尚未提交，非永久结论）──
+    const pausedReconcile = await runVerifyChild({
+      scenarioDir: scenario.dir, storeDir: scenario.storeDir, label: `${label}·暂停中 reconcile-only 验证子进程`, phase: 'reconcile-only',
+      spec: { ...verifySpec, verifiedMs: EXPIRED_MS, afterMs: EXPIRED_MS },
+    });
+    assert.equal(pausedReconcile.phase, 'reconcile-only');
+    assertNotCommittedView(pausedReconcile.reconcile, pausedReconcile.getAfter, { actor, opId, verifiedAt: EXPIRED_AT }, `${label}·暂停中首次 reconcile`);
+    const oldVerification = pausedReconcile.reconcile.verification;
+
+    let oldVerificationRowSnap;
+    withDb(scenario.storeDir, `${label}·暂停中首次 reconcile 后`, (db) => {
+      assertIntegrityOk(db, `${label}·暂停中首次 reconcile 后`);
+      assert.deepEqual(ledgerRow(db, opId), expiredLedgerFull, `${label}: 首次 reconcile 不得改写 ledger`);
+      assert.equal(countRows(db, 'tomorrow_operation_ledger'), 1);
+      assert.equal(countRows(db, 'tomorrow_schedule_events'), 0, `${label}: 首次 reconcile 不得写业务行`);
+      assert.equal(countRows(db, 'tomorrow_calendar_operation_effects'), 0, `${label}: 首次 reconcile 不得产生 effect`);
+      assertVerificationRowMatches(db, opId, oldVerification.evidence, {
+        actor, verdict: 'confirmed_not_committed', entityId: null, resultingVersion: null, currentState: null, currentVersion: null, total: 1, verifiedAt: EXPIRED_AT,
+      }, `${label}·暂停中首次 reconcile`);
+      oldVerificationRowSnap = verificationRow(db, opId);
+      assert.equal(oldVerificationRowSnap.verdict, 'confirmed_not_committed');
+      assert.equal(oldVerificationRowSnap.verified_at, EXPIRED_AT);
+      assert.equal(oldVerificationRowSnap.entity_id, null);
+    });
+    assert.equal(state.child.exitCode, null, `${label}: 首次 reconcile 后慢执行子进程必须仍暂停存活`);
+    assert.equal(fs.existsSync(goFile), false, `${label}: 首次 reconcile 后仍未放行`);
+
+    // ── 写 GO 放行：慢执行者用同一固定 deps.clock NOW 通过 exec2 新鲜校验，继续真实 insert 迟到提交 ──
+    releaseSlowChild(goFile);
+    const exitInfo = await waitForExit(state, 45000, `${label}·等待迟到提交子进程完成`);
+    assert.equal(exitInfo.signal, null, `${label}: 慢执行者应正常退出而非被信号终止，实际 signal=${exitInfo.signal}`);
+    assert.equal(exitInfo.code, 0, `${label}: 慢执行者最终应正常退出并回传结果，实际 code=${exitInfo.code}；${childDiagnostics(state)}`);
+    assert.ok(fs.existsSync(resultFile), `${label}: 慢执行者未写出结果文件；${childDiagnostics(state)}`);
+    const childResult = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
+    assert.equal(childResult.pid, state.child.pid, `${label}: 结果文件必须由慢执行子进程写出`);
+    assert.equal(childResult.phase, 'slow-child-finished');
+    assert.ok(childResult.inserted && typeof childResult.inserted.id === 'string' && childResult.inserted.id.length > 0, `${label}: 迟到真实 insert 必须返回实体 id（不能假成功也无写入）`);
+    assert.equal(childResult.inserted.version, 1);
+    assert.equal(childResult.inserted.title, title);
+    const entityId = childResult.inserted.id;
+    // 迟到执行者不能假成功：账本已是 unknown 终态（terminal_conflict），真实回读成功也不得返回成功或伪造 receipt。
+    assertFailureShape(childResult.result, { code: 'OPERATION_UNKNOWN', status: 409, retryable: false }, `${label}: 迟到提交后的 child 返回`);
+    assert.match(childResult.result.message, /账本未能记录成功终态|业务写入已回读/, `${label}: 迟到提交应因账本已是 unknown 终态返回 OPERATION_UNKNOWN`);
+    assert.match(childResult.result.message, /不自动重试|对账/, `${label}: 未知结果应提示不自动重试/对账`);
+    assert.equal(childResult.result.ok, false);
+    assert.equal('receipt' in childResult.result, false, `${label}: 不得伪造成功回执`);
+
+    let eventsSnap;
+    let effectsSnap;
+    withDb(scenario.storeDir, `${label}·迟到提交后（二次 reconcile 前）`, (db) => {
+      assertReal060Schema(db, `${label}·迟到提交后`);
+      assertIntegrityOk(db, `${label}·迟到提交后`);
+      const events = listEvents(db, actor);
+      assert.equal(events.length, 1, `${label}: 迟到提交后必须恰好 1 条 event`);
+      const ev = events[0];
+      assert.equal(ev.id, entityId);
+      assert.equal(ev.title, title);
+      assert.equal(ev.start_at, START_ISO);
+      assert.equal(ev.version, 1, `${label}: 迟到 create 的 version 必须为 1`);
+      assert.equal(ev.owner_id, actor);
+      assert.equal(ev.time_zone, 'Asia/Shanghai');
+      assert.equal(ev.operation_id, opId, `${label}: 业务 provenance 必须记录迟到执行者 operation_id`);
+      assert.equal(ev.operation_action, 'create');
+      assert.equal(ev.created_at, NOW);
+      assert.equal(ev.updated_at, NOW);
+      assert.equal(ev.deleted_at, null);
+      assert.equal(countRows(db, 'tomorrow_schedule_events'), 1);
+      const effects = listEffects(db);
+      assert.deepEqual(effects, [{ operation_id: opId, entity_id: entityId, action: 'create', resulting_version: 1, created_at: NOW }], `${label}: 迟到提交必须由 060 触发器生成恰好 1 条 create/v1 effect`);
+      assert.equal(countRows(db, 'tomorrow_calendar_operation_effects'), 1);
+      // ledger 保持原 unknown/OPERATION_EXPIRED：child 的 succeeded 尝试与 unknown 回退都因 terminal_conflict 不得改写它。
+      assert.deepEqual(ledgerRow(db, opId), expiredLedgerFull, `${label}: 迟到提交不得改写已收敛的 ledger（仍 unknown/OPERATION_EXPIRED，updatedAt=at(31)，attempts=1）`);
+      const l = ledgerRow(db, opId);
+      assert.equal(l.status, 'unknown');
+      assert.equal(l.error_code, 'OPERATION_EXPIRED', `${label}: error_code 仍为 OPERATION_EXPIRED，不得变成 succeeded/LEDGER_COMPLETE_FAILED`);
+      assert.notEqual(l.error_code, 'LEDGER_COMPLETE_FAILED');
+      assert.match(l.error_message, /TTL|OPERATION_EXPIRED/, `${label}: error_message 仍是 TTL 过期说明，不得被账本完成失败覆盖`);
+      assert.equal(l.updated_at, EXPIRED_AT);
+      assert.equal(countRows(db, 'tomorrow_operation_ledger'), 1);
+      // 旧 verification 仍为 confirmed_not_committed（截至当时）：迟到提交不得直接改核实，等待重新对账覆盖。
+      const vRow = verificationRow(db, opId);
+      assert.ok(vRow, `${label}: 旧 verification 行不得消失`);
+      assert.deepEqual(vRow, oldVerificationRowSnap, `${label}: 迟到提交不得改写旧 verification（仍 confirmed_not_committed/at(31)）`);
+      assert.equal(vRow.verdict, 'confirmed_not_committed');
+      assert.equal(vRow.entity_id, null);
+      assert.equal(vRow.verified_at, EXPIRED_AT);
+      assert.equal(countRows(db, 'tomorrow_operation_verifications'), 1, `${label}: 旧核实仍只有 1 行`);
+      eventsSnap = events;
+      effectsSnap = effects;
+    });
+
+    // ── 二次对账（clock NOW+45s）：迟到 effect 已存在 → confirmed_committed，verification 覆盖为最新（仍 1 行）──
+    const reconcilePayload = await runVerifyChild({
+      scenarioDir: scenario.dir, storeDir: scenario.storeDir, label: `${label}·二次 reconcile 验证子进程`, phase: 'reconcile',
+      spec: { ...verifySpec, verifiedMs: VERIFIED_MS, afterMs: AFTER_MS },
+    });
+    assert.equal(reconcilePayload.phase, 'reconcile');
+    assertCommittedReconcile(reconcilePayload, {
+      actor, opId, entityId, action: 'create', resultingVersion: 1, currentState: 'active', currentVersion: 1,
+    }, `${label}·迟到提交后二次 reconcile`);
+    assert.match(reconcilePayload.reconcile.verification.evidence.note, /active 且版本/, `${label}: 二次核实 note 应反映实体 active 且版本一致`);
+    const freshVerification = reconcilePayload.reconcile.verification;
+    assert.equal(freshVerification.verifiedAt, VERIFIED_AT);
+    assert.notEqual(freshVerification.verdict, oldVerification.verdict, `${label}: 二次核实必须把旧 not_committed 覆盖为 committed`);
+
+    withDb(scenario.storeDir, `${label}·二次 reconcile 与重试后`, (db) => {
+      assertReal060Schema(db, `${label}·二次 reconcile 后`);
+      assertIntegrityOk(db, `${label}·二次 reconcile 后`);
+      // ledger 自 get 收敛后始终不变（首次 reconcile、迟到提交、二次 reconcile、同 key/新 key 重试均不改写）。
+      assert.deepEqual(ledgerRow(db, opId), expiredLedgerFull, `${label}: ledger 必须保持 unknown/OPERATION_EXPIRED 不变`);
+      assert.equal(countRows(db, 'tomorrow_operation_ledger'), 1);
+      // 业务行/effect 数量与版本不因二次 reconcile 或重试改变。
+      assert.deepEqual(listEvents(db, actor), eventsSnap, `${label}: 二次 reconcile 与重试不得新写/改动业务行`);
+      assert.deepEqual(listEffects(db), effectsSnap, `${label}: 二次 reconcile 与重试不得产生第二 effect`);
+      assert.equal(countRows(db, 'tomorrow_schedule_events'), 1);
+      assert.equal(countRows(db, 'tomorrow_calendar_operation_effects'), 1);
+      const ev = eventRow(db, entityId);
+      assert.equal(ev.version, 1, `${label}: 同 key 重试不得重建/改版本（仍 version=1）`);
+      assert.equal(ev.operation_id, opId);
+      assert.equal(ev.title, title);
+      // verification 被覆盖为最新：仍只 1 行，verdict/verified_at/entity 全部更新为 committed。
+      const vRow = verificationRow(db, opId);
+      assert.ok(vRow);
+      assert.equal(vRow.verdict, 'confirmed_committed', `${label}: verification 覆盖为 confirmed_committed`);
+      assert.equal(vRow.verified_at, VERIFIED_AT, `${label}: verification 覆盖 verified_at=at(45)`);
+      assert.equal(vRow.entity_id, entityId);
+      assert.equal(vRow.resulting_version, 1);
+      assert.equal(vRow.current_state, 'active');
+      assert.equal(vRow.current_version, 1);
+      assert.equal(countRows(db, 'tomorrow_operation_verifications'), 1, `${label}: 同一 operation 覆盖为最新一条，仍仅 1 行`);
+      const evidence = JSON.parse(vRow.evidence_json);
+      assert.equal(evidence.type, 'operation_effect');
+      assert.equal(evidence.action, 'create');
+      assert.equal(evidence.resultingVersion, 1);
+      assert.equal(evidence.createdAt, NOW);
+      assert.deepEqual(evidence, freshVerification.evidence, `${label}: DB 最新 evidence 必须等于二次 reconcile 返回 evidence`);
+      assertVerificationRowMatches(db, opId, freshVerification.evidence, {
+        actor, verdict: 'confirmed_committed', entityId, resultingVersion: 1, currentState: 'active', currentVersion: 1, total: 1, verifiedAt: VERIFIED_AT,
+      }, `${label}·二次 reconcile`);
+    });
+  } finally {
+    terminateStray(state);
     cleanupScenario(scenario);
   }
 });
