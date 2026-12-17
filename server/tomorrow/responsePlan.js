@@ -29,7 +29,7 @@ const hanLen = (s) => (String(s).match(/[\p{Script=Han}A-Za-z0-9]/gu) || []).len
 // 稳定的、关于他自己的事（身份 / 居住 / 安全相关 / 长期偏好 / 家人宠物）：可进入画像（profile 上限，逐条仍过 autoCommitEligible）。
 const STABLE_SELF_RE = /我(?:叫|姓|是(?!不是)|住在?|老家|籍贯|家乡|养了?|家(?:里)?(?:有|养)|对[^，。！？,!?]{1,8}过敏|忌口|吃素|不吃|不喝|(?:很|特别|比较|最|挺|一直|就)?(?:喜欢|爱(?:吃|喝|看|听|玩)?|讨厌|怕|受不了)|的(?:生日|车牌|工作|职业|老婆|老公|女儿|儿子|孩子|爸|妈|父亲|母亲)|(?:老婆|老公|女儿|儿子|孩子|爸|妈|父亲|母亲)(?:叫|是|在|今年))/u;
 // 他提到自己/家人（去掉「帮我/给我/提醒我…」这类只是请求壳的「我」）
-const REQUEST_SHELL_RE = /(?:帮|给|替|告诉|提醒|叫|喊|问|让|陪|带|跟|和|教|请)我/gu;
+const REQUEST_SHELL_RE = /(?:帮|给|替|告诉|提醒|叫|喊|问|让|陪|带|跟|和|教|请|发|传|寄|转|借|送|还)我/gu; // 审计 F12：「发我邮箱吧」的「我」是请求壳
 const SELF_MENTION_RE = /我|咱|俺|(?:老婆|老公|女儿|儿子|孩子|爸爸|妈妈|父母|家里|宝宝|猫|狗)/u;
 // 愿望 / 打算（想换车、想买包、打算学钢琴）：是此刻的想法，不是派活，也不是稳定事实 → 最多候选。
 const WISH_RE = /(?:^|[，,。；;！!\s])(?:(?:现在|最近|今年|明年|以后|将来|过两年|下个?月|年底)\s*)?(?:我|我们|咱们?)?(?:也|还|真|好|一直|最近|有点|挺)?(?:想|想要|好想|很想|打算|准备|考虑|琢磨着?)(?:换|买|入手|弄|搞|去|学|试试|养|租|卖|装|做|开|报|搬|转行|跳槽|创业)/u;
@@ -38,6 +38,14 @@ export function isWishText(text) {
   const t = String(text == null ? '' : text).replace(/^\s*(?:用户|他|她)\s*/u, '');
   return WISH_RE.test(t) || /^(?:(?:现在|最近|今年|明年|以后|将来)\s*)?(?:想|想要|好想|很想|打算|考虑|琢磨着?|计划着?)[^，。；;]{0,6}?(?:换|买|入手|去|学|试|创业|跳槽|转行|搬|装修|养|报|租|卖)/u.test(t);
 }
+// 审计 F12：省掉主语的打算（「明年想换个房子」「最近想减肥」）也是在说他自己 → 待确认，不因没写「我」就丢掉。
+const SUBJECTLESS_WISH_RE = /^(?:(?:现在|最近|今年|明年|后年|以后|将来|过两年|下个?月|年底|年后)\s*)?(?:也|还|真|好|一直|有点|挺)?(?:想|想要|好想|很想|打算|准备|考虑|琢磨着?)(?:换|买|入手|学|养|租|卖|装修|搬|转行|跳槽|创业|减肥|健身|戒烟|戒酒|考研|考证|考公|出国|留学|结婚|要孩子|存钱|攒钱|辞职)/u;
+// 审计 F12（用户决定：按 candidate 保留）：「以后都用PDF」「以后回复简短点」是长期偏好，进待确认、不直写；
+// 带提醒/钟点/周期的（「以后每天8点提醒我」）是例程，不在此列。
+// 带时间跨度的（「明年想去日本玩」「今年打算学吉他」）动词放宽到 去/学/试试/做/开。
+const SUBJECTLESS_PLAN_RE = /^(?:现在|最近|今年|明年|后年|以后|将来|过两年|下个?月|年底|年后)\s*(?:也|还|真|好|一直|有点|挺)?(?:想|想要|好想|很想|打算|准备|考虑|琢磨着?)(?:去|学|试试|做|开|报)/u;
+const LONG_TERM_PREF_RE = /^(?:以后|今后|往后|之后|从现在起|从今以后|从今天起|每次)(?:都|就|一律|统一|也|请|你)?(?:给我)?(?:用|回复|回答|说话?|写|做成|发|出|别|不要|少|多|简短|简洁|详细|尽量|直接|叫我)/u;
+const SCHEDULE_WORD_RE = /提醒|叫醒|喊我|每天|每周|每月|[0-9０-９一二三四五六七八九十]\s*[点时]/u;
 const DELEGATION_RE = /(?:帮我|给我|替我|麻烦你?|请你?|你(?:帮|来|去|给)|能不能帮|可以帮|帮忙)/u;
 // 一次性指令/口令碎片判定放在 memory/autoCommit.js（与 splitForCommit 同口径，避免循环依赖），这里重导出。
 export { isOneOffDirective };
@@ -55,6 +63,8 @@ export function memoryActionOf(text) {
   if (isExplicitRemember(s)) return { action: 'profile', reason: 'explicit_remember' };
   if (isGreetingOrAck(s)) return { action: 'skip', reason: 'greeting_or_ack' };
   if (isOneOffDirective(s)) return { action: 'skip', reason: 'one_off_directive' };
+  if (LONG_TERM_PREF_RE.test(s) && !SCHEDULE_WORD_RE.test(s) && !isQuestionLike(s)) return { action: 'candidate', reason: 'long_term_preference' };
+  if ((SUBJECTLESS_WISH_RE.test(s) || SUBJECTLESS_PLAN_RE.test(s)) && !DELEGATION_RE.test(s) && !isQuestionLike(s)) return { action: 'candidate', reason: 'wish_or_plan' };
   const selfText = s.replace(REQUEST_SHELL_RE, '');
   if (!SELF_MENTION_RE.test(selfText)) return { action: 'skip', reason: 'not_about_user' };
   const question = isQuestionLike(s);
@@ -308,6 +318,9 @@ export function planGuidance(plan) {
     lines.push('他在说自己的想法/偏好，不是派活：像朋友一样自然接话（可以聊聊他喜欢的点），不要端出任务问卷（验收标准、负责人、受众这类追问），不要替他做计划、列清单或生成文档。');
   } else if (plan.mode === 'answer' && (plan.context_needed || []).includes('schedule')) {
     lines.push('这是一句简单的询问：先看上面真实的任务/日程；没有就照实说今天没有固定安排，再结合今天的日期' + ((plan.context_needed || []).includes('weather') ? '和天气（本轮有天气工具就查，以结果为准；没有工具或查不到就不提天气，绝不编）' : '') + '给一两句有用的提醒；不要只把问题丢回给他，不要生成文档；他真要排行程时，才问一个最关键的信息。');
+  } else if (plan.mode === 'deliver') {
+    // 审计 F15：未知词 + 交付（「帮我做个车将的PPT」）要靠词库才判得了，代码层不拦，只给模型一句引导。
+    lines.push('要做的东西里如果有你确实不认识、猜错就会做错的词（项目代号、内部叫法、生僻缩写），先只问这一个词是什么，不要猜着生成；认识就直接做。');
   } else if (plan.mode === 'chat' && plan.reason === 'short_answer_to_prior_question') {
     lines.push('他这句是在回答你上一句的提问：按他的回答接着做/接着聊，不要把这句话当成新的请求或长期偏好。');
   }

@@ -476,3 +476,56 @@ test('审计 F10：重复附件只在「上次真看过且没隔太久」时成�
   const answered = reply(['帮我看看这份文件\n' + marker, '这张图是米黄墙。', '帮我看看这份文件\n' + marker], { attachmentContext: ctx });
   assert.equal(answered.responsePlan.flags.repeatAttachment, true, '上次真看过：简短说刚看过');
 });
+
+// ———————————————— 同类问题审计第三批（F8 / F12 / F13 / F15）————————————————
+test('审计 F8：「做一份今天的出行攻略 / 做个今天的行程安排」是要一份内容，不建日程/任务；整理已有行程、提醒、真去旅游照旧', async () => {
+  const { routeIntent, composerRoute } = await import('./intentRouter.js');
+  for (const t of ['帮我做一份今天的出行攻略', '帮我做一份明天的旅游攻略', '帮我做个今天的行程安排', '出个三亚5日游攻略', '帮我做份旅行计划', '给我列个明天的行程表']) {
+    const r = routeIntent(t);
+    assert.equal(r.intent, 'document', t + ' → ' + r.reasonCode);
+    assert.equal(composerRoute(t).route, 'chat', t + ' 输入框不出行动草案');
+    assert.equal(plan(t).mode, 'deliver', t);
+  }
+  assert.equal(routeIntent('明天去杭州旅游').intent, 'event', '真去旅游仍建日程');
+  assert.equal(routeIntent('提醒我明天看一下行程').intent, 'event', '显式提醒仍走提醒');
+  assert.equal(routeIntent('帮我订明天的机票').intent, 'task', '订票仍是到点动作');
+  for (const t of ['帮我看看攻略', '攻略做好了', '周末的攻略写好了吗', '帮我规划一下明天的行程', '明天的行程帮我排一下', '今天出行有什么安排']) {
+    assert.notEqual(routeIntent(t).intent, 'document', t);
+  }
+});
+
+test('审计 F12：省主语的愿望进待确认；「发我」是请求壳；长期偏好按 candidate 保留（不直写、不丢）', () => {
+  for (const t of ['明年想换个房子', '最近想减肥', '明年想去日本玩', '今年打算学吉他']) {
+    assert.deepEqual(RP.memoryActionOf(t), { action: 'candidate', reason: 'wish_or_plan' }, t);
+  }
+  for (const t of ['以后都用PDF', '以后回复简短点', '以后都用中文回答', '每次都给我发PDF']) {
+    assert.deepEqual(RP.memoryActionOf(t), { action: 'candidate', reason: 'long_term_preference' }, t);
+  }
+  assert.equal(RP.memoryActionOf('发我邮箱吧').action, 'skip');
+  for (const t of ['想吃火锅', '准备开会', '以后每天8点提醒我喝水', '以后回复简短点吗']) {
+    assert.notEqual(RP.memoryActionOf(t).reason, 'long_term_preference', t);
+    assert.notEqual(RP.memoryActionOf(t).reason, 'wish_or_plan', t);
+  }
+  assert.equal(RP.memoryActionOf('我喜欢法拉利').action, 'profile', '稳定自述照旧');
+});
+
+test('审计 F13：单条一次性口令在事实层也挡住（混在长句里时）；长期偏好与正常事实不误挡', () => {
+  for (const t of ['用Word吧', '用PPT', '改成英文', '再来一版', '详细一点', '用中文', '就用这个', '不要了', '用户说用Word吧', '用户要求改成英文']) {
+    assert.equal(isOneOffDirective(t), true, t);
+  }
+  for (const t of ['以后都用PDF', '用户以后都用PDF', '我用PPT做汇报', '用户喜欢用中文', '用户下周去上海']) {
+    assert.equal(isOneOffDirective(t), false, t);
+  }
+  const { commit, pending } = splitForCommit([{ text: '用户要用Word' }, { text: '用Word吧' }, { text: '用户下周去上海出差' }], '做成word，另外我下周去上海出差');
+  const kept = [...commit, ...pending].map((f) => f.text);
+  assert.ok(!kept.includes('用Word吧'), JSON.stringify(kept));
+  assert.ok(kept.includes('用户下周去上海出差'), JSON.stringify(kept));
+});
+
+test('审计 F15：交付轮给模型一句「不认识的词先问一句」引导；代码层不拦', () => {
+  const p = plan('帮我做个车将的PPT');
+  assert.equal(p.mode, 'deliver');
+  assert.equal(p.artifact_allowed, true);
+  assert.match(RP.planGuidance(p), /确实不认识、猜错就会做错的词[\s\S]*先只问这一个词是什么/);
+  assert.doesNotMatch(RP.planGuidance(plan('我喜欢法拉利')), /猜错就会做错的词/);
+});

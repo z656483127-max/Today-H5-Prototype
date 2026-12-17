@@ -212,8 +212,10 @@ export async function glossUtterance({ actor, text, conversationId, at = Date.no
 // A2 合并（cc 2026-12-08，v3 方案）：作废判断 + 检索注 一次调用。两件都不需要 → 0 次调用；
 // 只需其一也走同一个提示词（同一套规则）。补注仍按 glossBackfillPerTurn 单独小调用（默认每轮 1 句）。
 // TOMORROW_MEMORY_POSTTURN_MERGED=0 → 退回原来的两次独立调用（reconcileStatement + glossUtterance）。
-export async function maintainMemory({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'maintain' }), store = createMemoryStore(), messages = createMessageStore(), relations = null } = {}) {
-  const listed = env.TOMORROW_MEMORY_SUPERSEDE === '0' || !mightRestate(text) ? null : store.list({ actor, scope: 'global' });
+export async function maintainMemory({ actor, text, conversationId, at = Date.now(), trivialTurn = false, signal, env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'maintain' }), store = createMemoryStore(), messages = createMessageStore(), relations = null } = {}) {
+  /* 审计 F14：本轮被记忆门判成问候/应答、一次性口令或明说别记（trivialTurn）时，这句话不拿去判「旧事实是否过时」、
+     也不抽关系——「算了吧」「好的」「做成pdf吧」不是对他现状的新陈述。与这句话无关的维护（敏感度标注/槽位复核/合并/主题/补注）照旧。 */
+  const listed = trivialTurn || env.TOMORROW_MEMORY_SUPERSEDE === '0' || !mightRestate(text) ? null : store.list({ actor, scope: 'global' });
   const said = String(text).replace(/\s+/g, '');
   const facts = listed && listed.ok ? replaceableFacts(listed.items, at).filter((f) => !said.includes(String(f.text).replace(/\s+/g, ''))) : [];
   const wantOutdated = facts.length > 0;
@@ -238,7 +240,7 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
     try { const snap = store.profileSnapshot(actor); topicFacts = snap.ok ? untopicedFacts(snap.state.facts.filter((f) => (f.subject || 'self') === 'self'), { now: at }) : []; } catch { topicFacts = []; }
   }
   // B3 图谱自动生长：提到身边的人才在同一次调用里顺带抽关系（TOMORROW_RELATION_EXTRACT=1，默认关）
-  const wantRelations = env.TOMORROW_RELATION_EXTRACT === '1' && mentionsPerson(text);
+  const wantRelations = !trivialTurn && env.TOMORROW_RELATION_EXTRACT === '1' && mentionsPerson(text);
   // 记忆整理第二层：说法不同、意思可能一样的几对（规则挑候选、模型判；判过「不是」的不再问）。TOMORROW_MEMORY_MERGE=0 关
   let mergePairs = [];
   if (steward && env.TOMORROW_MEMORY_MERGE !== '0') {
@@ -303,6 +305,9 @@ function unlabeledFacts(store, actor, at) {
 
 const stewardTimeout = () => roleConfig('memory_steward', process.env, { task: 'maintain' }).timeoutMs;
 
+// 审计 F14：这几类被跳过的轮次不是对现状的陈述，不参与「旧事实是否过时」判断
+const TRIVIAL_TURN_REASONS = new Set(['empty', 'greeting_or_ack', 'one_off_directive', 'user_said_do_not_record']);
+
 function maintainInBackground(args) {
   runJob('memory.maintain', { actor: args.actor, key: (args.conversationId || 'main') + ':' + args.at, trigger: 'turn', timeoutMs: stewardTimeout() },
     (signal) => maintainMemory({ ...args, signal })).then((r) => {
@@ -354,6 +359,7 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
      candidate（愿望/打算、提问里带了自己的事、拿不准的自述）→ 可以抽，但只进待确认（requireReview）；
      profile（明说「记住」、稳定自述）→ 照旧（逐条仍过 autoCommitEligible）。不删除/不改动任何已有记忆。 */
   const memoryGate = memoryActionOf(text);
+  const trivialTurn = memoryGate.action === 'skip' && TRIVIAL_TURN_REASONS.has(memoryGate.reason);
   if (memoryGate.action === 'candidate') requireReview = true;
   // 2026-12-12 侧聊→主对话（加性：开关关完全不变）：侧聊里用户说的话写一条带 source=side:<id> 的记忆，
   // 主对话注入按 source 过滤后带出来（见 memory/inject.js 的 sideSummaries 段）。
@@ -393,10 +399,10 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
   if (!replay) {
     const at = Date.parse(observedAt || '') || Date.now();
     if (process.env.TOMORROW_MEMORY_POSTTURN_MERGED === '0') {
-      reconcileInBackground({ actor, text, at });
+      if (!trivialTurn) reconcileInBackground({ actor, text, at });
       glossInBackground({ actor, text, conversationId, at });
     } else {
-      maintainInBackground({ actor, text, conversationId, at });
+      maintainInBackground({ actor, text, conversationId, at, trivialTurn });
     }
   }
   if (memoryGate.action === 'skip') {
