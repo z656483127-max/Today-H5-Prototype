@@ -26,6 +26,9 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
   /^(PATH|HOME|SYSTEMROOT|TEMP|TMP|USERPROFILE|WINDIR|COMSPEC)$/i.test(k)));
 const vapid = createECDH('prime256v1');
 vapid.generateKeys();
+// P-256 标量可能省略前导零，VAPID 需要固定 32 字节。
+const scalar = vapid.getPrivateKey();
+const privateBytes = Buffer.concat([Buffer.alloc(32 - scalar.length), scalar]);
 Object.assign(env,{BOOTSTRAP_ADMIN_USERNAME:'mfasmoke',STORE_BACKEND:'sqlite',TOMORROW_MFA_KEY:randomBytes(32).toString('hex'),TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK:'1',TOMORROW_AUTHN_ORIGIN:base,TOMORROW_AUTHN_SESSION_CHECK_BASE:base,TOMORROW_AUTHN_DB:join(data,'auth.sqlite'),STORE_DATA_DIR:data,TOMORROW_AUTHN_ENABLED:'1'});
 
 const {provisionAccount}=await import('../../server/tomorrow/authn/index.js');
@@ -42,7 +45,7 @@ const child = spawn(process.execPath, ['server-3803.js'], {
     PORT: String(port), STORE_DATA_DIR: data, SCHEDULER_ENABLED: '0',
     TOMORROW_AUTHN_ENABLED: '1', TOMORROW_DEMO_SESSION: '0', REAL_MODEL_ENABLED: '0',
     PUSH_VAPID_PUBLIC: vapid.getPublicKey().toString('base64url'),
-    PUSH_VAPID_PRIVATE: vapid.getPrivateKey().toString('base64url'),
+    PUSH_VAPID_PRIVATE: privateBytes.toString('base64url'),
     P5_SESSION_SECRET: randomBytes(32).toString('hex') },
 });
 let browser;

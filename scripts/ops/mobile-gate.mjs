@@ -26,12 +26,15 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
   /^(PATH|HOME|SYSTEMROOT|TEMP|TMP|USERPROFILE|WINDIR|COMSPEC)$/i.test(k)));
 const vapid = createECDH('prime256v1');
 vapid.generateKeys();
+// P-256 标量可能省略前导零，VAPID 需要固定 32 字节。
+const scalar = vapid.getPrivateKey();
+const privateBytes = Buffer.concat([Buffer.alloc(32 - scalar.length), scalar]);
 const child = spawn(process.execPath, ['server-3803.js'], {
   stdio: 'ignore', env: { ...env, NODE_ENV: 'production', BIND_HOST: host,
     PORT: String(port), STORE_DATA_DIR: data, SCHEDULER_ENABLED: '0',
     TOMORROW_AUTHN_ENABLED: '0', TOMORROW_DEMO_SESSION: '1', REAL_MODEL_ENABLED: '0',
     PUSH_VAPID_PUBLIC: vapid.getPublicKey().toString('base64url'),
-    PUSH_VAPID_PRIVATE: vapid.getPrivateKey().toString('base64url'),
+    PUSH_VAPID_PRIVATE: privateBytes.toString('base64url'),
     P5_SESSION_SECRET: randomBytes(32).toString('hex') },
 });
 let browser;
@@ -146,6 +149,33 @@ try {
   await page.locator('#composer').waitFor({state:'visible'});
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth &&
     document.querySelector('#chatBody').clientHeight>0 && document.querySelector('#composer').getBoundingClientRect().bottom<=innerHeight));
+  // 窄屏输入过程中，同一 GET 的并发读者共享断网结果，恢复后应可重新请求。
+  const draft = '未发送的草稿'.repeat(10);
+  const input = page.locator('#composerInput');
+  await input.fill(draft);
+  const recovery = contract + '?recovery=1';
+  let attempts = 0;
+  await page.route(url => url.href === base + recovery, route => {
+    if (++attempts === 1) return route.abort('internetdisconnected');
+    return route.fulfill({json:{restored:true}});
+  });
+  const outcome = await page.evaluate(async path => {
+    const api = window.TomorrowAPI;
+    const [first, shared] = await Promise.all([api.getResult(path), api.get(path)]);
+    return [first.ok, first.status, first.data.code, shared, await api.get(path)];
+  }, recovery);
+  assert.deepEqual(outcome, [false, 0, 'network', null, {restored:true}]);
+  assert.equal(attempts, 2);
+  await page.setViewportSize({width:568,height:320});
+  await page.setViewportSize({width:320,height:568});
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  assert.equal(await input.inputValue(), draft);
+  assert.ok(await input.isEditable());
+  assert.ok(await input.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom <= innerHeight &&
+      box.left >= 0 && box.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+  }), '恢复后草稿框完整可见');
   await page.goto(base+'/health-mock.html');
   await page.locator('#metrics > *').first().waitFor({timeout:10000});
   assert.deepEqual(errors, []);
