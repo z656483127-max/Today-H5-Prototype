@@ -4742,7 +4742,7 @@
   /* Asia/Shanghai 墙钟部件（与 v4 zParts 同口径）：手机在别的时区也不错位 */
   function rcParts(ms){
     var o = {};
-    new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Shanghai", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" })
+    new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Shanghai", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", weekday: "short" })
       .formatToParts(new Date(ms)).forEach(function(p){ o[p.type] = p.value; });
     o.wd = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[o.weekday];
     return o;
@@ -4759,14 +4759,14 @@
     var p = rcParts(ms);
     var base = p.month + "月" + p.day + "日（周" + RC_WEEK[p.wd] + "）";
     if(allDay){ return base + " 全天"; }
-    return base + " " + Number(p.hour) + ":" + p.minute;
+    return base + " " + Number(p.hour) + ":" + p.minute + (Number(p.second) ? ":" + p.second : "");
   }
   /* 提醒时间：「明天 08:30 提醒你」/「今天 08:30 提醒你」/ 其余「12月20日（周日） 08:30 提醒你」 */
   function rcFmtFireAt(fireAtIso, nowMs){
     var ms = Date.parse(fireAtIso || "");
     if(!isFinite(ms)){ return ""; }
     var p = rcParts(ms), diff = rcDayDiff(ms, nowMs);
-    var hm = rcPad(Number(p.hour)) + ":" + p.minute;
+    var hm = rcPad(Number(p.hour)) + ":" + p.minute + (Number(p.second) ? ":" + p.second : "");
     if(diff === 0){ return "今天 " + hm + " 提醒你"; }
     if(diff === 1){ return "明天 " + hm + " 提醒你"; }
     if(diff === 2){ return "后天 " + hm + " 提醒你"; }

@@ -38,7 +38,8 @@ export function clockText(iso) {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return '';
   const d = new Date(ms + 8 * 3600e3);
-  return d.getUTCHours() + ':' + pad2(d.getUTCMinutes());
+  const sec = d.getUTCSeconds();
+  return d.getUTCHours() + ':' + pad2(d.getUTCMinutes()) + (sec ? ':' + pad2(sec) : '');
 }
 
 export function scheduleText(schedule) {
@@ -63,7 +64,9 @@ function eventReceipt(event, { reminders = [], allDay = false, hasReminderWord =
   let whenText = when;
   if (event.end) {
     try {
-      const t = new Date(new Date(event.end).getTime() + 8 * 3600e3).toISOString().slice(11, 16);
+      const end = new Date(new Date(event.end).getTime() + 8 * 3600e3);
+      const sec = end.getUTCSeconds();
+      const t = end.getUTCHours() + ':' + pad2(end.getUTCMinutes()) + (sec ? ':' + pad2(sec) : '');
       whenText = when + '–' + t;
     } catch { /* keep when */ }
   }

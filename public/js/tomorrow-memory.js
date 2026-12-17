@@ -779,7 +779,7 @@
     try {
       var d = new Date(iso);
       if(!Number.isFinite(d.getTime())){ return ""; }
-      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + (d.getSeconds() ? ":" + String(d.getSeconds()).padStart(2, "0") : "");
     } catch(e){ return ""; }
   }
   /* 批次3 ③：日历条目映射——inferred/derivedFrom 原样带上（推断条目要显示「推断，待确认」并保留来源） */

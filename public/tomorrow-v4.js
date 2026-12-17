@@ -604,7 +604,7 @@
   function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   /* 例程时间表按业务时区（与 scheduleText 同一口径，见页面 Asia/Shanghai）解读；手机在别的时区也不错位 */
   function zParts(d) {
-    var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' })
+    var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', weekday: 'short' })
       .formatToParts(d).forEach(function (p) { o[p.type] = p.value; });
     return o;
   }
@@ -615,7 +615,7 @@
     var diff = Math.round((key(a) - key(n)) / 864e5);
     var wd = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[a.weekday];
     var day = diff === 0 ? '今天' : diff === 1 ? '明天' : a.month + '月' + a.day + '日 周' + WEEK[wd];
-    return day + ' ' + a.hour + ':' + a.minute;
+    return day + ' ' + a.hour + ':' + a.minute + (Number(a.second) ? ':' + a.second : '');
   }
   function routines() {
     var view = $('taskListView'), list = $('taskList'); if (!view || !list) return;
@@ -706,7 +706,7 @@
   }
   function schedClock(iso) {
     var d = new Date(iso); if (isNaN(d)) return '--:--';
-    var p = zParts(d); return p.hour + ':' + p.minute;
+    var p = zParts(d); return p.hour + ':' + p.minute + (Number(p.second) ? ':' + p.second : '');
   }
   function todaySched() {
     /* B2：新壳已接管「今天的安排」时，旧合并逻辑让位给 today-schedule 模块（读 /api/tomorrow/views/today）。

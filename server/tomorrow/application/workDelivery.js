@@ -2,7 +2,7 @@
 //   - 提醒：event.reminders 每到 fireAt（= start - minutesBefore）在服务端记一条通知（去重、错过补发一次、Asia/Shanghai）；
 //   - 例程：到点执行（routines tick 的 lastRun，at=该次到点时刻）→ 记一条通知（message 类附带提醒文案；task 类仍建任务）；
 //   - 读取：GET /api/tomorrow/notifications 会先「惰性补收」再列出（页面刷新/重启后能看到；与 tick 重复不重复记）；
-//   - 定时：loopScheduler 的 work_delivery 作业（MANAGE_BYPASS / ROUTINES_TICK / TOMORROW_WORK_DELIVERY_TICK 开启）每 30s 跑一遍。
+//   - 定时：loopScheduler 的 work_delivery 作业（MANAGE_BYPASS / ROUTINES_TICK / TOMORROW_WORK_DELIVERY_TICK 开启）默认每 5s 跑一遍（秒级提醒需要；可用 env 调整）。
 // 只记录（不主动发系统推送）：今日页/任意页读 notifications 即可见；旧字段（events/range）不改。
 import { rangeFor } from './scheduleEvents.js';
 import { listRoutines } from '../routines/service.js';
@@ -11,7 +11,7 @@ import { recordNotifications, listNotifications, markNotificationsSeen } from '.
 import { createDefaultPushService } from '../pushService.js';
 
 export const DEFAULT_DELIVERY_LOOKBACK_MINUTES = 180; // 错过补发窗口（默认 3 小时）；TOMORROW_WORK_DELIVERY_LOOKBACK_MINUTES 可调
-export const WORK_DELIVERY_INTERVAL_MS = 30 * 1000;
+export const WORK_DELIVERY_INTERVAL_MS = 5 * 1000;
 
 function lookbackMsOf(env) {
   const m = Number(env && env.TOMORROW_WORK_DELIVERY_LOOKBACK_MINUTES);
