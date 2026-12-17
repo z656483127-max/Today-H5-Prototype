@@ -2,7 +2,7 @@
 
 > **状态：已评估、搁置（PARKED）；暂不实现、未实现、未获批、未提交、不进入实现。本文件是决策 / 复审记录，不是获批设计、不是待执行计划、不是已解决实现；不得写成已批准 / 已实现 / 已上线。**
 >
-> **当前基线（未改变）**：HEAD **`09e2525a`**（task-87 手动真实模型验收记录已合入；task-85 已随 `994e8e04` 合入；Phase2C-2 `3d5a9420` 已合入）；**当前工作树 task-91 Phase2C-3（含 docs task-92 更新）待复审 / 未提交；本 PARKED 记录保持 PARKED（task-90 已随 `09e2525a` 合入）；本 PARKED 记录未改层 / 未实施；当前 task-91 只读 loop 改动见 PHASE2A §15；**counts 仍：定向 100/100（state8 + taskState13 + engine50 + probe29）、manifest 5300 / 623、files 623、patterns 629、additions 5 文件 / size 417、layer-review 417 entries、evidence state31 / tools281 / loop310 / taskState69 / shadow34**。当前只读引擎 / 手动 CLI / 本地 mock E2E / Lead 手动真实模型验收交付物保持原状。
+> **当前基线（未改变）**：HEAD **`e2a2b294`**（task-87 手动真实模型验收记录已合入；task-85 已随 `994e8e04` 合入；Phase2C-2 `3d5a9420` 已合入）；**当前工作树仅 docs task-93（Phase2C-3 真实模型验收补充记录）未提交、待复审；Phase2C-3 已随 `e2a2b294` 合入（待复审 / 验证）；本 PARKED 记录保持 PARKED（task-90 已随 `09e2525a` 合入）；本 PARKED 记录未改层 / 未实施；Phase2C-3 已随 `e2a2b294` 合入（见 PHASE2A §15）；**counts 仍：定向 100/100（state8 + taskState13 + engine50 + probe29）、manifest 5300 / 623、files 623、patterns 629、additions 5 文件 / size 417、layer-review 417 entries、evidence state31 / tools281 / loop310 / taskState69 / shadow34**。当前只读引擎 / 手动 CLI / 本地 mock E2E / Lead 手动真实模型验收交付物保持原状。
 >
 > 相关：[`PHASE2A-READONLY-TURN-ENGINE.md`](./PHASE2A-READONLY-TURN-ENGINE.md)（§14 PARKED 索引、§15 Phase2C-3 现行；§9 手动探针、§11 Phase2C-2、§12 本地 mock E2E、§13 手动真实模型验收）、[`README.md`](./README.md)、[`PHASE0-ACCEPTANCE.md`](./PHASE0-ACCEPTANCE.md)。
 
@@ -11,7 +11,7 @@
 - **结论：Phase 2D（受控生产 shadow hook）已评估，决定搁置（PARKED），暂不实现。** 当前没有获批的层方案、provider 隔离方案、触发方案或精确的层登记数字；先不做生产 shadow 接入。
 - **依据**：review-core 两次只读架构复审（见 §3）提出多项阻断 / 待决，涉及 provider 隔离、Abort / 资源、hook 资格与触发边界、gate helper 落点与层登记、隐私二次外发与预算 / 存储 / ensure 例外等；在这些问题解决前不具备实施条件。
 - **本文件不是获批设计或待执行计划**；旧候选草案（task-88 与 task-89 修订）均已撤回 / 未定，不推荐、不作为实施依据（见 §2）。若未来重新考虑，必须立新任务重新做层登记、架构 / 安全 / 隐私评审并另行批准。
-- **当前状态**：不进入实现；本 PARKED 决策不修改任何配置、env、代码、测试、manifest、layer；不启用任何生产开关。当前 HEAD `09e2525a`；all counts 为 100/100、5300/623、additions 5/417、layer-review 417（task-91 Phase2C-3 仅改动 loop.js / 两测试 / layer-review / manifest；见 PHASE2A §15）。
+- **当前状态**：不进入实现；本 PARKED 决策不修改任何配置、env、代码、测试、manifest、layer；不启用任何生产开关。当前 HEAD `e2a2b294`；all counts 为 100/100、5300/623、additions 5/417、layer-review 417（Phase2C-3 已随 `e2a2b294` 合入（loop.js / 两测试 / layer-review / manifest；见 PHASE2A §15））。
 
 ## 2. 准确现状（与是否实施提案无关的既成事实）
 
@@ -58,5 +58,5 @@
 
 ## 7. 状态 / 追溯
 
-- **task-90 决策记录（supersedes task-88 / task-89 候选草案）**：Phase 2D = **已评估、搁置（PARKED）、暂不实现、未批准、未提交**；docs-only；当前 HEAD **`09e2525a`**、counts 100/100、manifest 5300/623、additions 5/417、layer-review 417 不变；当前工作树 task-91 Phase2C-3（5 文件）+ docs task-92 staged、未提交。
+- **task-90 决策记录（supersedes task-88 / task-89 候选草案）**：Phase 2D = **已评估、搁置（PARKED）、暂不实现、未批准、未提交**；docs-only；当前 HEAD **`e2a2b294`**、counts 100/100、manifest 5300/623、additions 5/417、layer-review 417 不变；Phase2C-3 已随 `e2a2b294` 合入；当前工作树仅 docs task-93（真实模型验收补充记录）未提交、待复审；本 PARKED 记录保持 PARKED。
 - PARKED 决策不变；现行只读契约以 PHASE2A §15（Phase2C-3 完整快照覆盖）为准，此前 §9 / §11 / §12 / §13 为历史 / 增补记录。
