@@ -1,5 +1,7 @@
 # Phase 0：稳定性收敛与意图对齐契约（总览）
 
+> **2026-12-17 最新 P0 证据包：** [`DSH-P0-EVIDENCE-20261217.md`](./DSH-P0-EVIDENCE-20261217.md)。本目录旧段落中的阶段/计数为历史时点；当前分支状态、提交索引、复跑命令与已知局限以该证据包及 git SHA 为准。
+
 > 任务：`task-25`（Phase 0 契约与审计文档）+ `task-34`（review-docs 最终 B1–B9 修订，只写 docs）；并由 task-37 / 39 / 43 / 46 / 49 / 52 / 55 / 57 / 60 / 63 / 73 / 75 / 77 / 80 / 82 / 84 / 86 / 87 / 89 / 90 / 91 / 92 增量更新（当前 Phase2A / 2B-1 / 2B-2 / 2C-1 / 2C-2 文档为 `task-63` + **task-73 最终收敛：严格性 + shadow 薄入口** + **task-75 / task-77 Phase2B-2：手动只读 shadow 探针 CLI** + **task-80 / task-82 Phase2C-1：只读任务域 + `get_task_state` + 两 reader 必填；task-81 加固 / task-82 文档：taskState 脏 id 标量规则 + 已有源码静态只读边界测试** + **task-84 Phase2C-2：两域强制先读（scheduleRead && taskRead、缺域对象 toolChoice 强制补读、只读一域 final→TURN_REQUIRED_READ_MISSING、6 失败码不变、最终无内容检测）** + **task-86 Phase2C-2 回归：本地 mock HTTP E2E 两测（真实 CLI + lib/llm + 两 reader + 临时 STORE；三请求对象 toolChoice 固化 + 忽略强制补读 fail-closed；当时 probe 26→28 / 总 93→95 / manifest 5293→5295；当前 Phase2C-3 见 §15：probe 28→29 / 100 / 5300）**）。
 > 分支：`phase0-1-stability`（`D:\todaycap\wt-muse2`）。
 > 状态：**Phase 0 文档交付（含 B1–B9 复审修订）**。本目录只写文档；未改行为代码、未改 `runtime-switches` / `p5-manifest` / `package.json`、未提交 git、未碰生产。
