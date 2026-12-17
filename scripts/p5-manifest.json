@@ -79,6 +79,7 @@
     "server/ports/modelBoundaries.test.mjs",
     "server/ports/retryPolicy.test.mjs",
     "server/store/sqlite-coldstart-concurrency.test.mjs",
+    "server/store/sqlite-migration-copy-drill.test.mjs",
     "server/store/store-path.test.mjs",
     "server/store/store-provider.test.mjs",
     "server/store/task-json-mech.test.mjs",
@@ -712,6 +713,7 @@
     "server/ports/modelBoundaries.test.mjs": "9e32ebe490f67c0fc1bbfe210e33d32ef08aac6739252aa9e37ed8e6a5b3bb7e",
     "server/ports/retryPolicy.test.mjs": "7d9ac997cc2ba699a71f1091e4d6572d93afca38f643eb2f8f0918dc0d3b504f",
     "server/store/sqlite-coldstart-concurrency.test.mjs": "8705ccbd14988073c0962fde6debd7fc7fcf977490764d940b0367cb9f7a6cb6",
+    "server/store/sqlite-migration-copy-drill.test.mjs": "cf9d3fd1d649b6803cec48a42b8444e1dddd741bffdb4e6e3bd03e3da280d40f",
     "server/store/store-path.test.mjs": "6ab6262fedfc7d4a7fb665326e2a8e97f53a75e5c38b42b37d5293fe856b6615",
     "server/store/store-provider.test.mjs": "f1e395616c193f1147b77bc193244cf44b1b2dce1ac938749d10a7799c70613e",
     "server/store/task-json-mech.test.mjs": "0c060c81cc8be6d4ddaffe9c273301216b50ab5a581ad8e9750f229ac16293d7",
@@ -1259,7 +1261,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 5310,
+  "cases": 5322,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

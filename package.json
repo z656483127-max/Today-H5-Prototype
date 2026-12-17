@@ -115,6 +115,7 @@
     "server/ports/modelBoundaries.test.mjs",
     "server/ports/retryPolicy.test.mjs",
     "server/store/sqlite-coldstart-concurrency.test.mjs",
+      "server/store/sqlite-migration-copy-drill.test.mjs",
       "server/store/store-path.test.mjs",
     "server/store/store-provider.test.mjs",
     "server/store/task-json-mech.test.mjs",
