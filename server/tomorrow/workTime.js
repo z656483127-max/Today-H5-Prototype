@@ -12,7 +12,7 @@ const CN_NUM = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5,
 
 function shanghaiOf(ms) {
   const d = new Date(ms + OFFSET_MS);
-  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay(), hh: d.getUTCHours(), mm: d.getUTCMinutes() };
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay(), hh: d.getUTCHours(), mm: d.getUTCMinutes(), ss: d.getUTCSeconds() };
 }
 function isoOf(y, m, d, hh, mm) {
   return y + '-' + pad2(m) + '-' + pad2(d) + 'T' + pad2(hh) + ':' + pad2(mm) + ':00+08:00';
@@ -304,13 +304,17 @@ export function parseWorkTime(text, { nowMs = Date.now() } = {}) {
       const n = cnToNum(rel[1]);
       if (n !== null && n > 0) {
         const unit = rel[2];
-        const mins = (unit === '秒钟' || unit === '秒') ? Math.max(1, Math.ceil(n / 60)) : ((unit === '小时' || unit === '钟头') ? n * 60 : n);
-        if (mins >= 1 && mins <= 7 * 24 * 60) {
+        const isSecond = unit === '秒钟' || unit === '秒';
+        const isHour = unit === '小时' || unit === '钟头';
+        const deltaMs = isSecond ? n * 1000 : (isHour ? n * 3600000 : n * 60000);
+        if (deltaMs >= 1000 && deltaMs <= 7 * 24 * 3600000) {
           const hasRem = REMIND_WORD_RE.test(s.replace(NEG_REMIND_RE, ' '));
-          const startMs = now + mins * 60000;
+          const startMs = now + deltaMs;
           const start = new Date(startMs).toISOString();
           const title = stripTitle(s.replace(rel[0], ' '), { period: null }) || (hasRem ? '提醒' : '日程');
-          return { ok: true, kind: 'event', title, start, end: new Date(startMs + 60000).toISOString(), allDay: false, hasReminderWord: hasRem, reminders: hasRem ? [{ minutesBefore: 0 }] : [], relativeMinutes: mins };
+          // 纯提醒只设一个时间点，不再虚构「start–start+1分钟」的区间；
+          // 非提醒类相对事项仍保留 1 分钟默认时长。
+          return { ok: true, kind: 'event', title, start, ...(hasRem ? {} : { end: new Date(startMs + 60000).toISOString() }), allDay: false, hasReminderWord: hasRem, reminders: hasRem ? [{ minutesBefore: 0 }] : [], relativeMs: deltaMs };
         }
       }
     }
@@ -411,7 +415,7 @@ export function humanWhen(iso, { allDay = false } = {}) {
   const wd = '日一二三四五六'[p.wd];
   const head = p.m + '月' + p.d + '日（周' + wd + '）';
   if (allDay) return head + '全天';
-  return head + ' ' + p.hh + ':' + pad2(p.mm);
+  return head + ' ' + p.hh + ':' + pad2(p.mm) + (p.ss ? ':' + pad2(p.ss) : '');
 }
 
 // ---- 追问回复解析（P0-1：「要提前提醒吗？」的答复；纯函数，配合 workFollowupStore 使用）----

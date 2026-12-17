@@ -202,13 +202,13 @@ function createLoopScheduler(options = {}) {
       },
       {
         // 2026-12-14 第二轮 P0-3：到点投递记录（event.reminders / routine lastRun → work-notifications.json 去重记一次）。
-        // 与例程 tick 同门控（MANAGE_BYPASS / ROUTINES_TICK），另可 TOMORROW_WORK_DELIVERY_TICK=1 单独开；每 30s 扫一遍。
+        // 与例程 tick 同门控（MANAGE_BYPASS / ROUTINES_TICK），另可 TOMORROW_WORK_DELIVERY_TICK=1 单独开；默认每 5s 扫一遍（秒级提醒）。
         name: 'work_delivery',
         gate: () => env.MANAGE_BYPASS === '1' || env.ROUTINES_TICK === '1' || env.TOMORROW_WORK_DELIVERY_TICK === '1',
         firstDelayMs: 2000,
         init: async () => {
           const mod = await load('./application/workDelivery.js', 'workDelivery');
-          const everyMs = Number(env.TOMORROW_WORK_DELIVERY_INTERVAL_MS) >= 1000 ? Math.floor(Number(env.TOMORROW_WORK_DELIVERY_INTERVAL_MS)) : 30000;
+          const everyMs = Number(env.TOMORROW_WORK_DELIVERY_INTERVAL_MS) >= 1000 ? Math.floor(Number(env.TOMORROW_WORK_DELIVERY_INTERVAL_MS)) : 5000;
           return {
             everyMs,
             enabledLog: () => log.log(`[guardian] 工作域到点投递已启用（MANAGE_BYPASS/ROUTINES_TICK/TOMORROW_WORK_DELIVERY_TICK；周期 ${Math.round(everyMs / 1000)}s；去重键 owner|kind|refId|fireAt）`),

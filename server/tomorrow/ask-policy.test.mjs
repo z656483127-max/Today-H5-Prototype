@@ -10,7 +10,7 @@ import { tidyMaterialMarkdownWithGaps } from './generate/workPipeline.js';
 import { screenGaps, trackTaskGaps } from './application/gapDetect.js';
 import { purposeForFile } from './memory/dsFiles.js';
 import { isDirectReminderRequest, isDirectTaskRequest, isMaterialRevisionText, routeIntent } from './intentRouter.js';
-import { parseWorkTime } from './workTime.js';
+import { parseWorkTime, humanWhen } from './workTime.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -96,6 +96,23 @@ test('R8.8b 相对时长提醒：一分钟后/十分钟后/过一分钟/一小�
     assert.equal(r.intent, 'event', t + ' 应路由为 event（聊天规则直建）');
   }
   assert.equal(parseWorkTime('提醒我睡觉', { nowMs }).ok, false, '没时间不冒充');
+});
+
+test('R8.8c 秒级相对提醒：十秒后保留秒、不进成1分钟、不虚构区间，显示到秒', () => {
+  const nowMs = Date.parse('2026-12-15T00:59:59.000Z'); // 上海 08:59:59
+  const p = parseWorkTime('十秒钟后提醒我睡觉', { nowMs });
+  assert.equal(p.ok, true);
+  assert.equal(p.kind, 'event');
+  assert.equal(Date.parse(p.start), nowMs + 10_000, '十秒后就是 now+10s，不得 ceil 成1分钟');
+  assert.equal(p.end, undefined, '纯提醒不虚构 1 分钟区间');
+  assert.deepEqual(p.reminders, [{ minutesBefore: 0 }], '准点提醒');
+  assert.equal(p.hasReminderWord, true);
+  assert.equal(humanWhen(p.start), '12月15日（周二） 9:00:09', '回执显示到秒');
+  assert.equal(humanWhen(new Date(nowMs + 60_000).toISOString()), '12月15日（周二） 9:00:59', '普通整分钟不显示秒');
+  assert.equal(routeIntent('十秒钟后提醒我睡觉').intent, 'event');
+  const q = parseWorkTime('十秒钟后开会', { nowMs });
+  assert.equal(Date.parse(q.start) - nowMs, 10_000);
+  assert.ok(q.end, '非提醒类相对事项仍保留默认时长');
 });
 
 test('R8.9 任务直建：明确建任务/单条带时间的待办直走聊天执行（不出草案卡）；多条目/无时间仍留给清单确认', () => {

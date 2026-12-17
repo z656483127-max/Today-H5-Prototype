@@ -35,13 +35,13 @@
     var ms = typeof v === 'number' ? v : Date.parse(v || '');
     if (!isFinite(ms)) return '';
     try {
-      var parts = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(ms));
+      var parts = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(new Date(ms));
       var m = {};
       parts.forEach(function (p) { m[p.type] = p.value; });
-      return m.month + '月' + m.day + '日 ' + m.hour + ':' + m.minute;
+      return m.month + '月' + m.day + '日 ' + m.hour + ':' + m.minute + (Number(m.second) ? ':' + m.second : '');
     } catch (e) {
       var d = new Date(ms), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
-      return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+      return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + (d.getSeconds() ? ':' + p2(d.getSeconds()) : '');
     }
   }
   function promptedIds() {
