@@ -643,6 +643,7 @@
     "server/tomorrow/tomorrowClient.test.mjs",
       "server/tomorrow/turn-state.test.mjs",
       "server/tomorrow/turn-engine.test.mjs",
+    "server/tomorrow/turn-shadow-probe.test.mjs",
     "server/tomorrow/ui-views.test.mjs",
     "server/tomorrow/usage-sqlite.test.mjs",
     "server/tomorrow/usageLedger.test.mjs",
