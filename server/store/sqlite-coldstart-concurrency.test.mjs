@@ -22,6 +22,19 @@
 //     pending 逐个用全新子进程同 key 重试必须收敛为 replay 同一 entityId/version=1 且不新写；
 //     最终 DB 用父进程全新 SQLite 连接核对 event=1、effect=1、ledger=1 succeeded、version=1；
 //     不同 key 并发各写一条；直接 ensure 并发全部成功且 WAL/迁移/seed 幂等。
+//
+// task-100 补强（仍只改本测试文件，不改产品）——针对“重复 seed/REPLACE 假绿”：
+//   · 防假绿：并发后额外断言全部 TEXT PK seed 表（batches/widgets/briefs/brief_preferences/feature_flags/tasks/
+//     diaries/events）的隐式 rowid 必须连续 1..N。重复 INSERT OR REPLACE 会「删旧行+插新行」，即使行数/主键/值
+//     完全不变，rowid 也会后移到 N+1..2N（复审曾观察到 batches rowid 11–20）——旧断言只看 COUNT/主键/值会漏掉。
+//   · AUTOINCREMENT 的 memories：断言 id/rowid 连续 1..N、sqlite_sequence.seq===N（重复 seed 追加新行会 >N），
+//     且所有行 updated_at 严格相等并等于本轮冻结 seed 时刻（测试 child 仅把无参 new Date() 冻结为 SEED_CLOCK_ISO；
+//     Date.now() 仍为真实时钟，busy 重试/GO 轮询/性能计时不受影响；仅用于消除同一次 seed 跨毫秒边界的合法抖动）。
+//   · 后续不变：并发后新进程（不冻结、真实时钟）复跑 ensure，或 pending/final 重试后，全部 seed 行、隐式 rowid、
+//     memories.updated_at、sqlite_sequence、迁移 applied_at 与快照逐字段 deepEqual（重复 seed/覆盖时间会改变 updated_at）。
+//   · 新增「schema 已就绪、seed 表全空」的并发 seed 竞争窗口（3 轮 × 6 个全新进程、统一 GO）：把竞争直接压到
+//     seedIfEmpty/seedContent 的快路径检查与写事务之间；去掉事务内 recheck 的临时负向版本在此稳定失败
+//     （batches rowid 变为 11–20 / 51–60 等），旧行数断言仍为绿；恢复产品修复后 3/3 全绿。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -58,6 +71,14 @@ const DIFF_KEY_N = 6;
 const DIFF_KEY_ROUNDS = 3;
 const ENSURE_N = 6;
 const ENSURE_ROUNDS = 4;
+// 额外并发 seed 竞争窗口（schema 已就绪、seed 表全空）：让 6 个全新进程在 seedIfEmpty/seedContent 的
+// 快路径检查与写事务之间直接相撞，用于可靠暴露「去掉事务内 recheck 后重复 INSERT OR REPLACE」的回归。
+const SEED_RACE_ROUNDS = 3;
+
+// 冷启动并发波冻结的 seed 时刻（仅测试 child 的无参 new Date()；Date.now() 仍为真实时钟，busy 重试/GO 轮询不受影响）。
+// seedContent 的 memories.updated_at 与 migrate 的 applied_at 用 new Date().toISOString()；冻结后同一轮所有行严格相等，
+// 后续新进程（不冻结、真实时钟）ensure 若发生重复 seed/覆盖，updated_at 会变成真实当前时间，被“等于冻结值/快照不变”抓住。
+const SEED_CLOCK_ISO = '2026-12-17T04:00:00.000Z';
 
 // fixture 期望值：seed 只发生一次（并发首次 ensure 也不得重复 seed / 覆盖 memories.updated_at）。
 const readFixture = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'server', 'fixtures', name), 'utf8'));
@@ -67,6 +88,8 @@ const SEED = (() => {
   const memories = readFixture('memories-overview.json').data?.items || [];
   const batches = readFixture('batches.json').batches || [];
   const briefsDoc = readFixture('briefs.json');
+  const preferences = readFixture('preferences.json')?.data || {};
+  const featureFlags = readFixture('feature-flags.json')?.data?.items || [];
   return {
     tasks: tasks.length,
     diaries: diaries.length,
@@ -74,6 +97,9 @@ const SEED = (() => {
     batches: batches.length,
     widgets: batches.reduce((n, b) => n + (b.widgets || []).length, 0),
     briefs: (briefsDoc.data?.items || briefsDoc.data?.briefs || []).length,
+    // 与 seedIfEmpty 相同的过滤口径：只 seed 含 text/version 的对象项。
+    briefPreferences: Object.entries(preferences).filter(([, p]) => p && typeof p === 'object' && ('text' in p || 'version' in p)).length,
+    featureFlags: featureFlags.length,
     events: tasks.length + diaries.length + memories.length,
   };
 })();
@@ -85,6 +111,16 @@ const CHILD_SCRIPT = path.join(TMP, 'coldstart-child.mjs');
 const childSource = [
   "import fs from 'node:fs';",
   "const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));",
+  '// 仅测试 child：把无参 new Date() 冻结为同一 seed 时刻（用于 memories.updated_at / schema_migrations.applied_at）；',
+  '// Date.now() 仍走真实时钟，busy 重试 deadline、GO 轮询与性能计时不受影响。后续 reensure/retry 子进程不传 freezeSeedIso，用真实时钟。',
+  'const REAL_DATE = Date;',
+  'if (spec.freezeSeedIso) {',
+  '  class FixedNoArgDate extends REAL_DATE {',
+  '    constructor(...args) { if (args.length === 0) super(spec.freezeSeedIso); else super(...args); }',
+  '    static now() { return REAL_DATE.now(); }',
+  '  }',
+  '  globalThis.Date = FixedNoArgDate;',
+  '}',
   'function publish(target, value) {',
   '  fs.writeFileSync(target + ".tmp", JSON.stringify(value));',
   '  fs.renameSync(target + ".tmp", target);',
@@ -299,7 +335,9 @@ async function runBarrierRound({ dir, storeDir, label, count, specOf }) {
       const specPath = path.join(dir, `${label}-spec-${i}.json`);
       const readyFile = path.join(dir, `${label}-ready-${i}.json`);
       const resultFile = path.join(dir, `${label}-result-${i}.json`);
-      const spec = { index: i, goFile, readyFile, resultFile, ...specOf(i) };
+      // 并发波内所有 child 冻结无参 new Date() 到同一 SEED_CLOCK_ISO（仅影响 seed updated_at / 迁移 applied_at）；
+      // pending/final 重试与 reensure 走 runOneShot（不冻结、真实时钟），用于抓“后续 ensure 重写 updated_at”。
+      const spec = { index: i, goFile, readyFile, resultFile, freezeSeedIso: SEED_CLOCK_ISO, ...specOf(i) };
       fs.writeFileSync(specPath, JSON.stringify(spec));
       items.push({ index: i, spec, specPath, readyFile, resultFile });
     }
@@ -382,7 +420,44 @@ function assertIntegrityOk(db, label) {
   assert.equal(value, 'ok', `${label}: PRAGMA integrity_check 必须返回 ok，实际 ${JSON.stringify(rows)}`);
 }
 
-function assertSeedOnceInvariants(db, label) {
+// 所有由 seedIfEmpty/seedContent 写入的 TEXT PK 表（隐式 rowid）；值为 SEED 中的期望行数。
+const TEXT_PK_SEED_TABLES = [
+  ['batches', 'batches'],
+  ['widgets', 'widgets'],
+  ['briefs', 'briefs'],
+  ['brief_preferences', 'briefPreferences'],
+  ['feature_flags', 'featureFlags'],
+  ['tasks', 'tasks'],
+  ['diaries', 'diaries'],
+  ['events', 'events'],
+];
+
+// 强断言 1（TEXT PK 表）：并发后 rowid 必须连续 1..N。重复 seed 的 INSERT OR REPLACE 会「删旧行+插新行」，
+// 即使行数/主键/值完全不变，被 REPLACE 的行也会拿到 N+1..2N 的新 rowid（复审观察到 batches rowid 11–20）；
+// 旧断言只看 COUNT/值会假绿，rowid 后移/空洞/不连续即失败。
+function assertRowidDense(db, table, expectedCount, label) {
+  const rowids = db.prepare(`SELECT rowid AS rid FROM ${table} ORDER BY rowid`).all().map((row) => Number(row.rid));
+  const expected = Array.from({ length: expectedCount }, (_, i) => i + 1);
+  assert.deepEqual(rowids, expected, `${label}: ${table} 的 rowid 必须连续为 1..${expectedCount}（无空洞/无后移）；重复 INSERT OR REPLACE 会删旧行再插新行，把 rowid 推进到 N+1..。实际 count=${rowids.length}, min=${rowids[0]}, max=${rowids[rowids.length - 1]}, 前12个=${JSON.stringify(rowids.slice(0, 12))}`);
+}
+
+// 强断言 2（AUTOINCREMENT 的 memories）：并发后 id/rowid 只能连续 1..N、sqlite_sequence.seq 恰为 N，
+// 且所有行的 updated_at 必须严格相等并等于本轮冻结的 seed 时刻（不是真实当前时间）。
+// 重复 seed 若追加行会得到 id/seq>N、COUNT 增加；若覆盖既有行/重写时间会改变 updated_at。
+function assertMemoriesSeedOnce(db, label, expectedUpdatedAt) {
+  const expectedIds = Array.from({ length: SEED.memories }, (_, i) => i + 1);
+  const rows = list(db, 'SELECT id, rowid AS rid, kind, updated_at FROM memories ORDER BY id');
+  assert.deepEqual(rows.map((row) => Number(row.id)), expectedIds, `${label}: memories.id 必须连续为 1..${SEED.memories}（AUTOINCREMENT 不复用；重复 seed 会追加 N+1.. 或留下空洞），实际=${JSON.stringify(rows.map((row) => row.id))}`);
+  assert.deepEqual(rows.map((row) => Number(row.rid)), expectedIds, `${label}: memories.rowid 必须等于 id 连续 1..${SEED.memories}，实际=${JSON.stringify(rows.map((row) => row.rid))}`);
+  const seqRow = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'memories'").get();
+  assert.ok(seqRow, `${label}: sqlite_sequence 缺少 memories 行（AUTOINCREMENT 未生效？）`);
+  assert.equal(Number(seqRow.seq), SEED.memories, `${label}: sqlite_sequence.memories.seq 必须为 ${SEED.memories}（每次 INSERT OR REPLACE 新行都会推进 seq；重复 seed 会大于 N），实际 ${seqRow.seq}`);
+  const updatedAts = rows.map((row) => row.updated_at);
+  assert.deepEqual(updatedAts, Array.from({ length: SEED.memories }, () => expectedUpdatedAt), `${label}: memories.updated_at 必须全部相等且等于本轮冻结 seed 时刻 ${expectedUpdatedAt}（实际=${JSON.stringify(updatedAts)}；并发第二轮 seed/真实时钟覆盖会不同）`);
+  assert.equal(new Set(updatedAts).size, 1, `${label}: memories.updated_at 必须完全相等，实际=${JSON.stringify(updatedAts)}`);
+}
+
+function assertSeedOnceInvariants(db, label, expectedUpdatedAt = SEED_CLOCK_ISO) {
   const counts = {
     tasks: countRows(db, 'tasks'),
     diaries: countRows(db, 'diaries'),
@@ -390,6 +465,8 @@ function assertSeedOnceInvariants(db, label) {
     batches: countRows(db, 'batches'),
     widgets: countRows(db, 'widgets'),
     briefs: countRows(db, 'briefs'),
+    briefPreferences: countRows(db, 'brief_preferences'),
+    featureFlags: countRows(db, 'feature_flags'),
     events: countRows(db, 'events'),
   };
   assert.deepEqual(counts, SEED, `${label}: 并发冷启动后 seed 行数必须等于单次 fixture seed（不得重复/缺失），实际 ${JSON.stringify(counts)}，期望 ${JSON.stringify(SEED)}`);
@@ -398,8 +475,13 @@ function assertSeedOnceInvariants(db, label) {
   assert.equal(Number(db.prepare('SELECT COUNT(DISTINCT id) AS c FROM widgets').get().c), SEED.widgets, `${label}: widgets 主键必须唯一`);
   assert.equal(Number(db.prepare('SELECT COUNT(DISTINCT id) AS c FROM batches').get().c), SEED.batches, `${label}: batches 主键必须唯一`);
   assert.equal(Number(db.prepare('SELECT COUNT(DISTINCT id) AS c FROM briefs').get().c), SEED.briefs, `${label}: briefs 主键必须唯一`);
+  assert.equal(Number(db.prepare('SELECT COUNT(DISTINCT brief_id) AS c FROM brief_preferences').get().c), SEED.briefPreferences, `${label}: brief_preferences 主键必须唯一`);
+  assert.equal(Number(db.prepare('SELECT COUNT(DISTINCT key) AS c FROM feature_flags').get().c), SEED.featureFlags, `${label}: feature_flags 主键必须唯一`);
   assert.equal(Number(db.prepare('SELECT COUNT(DISTINCT id) AS c FROM events').get().c), SEED.events, `${label}: events 主键必须唯一`);
   assert.equal(Number(db.prepare('SELECT COUNT(DISTINCT date) AS c FROM diaries').get().c), SEED.diaries, `${label}: diaries 日期主键必须唯一`);
+  // ★ 新增并发 seed-once 强断言：TEXT PK 表 rowid 连续 1..N；AUTOINCREMENT memories id/seq/updated_at。
+  for (const [table, key] of TEXT_PK_SEED_TABLES) assertRowidDense(db, table, SEED[key], label);
+  assertMemoriesSeedOnce(db, label, expectedUpdatedAt);
   // backfill/ingest 的确定性结果：widgets.source 按 fixture 批次集合回填；events fixture 按固定 id 各落一次。
   const batchIds = new Set((readFixture('batches.json').batches || []).map((b) => b.id));
   for (const w of list(db, 'SELECT id, batch_id, source FROM widgets')) {
@@ -407,10 +489,47 @@ function assertSeedOnceInvariants(db, label) {
   }
   const eventSources = Object.fromEntries(list(db, 'SELECT source, COUNT(*) AS c FROM events GROUP BY source').map((row) => [row.source, Number(row.c)]));
   assert.deepEqual(eventSources, { task: SEED.tasks, diary: SEED.diaries, memory: SEED.memories }, `${label}: events fixture 应按确定性 id 各 ingest 一次（不重复/不缺失），实际 ${JSON.stringify(eventSources)}`);
-  // 迁移只应用一次（版本唯一、数量=真实迁移文件数）。
+  // 迁移只应用一次（版本唯一、数量=真实迁移文件数；登记表 rowid 同样连续 1..M，重复删插会暴露）。
   const migrationVersions = list(db, 'SELECT version FROM schema_migrations ORDER BY version').map((row) => row.version);
   assert.equal(migrationVersions.length, MIGRATION_FILES.length, `${label}: schema_migrations 行数应等于迁移文件数 ${MIGRATION_FILES.length}，实际 ${migrationVersions.length}`);
   assert.deepEqual(migrationVersions, MIGRATION_FILES, `${label}: schema_migrations 必须恰好是全部真实迁移且各一次`);
+  assertRowidDense(db, 'schema_migrations', MIGRATION_FILES.length, label);
+}
+
+// seed 全量快照（含隐式 rowid / sqlite_sequence / updated_at / 迁移 applied_at）：用于“后续新进程 ensure/重试后完全不变”断言。
+function captureSeedSnapshot(db) {
+  const snapshot = {};
+  for (const [table] of TEXT_PK_SEED_TABLES) snapshot[table] = list(db, `SELECT rowid AS rid, * FROM ${table} ORDER BY rowid`);
+  snapshot.memories = list(db, 'SELECT rowid AS rid, * FROM memories ORDER BY rowid');
+  snapshot.sqlite_sequence = list(db, 'SELECT name, seq FROM sqlite_sequence ORDER BY name');
+  snapshot.migrations = list(db, 'SELECT rowid AS rid, version, applied_at FROM schema_migrations ORDER BY rowid');
+  return snapshot;
+}
+
+// 诊断（不参与判定）：并发 seed 后各表 rowid 范围、memories seq、updated_at，写入 t.diagnostic 供报告引用。
+function seedDiagnostics(db) {
+  const rowidRanges = {};
+  for (const table of ['batches', 'widgets', 'briefs', 'brief_preferences', 'feature_flags', 'tasks', 'diaries', 'events', 'memories', 'schema_migrations']) {
+    const row = db.prepare(`SELECT COUNT(*) AS c, MIN(rowid) AS mn, MAX(rowid) AS mx FROM ${table}`).get();
+    rowidRanges[table] = [Number(row.mn), Number(row.mx)];
+  }
+  const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'memories'").get();
+  return {
+    rowidRanges,
+    memoriesSeq: seq ? Number(seq.seq) : null,
+    memoriesUpdatedAt: list(db, 'SELECT updated_at FROM memories ORDER BY id').map((row) => row.updated_at),
+  };
+}
+
+// “空 seed 竞争窗口”前置检查：只清了 seed 数据，schema/迁移/补齐列仍在；seed 表全空、sqlite_sequence 归零。
+function assertSeedTablesEmpty(db, label) {
+  for (const [table] of TEXT_PK_SEED_TABLES) {
+    assert.equal(countRows(db, table), 0, `${label}: 清空后 ${table} 必须为空`);
+  }
+  assert.equal(countRows(db, 'memories'), 0, `${label}: 清空后 memories 必须为空`);
+  assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM sqlite_sequence').get().c), 0, `${label}: 清空后 sqlite_sequence 必须为空（memories 下次应从 id=1 开始）`);
+  assert.equal(countRows(db, 'schema_migrations'), MIGRATION_FILES.length, `${label}: 迁移登记必须保留（只清 seed 数据，不重建 schema）`);
+  assertTaskColumns(db, label);
 }
 
 function assertTaskColumns(db, label) {
@@ -427,7 +546,7 @@ function assertTaskColumns(db, label) {
 function assertSameKeyFinalDb(storeDir, label, entityId) {
   return withDb(storeDir, label, (db) => {
     assertIntegrityOk(db, label);
-    assertSeedOnceInvariants(db, label);
+    assertSeedOnceInvariants(db, label, SEED_CLOCK_ISO);
     assertTaskColumns(db, label);
     const versions = list(db, 'SELECT version FROM schema_migrations ORDER BY version').map((row) => row.version);
     for (const required of ['058_operation_ledger.sql', '059_schedule_event_version.sql', '060_operation_effects.sql', '061_schedule_event_timezone.sql']) {
@@ -479,7 +598,7 @@ function assertSameKeyFinalDb(storeDir, label, entityId) {
     assert.equal(stored.event.version, 1, `${label}: stored event.version`);
 
     assert.equal(countRows(db, 'tomorrow_operation_verifications'), 0, `${label}: 不应产生 verification`);
-    return { events, effects, ledger };
+    return { events, effects, ledger, seed: captureSeedSnapshot(db), seedDiagnostics: seedDiagnostics(db) };
   });
 }
 
@@ -602,6 +721,9 @@ test('冷启动并发·同 key：6 个真实子进程无预热同时首次 creat
       // ── 重试后 DB 与并发结束快照逐字段一致：同 key 重试零新增/零改动 ──
       withDb(storeDir, `${label}·重试后`, (db) => {
         assertIntegrityOk(db, `${label}·重试后`);
+        // 强断言：pending/final 重试子进程（不冻结、真实时钟）不得重跑 seed 或改写 memories.updated_at/rowid/seq。
+        assertSeedOnceInvariants(db, `${label}·重试后`, SEED_CLOCK_ISO);
+        assert.deepEqual(captureSeedSnapshot(db), beforeRetries.seed, `${label}: 同 key 重试不得重跑 seed/改动任何 seed 行、rowid、memories.updated_at、sqlite_sequence 或迁移 applied_at`);
         assert.deepEqual(list(db, 'SELECT * FROM tomorrow_schedule_events ORDER BY id'), beforeRetries.events, `${label}: 重试不得新写/改动 event`);
         assert.deepEqual(list(db, 'SELECT * FROM tomorrow_calendar_operation_effects ORDER BY operation_id'), beforeRetries.effects, `${label}: 重试不得产生第二 effect`);
         assert.deepEqual(list(db, 'SELECT * FROM tomorrow_operation_ledger ORDER BY id'), beforeRetries.ledger, `${label}: 重试不得改写/新增 ledger（attempts/updated_at 不变）`);
@@ -611,7 +733,7 @@ test('冷启动并发·同 key：6 个真实子进程无预热同时首次 creat
         assert.equal(countRows(db, 'tomorrow_operation_verifications'), 0, `${label}: 最终仍无 verification`);
       });
 
-      const summary = { round, n: SAME_KEY_N, success: successes.length, replayTrue: replaySuccesses.length, pending: pendings.length, pendingRetries, finalRetry: { replay: finalRetry.replay, entityId: finalRetry.receipt.entityId, version: finalRetry.receipt.version }, finalCounts: { events: 1, effects: 1, ledger: 1 } };
+      const summary = { round, n: SAME_KEY_N, success: successes.length, replayTrue: replaySuccesses.length, pending: pendings.length, pendingRetries, finalRetry: { replay: finalRetry.replay, entityId: finalRetry.receipt.entityId, version: finalRetry.receipt.version }, finalCounts: { events: 1, effects: 1, ledger: 1 }, seed: beforeRetries.seedDiagnostics, retriesKeptSeedUnchanged: true };
       t.diagnostic(`${label} ${JSON.stringify(summary)}`);
     } finally {
       cleanupRound(dir);
@@ -622,7 +744,7 @@ test('冷启动并发·同 key：6 个真实子进程无预热同时首次 creat
 // ===========================================================================
 // 测试 2：冷启动不同 key 并发（各自只写一条）
 // ===========================================================================
-test('冷启动并发·不同 key：6 个真实子进程无预热同时首次 createCalendarItem 各用独立 key（统一 GO，重复 3 轮）→ 全部成功且各写 1 event/1 effect/1 ledger，version=1', { timeout: 180000 }, async () => {
+test('冷启动并发·不同 key：6 个真实子进程无预热同时首次 createCalendarItem 各用独立 key（统一 GO，重复 3 轮）→ 全部成功且各写 1 event/1 effect/1 ledger，version=1', { timeout: 180000 }, async (t) => {
   for (let round = 1; round <= DIFF_KEY_ROUNDS; round += 1) {
     const { dir, storeDir } = prepareRound(`diff-r${round}`);
     const label = `不同key冷启动#${round}`;
@@ -658,10 +780,12 @@ test('冷启动并发·不同 key：6 个真实子进程无预热同时首次 cr
       }
       assert.equal(new Set(receiptByIndex.values()).size, DIFF_KEY_N, `${label}: 不同 key 并发的 entityId 必须两两不同`);
 
+      let diffDiagnostics = null;
       withDb(storeDir, `${label}·结束后`, (db) => {
         assertIntegrityOk(db, `${label}·结束后`);
-        assertSeedOnceInvariants(db, `${label}·结束后`);
+        assertSeedOnceInvariants(db, `${label}·结束后`, SEED_CLOCK_ISO);
         assertTaskColumns(db, `${label}·结束后`);
+        diffDiagnostics = seedDiagnostics(db);
         const events = list(db, 'SELECT * FROM tomorrow_schedule_events ORDER BY id');
         assert.equal(events.length, DIFF_KEY_N, `${label}: 不同 key 并发应恰好 ${DIFF_KEY_N} 条 event，实际 ${events.length}`);
         assert.equal(countRows(db, 'tomorrow_schedule_events'), DIFF_KEY_N, `${label}: 不得有 seed/额外 event`);
@@ -709,6 +833,7 @@ test('冷启动并发·不同 key：6 个真实子进程无预热同时首次 cr
         assert.deepEqual(effects, expectedEffects.sort((a, b) => a.operation_id.localeCompare(b.operation_id)), `${label}: effect 必须与各 key 成功写入一一对应`);
         assert.equal(countRows(db, 'tomorrow_operation_verifications'), 0, `${label}: 不应产生 verification`);
       });
+      t.diagnostic(`${label} ${JSON.stringify({ round, n: DIFF_KEY_N, allOk: true, seed: diffDiagnostics })}`);
     } finally {
       cleanupRound(dir);
     }
@@ -738,31 +863,94 @@ test('冷启动并发·直接 ensureSqlite：6 个真实子进程无预热同时
         assert.ok(payload.finishedAt >= payload.startedAt, `${label}: child#${i + 1} 时间戳应单调`);
       }
 
+      let firstWaveDiagnostics = null;
       withDb(storeDir, `${label}·首次并发结束后`, (db) => {
         assertIntegrityOk(db, `${label}·首次并发结束后`);
-        assertSeedOnceInvariants(db, `${label}·首次并发结束后`);
+        // 强断言：rowid 连续 1..N（batches/widgets/briefs/brief_preferences/feature_flags/tasks/diaries/events）、
+        // memories id/rowid 连续 1..N + sqlite_sequence.seq=N + updated_at 全等且等于冻结 seed 时刻。
+        assertSeedOnceInvariants(db, `${label}·首次并发结束后`, SEED_CLOCK_ISO);
         assertTaskColumns(db, `${label}·首次并发结束后`);
+        firstWaveDiagnostics = seedDiagnostics(db);
       });
 
-      // 并发首次 ensure 之后，再用全新进程复跑一次 ensure（已初始化库）：所有 seed 行/时间戳必须逐字段不变（不重复 seed）。
-      const seedSnapshot = (db) => ({
-        tasks: list(db, 'SELECT * FROM tasks ORDER BY id'),
-        diaries: list(db, 'SELECT * FROM diaries ORDER BY date'),
-        memories: list(db, 'SELECT * FROM memories ORDER BY kind, rowid'),
-        batches: list(db, 'SELECT * FROM batches ORDER BY id'),
-        widgets: list(db, 'SELECT * FROM widgets ORDER BY id'),
-        briefs: list(db, 'SELECT * FROM briefs ORDER BY id'),
-        events: list(db, 'SELECT * FROM events ORDER BY id'),
-        migrations: list(db, 'SELECT version, applied_at FROM schema_migrations ORDER BY version'),
-      });
-      const before = withDb(storeDir, `${label}·复跑前快照`, seedSnapshot);
+      // 并发首次 ensure 之后，再用全新进程复跑一次 ensure（已初始化库，使用真实时钟、不冻结）：
+      // 所有 seed 行/隐式 rowid/memories.updated_at/sqlite_sequence/迁移 applied_at 必须逐字段完全不变（不重复 seed、不覆盖时间）。
+      const before = withDb(storeDir, `${label}·复跑前快照`, captureSeedSnapshot);
       const payload = await runOneShot({ dir, storeDir, label: `ensure-r${round}-reensure`, spec: { mode: 'ensure', sqliteUrl: SQLITE_URL } });
       assert.equal(payload.ok, true, `${label}: 已初始化库复跑 ensure 必须成功：${describePayload(payload)}`);
       assert.equal(payload.journalMode, 'wal', `${label}: 复跑 ensure 连接必须仍为 WAL`);
       assert.equal(payload.migrations, MIGRATION_FILES.length, `${label}: 复跑 ensure 不应重复应用迁移`);
-      const after = withDb(storeDir, `${label}·复跑后快照`, seedSnapshot);
-      assert.deepEqual(after, before, `${label}: 已初始化库复跑 ensure 不得重复 seed / 改动任何 seed 行或 memories.updated_at / 迁移 applied_at`);
-      t.diagnostic(`${label} ${JSON.stringify({ n: ENSURE_N, allOk: true, journalMode: 'wal', migrations: MIGRATION_FILES.length, seedCounts: SEED, reensureNoChanges: true })}`);
+      const after = withDb(storeDir, `${label}·复跑后快照`, (db) => {
+        assertIntegrityOk(db, `${label}·复跑后`);
+        // 复跑子进程用真实时钟（约数秒后）：若发生重复 seed/REPLACE，updated_at 会变成真实当前时间而非冻结值，或 rowid/seq 变化。
+        assertSeedOnceInvariants(db, `${label}·复跑后`, SEED_CLOCK_ISO);
+        return captureSeedSnapshot(db);
+      });
+      assert.deepEqual(after, before, `${label}: 已初始化库复跑 ensure 不得重复 seed / 改动任何 seed 行、隐式 rowid、memories.updated_at、sqlite_sequence 或迁移 applied_at`);
+      t.diagnostic(`${label} ${JSON.stringify({ n: ENSURE_N, allOk: true, journalMode: 'wal', migrations: MIGRATION_FILES.length, seedCounts: SEED, seed: firstWaveDiagnostics, reensureNoChanges: true, reensureUsedRealClock: true })}`);
+    } finally {
+      cleanupRound(dir);
+    }
+  }
+
+  // ── 3b) 并发 seed 竞争窗口：schema 已就绪、seed 表全空（模拟老库/种子数据缺失后的首次 seed）──
+  // 每个 child 仍是「全新进程 + 首次 ensureSqlite」，统一 GO 同时进入 seedIfEmpty/seedContent 的快路径；
+  // 若事务内 recheck 被去掉，多进程会在拿到写锁后重复 INSERT OR REPLACE：TEXT PK 表 rowid 后移、memories 追加 id/seq。
+  // 正常从空目录冷启动时，首个进程往往已跑完迁移并 seed，其余进程到快路径时已非空；本窗口把竞争直接压到 seed 写事务上。
+  for (let sr = 1; sr <= SEED_RACE_ROUNDS; sr += 1) {
+    const { dir, storeDir } = prepareRound(`seed-race-r${sr}`);
+    const label = `seed竞争#${sr}`;
+    const tag = `seed-race-r${sr}`;
+    try {
+      // 1) 真实 ensure 建好 schema（迁移 61 条 + 列补齐），随后清空全部 seed 表与 sqlite_sequence，只保留 schema。
+      const setup = await runOneShot({ dir, storeDir, label: `seed-race-r${sr}-setup`, spec: { mode: 'ensure', sqliteUrl: SQLITE_URL } });
+      assert.equal(setup.ok, true, `${label}: 准备 schema 的 setup ensure 必须成功：${describePayload(setup)}`);
+      assert.equal(setup.migrations, MIGRATION_FILES.length, `${label}: setup 应完成全部 ${MIGRATION_FILES.length} 条迁移，实际 ${setup.migrations}`);
+      withDb(storeDir, `${label}·清空 seed 数据`, (db) => {
+        assertIntegrityOk(db, `${label}·清空 seed 数据`);
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          for (const table of ['brief_preferences', 'widgets', 'batches', 'briefs', 'feature_flags', 'tasks', 'diaries', 'memories', 'events']) db.exec(`DELETE FROM ${table}`);
+          db.exec('DELETE FROM sqlite_sequence');
+          db.exec('COMMIT');
+        } catch (error) {
+          try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+          throw error;
+        }
+        assertSeedTablesEmpty(db, `${label}·清空后`);
+      });
+
+      // 2) 6 个全新进程同时首次 ensureSqlite：直接撞 seedIfEmpty/seedContent（快路径后即写事务）。
+      const { payloads } = await runBarrierRound({ dir, storeDir, label: tag, count: ENSURE_N, specOf: () => ({ mode: 'ensure', sqliteUrl: SQLITE_URL }) });
+      const distribution = summarize(payloads);
+      for (let i = 0; i < ENSURE_N; i += 1) {
+        const payload = payloads[i];
+        assert.equal(payload.ok, true, `${label}: 并发 seed child#${i + 1} 必须无锁错成功，分布=[${distribution}]`);
+        assert.equal(payload.journalMode, 'wal', `${label}: child#${i + 1} 必须处于 WAL，实际 ${payload.journalMode}`);
+        assert.equal(payload.migrations, MIGRATION_FILES.length, `${label}: child#${i + 1} 应看到全部迁移，实际 ${payload.migrations}`);
+        assert.equal(payload.integrity, 'ok', `${label}: child#${i + 1} integrity_check，实际 ${payload.integrity}`);
+      }
+
+      let raceDiagnostics = null;
+      withDb(storeDir, `${label}·并发 seed 结束后`, (db) => {
+        assertIntegrityOk(db, `${label}·并发 seed 结束后`);
+        // 最强 seed-once 断言：rowid 连续 1..N、memories id/rowid 连续 1..N、sqlite_sequence.seq=N、updated_at 全等=T1。
+        assertSeedOnceInvariants(db, `${label}·并发 seed 结束后`, SEED_CLOCK_ISO);
+        assertTaskColumns(db, `${label}·并发 seed 结束后`);
+        raceDiagnostics = seedDiagnostics(db);
+      });
+
+      // 3) 后续新进程（真实时钟、不冻结）复跑 ensure：快照（含 rowid/seq/updated_at）必须完全不变。
+      const before = withDb(storeDir, `${label}·复跑前快照`, captureSeedSnapshot);
+      const reensure = await runOneShot({ dir, storeDir, label: `seed-race-r${sr}-reensure`, spec: { mode: 'ensure', sqliteUrl: SQLITE_URL } });
+      assert.equal(reensure.ok, true, `${label}: 已初始化库复跑 ensure 必须成功：${describePayload(reensure)}`);
+      const after = withDb(storeDir, `${label}·复跑后快照`, (db) => {
+        assertIntegrityOk(db, `${label}·复跑后`);
+        assertSeedOnceInvariants(db, `${label}·复跑后`, SEED_CLOCK_ISO);
+        return captureSeedSnapshot(db);
+      });
+      assert.deepEqual(after, before, `${label}: 并发 seed 后新进程复跑 ensure 不得重复 seed / 改动任何 seed 行、隐式 rowid、memories.updated_at、sqlite_sequence`);
+      t.diagnostic(`${label} ${JSON.stringify({ sr, n: ENSURE_N, allOk: true, mode: 'schema-ready-empty-seed-coldstart', seed: raceDiagnostics, reensureNoChanges: true })}`);
     } finally {
       cleanupRound(dir);
     }
