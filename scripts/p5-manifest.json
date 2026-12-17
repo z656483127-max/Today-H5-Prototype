@@ -24,6 +24,7 @@
     "lib/llm-circuit-retry.test.mjs",
     "lib/llm-error-diagnostics.test.mjs",
     "server/tomorrow/chat-stale-file-ref.test.mjs",
+    "server/tomorrow/chat-receipt-status.test.mjs",
     "lib/llm-fallback.test.mjs",
     "lib/llm-matrix.test.mjs",
     "lib/llm-suite-tools.test.mjs",
@@ -830,6 +831,7 @@
     "server/tomorrow/chat-image-ocr.test.mjs": "99ae9af46ad3173ee62e3a4d8f7c5c95f1a582f2c0bb35de39bf263872f5b1ce",
     "server/tomorrow/chat-lookup-dispatch.test.mjs": "8251dd0d0128c73fe2ef93dbc84b73a2861839e6dca89d4e351e56c401e712fb",
     "server/tomorrow/chat-memory-injection.test.mjs": "6295e8020b121f2e801b1b3b4eec8f85c9b640cb3aa9cc0406639ffb8d1195b5",
+    "server/tomorrow/chat-receipt-status.test.mjs": "329c858421b04eb4efa1b23e52792fc14836c3a5b208bd2fd405ec8c14d02f90",
     "server/tomorrow/chat-resume.test.mjs": "369c7382be0c87ea60adc3331c12da4e5c4ceceef67f984797965ed5f25a3cfe",
     "server/tomorrow/chat-stale-file-ref.test.mjs": "0d81d4990f015720407437ef84d0b09d45e1014e264b7b949bec1a28534af404",
     "server/tomorrow/chat-task-change.test.mjs": "2ddecdae061f80fc740284c26028d3744c21f09f9cf96ab978b5521308378924",
@@ -1237,7 +1239,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 5017,
+  "cases": 5027,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

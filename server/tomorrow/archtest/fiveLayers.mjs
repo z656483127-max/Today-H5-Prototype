@@ -264,6 +264,7 @@ additions.set('server/tomorrow/application/agentTasks.js', 4);
 // A2 主动开口影子：判断+日志 L3（经 L2 角色），编排 L4
 additions.set('server/tomorrow/readModels/proactiveShadow.js', 3);
 additions.set('server/tomorrow/readModels/semanticShadow.js', 3); // 任务卡 20261217-02 P1：语义判断影子（经 L2 judge/semanticJudgement + 影子日志存储），由 L4 application/chat 接线
+additions.set('server/tomorrow/chat/receiptStatus.js', 3); // 任务卡 20261217-03：执行回执 → 模型副本里的权威状态（读 L3 日程存储/投递记录），由 L3 chat/turn、chat/context 消费
 additions.set('server/tomorrow/application/proactiveShadow.js', 4);
 additions.set('server/tomorrow/readModels/verifier.js', 3); // A4 检查员：判断+日志 L3（经 L2 角色） // M3 画像应用层门面（cc 2026-12-08）
 additions.set('server/tomorrow/taskOpen.js', 'shared-contract');

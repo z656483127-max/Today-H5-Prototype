@@ -29,6 +29,7 @@ import { rrfFuse, CONCEPT_RECALL_WEIGHTS } from '../memory/fusion.js';
 import { updateMemoryByTool, forgetMemoryByTool } from '../memory/memoryTools.js';
 import { detectFactEpisodeConflicts, conflictNoteText } from '../memory/conflictReconcile.js';
 import { withMaterialAnalysisGuide } from './materialAnalysis.js';
+import { reminderContextText } from './receiptStatus.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -308,7 +309,7 @@ export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT, { now = Date.
   const tail = [more ? '另有 ' + more + ' 件没列出' : '',
     dormant ? '另有 ' + dormant + ' 件很久没动的（早已过去、过期很久或建了很久没动静），多半办完了或不需要了，他问起再说' : ''].filter(Boolean).join('；');
   return '【他在任务页的未完成事项（按轻重排，只读）】\n' + (lines.length ? lines.join('\n') + '\n' : '') + (tail ? '（' + tail + '；都还在任务页里。）\n' : '') +
-    '问到"我要做什么/有什么安排/提醒还在不在"就按这份清单答（清单已按轻重排好）：今天的、刚逾期还能补的先说；标了「已过去」的别再当成要办的事，' +
+    '问到"我要做什么/有什么安排"就按这份清单答（清单已按轻重排好；用「提醒我…」建的日程提醒不在这份清单里，提醒在不在别拿这份清单判断）：今天的、刚逾期还能补的先说；标了「已过去」的别再当成要办的事，' +
     '标了「没动静」的放后面、只问一句办了没，别排在前面催；清单里没有的别编。他说清单里某件已经办完了（交了/去过了/搞定了）→ 调 task_complete（name 用清单里的名字）标完成，一句话回执；对不上或拿不准是哪件就问，别说已标。他说不做了/取消某件 → 调 task_cancel；要改到别的时间 → 调 task_reschedule（没说具体到哪天几点就先问）；都是名字对上清单里唯一一件才调，拿不准先问。看到工具结果再回执，没调用就不能说「取消了/改好了」。' +
     '他这句没问到任务，就别主动报哪件任务的状态；前面聊天里他吩咐过取消/改的事，办没办只看当时的工具结果和这份清单，没有成功的工具结果就不能说已经取消/改了。';
 }
@@ -316,8 +317,16 @@ export const EMPTY_TASKS_NOTE = '【他在任务页的未完成事项】现在�
 function loadOwnerTaskContext(actor) {
   // 清单是空的也要告诉模型（R1 r1d 交叉验证）：不说的话，问「我现在在做什么计划」它会答「我这边看不到你的任务清单」——
   // 系统其实看得到，只是空；他说过的减肥→增肌在情景原话里，应该按原话答。
-  try { return taskContextText(storeForOwner(actor).tasks.list({ limit: 50 })) || EMPTY_TASKS_NOTE; }
-  catch (_) { return null; } // 任务读失败只影响注入，不阻断对话
+  let tasks;
+  try { tasks = taskContextText(storeForOwner(actor).tasks.list({ limit: 50 })) || EMPTY_TASKS_NOTE; }
+  catch (_) { tasks = null; } // 任务读失败只影响注入，不阻断对话
+  // 20261217-03：日程提醒（规则链路「提醒我…」建的）不在任务清单里——把系统日程表的真实状态一并给模型，
+  // 免得它拿「清单里没有」去推断提醒没建成。读失败 → 不注入（不断言在或不在）。
+  // 任务读失败时整段不注入（保持「taskContext 为空 = 读不到任务」的既有语义，完成/改期引导不误触发）。
+  if (!tasks) return null;
+  let reminders = null;
+  try { reminders = reminderContextText(actor); } catch (_) { reminders = null; }
+  return reminders ? tasks + '\n\n' + reminders : tasks;
 }
 
 // 返回 { text, partial }：partial = 原话放不下、走了检索档（B3 据此给模型开记忆查询工具）

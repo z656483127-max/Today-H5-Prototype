@@ -6,6 +6,7 @@ import { generateReply, historyCharCap, modelCopyOfReply } from './reply.js';
 import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
 import { annotateRelativeDays } from '../relativeDayNote.js';
 import { isTaskOp } from '../memory/episodes.js';
+import { receiptNotesFor } from './receiptStatus.js';
 
 const activeTurns = new Set();
 
@@ -112,8 +113,12 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   const all = [...items].sort((a, b) => a.seq - b.seq);
   const answered = new Set(all.filter((it, i) => it.role === 'user' && all[i + 1] && all[i + 1].role === 'assistant').map((it) => it.id));
   const UNANSWERED = '〔这句当时没回上（系统出错），已经过去了；他没再提就别补着办，也别说办了〕';
+  // 20261217-03：带执行回执的助手消息补一行系统执行记录（按真实存储核对现状），避免下一轮把规则链路建好的提醒当成编的而道歉改口。
+  let receiptNotes = new Map();
+  try { receiptNotes = receiptNotesFor(actor, ordered, { nowMs }); } catch { receiptNotes = new Map(); }
   const history = ordered.map((item) => ({ role: item.role,
-    content: dayTag(item, nowMs) + noteOf(item) + (item.role === 'user' && !answered.has(item.id) && isTaskOp(item.text) ? UNANSWERED : ''),
+    content: dayTag(item, nowMs) + noteOf(item) + (item.role === 'user' && !answered.has(item.id) && isTaskOp(item.text) ? UNANSWERED : '')
+      + (item.role === 'assistant' && receiptNotes.has(item.id) ? '\n' + receiptNotes.get(item.id) : ''),
     // ② 官方联网工具多轮（文档「多轮对话」）：带 kind/signature 的调用块随助手消息原样回传——
     //    阅读链接的网页正文只在 signature 里，不回传就拼不回上下文；搜索结果/思考不会进上下文，只保留正文。
     ...(item.role === 'assistant' && Array.isArray(item.serverToolCalls) && item.serverToolCalls.length
