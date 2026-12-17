@@ -74,7 +74,7 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
   ev('started', '开始执行');
 
   // H1：heartbeat 生产循环——仅 handler 执行期间续租，settle（成功/失败/同步/异步）后清定时器。
-  const intervalMs = Number.isFinite(heartbeatIntervalMs) && heartbeatIntervalMs > 0 ? heartbeatIntervalMs : Math.max(5000, Math.floor(leaseMs / 3));
+  const intervalMs = Number.isFinite(heartbeatIntervalMs) && heartbeatIntervalMs > 0 ? heartbeatIntervalMs : Math.max(1, Math.floor(leaseMs / 3));
   let hb = null;
   let leaseFailure = null;
   const controller = new AbortController();
