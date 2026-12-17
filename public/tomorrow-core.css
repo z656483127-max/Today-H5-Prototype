@@ -2062,3 +2062,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 .today-discovery .today-entries { margin-top: 10px; }
 .daily-reports { margin: 0 18px 12px; border-top: 1px solid var(--color-line-soft); }
 @media (min-width: 1100px) { #page-today > .today-discovery { display: none; } }
+
+/* 会话隐私开关异步回读前预留同一行，保持 hidden 按钮不可见、不可聚焦。 */
+html .page-chat .chat-head:has(> #nomemBtn[hidden])::after {
+  content: "";
+  flex: 0 0 44px;
+}
