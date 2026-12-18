@@ -49,6 +49,8 @@ test('③ 交叉验证抓到：模型照抄历史标记编出 404 链接 / 说�
   const real = { kind: 'document', filename: 'a.docx', url: '/api/generate/v1/artifacts/abcdef123456?dl=1' };
   assert.match(artifactClaimCorrection('文档做好了，下载卡在下面。\n\n【文件】a.docx｜/api/generate/v1/artifacts/FAKEFAKEFAKE?dl=1', []), /没生成成功/);
   assert.match(artifactClaimCorrection('文档做好了，下载卡在下面。', []), /没生成成功/);
+  assert.match(artifactClaimCorrection('好的，PDF 已经生成，请查收。', []), /没生成成功/);
+  assert.match(artifactClaimCorrection('已生成 PDF，请下载。', []), /没生成成功/);
   assert.match(artifactClaimCorrection('【文件】a.docx｜/api/generate/v1/artifacts/FAKEFAKEFAKE?dl=1', [real]), /以下面这张下载卡为准/);
   assert.equal(artifactClaimCorrection('做好了，下载卡在下面。', [real]), '');
   assert.equal(artifactClaimCorrection('好的，记下了', []), '');

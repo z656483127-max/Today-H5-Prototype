@@ -1461,10 +1461,15 @@ function chatProviderFailure(result, dispatch) {
   const rawCode = String((result && result.code) || '');
   const timeout = rawCode === 'provider_timeout';
   const code = timeout ? 'provider_timeout' : (dispatch && rawCode.startsWith('billing.') ? rawCode : 'provider_error');
+  const rawMessage = String((result && result.message) || '');
+  let message;
+  if (timeout) message = '模型响应超时，请稍后重试。';
+  else if (code.startsWith('billing.')) message = rawMessage || '模型服务暂不可用，请稍后重试。';
+  else message = '模型暂时不可用，请稍后重试。';
   return {
     ok: false,
     code,
-    message: String((result && result.message) || (timeout ? '模型响应超时，可以重试' : 'provider_error')),
+    message,
     retryable: timeout ? true : (!dispatch || (code === 'provider_error' && !dispatch.hasDispatched())),
   };
 }
@@ -2362,7 +2367,7 @@ export function artifactMarker(a) {
 const ARTIFACT_MARK_RE = /【(文件|页面)】([^｜\n]{1,80})｜\S+/;
 const ARTIFACT_MARK_RE_G = /【(文件|页面)】([^｜\n]{1,80})｜\S+/g;
 // 12-10：补「页面生成了，点开看」+ 正文里裸写的产物链接（实测模型不调工具、自己编一个 /api/generate/v1/artifacts/… 链接）
-const ARTIFACT_CLAIM_RE = /\/api\/generate\/v1\/artifacts\/|页面(?:已经|已)?(?:生成|做好|弄好)了|下载卡在下面|点(?:下面|下方)(?:的)?(?:卡片|链接)?下载|(?:文档|文件|表格)(?:已经|已)?(?:做好|生成好?|弄好|出好)了[，,。]?\s*(?:下载|在下面|链接)/;
+const ARTIFACT_CLAIM_RE = /\/api\/generate\/v1\/artifacts\/|页面(?:已经|已)?(?:生成|做好|弄好)了|下载卡在下面|点(?:下面|下方)(?:的)?(?:卡片|链接)?下载|(?:文档|文件|表格|PDF|Excel|Word|PPT)\s*(?:已经|已)?\s*(?:做好|生成好?|弄好|出好)了?|(?:已经|已)?(?:生成|做好|弄好)了?(?:一份|一个)?\s*(?:PDF|Excel|Word|PPT)/i;
 // 正文里出现了不是本轮真生成的下载标记 / 说「文档做好了」却没真生成 → 当场更正（12-10 实测：模型照抄历史标记，编出 404 链接）
 // R7.1 D5：回复声称的「还空着 N 处 / N 处待补」与材料正文实际缺口条数对账（纯函数，便于单测）。
 const GAP_CLAIM_BEFORE_RE = /(?:还?空着|空着|待补(?:充)?|待确认|需要确认|需你确认|留了?|缺了?)[^。；！？\n]{0,10}?([0-9]+|[一二两三四五六七八九十])\s*(?:处|项|条|个)/gu;
