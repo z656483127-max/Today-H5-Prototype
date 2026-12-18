@@ -316,7 +316,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#chatBody .chips'), function (c) {
       if (c.querySelector('[data-v4-skills]')) return;
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.setAttribute('data-v4-skills', '1'); b.textContent = '我还能做什么';
+      b.type = 'button'; b.className = 'chip'; b.setAttribute('data-v4-skills', '1'); b.textContent = '查看全部技能';
       c.appendChild(b);
     });
     var more = $('mineMore');
@@ -411,6 +411,9 @@
       d.addEventListener('click', function () { row.classList.add('v4-open'); });
       row.appendChild(d);
     });
+    // 简报紧邻今日安排时，直接展示正文。
+    var shortcut = $('briefEntry');
+    if (shortcut) shortcut.hidden = !slots && !(tck && tck.querySelector('.tck-card'));
     var qs = $('v4Quick');
     var sk = $('todayBatchesSkeleton'), errBox = $('todayBatchesError');
     var empty = tb ? slots === 0 && !(sk && !sk.hidden) && !(errBox && !errBox.hidden) && !page.classList.contains('v4-loading') : true; // 还在加载 / 出错时不放起步项（老用户会误以为自己什么都没有）
@@ -471,46 +474,21 @@
     bar.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
   // P0-5 「认识我」全没填时收成一行，点开再填
-  function mineTidy() {
-    /* 复盘卡默认收起（整卡 1000px+ 会把设置族全顶出首屏）：钳高+展开按钮，重渲染后补回 */
-    var rc = $('reviewCard');
-    if (rc && !rc.querySelector('.review-fold-btn')) {
-      rc.classList.add('review-folded');
-      var fb = document.createElement('button');
-      fb.type = 'button'; fb.className = 'review-fold-btn'; fb.textContent = '展开本周复盘';
-      fb.setAttribute('aria-expanded', 'false');
-      fb.addEventListener('click', function () {
-        var open = rc.classList.toggle('review-open');
-        fb.textContent = open ? '收起本周复盘' : '展开本周复盘';
-        fb.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      rc.appendChild(fb);
-      if (!rc.__foldObs) { rc.__foldObs = new MutationObserver(function () { mineTidy(); }); rc.__foldObs.observe(rc, { childList: true }); }
-    }
-    /* R10.4 按 Today 梳理：日历不再埋在「通知与提醒」下面 3063px 处——提到资料页顶部（profile 之后、本周复盘之前）；
-       幂等：日历标题+卡已在 reviewCard 前就不动。 */
-    var mp = $('page-mine'), rc = $('reviewCard'), sc = $('schedCard'), pf = mp && mp.querySelector(':scope > .profile');
-    if (mp && rc && sc && pf && mp === rc.parentNode && mp === sc.parentNode && mp === pf.parentNode) {
-      var sh = sc.previousElementSibling;
-      var sht = sh && sh.classList && sh.classList.contains('sec-title') ? sh : null;
-      if (sc.nextSibling !== rc || (sht && sht.nextSibling !== sc)) {
-        if (sht) mp.insertBefore(sht, rc);
-        mp.insertBefore(sc, rc);
-      }
-    }
-    var dl = $('dimList'); if (!dl || !dl.children.length) return;
-    var card = dl.closest('.card'), title = card && card.previousElementSibling;
-    var rows = dl.children.length, unset = (dl.textContent.match(/未设置/g) || []).length;
-    var fold = $('v4DimFold');
-    if (unset >= rows && !fold && card) {
-      fold = document.createElement('details');
-      fold.id = 'v4DimFold'; fold.className = 'card v4-dim';
-      fold.innerHTML = '<summary><b>让我更懂你</b><span>' + rows + ' 项，都可以不填</span></summary>';
-      card.parentNode.insertBefore(fold, card);
-      fold.appendChild(card);
-      if (title && title.classList.contains('sec-title')) title.hidden = true;
-    }
+  // 形象页也能跳到资料表单。外层折叠时同步展开，避免表单在屏外。
+  var profileToggle = $('profileOpen'), profileFormCard = $('profilePanel');
+  if (profileToggle && profileFormCard) {
+    var syncProfile = function () {
+      profileToggle.setAttribute('aria-expanded', String(!profileFormCard.hidden));
+      if (!profileFormCard.hidden) $('personalSettings').open = true;
+    };
+    new MutationObserver(syncProfile).observe(profileFormCard, { attributes:true, attributeFilter:['hidden'] });
+    syncProfile();
   }
+  var editProfile = $('apProfileBtn');
+  if (editProfile) editProfile.addEventListener('click', function () {
+    var group = $('personalSettings');
+    if (group) { group.open = true; group.scrollIntoView({block:'start'}); }
+  });
   // P0-8 第一次建带时间的任务、还没开推送：弹一次怎么收提醒
   window.__v4PushGuide = function () {
     try { if (localStorage.getItem('tm-push-guide') === '1') return; localStorage.setItem('tm-push-guide', '1'); } catch (e) { return; }
@@ -623,10 +601,8 @@
     if (!box) {
       box = document.createElement('section');
       box.id = 'v4Routines'; box.className = 'v4-routines';
-      /* R10.3 按 Today 梳理：定时例程是独立一类，放到「待办 / 看板」标题之前（列表/看板都可见），
-         不再埋在 20+ 条待办之后折叠着看不见；下方待办任务按「已逾期→今天→接下来」时间排。 */
-      var secTitle = view.querySelector('.task-sec-title');
-      var anchor = secTitle || $('taskList') || $('taskSchedEntry');
+      // 先展示任务列表或看板，例程和日历作为后续入口。
+      var anchor = $('taskSchedEntry');
       if (anchor && anchor.parentNode === view) view.insertBefore(box, anchor);
       else view.appendChild(box);
       box.addEventListener('click', onRoutineClick);
@@ -649,7 +625,7 @@
       /* 后台刷新不能吃掉正在填的内容（交叉验证发现：切页刷新时输入被清空） */
       var of = box.querySelector('form'), keep = of && !box.dataset.clear ? { title: of.title.value, rep: of.rep.value, at: of.at.value, focus: of.contains(document.activeElement) ? document.activeElement.name : '' } : null;
       delete box.dataset.clear;
-      box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open === '0' ? '' : ' open') + '><summary><span class="v4-rt-t">定时例程 · 每天/每周自动跑</span><span class="v4-rt-n">' +
+      box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open === '1' ? ' open' : '') + '><summary><span class="v4-rt-t">定时例程</span><span class="v4-rt-n">' +
         (!r.ok ? '暂时没取到' : items.length ? items.length + ' 个' : '还没有') + '</span></summary>' +
         items.map(function (x) {
           return '<div class="v4-rt-row' + (x.enabled === false ? ' off' : '') + '"><span class="v4-rt-tt">' + esc(x.title) + '<small>' + esc(String(x.scheduleText || '').replace(/^每周 一、二、三、四、五/, '工作日').replace(/^每周 (日、六|六、日)/, '周末')) + (x.enabled === false ? ' · 已暂停' : (x.nextRunAt ? ' · 下次 ' + esc(nextText(x.nextRunAt)) : '')) + '</small></span>' +
@@ -1168,7 +1144,7 @@
     }
     var goalsList = topicData.goals || [], groupsList = topicData.groups || [];
     if (!goalsList.length && !groupsList.length) {
-      topicsState('<p class="mem-state">还没有可分类的记忆。你随口说说，我会按主题帮你记好。</p>');
+      topicsState('');
       return;
     }
     var goals = goalsList.slice(0, 5).map(function (g) {
@@ -1712,7 +1688,9 @@
     row.type = 'button'; row.className = 'mine-row'; row.id = 'v4TimingRow';
     row.innerHTML = '<span class="t">提醒时机</span>' + (more.querySelector('svg.chev') ? more.querySelector('svg.chev').outerHTML : '');
     row.addEventListener('click', timingSheet);
-    more.parentNode.insertBefore(row, more);
+    var card = $('notifyCard');
+    if (card) card.insertBefore(row, card.querySelector('.pref-row'));
+    else more.parentNode.insertBefore(row, more);
   }
 
   /* ---------- ④ 照见结局写回服务端 ---------- */
@@ -1834,7 +1812,7 @@
     foldPages();
     keepProactive();
     skillEntries();
-    todayTidy(); mineTidy(); setTimeout(mineTidy, 1200); setTimeout(mineTidy, 3500); document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="mine"]')) setTimeout(mineTidy, 300); });
+    todayTidy();
     // 兜底：首次加载骨架最多 12 秒（请求异常没回调时也不会一直转）。
     // 但 12 秒后不能摘 v4-loading——摘掉会让「现在没有待处理的任务 / 还没有事实记忆」这种假空露出来（慢网 P1）。
     // 改为保留骨架 + v4-slow 一行「网络有点慢，还在读取…（重试）」；请求落地（成功或失败）后自动收起。
@@ -1871,7 +1849,7 @@
     });
     ['tckToday', 'todayBatchesList'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { childList: true, subtree: true }); });
     ['todayBatchesSkeleton', 'todayBatchesError', 'page-today'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { attributes: true, attributeFilter: ['hidden', 'class'] }); });
-    var dl = $('dimList'); if (dl) new MutationObserver(mineTidy).observe(dl, { childList: true });
+
     var cb = $('chatBody'); if (cb) new MutationObserver(function () { skillEntries(); agentCards(); }).observe(cb, { childList: true, subtree: true });
     agentCards();
     document.addEventListener('click', function (e) { if (e.target.closest('[data-v4-skills]')) { e.preventDefault(); openSkills(); } });

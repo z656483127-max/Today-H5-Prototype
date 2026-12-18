@@ -7,15 +7,15 @@
   /* ---------- 能力入口（原版 O1 Capabilities 语义：能力清单 + 点击直达；未接的如实标注）---------- */
   var CAPABILITIES = [
     { icon:"💬", name:"对话", desc:"问题和想法从这里进", act:function(){ closeSubs(); goTab("chat"); } },
-    { icon:"📋", name:"明天", desc:"今天该给什么、什么形态", act:function(){ closeSubs(); goTab("today"); } },
+    { icon:"📋", name:"今日", desc:"今天的安排、日历和复盘", act:function(){ closeSubs(); goTab("today"); } },
     { icon:"✅", name:"任务", desc:"建成的任务与执行痕迹", act:function(){ closeSubs(); goTab("tasks"); } },
     { icon:"🧠", name:"记忆", desc:"事实、禁忌、画像", act:function(){ closeSubs(); goTab("memory"); } },
-    { icon:"👁", name:"照见", desc:"从日常里看见的发现", act:function(){ closeSubs(); openSub("insight"); } },
+    { icon:"👁", name:"日常发现", desc:"从日常里看见的发现", act:function(){ closeSubs(); openSub("insight"); } },
     { icon:"👥", name:"关系", desc:"人分了远近三层", act:function(){ closeSubs(); openSub("relations"); } },
     { icon:"📰", name:"动态", desc:"AI 资讯 · 可在版块说明里改主题", act:function(){ closeSubs(); openSub("activity"); } },
-    { icon:"💡", name:"点子", desc:"我能为你做的事", act:function(){ closeSubs(); openSub("ideas"); } },
+    { icon:"💡", name:"点子库", desc:"我能为你做的事", act:function(){ closeSubs(); openSub("ideas"); } },
     { icon:"📚", name:"资源库", desc:"收藏下来的东西", act:function(){ closeSubs(); openSub("library"); } },
-    { icon:"🔍", name:"搜索", desc:"全站找聊过和记过的", act:function(){ closeSubs(); openSub("search"); } },
+    { icon:"🔍", name:"全局搜索", desc:"查找对话、任务和记忆", act:function(){ closeSubs(); openSub("search"); } },
     { icon:"⚙️", name:"我的", desc:"称呼、偏好、语音开关", act:function(){ closeSubs(); goTab("mine"); } },
     { icon:"☁️", name:"云端电脑", desc:"云端替你盯着，还在路上", note:"在路上", act:function(){ closeSubs(); openSub("guardian"); } }
   ];
@@ -564,7 +564,7 @@
       /* ⑥ 今天安排：读在册日程，没有就如实说 */
       if(has("安排", "日程", "日历", "今天有什么事", "今天有啥事", "几点")){
         if(!S.ref.schedule.length){
-          return out("今天还没有记下的日程。你把安排告诉我，或者说「记住：……」，我记下来，明天页也会有。",
+          return out("今天还没有记下的日程。你把安排告诉我，或者说「记住：……」，我记下来，今日页也会有。",
             base("now", "问的是今天的安排，手头还没有日程数据，如实说。", "high", "暂无日程数据", "推送"),
             { state:"idle", reaction:"none" }, {});
         }
@@ -613,7 +613,7 @@
           { state:"idle", reaction:"tired" }, {});
       }
       if(/^(你好|您好|hi|hello|在吗|早上好|晚上好|在不在)/i.test(t)){
-        return out("在的。你不用一直打开我——你不在的时候我也在替你留意着：卡片在明天页、任务在跑、没说的都留了痕。你想先办哪件，或者让我先盯着什么？",
+        return out("在的。你不用一直打开我——你不在的时候我也在替你留意着：卡片在今日页、任务在跑、没说的都留了痕。你想先办哪件，或者让我先盯着什么？",
           base("now", "打招呼只需确认在场，并交代手头状态。", "high", "", "推送"),
           { state:"idle", reaction:"greet" }, {});
       }
@@ -709,7 +709,7 @@
         showToast("任务已建，在任务页能看到");
         if(tk.proactive){ scheduleProactive(tk.proactive, 15000); }
       });
-      /* A5：§3 合同的 cards 数组有了消费者——模型返回的卡照原样进明天页卡片流
+      /* A5：§3 合同的 cards 数组有了消费者——模型返回的卡照原样进今日页卡片流
          （决定 / 理由 / 依据都用卡自带的），前端不编造任何卡片 */
       if(plan.cards && plan.cards.length){
         var newCards = [];
@@ -2289,7 +2289,7 @@
       obBoing(); obRingGo();
       obFinishStep();
     });
-    /* 跳过给默认组合：不是空白，明天页照样先按工作 + 安排 + 重要的人排，之后随时能改 */
+    /* 跳过给默认组合：不是空白，今日页照样先按工作 + 安排 + 重要的人排，之后随时能改 */
     $("#obSkipFocus").addEventListener("click", function(){
       obFocusSet = OB_DEFAULT_SET.slice();
       obFocus = OB_DEFAULT_FOCUS;
@@ -2306,8 +2306,8 @@
     if(obName){ line = "<b>" + obEsc(obName) + "</b>，认识你了。"; }
     else if(obFocus){ line = "好，「<b>" + obEsc(obFocus) + "</b>」交给我先盯着。"; }
     else { line = "先陪你逛逛，想到了随时告诉我。"; }
-    /* 选完立刻给回执：明确说清刚才的选择改变了什么（明天页的排法），不做装饰性提问 */
-    if(obFocus){ bits.push("明天页先按「" + obEsc(obFocus) + "」给你排"); }
+    /* 选完立刻给回执：明确说清刚才的选择改变了什么（今日页的排法），不做装饰性提问 */
+    if(obFocus){ bits.push("今日页先按「" + obEsc(obFocus) + "」给你排"); }
     if(obIdentity){ bits.push("按你" + obEsc(obIdentity) + "的日子分轻重"); }
     if(obTryText){ bits.push("刚才试说的那句已分到「" + obEsc(obTryPile) + "」，会带进对话接着聊"); }
     if(gb.length){ bits = bits.concat(gb); }
@@ -2536,7 +2536,17 @@
   if(vsModeSystem){ vsModeSystem.addEventListener("click", function(){ vsSetMode("system"); }); }
   if(vsModeDark){ vsModeDark.addEventListener("click", function(){ vsSetMode("dark"); }); }
   var apPage = $("#appearancePage");
-  function openAppearance(){ apPage.hidden = false; window.scrollTo(0,0); }
+  var appearanceOrigin;
+  function openAppearance(){
+    appearanceOrigin = document.activeElement;
+    apPage.hidden = false;
+    $("#apBack").focus({preventScroll:true});
+  }
+  function closeAppearance(){
+    apPage.hidden = true;
+    if(appearanceOrigin && appearanceOrigin.isConnected) appearanceOrigin.focus({preventScroll:true});
+    appearanceOrigin = null;
+  }
   $("#appearanceOpen").addEventListener("click", openAppearance);
   /* 我的页精简（2026-12-03）：默认只露核心行，「更多设置」展开其余 */
   (function(){
@@ -2593,7 +2603,7 @@
       } catch(e){ fail("退出没成功：请求没发出，会话还在，请重试"); }
     });
   })();
-  /* 点居中形象进形象页：对话顶栏 / 明天页问候 / 我的资料头 / 桌面边栏四处一致（照 Jenna 式：头像即入口） */
+  /* 点居中形象进形象页：对话顶栏 / 今日页问候 / 我的资料头 / 桌面边栏四处一致（照 Jenna 式：头像即入口） */
   $$(".tav-open-ap").forEach(function(el){ el.addEventListener("click", openAppearance); });
 
   /* ---------- 左侧抽屉（对话页左上角菜单键打开，参考主流抽屉：搜索 / 对话组 / 发现 / 事务 / 我的 / 最近消息 / 底部齿轮+搜索+新旁聊；分组与桌面边栏一致） ---------- */
@@ -2647,19 +2657,25 @@
       g.style.display = any ? "" : "none";
     });
   }
-  function openDrawer(){
+  var drawerOrigin = null;
+  function openDrawer(event){
     if(!drawerWrap){ return; }
+    drawerOrigin = event && event.currentTarget || document.activeElement;
     renderDrawerRecent(); syncDrawerActive(); renderConvLists();
     var si = $("#drawerSearch"); if(si){ si.value = ""; }
     filterDrawer("");
-    drawerWrap.hidden = false; drawerOpen = true;
+    drawerWrap.hidden = false; drawerWrap.inert = false; drawerOpen = true;
+    $("#drawerClose").focus({preventScroll:true});
     document.documentElement.classList.add("drawer-open");
-    requestAnimationFrame(function(){ requestAnimationFrame(function(){ drawerWrap.classList.add("open"); }); });
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(drawerOpen) drawerWrap.classList.add("open"); }); });
     $$(".chat-menu-btn,.page-menu-btn").forEach(function(b){ b.setAttribute("aria-expanded", "true"); });
   }
   function closeDrawer(){
     if(!drawerWrap || !drawerOpen){ return; }
     drawerOpen = false;
+    drawerWrap.inert = true;
+    if(drawerOrigin && drawerOrigin.isConnected) drawerOrigin.focus({preventScroll:true});
+    drawerOrigin = null;
     drawerWrap.classList.remove("open");
     document.documentElement.classList.remove("drawer-open");
     $$(".chat-menu-btn,.page-menu-btn").forEach(function(b){ b.setAttribute("aria-expanded", "false"); });
@@ -2671,7 +2687,24 @@
   if(drawerScrim){ drawerScrim.addEventListener("click", closeDrawer); }
   var drawerCloseBtn = $("#drawerClose");
   if(drawerCloseBtn){ drawerCloseBtn.addEventListener("click", closeDrawer); }
-  document.addEventListener("keydown", function(e){ if(e.key === "Escape" && drawerOpen){ closeDrawer(); } });
+  document.addEventListener("keydown", function(e){
+    if(e.defaultPrevented || e.isComposing || $("dialog[open]")) return;
+    if(drawerOpen){
+      if(e.key === "Escape"){ closeDrawer(); return; }
+      if(e.key === "Tab" && drawerEl.contains(e.target)){
+        var controls = $$("button:not(:disabled),input:not(:disabled),[tabindex='0']",drawerEl).filter(function(b){ return b.getClientRects().length; });
+        if(controls.length && e.target === controls[e.shiftKey ? 0 : controls.length-1]){
+          e.preventDefault(); controls[e.shiftKey ? controls.length-1 : 0].focus();
+        }
+      }
+      return;
+    }
+    if(e.key === "Escape" && apPage && !apPage.hidden && apPage.contains(e.target)){ closeAppearance(); return; }
+    if(e.key !== "Escape" || !e.target.closest || !e.target.closest(".subpage") || $(".v4-sheet-wrap:not([hidden])")) return;
+    if(e.target.type === "search" && e.target.value) return;
+    var back = $(".back-btn",e.target.closest(".subpage"));
+    if(back) back.click();
+  });
   $$("[data-dnav]").forEach(function(b){ b.addEventListener("click", function(){ closeDrawer(); goTab(b.getAttribute("data-dnav")); }); });
   $$("[data-dsub]").forEach(function(b){ b.addEventListener("click", function(){ closeDrawer(); openSub(b.getAttribute("data-dsub")); }); });
   function drawerToAppearance(){ closeDrawer(); var b = $("#appearanceOpen"); if(b){ b.click(); } }
@@ -2694,7 +2727,7 @@
   if(apMemoryBtn){
     apMemoryBtn.addEventListener("click", function(){ apPage.hidden = true; goTab("memory"); });
   }
-  $("#apBack").addEventListener("click", function(){ apPage.hidden = true; });
+  $("#apBack").addEventListener("click", closeAppearance);
   applyMode();
 
   /* ---------- M5 对话细节：回到底部浮钮（滚离底部 >140px 才出现） ---------- */
@@ -2740,11 +2773,15 @@
     /* 语音层：下滑关闭（回到对话） */
     if(vsOpen && dy > 84 && Math.abs(dx) < 48){ closeVoice(false); return; }
     if(Math.abs(dx) < 72 || Math.abs(dy) > 44){ return; }
-    /* 右滑返回：优先关浮层，其次关任务详情 */
+    // 二级页只允许右滑返回，横向浏览日历时不切换底栏。
+    var activeSub = $("#page-rel-detail:not([hidden])") || $(".subpage:not([hidden])");
+    if(activeSub){
+      var back = $(".back-btn",activeSub);
+      if(dx > 0 && back && !e.target.closest(".sched,.av-chips")) back.click();
+      return;
+    }
     if(dx > 0){
-      var anySub = ["page-insight","page-relations","page-system","page-rel-detail","page-search","page-activity","page-ideas","page-library","page-viz","page-guardian"].some(function(id){ var el = document.getElementById(id); return el && !el.hidden; });
-      if(anySub){ closeSubs(); return; }
-      if(apPage && !apPage.hidden){ apPage.hidden = true; return; }
+      if(apPage && !apPage.hidden){ closeAppearance(); return; }
       var dv = $("#taskDetailView");
       if(dv && !dv.hidden){ closeDetail(); return; }
     }
@@ -3541,7 +3578,7 @@
     if(!S.library.length && !remoteLib.length){
       var emp = document.createElement("div");
       emp.className = "card";
-      emp.innerHTML = '<p class="empty-note">还没有收藏。在对话里长按一条消息选「收藏」，或在明天页的卡片上点「收藏」，就会存到这里。</p>';
+      emp.innerHTML = '<p class="empty-note">还没有收藏。在对话里长按一条消息选「收藏」，或在今日页的卡片上点「收藏」，就会存到这里。</p>';
       box.appendChild(emp);
       return;
     }
@@ -5774,7 +5811,7 @@
       S.prefs[d.key] = on;
       if(on && r.data.preference){ S.prefIds[d.key] = r.data.preference.id; } else if(!on){ delete S.prefIds[d.key]; }
       save(); renderPrefs(); renderToday();
-      showToast("「" + d.label + "」已" + (on ? "打开" : "关闭") + (d.key === "brief3" ? "，明天页的判断跟着变了" : "，已存到你的偏好"));
+      showToast("「" + d.label + "」已" + (on ? "打开" : "关闭") + (d.key === "brief3" ? "，今日页的判断跟着变了" : "，已存到你的偏好"));
       refreshMain(["page-today"]);
     });
   }
@@ -6257,13 +6294,14 @@
     ensureProfilePage();
     PROFILE_SECTION.hidden = false;
     renderProfile(); renderFourSelf(); renderPower();
-    window.scrollTo(0, 0);
+    PROFILE_SECTION.scrollTop = 0;
+    PROFILE_SECTION.querySelector('.back-btn').focus({preventScroll:true});
   }
   document.addEventListener('click', function (e) {
     var t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
-    if (t.getAttribute && t.getAttribute('data-sub') === 'profile') { openProfile(); return; }
-    if (t.getAttribute && t.getAttribute('data-subclose') === 'profile') { if (PROFILE_SECTION) PROFILE_SECTION.hidden = true; return; }
+    if (t.closest('[data-sub="profile"]')) { openProfile(); return; }
+    if (t.getAttribute && t.getAttribute('data-subclose') === 'profile') { returnFromSub(); return; }
     var bp = t.closest ? t.closest('#briefLenChips [data-brief-len]') : null;
     if (bp && BRIEF) {
       var g = bp.getAttribute('data-brief-len');

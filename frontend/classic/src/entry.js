@@ -56,7 +56,7 @@ quizObserver.observe(memoryRoot, { attributes: true, attributeFilter: ['data-tab
 
   // 通用 lazy chunk：HTML 中 data-tm-lazy/data-src 的脚本在 DOMContentLoaded 后按需加载。
   // 先只用于非首屏模块；失败最多重试一次，不阻塞首屏启动。
-  const lazyState = {};
+  const lazyState = new Map();
   function loadLazyCss() {
     if (document.querySelector('link[data-tm-lazy-css]')) return;
     const link = document.createElement('link');
@@ -70,26 +70,31 @@ quizObserver.observe(memoryRoot, { attributes: true, attributeFilter: ['data-tab
     loadLazyCss();
     document.querySelectorAll('script[data-tm-lazy]').forEach((node) => {
       const id = node.getAttribute('data-tm-lazy');
-      if (!id || lazyState[id] === 'loading' || lazyState[id] === 'loaded') return;
-      lazyState[id] = 'loading';
-      const script = document.createElement('script');
-      script.src = node.getAttribute('data-src');
-      script.onload = () => {
-        lazyState[id] = 'loaded';
-        document.dispatchEvent(new CustomEvent('tm:lazy-loaded', { detail: { id } }));
-      };
-      script.onerror = () => {
-        if (lazyState[id] === 'retry') {
-          lazyState[id] = 'failed';
-          try { if (window.TM && TM.telemetry && typeof TM.telemetry.recordError === 'function') TM.telemetry.recordError(new Error('lazy chunk failed: ' + id), { url: node.getAttribute('data-src') || '' }); } catch (_) {}
-          try { if (window.TM && typeof TM.toast === 'function') TM.toast('部分功能暂未加载，请检查网络后刷新。'); } catch (_) {}
+      if (!id || lazyState.has(id)) return;
+      const src = node.getAttribute('data-src');
+      function attempt(retrying) {
+        lazyState.set(id, 'loading');
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = () => {
+          lazyState.set(id, 'loaded');
+          document.dispatchEvent(new CustomEvent('tm:lazy-loaded', { detail: { id } }));
+        };
+        script.onerror = () => {
+          script.remove();
+          if (!retrying) {
+            lazyState.set(id, 'waiting');
+            setTimeout(() => attempt(true), 800);
+            return;
+          }
+          lazyState.set(id, 'failed');
+          try { window.TM?.telemetry?.recordError?.(new Error('lazy chunk failed: ' + id), { url: src }); } catch (_) {}
+          try { window.TM?.toast?.('部分功能暂未加载，请检查网络后刷新。'); } catch (_) {}
           document.dispatchEvent(new CustomEvent('tm:lazy-load-failed', { detail: { id } }));
-          return;
-        }
-        lazyState[id] = 'retry';
-        setTimeout(loadLazyPending, 800);
-      };
-      document.head.appendChild(script);
+        };
+        document.head.appendChild(script);
+      }
+      attempt(false);
     });
   }
   window.__tmLoadLazy = loadLazyPending;

@@ -2062,3 +2062,44 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 .today-discovery .today-entries { margin-top: 10px; }
 .daily-reports { margin: 0 18px 12px; border-top: 1px solid var(--color-line-soft); }
 @media (min-width: 1100px) { #page-today > .today-discovery { display: none; } }
+
+/* 会话隐私开关异步回读前预留同一行，保持 hidden 按钮不可见、不可聚焦。 */
+html .page-chat .chat-head:has(> #nomemBtn[hidden])::after {
+  content: "";
+  flex: 0 0 44px;
+}
+
+/* 我的与更多设置：默认只展示分组，详情仍用原表单和按钮。 */
+.mine-fold{min-width:0;margin:0 0 12px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:var(--radius-lg);color:var(--color-ink-1)}
+.mine-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;min-height:56px;cursor:pointer;font-size:var(--text-base);font-weight:500;list-style:none}
+.mine-fold>summary::-webkit-details-marker{display:none}
+.mine-fold>summary::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid var(--color-ink-3);border-bottom:2px solid var(--color-ink-3);transform:rotate(-45deg)}
+.mine-fold[open]>summary::after{transform:rotate(45deg)}
+.mine-fold>summary:focus-visible{outline:2px solid var(--color-brand);border-radius:inherit}
+.mine-fold>.card{margin:0;border:0;border-top:1px solid var(--color-line);border-radius:0;background:transparent;box-shadow:none}
+.mine-fold>.sec-title,.mine-fold>.tier-lab{padding-inline:20px}
+#ideaQuickList .mine-row{overflow-wrap:anywhere;text-align:left}
+#page-calendar #schedCard .sched-tab.on{background:var(--color-ink-1);color:var(--color-surface)}
+
+/* 手机端保留固定通知按钮的点击区域。 */
+#page-memory .page-head-menu{padding-inline-end:56px}
+#page-memory #reviewMemory{flex-shrink:0}
+#page-memory #memProfileCard:has(> #summaryBox[data-state="empty"][aria-busy="false"]),
+#page-memory #v4MemTopics:empty,
+#page-today #briefEntry[hidden],
+#page-today #briefCard .jcard>.top{display:none}
+#v4Routines .v4-rt>summary::after{content:"›";font-size:20px;line-height:1}
+#v4Routines .v4-rt[open]>summary::after{transform:rotate(90deg)}
+#v4Routines .v4-rt-n{margin-inline-start:auto}
+#composerInput::placeholder{white-space:nowrap;text-overflow:ellipsis}
+
+#page-mine > #reviewCard,#tmnMemBar:empty{display:none}
+#page-today .today-sched-head{flex-wrap:wrap;gap:4px}
+#page-today .today-sched-links{gap:0}
+#page-today .today-sched-all{min-width:44px}
+#page-calendar .sched-head{flex-wrap:wrap}
+/* 菜单打开时不让背景铃铛拦住关闭按钮或抢焦点。 */
+html.drawer-open .ntf-entry{visibility:hidden}
+#usageQuota summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--color-brand-solid)}
+#usageQuota summary::after{content:"＋";margin-inline-start:auto}
+#usageQuota details[open] summary::after{content:"−"}

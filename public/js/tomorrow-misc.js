@@ -292,6 +292,7 @@
     if(Number.isFinite(t)){ return relTime(t); }
     return String(v); /* 已是「刚刚 · …」等本地文本，不用 Invalid Date 覆盖 */
   }
+  var relOrigin;
   function openRelDetail(p){
     var sec = $("#page-rel-detail"), body = $("#relDetailBody");
     if(!sec || !body){ return; }
@@ -330,8 +331,9 @@
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">记一笔互动</h3>' +
       '<form class="inline-form" data-rel-note><input class="mini-input" type="text" placeholder="记一笔刚发生的事" aria-label="互动记录">' +
       '<button class="btn btn-primary" type="submit">记下</button></form></div>';
+    if(sec.hidden) relOrigin = document.activeElement;
     sec.hidden = false;
-    window.scrollTo(0,0);
+    $("#relDetailBack").focus({preventScroll:true});
     $("[data-rel-draft]", body).addEventListener("click", function(){
       sec.hidden = true; closeSubs(); goTab("chat");
       addUserMsg("帮我给" + p.name + "拟一条消息");
@@ -398,7 +400,7 @@
     });
   }
   var relBackBtn = $("#relDetailBack");
-  if(relBackBtn){ relBackBtn.addEventListener("click", function(){ var sec = $("#page-rel-detail"); if(sec){ sec.hidden = true; } }); }
+  if(relBackBtn){ relBackBtn.addEventListener("click", function(){ var sec = $("#page-rel-detail"); if(sec){ sec.hidden = true; } if(relOrigin && relOrigin.isConnected) relOrigin.focus({preventScroll:true}); }); }
   /* ================= 全景（人群图谱 / 模式 L2 / 风险观察 L3 / 布局 / 禁忌读口 / 接口对照）=================
      数据优先读 TomorrowAPI（填了接口地址才发请求），形状不对或读不到就用本地 S 里的同一份结构——
      接后端时端点返回同结构 JSON 即可直接替换，不用改渲染。红线照旧：样本不足留空、L2 只报共现不编因果、
@@ -416,15 +418,16 @@
   function renderAtlas(){
     var box = $("#atlasList"); if(!box){ return; }
     var at = sysData("atlas");
-    if(!at.layers || !at.layers.length){
+    var observed = (at.layers || []).filter(function(layer){
+      return layer.state !== "null" && Number(layer.obs) > 0;
+    });
+    if(!observed.length){
       box.innerHTML = '<p class="empty-note">还没有足够的记录，这里先空着。</p>';
       return;
     }
-    box.innerHTML = at.layers.map(function(L){
-      if(L.state === "null"){
-        return '<div class="sys-row"><span class="tag tag-mute">' + esc(L.name) + '</span><div class="tx"><b>' + esc(L.title) + '</b><p class="shadow-note">还不够了解（只有 ' + L.obs + ' 条记录）——先空着，不瞎猜。</p></div></div>';
-      }
-      return '<div class="sys-row"><span class="tag tag-brief">' + esc(L.name) + '</span><div class="tx"><b>' + esc(L.title) + '</b><p>' + esc(L.desc) + '</p><p class="obs">' + L.obs + ' 条记录 · 更新于 ' + esc(at.updated) + '</p></div></div>';
+    var titles = new Map([["成因","你提到的支持与压力"],["四我","你怎么看自己"],["表现","做事习惯与节奏"],["状态","最近的心情与场合"]]);
+    box.innerHTML = observed.map(function(L){
+      return '<div class="sys-row"><div class="tx"><b>' + esc(titles.get(L.name) || L.title) + '</b><p>' + esc(L.desc) + '</p><p class="obs">' + Number(L.obs) + ' 条记录 · 更新于 ' + esc(at.updated) + '</p></div></div>';
     }).join("");
   }
   function renderPatterns(){
