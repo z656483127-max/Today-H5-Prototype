@@ -1318,3 +1318,398 @@ test('P2-3 写成功后 GET 不回填 stale 缓存：post/sendResult/patch/del/s
     assert.equal(getCalls, 3);
   }
 });
+
+// ============================================================================
+// 12. task-123 P2-1 尾：pending 加载时过滤过期（不重放旧 operationId）、内存/存储按 owner 隔离、
+//     切号/退出（存储读取 / storage 事件 / pagehide / 新登录首次加载）清理对应 pending。
+//     真实 DOM harness + 真实 card-feedback route；fake clock 推进验证内存过期；owner A/B 双账号隔离。
+// ============================================================================
+test('P2-1 尾：pending 过期加载即过滤不重放；owner 隔离；切号/退出/新登录清理', async () => {
+  const vm = await import('node:vm');
+  const previousActor = process.env.TOMORROW_DEMO_ACTOR;
+  const previousBypass = process.env.MANAGE_BYPASS;
+  process.env.MANAGE_BYPASS = '0';
+  const actorA = 'pending-owner-a';
+  const actorB = 'pending-owner-b';
+  const tokenA = auth.issueSession(actorA);
+  const tokenB = auth.issueSession(actorB);
+  const PENDING_KEY = 'tm-card-feedback-pending-v1';
+  const TTL_MS = 2 * 60 * 60 * 1000;
+  const data = {};
+  const storage = {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+    setItem(k, v) { data[k] = String(v); },
+    removeItem(k) { delete data[k]; },
+    get length() { return Object.keys(data).length; },
+    key(i) { return Object.keys(data)[i] ?? null; },
+  };
+  storage.setItem('tm-owner', actorA);
+  let fakeNow = Date.now();
+  class FakeDate extends Date {
+    constructor(...args) { if (args.length) { super(...args); } else { super(fakeNow); } }
+    static now() { return fakeNow; }
+  }
+  const state = { dropBeforeServerPost: false, dropNextCardPost: false, recorded: [] };
+  class El {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase(); this.children = []; this.attrs = {}; this.listeners = {};
+      this.style = { setProperty() {}, removeProperty() {} }; this.hidden = false; this.disabled = false; this.value = ''; this._text = '';
+      const set = new Set();
+      this.classList = { add: (...c) => c.forEach((x) => set.add(x)), remove: (...c) => c.forEach((x) => set.delete(x)), contains: (c) => set.has(c) };
+    }
+    set textContent(v) { this._text = String(v); }
+    get textContent() { return this._text; }
+    appendChild(c) { this.children.push(c); c.parentNode = this; return c; }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+    removeAttribute(k) { delete this.attrs[k]; }
+    addEventListener(ev, fn) { (this.listeners[ev] || (this.listeners[ev] = [])).push(fn); }
+    focus() {}
+    click() { (this.listeners.click || []).forEach((fn) => fn({ target: this, preventDefault() {}, stopPropagation() {} })); }
+  }
+  function makeEnv(sharedStorage) {
+    const document = { createElement: (t) => new El(t), getElementById: () => null, head: new El('head'), createTextNode: (t) => { const e = new El('#text'); e.textContent = t; return e; }, createDocumentFragment: () => new El('fragment'), hidden: false, addEventListener() {} };
+    const winListeners = {};
+    const sandbox = {
+      document, console, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout, localStorage: sharedStorage, Date: FakeDate,
+      addEventListener(ev, fn) { (winListeners[ev] || (winListeners[ev] = [])).push(fn); },
+      removeEventListener() {},
+      fetch: async (url, init = {}) => {
+        const method = String(init.method || 'GET').toUpperCase();
+        const owner = sharedStorage.getItem('tm-owner') || '';
+        process.env.TOMORROW_DEMO_ACTOR = owner || 'demo-operator';
+        const token = owner === actorA ? tokenA : (owner === actorB ? tokenB : TOKEN);
+        if (url === '/api/tomorrow/feedback/card' && method === 'POST') {
+          const body = init.body ? JSON.parse(init.body) : {};
+          if (['useful', 'not-interested', 'report', 'adjust'].includes(body.action)) {
+            state.recorded.push({ owner, body });
+            if (state.dropBeforeServerPost) { state.dropBeforeServerPost = false; throw new Error('simulated request lost before server'); }
+            if (state.dropNextCardPost) {
+              state.dropNextCardPost = false;
+              const realReq = new Request('http://local' + url, { method, headers: { ...(init.headers || {}), 'x-p5-session': token }, body: init.body });
+              await cardRoute.POST(realReq);
+              throw new Error('simulated response lost');
+            }
+          }
+        }
+        const req = new Request('http://local' + url, { method, headers: { ...(init.headers || {}), 'x-p5-session': token }, body: init.body });
+        if (url === '/api/tomorrow/feedback/card') return method === 'GET' ? cardRoute.GET(req) : cardRoute.POST(req);
+        return new Response(JSON.stringify({ object: 'error', code: 'fixture.not_found' }), { status: 404 });
+      },
+    };
+    sandbox.window = sandbox;
+    sandbox.TomorrowAPI = {
+      getResult: async (url) => {
+        const r = await sandbox.fetch(url, { method: 'GET' });
+        let d = null; try { d = await r.json(); } catch (e) {}
+        return { ok: r.ok, status: r.status, data: d };
+      },
+      sendResult: async (method, url, body) => {
+        const init = { method, headers: { 'Content-Type': 'application/json' } };
+        if (body !== undefined) init.body = JSON.stringify(body);
+        const r = await sandbox.fetch(url, init);
+        let d = null; try { d = await r.json(); } catch (e) {}
+        return { ok: r.ok, status: r.status, data: d };
+      },
+    };
+    sandbox.__tmSessionToken = () => Promise.resolve(tokenA);
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'public/card-v2-renderer.js'), 'utf8'), sandbox);
+    return { renderer: sandbox.CardV2Renderer, emit(ev, payload) { (winListeners[ev] || []).forEach((fn) => fn(payload)); } };
+  }
+  const findBy = (root, pred) => { if (!root || !root.children) return null; if (pred(root)) return root; for (const c of root.children) { const hit = findBy(c, pred); if (hit) return hit; } return null; };
+  const makeCtx = (task, events) => ({ reportTarget: { taskId: task.id, taskVersion: task.version }, reportTargetState: { target: { taskId: task.id, taskVersion: task.version }, reason: '' }, hostContext: { onFeedback: (p) => events.push(p) }, feedbackNoteEl: null, manageSnapshot: null });
+  const waitFor = async (fn, label, timeoutMs = 5000) => { const end = Date.now() + timeoutMs; while (Date.now() < end) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 10)); } throw Error('等待超时：' + label); };
+  const btn = (wrap, kind) => findBy(wrap, (e) => e.tagName === 'BUTTON' && e.getAttribute('data-feedback') === kind);
+  const fbRows = (actor, taskId) => defaultFeedbackStore().listFeedback({ actor, taskId });
+  const postsFor = (owner, taskId, action) => state.recorded.filter((r) => r.owner === owner && r.body.targetId === taskId && r.body.action === action);
+  try {
+    const env = makeEnv(storage);
+    // ① 加载时过滤已过期 storage pending（>TTL）：不重放旧 operationId，清理旧键
+    const tExpired = seedTask('过期pending存储任务');
+    const expiredKey = PENDING_KEY + '.' + actorA;
+    const expiredIntent = 'useful|task|' + tExpired.id + '|' + tExpired.version + '|';
+    storage.setItem(expiredKey, JSON.stringify({ [expiredIntent]: { operationId: 'cardfb-expired-op-1', request: { action: 'useful', operationId: 'cardfb-expired-op-1', targetType: 'task', targetId: tExpired.id, targetVersion: tExpired.version }, at: fakeNow - TTL_MS - 60000 } }));
+    let events = []; let ctx = makeCtx(tExpired, events); let wrap = env.renderer.renderFeedback({}, ctx);
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.done === true), '过期 storage pending 后新提交成功');
+    let list = postsFor(actorA, tExpired.id, 'useful');
+    assert.equal(list.length, 1);
+    assert.notEqual(list[0].body.operationId, 'cardfb-expired-op-1', '过期 pending 不得被重放/沿用');
+    assert.equal(fbRows(actorA, tExpired.id).length, 1);
+    assert.equal(storage.getItem(expiredKey), null, '加载时过滤过期 pending 并清理存储键');
+    // ② 内存 pending 过期同样在加载时过滤（不重放首次失败尝试的旧 operationId）
+    const tMem = seedTask('过期pending内存任务');
+    events = []; ctx = makeCtx(tMem, events); wrap = env.renderer.renderFeedback({}, ctx);
+    state.dropBeforeServerPost = true;
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.accepted === false && x.status === 0), '内存过期场景首次断网');
+    assert.equal(postsFor(actorA, tMem.id, 'useful').length, 1);
+    assert.ok(storage.getItem(PENDING_KEY + '.' + actorA), '失败后 pending 已保存（内存+存储）');
+    fakeNow += TTL_MS + 1000; // 推进时钟超过 TTL
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.done === true), '过期内存 pending 后新提交成功');
+    list = postsFor(actorA, tMem.id, 'useful');
+    assert.equal(list.length, 2);
+    assert.notEqual(list[1].body.operationId, list[0].body.operationId, '过期内存 pending 不得重放旧 operationId');
+    assert.equal(fbRows(actorA, tMem.id).length, 1);
+    assert.equal(storage.getItem(PENDING_KEY + '.' + actorA), null, '内存过期记录同时从存储清理');
+    // ③ 直接切换账号（无 storage 事件；下次读取检测）→ A 内存/本地 pending 被清理；B 用新 opId，不读 A 记录
+    const tIso = seedTask('切号隔离任务');
+    fakeNow += 10;
+    events = []; ctx = makeCtx(tIso, events); wrap = env.renderer.renderFeedback({}, ctx);
+    state.dropBeforeServerPost = true;
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.accepted === false && x.status === 0), 'A 断网 pending 保存');
+    const aOp = postsFor(actorA, tIso.id, 'useful')[0].body.operationId;
+    assert.ok(storage.getItem(PENDING_KEY + '.' + actorA), 'A pending 已落本地');
+    storage.setItem('tm-owner', actorB);
+    events = []; ctx = makeCtx(tIso, events); wrap = env.renderer.renderFeedback({}, ctx);
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.done === true), 'B 切号后提交成功');
+    const bPosts = postsFor(actorB, tIso.id, 'useful');
+    assert.equal(bPosts.length, 1);
+    assert.notEqual(bPosts[0].body.operationId, aOp, 'B 不得复用 A 的 pending operationId');
+    assert.equal(fbRows(actorB, tIso.id).length, 1);
+    assert.equal(fbRows(actorA, tIso.id).length, 0);
+    assert.equal(storage.getItem(PENDING_KEY + '.' + actorA), null, '切号读取检测应清理 A 的本地 pending 键');
+    // ④ 其它标签页切号（storage 事件）：立即清理旧 owner 的 pending 存储/内存
+    const tEvent = seedTask('storage事件切号任务');
+    fakeNow += 10;
+    events = []; ctx = makeCtx(tEvent, events); wrap = env.renderer.renderFeedback({}, ctx); // 当前 owner B
+    state.dropBeforeServerPost = true;
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.accepted === false && x.status === 0), 'B 断网 pending 保存');
+    const bOpEvent = postsFor(actorB, tEvent.id, 'useful')[0].body.operationId;
+    assert.ok(storage.getItem(PENDING_KEY + '.' + actorB), 'B pending 已落本地');
+    storage.setItem('tm-owner', actorA);
+    env.emit('storage', { key: 'tm-owner', oldValue: actorB, newValue: actorA });
+    assert.equal(storage.getItem(PENDING_KEY + '.' + actorB), null, 'storage 事件切号应立即清理旧 owner 本地 pending');
+    events = []; ctx = makeCtx(tEvent, events); wrap = env.renderer.renderFeedback({}, ctx);
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.done === true), 'storage 事件切号后 A 提交成功');
+    const aOpEvent = postsFor(actorA, tEvent.id, 'useful')[0].body.operationId;
+    assert.notEqual(aOpEvent, bOpEvent, '切号后不得复用另一账号 pending operationId');
+    assert.equal(fbRows(actorA, tEvent.id).length, 1);
+    assert.equal(fbRows(actorB, tEvent.id).length, 0);
+    // ⑤ 退出登录（同页 pagehide + tm-owner 移除）：清理 pending 内存/存储键
+    const tLogout = seedTask('退出清理pending任务');
+    fakeNow += 10;
+    events = []; ctx = makeCtx(tLogout, events); wrap = env.renderer.renderFeedback({}, ctx); // 当前 owner A
+    state.dropBeforeServerPost = true;
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.accepted === false && x.status === 0), '退出前 pending 保存');
+    assert.ok(storage.getItem(PENDING_KEY + '.' + actorA), '退出前 pending 存在');
+    storage.removeItem('tm-owner');
+    env.emit('pagehide', {});
+    assert.equal(storage.getItem(PENDING_KEY + '.' + actorA), null, '退出 pagehide 应清理当前 owner pending 本地键');
+    assert.equal(Object.keys(data).filter((k) => k.indexOf(PENDING_KEY) === 0).length, 0, '退出后不残留 pending 存储键');
+    // ⑥ 登录页切换到 B 后新页面首次加载：清理其它 owner 遗留 pending 键（含无 owner 旧键），B 不读取/不复用
+    storage.setItem('tm-owner', actorA);
+    const staleIntent = 'useful|task|' + tExpired.id + '|' + tExpired.version + '|';
+    storage.setItem(PENDING_KEY + '.' + actorA, JSON.stringify({ [staleIntent]: { operationId: 'cardfb-stale-foreign-1', request: { action: 'useful', operationId: 'cardfb-stale-foreign-1', targetType: 'task', targetId: tExpired.id, targetVersion: tExpired.version }, at: fakeNow } }));
+    storage.setItem(PENDING_KEY, JSON.stringify({ [staleIntent]: { operationId: 'cardfb-stale-base-1', request: { action: 'useful', operationId: 'cardfb-stale-base-1', targetType: 'task', targetId: tExpired.id, targetVersion: tExpired.version }, at: fakeNow } }));
+    storage.setItem('tm-owner', actorB);
+    fakeNow += 10;
+    const env2 = makeEnv(storage); // 模拟刷新/新登录后的首次加载（新渲染器实例，独立内存）
+    const tFresh = seedTask('新登录清理旧owner pending任务');
+    events = []; ctx = makeCtx(tFresh, events); wrap = env2.renderer.renderFeedback({}, ctx);
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.done === true), '新登录后 B 提交成功');
+    assert.equal(storage.getItem(PENDING_KEY + '.' + actorA), null, '新登录首次加载应清掉其它 owner 遗留 pending 键');
+    assert.equal(storage.getItem(PENDING_KEY), null, '无 owner 旧键也不得保留');
+    const freshPosts = postsFor(actorB, tFresh.id, 'useful');
+    assert.equal(freshPosts.length, 1);
+    assert.notEqual(freshPosts[0].body.operationId, 'cardfb-stale-foreign-1');
+    assert.equal(fbRows(actorB, tFresh.id).length, 1);
+    assert.equal(fbRows(actorA, tFresh.id).length, 0);
+  } finally {
+    if (previousActor === undefined) delete process.env.TOMORROW_DEMO_ACTOR; else process.env.TOMORROW_DEMO_ACTOR = previousActor;
+    if (previousBypass === undefined) delete process.env.MANAGE_BYPASS; else process.env.MANAGE_BYPASS = previousBypass;
+  }
+});
+
+// ============================================================================
+// 13. task-124 P2-2 尾：偏好双存储（旧表 + 管理权威）来源判定/合并读 fail-closed。
+//     模拟 managed 读抛错/返回非 ok/损坏，legacy get/listByOwner 抛错：GET、POST(id)、DELETE（env 0/1）
+//     必须返回 503 且两存储字节、版本、回执完全不变（不写/不删/无成功回执）；恢复后正常读写。
+// ============================================================================
+test('task-124 偏好双存储读取失败 fail-closed：GET/POST(id)/DELETE 503 不写不删，恢复后正常', async () => {
+  const previousBypass = process.env.MANAGE_BYPASS;
+  const actor0 = 'pref-fail-zero';
+  const actor1 = 'pref-fail-one';
+  const snapshots = (actor) => ({
+    legacy: store.explicitPrefs.listByOwner(actor).map((row) => ({ ...row })).sort((a, b) => String(a.id).localeCompare(String(b.id))),
+    managed: JSON.parse(JSON.stringify(store.managementPreferences.read(actor).state)),
+  });
+  const stubManagedRead = (impl) => { const original = store.managementPreferences.read; store.managementPreferences.read = impl; return () => { store.managementPreferences.read = original; }; };
+  const stubLegacyGet = (impl) => { const original = store.explicitPrefs.get; store.explicitPrefs.get = impl; return () => { store.explicitPrefs.get = original; }; };
+  const stubLegacyList = (impl) => { const original = store.explicitPrefs.listByOwner; store.explicitPrefs.listByOwner = impl; return () => { store.explicitPrefs.listByOwner = original; }; };
+  try {
+    // ================= A. MANAGE_BYPASS=0 =================
+    process.env.MANAGE_BYPASS = '0';
+    await withExpectedActor(actor0, async (token) => {
+      const req = (method, url, body) => mk(method, url, { body, token });
+      const get = async () => call(await prefsRoute.GET(req('GET', '/api/tomorrow/preferences')));
+      let snap = store.managementPreferences.read(actor0).snapshot;
+      let g = await casAs(actor0, 'pf0-grant', { type: 'grant', capabilityId: 'preferences.edit', state: 'granted', expectedCapabilityVersion: 0 }, snap);
+      assert.equal(g.ok, true, JSON.stringify(g));
+      snap = store.managementPreferences.read(actor0).snapshot;
+      let a = await casAs(actor0, 'pf0-managed', { type: 'preferenceEntry', id: 'pf0-managed', text: '管理值0' }, snap);
+      assert.equal(a.ok, true, JSON.stringify(a));
+      store.explicitPrefs.create({ id: 'pf0-legacy', ownerId: actor0, text: '旧值0', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+      const baseline = await get();
+      assert.equal(baseline.status, 200, JSON.stringify(baseline.body));
+      assert.ok(baseline.body.items.some((row) => row.id === 'pf0-managed' && row.text === '管理值0'));
+      assert.ok(baseline.body.items.some((row) => row.id === 'pf0-legacy' && row.text === '旧值0'));
+      const before = snapshots(actor0);
+      // (a) managed 读抛错：旧改/旧删/管理删/GET 全部 503，不落任何写入或墓碑
+      let restore = stubManagedRead(() => { throw new Error('synthetic managed read failure'); });
+      try {
+        let r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf0-legacy', text: '不应写入-a1' })));
+        assert.equal(r.status, 503, 'managed 读抛错时旧改应 503：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'storage_error');
+        r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf0-legacy', {}), p('pf0-legacy')));
+        assert.equal(r.status, 503, 'managed 读抛错时旧删应 503（不得继续删旧表/报成功）：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'storage_error');
+        r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf0-managed', {}), p('pf0-managed')));
+        assert.equal(r.status, 503, 'managed 读抛错时管理删应 503：' + JSON.stringify(r.body));
+        r = await get();
+        assert.equal(r.status, 503, '合并读受 managed 失败影响应 503：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'store.unavailable');
+      } finally { restore(); }
+      assert.deepEqual(snapshots(actor0), before, 'managed 读抛错：两存储状态/版本/回执必须完全不变');
+      // (b) managed 读返回非 ok（损坏/不可用）：同样 fail-closed
+      restore = stubManagedRead(() => ({ ok: false, code: 'storage_error', status: 503 }));
+      try {
+        let r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf0-legacy', text: '不应写入-a2' })));
+        assert.equal(r.status, 503);
+        assert.equal(r.body.code, 'storage_error');
+        r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf0-legacy', {}), p('pf0-legacy')));
+        assert.equal(r.status, 503);
+        assert.equal(r.body.code, 'storage_error');
+        r = await get();
+        assert.equal(r.status, 503);
+      } finally { restore(); }
+      assert.deepEqual(snapshots(actor0), before, 'managed 读非 ok：两存储不变');
+      // (c) legacy get 抛错：改管理条目/删管理条目/删旧条目都 503，管理墓碑不得写入
+      restore = stubLegacyGet(() => { throw new Error('synthetic legacy get failure'); });
+      try {
+        let r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf0-managed', text: '不应写入-a3' })));
+        assert.equal(r.status, 503, 'legacy 读抛错时改管理条目应 503：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'storage_error');
+        r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf0-managed', {}), p('pf0-managed')));
+        assert.equal(r.status, 503, 'legacy 读抛错时删管理条目应 503（不得写墓碑）：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'storage_error');
+        r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf0-legacy', {}), p('pf0-legacy')));
+        assert.equal(r.status, 503);
+        assert.equal(r.body.code, 'storage_error');
+      } finally { restore(); }
+      assert.deepEqual(snapshots(actor0), before, 'legacy 读抛错：两存储状态/版本/回执必须完全不变');
+      // (d) legacy listByOwner 抛错：GET 合并读 503
+      restore = stubLegacyList(() => { throw new Error('synthetic legacy list failure'); });
+      try {
+        const r = await get();
+        assert.equal(r.status, 503, 'legacy 列表读抛错时 GET 应 503：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'store.unavailable');
+      } finally { restore(); }
+      assert.deepEqual(snapshots(actor0), before);
+      // (e) managed read 返回 ok 但 state 损坏/缺失：不得当空状态；GET/POST(id)/DELETE 503
+      restore = stubManagedRead(() => ({ ok: true }));
+      try {
+        let r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf0-legacy', text: '不应写入-a4' })));
+        assert.equal(r.status, 503, 'managed state 损坏时旧改应 503：' + JSON.stringify(r.body));
+        r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf0-legacy', {}), p('pf0-legacy')));
+        assert.equal(r.status, 503, 'managed state 损坏时旧删应 503：' + JSON.stringify(r.body));
+        r = await get();
+        assert.equal(r.status, 503, 'managed state 损坏时 GET 应 503：' + JSON.stringify(r.body));
+      } finally { restore(); }
+      assert.deepEqual(snapshots(actor0), before, 'managed state 损坏：两存储不变');
+      // 恢复后正常：旧表/管理条目均可改可删
+      let r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf0-legacy', text: '恢复后旧表改' })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.preference.text, '恢复后旧表改');
+      r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf0-managed', text: '恢复后管理改' })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.preference.text, '恢复后管理改');
+      r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf0-managed', {}), p('pf0-managed')));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf0-legacy', {}), p('pf0-legacy')));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      const after = await get();
+      assert.equal(after.status, 200, JSON.stringify(after.body));
+      assert.equal(after.body.items.some((row) => row.id === 'pf0-managed' || row.id === 'pf0-legacy'), false);
+    });
+    // ================= B. MANAGE_BYPASS=1 =================
+    process.env.MANAGE_BYPASS = '1';
+    await withExpectedActor(actor1, async (token) => {
+      const req = (method, url, body) => mk(method, url, { body, token });
+      const get = async () => call(await prefsRoute.GET(req('GET', '/api/tomorrow/preferences')));
+      let snap = store.managementPreferences.read(actor1).snapshot;
+      let g = await casAs(actor1, 'pf1-grant', { type: 'grant', capabilityId: 'preferences.edit', state: 'granted', expectedCapabilityVersion: 0 }, snap);
+      assert.equal(g.ok, true, JSON.stringify(g));
+      snap = store.managementPreferences.read(actor1).snapshot;
+      let a = await casAs(actor1, 'pf1-managed', { type: 'preferenceEntry', id: 'pf1-managed', text: '管理值1' }, snap);
+      assert.equal(a.ok, true, JSON.stringify(a));
+      store.explicitPrefs.create({ id: 'pf1-legacy', ownerId: actor1, text: '旧值1', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+      const baseline = await get();
+      assert.equal(baseline.status, 200, JSON.stringify(baseline.body));
+      const s0 = { version: baseline.body.version, contentHash: baseline.body.contentHash };
+      assert.ok(Number.isSafeInteger(s0.version) && typeof s0.contentHash === 'string');
+      assert.ok(baseline.body.items.some((row) => row.id === 'pf1-managed' && row.text === '管理值1'));
+      assert.ok(baseline.body.items.some((row) => row.id === 'pf1-legacy' && row.text === '旧值1'));
+      const before = snapshots(actor1);
+      // (a) managed 读抛错：开态 DELETE（带 CAS）/POST(id)/GET 全 503，无回执/版本推进
+      let restore = stubManagedRead(() => { throw new Error('synthetic managed read failure'); });
+      try {
+        let r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf1-legacy', { operationId: 'pf1-del-legacy', expectedVersion: s0.version, expectedHash: s0.contentHash }), p('pf1-legacy')));
+        assert.equal(r.status, 503, '开态 managed 读抛错 DELETE 应 503：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'storage_error');
+        r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf1-legacy', text: '不应写入-b1', operationId: 'pf1-upd-legacy', expectedVersion: s0.version, expectedHash: s0.contentHash })));
+        assert.equal(r.status, 503, '开态 managed 读抛错 POST(id) 应 503：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'storage_error');
+        r = await get();
+        assert.equal(r.status, 503, '开态 managed 读抛错 GET 应 503：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'store.unavailable');
+      } finally { restore(); }
+      assert.deepEqual(snapshots(actor1), before, '开态 managed 读抛错：两存储状态/版本/回执必须完全不变');
+      // (b) legacy listByOwner 抛错：开态 DELETE 管理条目/POST(id)/GET 全 503，不写墓碑
+      restore = stubLegacyList(() => { throw new Error('synthetic legacy list failure'); });
+      try {
+        let r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf1-managed', { operationId: 'pf1-del-managed', expectedVersion: s0.version, expectedHash: s0.contentHash }), p('pf1-managed')));
+        assert.equal(r.status, 503, '开态 legacy 读抛错 DELETE 应 503：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'storage_error');
+        r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf1-managed', text: '不应写入-b2', operationId: 'pf1-upd-managed', expectedVersion: s0.version, expectedHash: s0.contentHash })));
+        assert.equal(r.status, 503, '开态 legacy 读抛错 POST(id) 应 503：' + JSON.stringify(r.body));
+        assert.equal(r.body.code, 'storage_error');
+        r = await get();
+        assert.equal(r.status, 503, '开态 legacy 读抛错 GET 应 503：' + JSON.stringify(r.body));
+      } finally { restore(); }
+      assert.deepEqual(snapshots(actor1), before, '开态 legacy list 抛错：两存储状态/版本/回执必须完全不变');
+      // (c) managed 读返回非 ok：开态 DELETE/POST(id) 503 且无回执
+      restore = stubManagedRead(() => ({ ok: false, code: 'storage_error', status: 503 }));
+      try {
+        let r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf1-managed', { operationId: 'pf1-del-managed-b3', expectedVersion: s0.version, expectedHash: s0.contentHash }), p('pf1-managed')));
+        assert.equal(r.status, 503);
+        assert.equal(r.body.code, 'storage_error');
+        r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf1-legacy', text: '不应写入-b3', operationId: 'pf1-upd-legacy-b3', expectedVersion: s0.version, expectedHash: s0.contentHash })));
+        assert.equal(r.status, 503);
+        assert.equal(r.body.code, 'storage_error');
+      } finally { restore(); }
+      assert.deepEqual(snapshots(actor1), before, '开态 managed 读非 ok：两存储不变');
+      // 恢复后正常：开态旧表行经 CAS 改可读回；管理条目经 CAS 删可消失
+      let r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'pf1-legacy', text: '恢复后管理覆写', operationId: 'pf1-recover-upd', expectedVersion: s0.version, expectedHash: s0.contentHash })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      let after = await get();
+      assert.equal(after.status, 200, JSON.stringify(after.body));
+      assert.equal(after.body.version, s0.version + 1);
+      assert.equal(after.body.items.find((row) => row.id === 'pf1-legacy')?.text, '恢复后管理覆写');
+      r = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/pf1-managed', { operationId: 'pf1-recover-del', expectedVersion: after.body.version, expectedHash: after.body.contentHash }), p('pf1-managed')));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      after = await get();
+      assert.equal(after.status, 200, JSON.stringify(after.body));
+      assert.equal(after.body.items.some((row) => row.id === 'pf1-managed'), false);
+    });
+  } finally {
+    if (previousBypass === undefined) delete process.env.MANAGE_BYPASS; else process.env.MANAGE_BYPASS = previousBypass;
+  }
+});

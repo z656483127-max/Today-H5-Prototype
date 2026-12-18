@@ -964,36 +964,155 @@
   }
   // [结束] 函数 newOperationId
 
-  // [开始] task-120 P2-1：operationId 异常恢复工具（同 operationId 幂等重放 + 独立 recover，不依赖管理队列/开关）
+  // [开始] task-120 P2-1 / task-123：operationId 异常恢复工具（同 operationId 幂等重放 + 独立 recover，不依赖管理队列/开关）
+  // task-123：过期 pending 加载即过滤并清理；内存按 owner 隔离；切号/退出清理对应 pending（含本地存储键）。
   var CARD_FEEDBACK_PENDING_KEY = 'tm-card-feedback-pending-v1';
-  var cardFeedbackPendingMemory = {};
-  function pendingFeedbackStorageKey() {
-    try { var owner = localStorage.getItem('tm-owner') || ''; return CARD_FEEDBACK_PENDING_KEY + (owner ? '.' + owner : ''); } catch (e) { return CARD_FEEDBACK_PENDING_KEY; }
+  var CARD_FEEDBACK_PENDING_TTL_MS = 2 * 60 * 60 * 1000; // pending 可能含偏好文本：由 24h 缩短为 2h；成功/4xx 立即清
+  var CARD_FEEDBACK_PENDING_CLOCK_SKEW_MS = 5 * 60 * 1000;
+  var cardFeedbackPendingMemory = Object.create(null); // owner -> { intentKey: row }
+  var cardFeedbackPendingOwner = null;
+  function currentFeedbackOwner() {
+    try { if (typeof localStorage !== 'undefined') { return String(localStorage.getItem('tm-owner') || ''); } } catch (e) {}
+    return '';
   }
-  function loadPendingFeedback() {
-    var out = {};
+  function pendingFeedbackStorageKey(owner) { return CARD_FEEDBACK_PENDING_KEY + (owner ? '.' + owner : ''); }
+  function pendingRowIsFresh(row, now) {
+    return !!(row && typeof row.operationId === 'string' && row.operationId && Number.isFinite(row.at) && row.at <= now + CARD_FEEDBACK_PENDING_CLOCK_SKEW_MS && now - row.at <= CARD_FEEDBACK_PENDING_TTL_MS);
+  }
+  function writePendingStore(owner, map) {
     try {
       if (typeof localStorage !== 'undefined') {
-        var raw = localStorage.getItem(pendingFeedbackStorageKey());
-        if (raw) { var parsed = JSON.parse(raw); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) { Object.keys(parsed).forEach(function (k) { out[k] = parsed[k]; }); } }
-      }
-    } catch (e) { /* 本机存储不可用则只用内存 pending */ }
-    Object.keys(cardFeedbackPendingMemory).forEach(function (k) { out[k] = cardFeedbackPendingMemory[k]; });
-    return out;
-  }
-  function savePendingFeedback(map) {
-    var clean = {}; var cutoff = Date.now() - 24 * 3600 * 1000;
-    Object.keys(map || {}).forEach(function (k) { var row = map[k]; if (row && row.operationId && Number.isFinite(row.at) && row.at >= cutoff) { clean[k] = row; } });
-    cardFeedbackPendingMemory = clean;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        if (Object.keys(clean).length) { localStorage.setItem(pendingFeedbackStorageKey(), JSON.stringify(clean)); }
-        else { localStorage.removeItem(pendingFeedbackStorageKey()); }
+        if (Object.keys(map || {}).length) { localStorage.setItem(pendingFeedbackStorageKey(owner), JSON.stringify(map)); }
+        else { localStorage.removeItem(pendingFeedbackStorageKey(owner)); }
       }
     } catch (e) { /* 配额/隐私模式：内存 pending 仍用于本页重试恢复 */ }
   }
-  function rememberPendingFeedback(key, row) { var map = loadPendingFeedback(); map[key] = row; savePendingFeedback(map); }
-  function forgetPendingFeedback(key) { var map = loadPendingFeedback(); if (map[key]) { delete map[key]; savePendingFeedback(map); } }
+  function pruneForeignPendingStorage(owner) {
+    try {
+      if (typeof localStorage === 'undefined') { return; }
+      var known = Object.keys(cardFeedbackPendingMemory).filter(function (k) { return k !== owner; });
+      if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+        var drop = [];
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (typeof k !== 'string' || k.indexOf(CARD_FEEDBACK_PENDING_KEY) !== 0) { continue; }
+          var suffix = k === CARD_FEEDBACK_PENDING_KEY ? '' : (k.charAt(CARD_FEEDBACK_PENDING_KEY.length) === '.' ? k.slice(CARD_FEEDBACK_PENDING_KEY.length + 1) : null);
+          if (suffix !== null && suffix !== owner) { drop.push(k); }
+        }
+        drop.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+      }
+      known.forEach(function (k) { try { localStorage.removeItem(pendingFeedbackStorageKey(k)); } catch (e) {} });
+    } catch (e) { /* 清理失败不阻塞反馈；owner 后缀隔离仍保证当前账号不读取其它账号键 */ }
+  }
+  function purgePendingForOwner(owner) {
+    var who = String(owner || '');
+    try { delete cardFeedbackPendingMemory[who]; } catch (e) { cardFeedbackPendingMemory[who] = undefined; }
+    try { if (typeof localStorage !== 'undefined') { localStorage.removeItem(pendingFeedbackStorageKey(who)); } } catch (e) {}
+  }
+  function clearAllPendingMemory() {
+    Object.keys(cardFeedbackPendingMemory).forEach(function (k) { delete cardFeedbackPendingMemory[k]; });
+  }
+  function syncPendingOwner() {
+    var owner = currentFeedbackOwner();
+    if (cardFeedbackPendingOwner === null) {
+      cardFeedbackPendingOwner = owner;
+      pruneForeignPendingStorage(owner);
+      return owner;
+    }
+    if (owner !== cardFeedbackPendingOwner) {
+      var previous = cardFeedbackPendingOwner;
+      cardFeedbackPendingOwner = owner;
+      purgePendingForOwner(previous);
+      pruneForeignPendingStorage(owner);
+    }
+    return owner;
+  }
+  function handlePendingStorageEvent(event) {
+    try {
+      if (!event) { return; }
+      if (event.key === null) { clearAllPendingMemory(); cardFeedbackPendingOwner = currentFeedbackOwner(); return; }
+      if (event.key === 'tm-owner') { syncPendingOwner(); return; }
+      if (typeof event.key === 'string' && event.key.indexOf(CARD_FEEDBACK_PENDING_KEY) === 0) {
+        syncPendingOwner();
+        var suffix = event.key === CARD_FEEDBACK_PENDING_KEY ? '' : (event.key.charAt(CARD_FEEDBACK_PENDING_KEY.length) === '.' ? event.key.slice(CARD_FEEDBACK_PENDING_KEY.length + 1) : null);
+        if (suffix !== null) {
+          // 其它标签页改写/删除 pending：丢弃本页该 owner 的内存缓存，下次从当前本地存储读（不读取其它 owner）。
+          delete cardFeedbackPendingMemory[suffix];
+        }
+      }
+    } catch (e) {}
+  }
+  function handlePendingPageLeave() {
+    try { syncPendingOwner(); } catch (e) {}
+  }
+  function installPendingFeedbackGuards() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('storage', handlePendingStorageEvent);
+        window.addEventListener('pagehide', handlePendingPageLeave);
+        window.addEventListener('beforeunload', handlePendingPageLeave);
+      }
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', function () { try { if (!document.hidden) { syncPendingOwner(); } } catch (e) {} });
+      }
+    } catch (e) { /* 非浏览器/受限环境：仍靠每次 load/save 的 owner 同步与过滤 */ }
+    // 首次加载立即按当前 tm-owner 对齐：清理其它账号遗留的 pending 存储键（登录页切换后旧键不留给新账号）。
+    try { syncPendingOwner(); } catch (e) {}
+  }
+  function loadPendingFeedback(owner) {
+    var who = owner === undefined ? syncPendingOwner() : String(owner || '');
+    var now = Date.now();
+    var rawRows = {}; var hadStorage = false; var storageDirty = false;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var raw = localStorage.getItem(pendingFeedbackStorageKey(who));
+        if (raw !== null) {
+          hadStorage = true;
+          try {
+            var parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) { Object.keys(parsed).forEach(function (k) { rawRows[k] = parsed[k]; }); }
+            else { storageDirty = true; }
+          } catch (e) { storageDirty = true; }
+        }
+      }
+    } catch (e) { /* 本机存储不可用则只用内存 pending */ }
+    var memoryRows = cardFeedbackPendingMemory[who] || {};
+    var merged = {};
+    Object.keys(rawRows).forEach(function (k) { merged[k] = rawRows[k]; });
+    Object.keys(memoryRows).forEach(function (k) { merged[k] = memoryRows[k]; });
+    var clean = {};
+    Object.keys(merged).forEach(function (k) {
+      var row = merged[k];
+      if (pendingRowIsFresh(row, now)) { clean[k] = row; }
+      else { storageDirty = true; } // 过期/非法记录：加载即过滤，并在下方回写清理
+    });
+    cardFeedbackPendingMemory[who] = clean;
+    if (storageDirty || (hadStorage && Object.keys(clean).length !== Object.keys(rawRows).length)) {
+      writePendingStore(who, clean);
+    }
+    return clean;
+  }
+  function savePendingFeedback(map, owner) {
+    var who = owner === undefined ? syncPendingOwner() : String(owner || '');
+    // 若请求在途期间已切号/退出：不回写旧 owner 的 pending，避免把旧账号记录重新落盘。
+    if (who !== currentFeedbackOwner()) { return; }
+    var now = Date.now();
+    var clean = {};
+    Object.keys(map || {}).forEach(function (k) { var row = map[k]; if (pendingRowIsFresh(row, now)) { clean[k] = row; } });
+    cardFeedbackPendingMemory[who] = clean;
+    writePendingStore(who, clean);
+  }
+  function rememberPendingFeedback(key, row, owner) {
+    var who = owner === undefined ? syncPendingOwner() : String(owner || '');
+    var map = loadPendingFeedback(who);
+    map[key] = row;
+    savePendingFeedback(map, who);
+  }
+  function forgetPendingFeedback(key, owner) {
+    var who = owner === undefined ? syncPendingOwner() : String(owner || '');
+    var map = loadPendingFeedback(who);
+    if (Object.prototype.hasOwnProperty.call(map, key)) { delete map[key]; savePendingFeedback(map, who); }
+  }
   function feedbackIntentKey(intent) {
     if (!intent || !intent.action) { return ''; }
     var text = intent.action === 'adjust' && intent.content && typeof intent.content.text === 'string' ? intent.content.text : '';
@@ -1013,6 +1132,7 @@
     if (op.input.action === 'adjust' && state && state.data) { data.snapshot = state.data.snapshot; data.preferenceText = state.data.preferenceText; data.capabilities = state.data.capabilities; }
     return { ok: true, status: 200, data: data };
   }
+  installPendingFeedbackGuards();
   // [结束] task-120 P2-1 工具
 
   // [开始] 函数 notifyHost（把受理/完成/失败真实状态交还宿主；回调异常不影响渲染）
@@ -1062,6 +1182,8 @@
       notifyHost(ctx, { action: action, accepted: false, done: false, reason: reason });
       return false;
     }
+    // task-123：捕获本次点击所属 owner；pending 内存/本地存储均按 owner 隔离，切号/退出后旧 owner 记录不参与本次恢复。
+    var pendingOwner = syncPendingOwner();
     var baseLabel = button ? (button.getAttribute('data-label') || button.textContent) : '';
     if (button) { button.disabled = true; button.textContent = '提交中…'; }
     markFeedback(ctx, '', false);
@@ -1130,7 +1252,7 @@
       for (var i = 0; i < ops.length; i++) { if (ops[i] && ops[i].operationId === operationId) { return ops[i]; } }
       return null;
     }
-    var pendingMap = loadPendingFeedback();
+    var pendingMap = loadPendingFeedback(pendingOwner);
     var pending = pendingMap[intentKey] || null;
     // 1) 本次点击前 queued、经恢复已 applied 的同意图操作：直接回读，不重复落库/计学习信号。
     var sweptMatch = null;
@@ -1140,7 +1262,7 @@
       if (afterSweep && afterSweep.status === 'applied') { sweptMatch = afterSweep; break; }
     }
     if (sweptMatch) {
-      forgetPendingFeedback(intentKey);
+      forgetPendingFeedback(intentKey, pendingOwner);
       return handleResult(appliedFeedbackEnvelope(sweptMatch, state), { action: action, operationId: sweptMatch.operationId });
     }
     // 2) 同意图 queued 操作恢复未成功（瞬时存储故障/版本冲突等）：如实交还结果，不重复新建。
@@ -1160,18 +1282,18 @@
     if (pending && pending.operationId) {
       var pendingOp = findOp(pending.operationId);
       if (pendingOp && pendingOp.status === 'applied') {
-        forgetPendingFeedback(intentKey);
+        forgetPendingFeedback(intentKey, pendingOwner);
         return handleResult(appliedFeedbackEnvelope(pendingOp, state), { action: action, operationId: pendingOp.operationId });
       }
       if (pendingOp && pendingOp.status === 'queued') {
         var rec = recoveryResults[pendingOp.operationId] || await apiCardFeedback('POST', { action: 'recover', operationId: pendingOp.operationId });
         var recApplied = !!(rec && rec.ok && rec.data && rec.data.operationStatus === 'applied');
-        if (recApplied || (rec && rec.status >= 400 && rec.status < 500)) { forgetPendingFeedback(intentKey); }
+        if (recApplied || (rec && rec.status >= 400 && rec.status < 500)) { forgetPendingFeedback(intentKey, pendingOwner); }
         return handleResult(rec, { action: action, operationId: pendingOp.operationId });
       }
       if (pendingOp) {
         // 待恢复操作已终态但非 applied（失败）：清掉 pending，按当前最新状态重新提交本次点击。
-        forgetPendingFeedback(intentKey);
+        forgetPendingFeedback(intentKey, pendingOwner);
         pending = null;
       } else if (pending.request) {
         // GET 未看到该 operationId：可能上次请求未达服务端。用同一 operationId 重放原载荷；
@@ -1180,19 +1302,19 @@
         if (replayRes && replayRes.ok) {
           var replayApplied = !!(replayRes.data && replayRes.data.operationStatus === 'applied');
           if (replayApplied || replayRes.status === 202) {
-            if (replayApplied) { forgetPendingFeedback(intentKey); }
+            if (replayApplied) { forgetPendingFeedback(intentKey, pendingOwner); }
             return handleResult(replayRes, { action: action, operationId: pending.operationId });
           }
         }
         if (replayRes && replayRes.status === 409 && replayRes.data && replayRes.data.code === 'version_conflict') {
           // 旧快照确定未生效：清 pending，走下面按最新快照生成新 operationId。
-          forgetPendingFeedback(intentKey);
+          forgetPendingFeedback(intentKey, pendingOwner);
         } else {
-          if (replayRes && replayRes.status >= 400 && replayRes.status < 500) { forgetPendingFeedback(intentKey); }
+          if (replayRes && replayRes.status >= 400 && replayRes.status < 500) { forgetPendingFeedback(intentKey, pendingOwner); }
           return handleResult(replayRes, { action: action, operationId: pending.operationId });
         }
       } else {
-        forgetPendingFeedback(intentKey);
+        forgetPendingFeedback(intentKey, pendingOwner);
       }
     }
     // 4) 新建操作（新 operationId）；adjust 在此才做授权/同意与最新快照 CAS。
@@ -1245,9 +1367,9 @@
       body.expectedHash = state.data.snapshot.contentHash;
     }
     // 先记 pending 再发：响应丢失/超时/5xx 时下次点击按同一 operationId 恢复；确定成功或 4xx 后清理。
-    rememberPendingFeedback(intentKey, { operationId: body.operationId, request: JSON.parse(JSON.stringify(body)), at: Date.now() });
+    rememberPendingFeedback(intentKey, { operationId: body.operationId, request: JSON.parse(JSON.stringify(body)), at: Date.now() }, pendingOwner);
     var result = await apiCardFeedback('POST', body);
-    if (result && ((result.ok && result.data && result.data.operationStatus === 'applied') || (result.status >= 400 && result.status < 500))) { forgetPendingFeedback(intentKey); }
+    if (result && ((result.ok && result.data && result.data.operationStatus === 'applied') || (result.status >= 400 && result.status < 500))) { forgetPendingFeedback(intentKey, pendingOwner); }
     return handleResult(result, body);
   }
   // [结束] 函数 postFeedback

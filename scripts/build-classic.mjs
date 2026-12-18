@@ -4,8 +4,8 @@
  *
  * 产物：
  *   - public/build/classic/tm-core-<hash>.js  新 TM core（能力清单 / 请求 / 模块 / today-schedule 模块）
- *   - public/build/classic/classic-early-<hash>.js   早段同步脚本（card-v2-renderer / relation-label-ui / reactions）
- *   - public/build/classic/classic-main-<hash>.js    首屏同步脚本（core/tasks/memory/today/misc/opening-hook）
+ *   - public/build/classic/classic-early-<hash>.js   早段同步脚本（card-v2-renderer / reactions）
+ *   - public/build/classic/classic-main-<hash>.js    首屏同步脚本（core/relation-label-ui/tasks/memory/today/misc/opening-hook）
  *   - public/build/classic/classic-chat-<hash>.js    聊天分块（chat + acceptance/sidebar/live-widgets），main 之后同步；分块边界为后续懒加载保留
  *   - public/build/classic/classic-defer-<hash>.js   其余 defer 脚本（保持原相对顺序，仍是 defer 单文件）
  *   - public/tomorrow.html 内用 TM_BUNDLE 标记引用上述 hashed 产物；原始源文件保留不删，可回退。
@@ -30,14 +30,14 @@ const checkOnly = process.argv.includes('--check');
 const reportOnly = process.argv.includes('--report');
 
 const GROUPS = {
-  early: [
-    'card-v2-renderer.js',
-    'relation-label-ui.js',
-    'tomorrow-reactions.js',
-  ],
-  main: [
-    'js/tomorrow-core.js',
-    'js/tomorrow-tasks.js',
+    early: [
+      'card-v2-renderer.js',
+      'tomorrow-reactions.js',
+    ],
+    main: [
+      'js/tomorrow-core.js',
+      'relation-label-ui.js',
+      'js/tomorrow-tasks.js',
     'js/tomorrow-memory.js',
     'js/tomorrow-today.js',
     'js/tomorrow-opening-hook.js',
@@ -69,9 +69,10 @@ const LAZY_GROUP_FILES = [
 // 旧源文件始终保留；常规提交/部署走默认 lazy 模式，回退模式由人工 smoke 验证。
 const FALLBACK_GROUPS = {
   early: GROUPS.early,
-  main: [
-    'js/tomorrow-core.js',
-    'js/tomorrow-tasks.js',
+    main: [
+      'js/tomorrow-core.js',
+      'relation-label-ui.js',
+      'js/tomorrow-tasks.js',
     'js/tomorrow-memory.js',
     'js/tomorrow-today.js',
     'js/tomorrow-misc.js',

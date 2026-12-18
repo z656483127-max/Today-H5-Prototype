@@ -15,6 +15,10 @@
 //   10) 旧合法/最小字段记录兼容（仅必需五字段、kind:'event'、可选字段缺省或 null）可读可统计可继续追加；
 //   11) 待写入条目非法 → recordNotifications 返回 corrupt、不写盘/不创建/不部分写入，原文件字节不变。
 //   12) inbox 补收失败但读取成功（锁占用写阻塞）→ 200 带 degraded:true（仅安全布尔、不丢已保存列表）；锁释放后恢复并落库。
+//   13) task-122 GPT 复现 1：带首尾空白的 fireAt 记录被同一解析器判 corrupt；notificationStats ok:false/total:0（不谎报 total:1）；
+//       另一 owner 新增正常通知被拒且原文件字节/hash 不变（不静默删除原记录）；
+//   14) task-122 GPT 复现 2：新增带前后空格 fireAt 通知不会 ok:true/added:1 却 storedCount=0（整批 corrupt 拒绝、不创建/不改原文件）；
+//   15) task-122 写入统计与最终持久化一致：合法但被 14 天保留期/每 owner 200 条上限清理掉的新增不计 added/items，返回的 items 均真实落盘。
 // 隔离：临时目录 + 独立 TOMORROW_WORK_NOTIFICATIONS_PATH；不写主仓 data；不调模型；不联网。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -526,6 +530,10 @@ test('记录级 schema：非法 fireAt/owner/id/kind/refId/空值/类型/可选�
     ['fireAt-invalid', storedItem({ fireAt: 'invalid' })],
     ['fireAt-empty', storedItem({ fireAt: '' })],
     ['fireAt-whitespace', storedItem({ fireAt: '   ' })],
+    ['fireAt-padded-iso', storedItem({ fireAt: ' 2026-12-18T01:00:00.000Z ' })],
+    ['fireAt-leading-space', storedItem({ fireAt: ' 2026-12-18T01:00:00.000Z' })],
+    ['fireAt-trailing-space', storedItem({ fireAt: '2026-12-18T01:00:00.000Z ' })],
+    ['fireAt-padded-tab-newline', storedItem({ fireAt: '\t2026-12-18T01:00:00.000Z\n' })],
     ['fireAt-missing', without(storedItem(), 'fireAt')],
     ['fireAt-number', storedItem({ fireAt: Date.parse('2026-12-18T01:00:00.000Z') })],
     ['fireAt-null', storedItem({ fireAt: null })],
@@ -556,8 +564,10 @@ test('记录级 schema：非法 fireAt/owner/id/kind/refId/空值/类型/可选�
     ['meta-string', storedItem({ meta: 'x' })],
     ['createdAt-invalid', storedItem({ createdAt: 'not-a-date' })],
     ['createdAt-number', storedItem({ createdAt: 1797552000000 })],
+    ['createdAt-padded', storedItem({ createdAt: ' 2026-12-18T00:00:00.000Z ' })],
     ['seenAt-invalid', storedItem({ seenAt: 'yesterday' })],
     ['seenAt-number', storedItem({ seenAt: 1 })],
+    ['seenAt-padded', storedItem({ seenAt: ' 2026-12-18T00:00:00.000Z ' })],
     ['sourceKind-number', storedItem({ sourceKind: 5 })],
     ['sourceObject-array', storedItem({ sourceObject: [] })],
     ['sourceObject-null', storedItem({ sourceObject: null })],
@@ -707,6 +717,10 @@ test('待写入条目非法：recordNotifications 返回 corrupt、不创建/不
     ['fireAt-missing', (() => { const x = entry(); delete x.fireAt; return x; })()],
     ['fireAt-rollover', entry({ fireAt: '2026-02-30T00:00:00.000Z' })],
     ['fireAt-number', entry({ fireAt: 1797555600000 })],
+    ['fireAt-padded-iso', entry({ fireAt: ' 2026-12-18T12:00:00.000Z ' })],
+    ['fireAt-leading-space', entry({ fireAt: ' 2026-12-18T12:00:00.000Z' })],
+    ['fireAt-trailing-space', entry({ fireAt: '2026-12-18T12:00:00.000Z ' })],
+    ['fireAt-padded-tab', entry({ fireAt: '\t2026-12-18T12:00:00.000Z\n' })],
     ['owner-empty', entry({ owner: '' })],
     ['owner-whitespace', entry({ owner: '   ' })],
     ['owner-number', entry({ owner: 42 })],
@@ -790,4 +804,179 @@ test('inbox 补收失败但读取成功：200 带 degraded:true（不冒充正�
   const onDisk = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.equal(onDisk.items.length, 2);
   assert.equal(onDisk.items.some((x) => x.id === 'ntf-keep'), true, '旧通知保留');
+});
+
+// ── task-122：GPT 二次复审 P1-2 尾（fireAt 校验/清理解析口径统一）──────────────────
+test('GPT 二次复审复现 1：带首尾空白的 fireAt 记录判 corrupt，stats 不谎报 total:1；另一 owner 新增不删除/不覆盖原文件', () => {
+  const { env, file } = freshEnv('gpt2-padded-record');
+  const padded = ' 2026-12-18T12:00:00.000Z ';
+  assert.equal(Number.isFinite(Date.parse(padded)), false, '前提：Node 对带首尾空白的 ISO 原串 Date.parse 为 NaN');
+  const original = Buffer.from(JSON.stringify({
+    version: 1,
+    items: [storedItem({ id: 'ntf-padded-old', owner: 'alice', refId: 'ev-padded-old', fireAt: padded })],
+  }, null, 2), 'utf8');
+  fs.writeFileSync(file, original);
+  const originalHash = sha256(original);
+
+  // 旧 bug：校验 trim 后通过 → stats ok:true total:1；现在同一解析口径下必须判 corrupt 且不谎报可读总数
+  const stats = store.notificationStats(env);
+  assert.equal(stats.ok, false, '带空格 fireAt 的记录不得被当正常数据统计');
+  assert.equal(stats.code, CODES.CORRUPT);
+  assert.equal(stats.total, 0, '损坏存储不得谎报 total:1');
+  assert.equal(stats.failCount, 0);
+  for (const who of ['alice', 'bob']) {
+    assert.throws(() => store.listNotifications(who, { limit: 50, env }), (e) => e.code === CODES.CORRUPT && e.status === 503, who + ' list 应 corrupt');
+  }
+
+  // 另一 owner 新增正常通知：必须拒绝写；原文件字节/hash 不变；原记录仍在磁盘上（不被 cleanup 当 NaN 静默删除）
+  const rec = store.recordNotifications([entry({ owner: 'bob', refId: 'ev-bob-new', fireAt: '2026-12-18T05:00:00.000Z' })], { nowMs: FIXED, env });
+  assert.equal(rec.ok, false, '另一 owner 写入应被拒');
+  assert.equal(rec.added, 0);
+  assert.equal(rec.skipped, 0);
+  assert.deepEqual(rec.items, []);
+  assert.equal(rec.code, CODES.CORRUPT);
+  assertBytes(file, original, '另一 owner 新增被拒后');
+  assert.equal(sha256(fs.readFileSync(file)), originalHash, '原文件 hash 不变（未删除/未覆盖原记录）');
+  const disk = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(disk.items.length, 1);
+  assert.equal(disk.items[0].id, 'ntf-padded-old');
+  assert.equal(disk.items[0].fireAt, padded, '坏记录原样保留供人工修复，不被 cleanup 抹掉');
+
+  // collect/tick/inbox 同样拒绝且不改字节
+  const collected = delivery.collectDueDeliveries('bob', { nowMs: FIXED, lookbackMs: 180 * 60000, env });
+  assert.equal(collected.ok, false);
+  assert.equal(collected.code, CODES.CORRUPT);
+  assertBytes(file, original, 'collect 后');
+  const tick = delivery.runWorkDeliveryTick({ now: FIXED, actors: ['bob'], env });
+  assert.equal(tick.ok, false);
+  assert.equal(tick.errors, 1);
+  assertBytes(file, original, 'tick 后');
+  const inbox = withInboxFile(file, () => views.readInboxView('alice', { nowMs: FIXED }));
+  assert.equal(inbox.status, 503, 'inbox 应 503 而不是 200 空/1 条');
+  assert.equal(inbox.body.code, 'demo.storage_error');
+  assert.equal('items' in inbox.body, false);
+  assertBytes(file, original, 'inbox 后');
+});
+
+test('GPT 二次复审复现 2：新增带前后空格 fireAt 的通知不得 ok:true/added:1 而 storedCount=0', () => {
+  const { env, file } = freshEnv('gpt2-padded-incoming');
+  const padded = ' 2026-12-18T12:00:00.000Z ';
+  assert.equal(Number.isFinite(Date.parse(padded)), false, '前提：Node 对带首尾空白的 ISO 原串 Date.parse 为 NaN');
+
+  // A) 缺失文件上新增带空格 fireAt：应 corrupt 拒绝，不创建文件，不能报 ok:true/added:1
+  const a = store.recordNotifications([entry({ owner: 'alice', refId: 'ev-padded-new', fireAt: padded })], { nowMs: FIXED, env });
+  assert.equal(a.ok, false);
+  assert.equal(a.added, 0);
+  assert.equal(a.skipped, 0);
+  assert.deepEqual(a.items, []);
+  assert.equal(a.code, CODES.CORRUPT);
+  assert.equal(fs.existsSync(file), false, '非法新增不应创建文件');
+
+  // B) 已有合法文件 + 另一 owner 新增带空格 fireAt：整批拒绝，原文件字节不变、storedCount 不变
+  const original = Buffer.from(JSON.stringify({
+    version: 1,
+    items: [storedItem({ id: 'ntf-keep', owner: 'alice', refId: 'ev-keep' })],
+  }, null, 2), 'utf8');
+  fs.writeFileSync(file, original);
+  const b = store.recordNotifications([entry({ owner: 'bob', refId: 'ev-padded-new', fireAt: padded })], { nowMs: FIXED, env });
+  assert.equal(b.ok, false);
+  assert.equal(b.added, 0, '不得报 added=1');
+  assert.equal(b.skipped, 0);
+  assert.deepEqual(b.items, []);
+  assert.equal(b.code, CODES.CORRUPT);
+  assertBytes(file, original, '带空格新增被拒后');
+  let disk = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(disk.items.length, 1, 'storedCount 不变（不会报 added 后实际 0 条）');
+  assert.equal(disk.items[0].id, 'ntf-keep');
+  assert.equal(store.listNotifications('bob', { limit: 50, env }).total, 0);
+  assert.equal(store.listNotifications('alice', { limit: 50, env }).total, 1);
+
+  // C) 合法新条 + 带空格条目混合批次：整批拒绝，不部分写入、不报 added=1
+  const c = store.recordNotifications([
+    entry({ owner: 'bob', refId: 'ev-valid-new', fireAt: '2026-12-18T05:00:00.000Z' }),
+    entry({ owner: 'carol', refId: 'ev-padded-new', fireAt: padded }),
+  ], { nowMs: FIXED, env });
+  assert.equal(c.ok, false);
+  assert.equal(c.added, 0);
+  assert.deepEqual(c.items, []);
+  assert.equal(c.code, CODES.CORRUPT);
+  assertBytes(file, original, '混合批次被拒后');
+  assert.equal(store.listNotifications('bob', { limit: 50, env }).total, 0, '合法条目不得被部分写入');
+
+  // D) 去掉首尾空白后正常写入：ok:true added:1 且真实落盘 1 条
+  const fixed = store.recordNotifications([entry({ owner: 'bob', refId: 'ev-valid-new', fireAt: '2026-12-18T05:00:00.000Z' })], { nowMs: FIXED, env });
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.added, 1);
+  assert.equal(fixed.items.length, 1);
+  assert.equal(fixed.items[0].fireAt, '2026-12-18T05:00:00.000Z');
+  disk = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(disk.items.length, 2, '新增报告 added=1 必须真实落盘');
+  assert.equal(disk.items.some((it) => it.owner === 'bob' && it.refId === 'ev-valid-new' && it.fireAt === '2026-12-18T05:00:00.000Z'), true);
+});
+
+test('写入统计与最终持久化一致：被保留期/每 owner 200 条上限清理的新增不计 added/items，返回 items 均真实落盘', () => {
+  // A) 14 天保留期：合法但过期的新增被清理 → added=0/items=[]/pruned=1，不谎报成功写入
+  const { env, file } = freshEnv('stats-consistency');
+  const existing = storedItem({ id: 'ntf-alice-keep', owner: 'alice', refId: 'ev-keep', fireAt: '2026-12-18T10:00:00.000Z' });
+  fs.writeFileSync(file, JSON.stringify({ version: 1, items: [existing] }, null, 2));
+  const expiredFireAt = '2026-11-01T00:00:00.000Z';
+  assert.equal(Date.parse(expiredFireAt) < FIXED - 14 * 24 * 3600e3, true, '前提：该条早于 14 天保留期');
+  const expired = store.recordNotifications([entry({ owner: 'bob', refId: 'ev-expired', fireAt: expiredFireAt })], { nowMs: FIXED, env });
+  assert.equal(expired.ok, true);
+  assert.equal(expired.added, 0, '被 14 天清理的新增不得计 added');
+  assert.deepEqual(expired.items, [], '返回 items 必须是最终保存的条目');
+  assert.equal(expired.pruned, 1);
+  let disk = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(disk.items.map((x) => x.id), ['ntf-alice-keep'], '过期新增未落盘、旧记录保留');
+  assert.equal(store.listNotifications('bob', { limit: 50, env }).total, 0);
+  assert.equal(store.notificationStats(env).total, 1);
+
+  // B) 混合批次：只计最终落盘的 1 条；返回 items 全部可从磁盘读回，added === items.length
+  const mixed = store.recordNotifications([
+    entry({ owner: 'bob', refId: 'ev-bob-new', fireAt: '2026-12-18T11:00:00.000Z' }),
+    entry({ owner: 'carol', refId: 'ev-carol-expired', fireAt: expiredFireAt }),
+  ], { nowMs: FIXED, env });
+  assert.equal(mixed.ok, true);
+  assert.equal(mixed.added, 1, '只计最终落盘的新增');
+  assert.equal(mixed.items.length, 1);
+  assert.equal(mixed.pruned, 1);
+  assert.equal(mixed.items[0].owner, 'bob');
+  disk = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(disk.items.length, 2);
+  const keys = new Set(disk.items.map((it) => [it.owner, it.kind, it.refId, it.fireAt].join('|')));
+  for (const it of mixed.items) assert.equal(keys.has([it.owner, it.kind, it.refId, it.fireAt].join('|')), true, '返回的 items 必须真实落盘');
+  assert.equal(mixed.added, mixed.items.length);
+  assert.equal(store.listNotifications('bob', { limit: 50, env }).total, 1);
+  assert.equal(store.listNotifications('carol', { limit: 50, env }).total, 0);
+
+  // C) 每 owner 200 条上限：新条早于该 owner 已有 200 条（但仍在 14 天内）→ 被上限清理，added=0/pruned=1
+  const capEnv = freshEnv('stats-consistency-cap');
+  const capItems = [];
+  const base = Date.parse('2026-12-05T00:00:00.000Z');
+  for (let i = 0; i < 200; i += 1) {
+    capItems.push(storedItem({ id: 'ntf-cap-' + i, owner: 'carol', kind: 'reminder', refId: 'ev-cap-' + i, fireAt: new Date(base + i * 60000).toISOString() }));
+  }
+  fs.writeFileSync(capEnv.file, JSON.stringify({ version: 1, items: capItems }, null, 2));
+  const capRec = store.recordNotifications([entry({ owner: 'carol', refId: 'ev-cap-oldest', fireAt: '2026-12-04T23:00:00.000Z' })], { nowMs: FIXED, env: capEnv.env });
+  assert.equal(capRec.ok, true);
+  assert.equal(capRec.added, 0, '被每 owner 200 条上限清理的新增不得计 added');
+  assert.deepEqual(capRec.items, []);
+  assert.equal(capRec.pruned, 1);
+  let capDisk = JSON.parse(fs.readFileSync(capEnv.file, 'utf8'));
+  assert.equal(capDisk.items.length, 200, '每 owner 保留 200 条不变');
+  assert.equal(capDisk.items.some((x) => x.refId === 'ev-cap-oldest'), false);
+  assert.equal(store.listNotifications('carol', { limit: 200, env: capEnv.env }).total, 200);
+
+  // D) 同一 owner 已有 200 条但新条最新 → 保留新条、清最旧一条；added=1/items=1 且真实落盘
+  const newerFireAt = new Date(base + 200 * 60000).toISOString();
+  const capNew = store.recordNotifications([entry({ owner: 'carol', refId: 'ev-cap-newest', fireAt: newerFireAt })], { nowMs: FIXED, env: capEnv.env });
+  assert.equal(capNew.ok, true);
+  assert.equal(capNew.added, 1);
+  assert.equal(capNew.items.length, 1);
+  assert.equal(capNew.items[0].refId, 'ev-cap-newest');
+  assert.equal(capNew.pruned, undefined, '未清理新增时不返回 pruned');
+  capDisk = JSON.parse(fs.readFileSync(capEnv.file, 'utf8'));
+  assert.equal(capDisk.items.length, 200);
+  assert.equal(capDisk.items.some((x) => x.refId === 'ev-cap-newest' && x.fireAt === newerFireAt), true, '新增报告 added=1 的记录必须真实落盘');
+  assert.equal(capDisk.items.some((x) => x.refId === 'ev-cap-0'), false, '最旧一条被保留策略清理');
 });

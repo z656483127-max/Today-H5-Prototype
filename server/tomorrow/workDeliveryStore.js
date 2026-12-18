@@ -2,7 +2,7 @@
 // 口径：提醒(event.reminders) 到点 / 例程(routine) 到点执行 → 服务端记一条通知（去重、错过补发一次、Asia/Shanghai）。
 // 去重键 = owner|kind|refId|fireAt；同一条提醒/同一次例程只记一次（重启/重复拉取不重复）。
 // 保留：每 owner 最近 200 条、全局 14 天；文件锁 + 原子写。
-// 读取口径（task-117/119）：文件不存在/从未创建 = 合法空；文件存在且逐条通过记录级 schema = 正常读；
+// 读取口径（task-117/119/122）：文件不存在/从未创建 = 合法空；文件存在且逐条通过记录级 schema + 统一时间解析 = 正常读；
 //   损坏（JSON/结构/记录字段/类型/非法 fireAt 等）或读失败 = WorkNotificationsStoreError（fail-closed，禁止当空覆盖旧数据）；
 //   版本不受支持 = 同样拒绝读写并保留原文件。观测口 notificationStats 不抛错，但带 ok:false/code。schema 见文件末。
 import fs from 'node:fs';
@@ -105,6 +105,9 @@ export function recordNotifications(entries = [], { nowMs = Date.now(), env = pr
   try {
     let addedItems = [];
     let skipped = 0;
+    let addedCount = 0;
+    let persistedItems = [];
+    let prunedCount = 0;
     withFileLock(file, () => {
       const s = readStore(file);
       const have = new Set(s.items.map(keyOf));
@@ -138,9 +141,10 @@ export function recordNotifications(entries = [], { nowMs = Date.now(), env = pr
         s.items.push(item);
       }
       if (addedItems.length) {
-        // 清理：每 owner 保留最近 200 条；全局最多 2000；超过 14 天的丢弃
+        // 清理：每 owner 保留最近 200 条；全局最多 2000；超过 14 天的丢弃。
+        // 校验/清理/排序/读取统一走 parseNotificationTime（task-122）；无法解析一律 corrupt 拒绝写，绝不因 NaN 静默误删。
         const cutoff = now - 14 * 24 * 3600e3;
-        let kept = s.items.filter((it) => Date.parse(it.fireAt) >= cutoff || Date.parse(it.fireAt) > now - 14 * 24 * 3600e3);
+        let kept = s.items.filter((it) => notificationFireMs(it) >= cutoff);
         if (kept.length !== s.items.length) s.items = kept;
         const byOwner = new Map();
         for (const it of s.items) {
@@ -149,19 +153,27 @@ export function recordNotifications(entries = [], { nowMs = Date.now(), env = pr
         }
         for (const [owner, arr] of byOwner) {
           if (arr.length > MAX_NOTIFICATIONS_PER_OWNER) {
-            arr.sort((a, b) => Date.parse(a.fireAt) - Date.parse(b.fireAt));
+            arr.sort((a, b) => notificationFireMs(a) - notificationFireMs(b));
             const drop = new Set(arr.slice(0, arr.length - MAX_NOTIFICATIONS_PER_OWNER).map((x) => x.id));
             s.items = s.items.filter((it) => !drop.has(it.id));
           }
         }
         if (s.items.length > MAX_NOTIFICATIONS_TOTAL) {
-          s.items.sort((a, b) => Date.parse(a.fireAt) - Date.parse(b.fireAt));
+          s.items.sort((a, b) => notificationFireMs(a) - notificationFireMs(b));
           s.items = s.items.slice(s.items.length - MAX_NOTIFICATIONS_TOTAL);
         }
+        // 写入结果与返回统计一致：只把 cleanup 后仍真实存在于最终持久化状态里的本次新增计入 added/items。
+        const persistedKeys = new Set(s.items.map((it) => keyOf(it)));
+        persistedItems = addedItems.filter((it) => persistedKeys.has(keyOf(it)));
+        addedCount = persistedItems.length;
+        prunedCount = addedItems.length - persistedItems.length;
         persistOrThrow(file, s);
       }
     });
-    return { ok: true, added: addedItems.length, skipped, items: addedItems };
+    return {
+      ok: true, added: addedCount, skipped, items: persistedItems,
+      ...(prunedCount ? { pruned: prunedCount } : {}),
+    };
   } catch (error) {
     return { ok: false, added: 0, skipped: 0, items: [], ...failureOf(error) };
   }
@@ -173,8 +185,8 @@ export function listNotifications(owner, { sinceMs = null, limit = 50, env = pro
   const s = readStore(workNotificationsPath(env));
   const lim = Math.max(1, Math.min(200, Number.isFinite(Number(limit)) ? Math.floor(Number(limit)) : 50));
   let items = s.items.filter((it) => it.owner === String(owner));
-  if (Number.isFinite(Number(sinceMs))) items = items.filter((it) => Date.parse(it.fireAt) >= Number(sinceMs));
-  items = items.slice().sort((a, b) => Date.parse(b.fireAt) - Date.parse(a.fireAt) || String(b.id).localeCompare(String(a.id)));
+  if (Number.isFinite(Number(sinceMs))) items = items.filter((it) => notificationFireMs(it) >= Number(sinceMs));
+  items = items.slice().sort((a, b) => notificationFireMs(b) - notificationFireMs(a) || String(b.id).localeCompare(String(a.id)));
   const unread = items.filter((it) => !it.seenAt).length;
   return { items: items.slice(0, lim), total: items.length, unread };
 }
@@ -227,17 +239,28 @@ const ISO_DATE_TIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isNonEmptyString = (v) => typeof v === 'string' && v.trim().length > 0;
 
-function isNotificationDateString(value) {
-  if (typeof value !== 'string') return false;
-  const text = value.trim();
-  if (!text || !Number.isFinite(Date.parse(text))) return false;
-  const m = ISO_DATE_TIME_RE.exec(text);
-  if (!m) return true; // 非 ISO 形态的旧时间串交给 Date.parse 兼容判断
+// 唯一时间解析口径（task-122）：schema 校验、14 天清理、owner/全局保留排序、list 的 since 过滤与排序全部调用本函数。
+// 策略：拒绝首尾空白（不 trim 后放行）——Node 对带空格的 ISO 串 Date.parse(raw) 为 NaN；若校验 trim 而清理不 trim 就会口径分叉。
+// ISO 形态额外校验真实日历日；非 ISO 旧时间串（无首尾空白）交给 Date.parse 兼容判断。返回毫秒数，非法返回 null。
+function parseNotificationTime(value) {
+  if (typeof value !== 'string' || !value || value !== value.trim()) return null;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  const m = ISO_DATE_TIME_RE.exec(value);
+  if (!m) return ms;
   const year = Number(m[1]); const month = Number(m[2]); const day = Number(m[3]);
   const hour = Number(m[4]); const minute = Number(m[5]); const second = Number(m[6]);
-  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return false;
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return null;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return day >= 1 && day <= daysInMonth;
+  return day >= 1 && day <= daysInMonth ? ms : null;
+}
+const isNotificationDateString = (value) => parseNotificationTime(value) !== null;
+
+// 清理/排序/过滤用：所有已进入 store 流程的记录都必须能被同一解析器解析；否则抛 corrupt（不删、不写）。
+function notificationFireMs(record) {
+  const ms = parseNotificationTime(record && record.fireAt);
+  if (ms === null) throw storeError(WORK_NOTIFICATIONS_ERROR_CODES.CORRUPT, '通知记录 fireAt 无法解析，未写入并保留原文件');
+  return ms;
 }
 
 // 返回 null 表示记录合法；否则返回安全的问题描述（只写字段名与规则，不回显字段值）。

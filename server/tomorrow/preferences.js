@@ -11,6 +11,15 @@ export function mergeManagedPreferences(rows,state,{preferNewest=false}={}){
  if(state.content.text)values.set('manage-text',{id:'manage-text',ownerId:state.owner,text:state.content.text,updatedAt:state.updatedAt});
  return [...values.values()];
 }
+// task-124：偏好双存储旁读/写入失败统一错误形状；读失败必须 fail-closed，不继续写、不误报成功。
+function preferenceStorageFailure() {
+  return { ok: false, code: 'storage_error', error: 'preference storage unavailable', status: 503 };
+}
+function prefStorageError() {
+  const err = new Error('preference storage unavailable');
+  err.code = 'storage_error'; err.status = 503;
+  return err;
+}
 
 // task-120 P2-2：同一 source 判定。合并读口按 env 规则展示某 id 时，旧改/删入口必须命中同一来源：
 //   · MANAGE_BYPASS=1：管理条目（含 manage-text）优先，其次旧表行；墓碑隐藏全部；
@@ -28,22 +37,28 @@ function managedPreferenceFor(state, id) {
   return { tombstone: false, row: null };
 }
 function legacyPreferenceFor(taskStore, actor, id) {
-  let row = null;
-  try { row = taskStore.explicitPrefs.get(id); } catch { row = null; }
-  if (!row || (row.ownerId !== undefined && row.ownerId !== null && row.ownerId !== actor)) return null;
-  return row;
+  try {
+    if (!taskStore || !taskStore.explicitPrefs || typeof taskStore.explicitPrefs.get !== 'function') return { ok: false };
+    const row = taskStore.explicitPrefs.get(id);
+    if (!row || (row.ownerId !== undefined && row.ownerId !== null && row.ownerId !== actor)) return { ok: true, row: null };
+    return { ok: true, row };
+  } catch { return { ok: false }; }
 }
 function visiblePreferenceSource(taskStore, actor, id) {
-  const legacy = legacyPreferenceFor(taskStore, actor, id);
+  // task-124：来源判定需要同时读取旧表与管理权威；任一读取抛错/返回非 ok 都必须 fail-closed 返回 503，
+  // 绝不能把失败吞成「该侧无记录」后继续修改/删除或误报成功。
+  const legacyRes = legacyPreferenceFor(taskStore, actor, id);
+  if (!legacyRes.ok) return preferenceStorageFailure();
+  const legacy = legacyRes.row;
   let state = null;
   let snapshot = null;
   let receipts = null;
   try {
-    if (typeof taskStore.managementPreferences?.read === 'function') {
-      const r = taskStore.managementPreferences.read(actor);
-      if (r && r.ok) { state = r.state; snapshot = r.snapshot; receipts = r.state.receipts || {}; }
-    }
-  } catch { state = null; }
+    if (!taskStore || typeof taskStore.managementPreferences?.read !== 'function') return preferenceStorageFailure();
+    const r = taskStore.managementPreferences.read(actor);
+    if (!r || !r.ok || !r.state || !r.state.content || !r.snapshot) return preferenceStorageFailure();
+    state = r.state; snapshot = r.snapshot; receipts = r.state.receipts || {};
+  } catch { return preferenceStorageFailure(); }
   const managed = state ? managedPreferenceFor(state, id) : { tombstone: false, row: null };
   let source = null;
   if (managed.tombstone) source = null;
@@ -57,23 +72,29 @@ function visiblePreferenceSource(taskStore, actor, id) {
       source = Number.isFinite(legacyAt) && Number.isFinite(managedAt) && legacyAt > managedAt ? 'legacy' : 'managed';
     }
   } else source = legacy ? 'legacy' : null;
-  return { source, legacy, managed, state, snapshot, receipts };
+  return { ok: true, source, legacy, managed, state, snapshot, receipts };
 }
 export function listPrefs(taskStore, actor) {
- const rows=taskStore.explicitPrefs.listByOwner(actor);
-  if(process.env.MANAGE_BYPASS==='1'){const r=taskStore.managementPreferences.read(actor);if(!r.ok)throw Error(r.code);return mergeManagedPreferences(rows,r.state);}
+ let rows;
+ try{rows=taskStore.explicitPrefs.listByOwner(actor);}catch{throw prefStorageError();}
+  // task-124：合并读两来源任一失败都必须 fail-closed（抛 storage_error → 路由 503），不再吞掉管理读失败回退旧表。
+  let r;
+  try{r=taskStore.managementPreferences.read(actor);}catch{throw prefStorageError();}
+  if(!r||!r.ok||!r.state||!r.state.content||!r.snapshot)throw prefStorageError();
+  if(process.env.MANAGE_BYPASS==='1')return mergeManagedPreferences(rows,r.state);
   // 读回统一：即使管理总开关关闭，旧偏好读口也合并同一 owner 的管理偏好条目（如新用户入口的 adjust 文本），
-  // 避免「写入成功但 GET 读不回」。同 id 冲突以较新的 updatedAt 为准；读失败时保留旧表可读（不伪造空数据）。
-  try{const r=taskStore.managementPreferences.read(actor);if(r.ok)return mergeManagedPreferences(rows,r.state,{preferNewest:true});}catch{/* legacy read stays available */}
-  return rows;
+  // 避免「写入成功但 GET 读不回」。同 id 冲突以较新的 updatedAt 为准（与 visiblePreferenceSource 同一口径）。
+  return mergeManagedPreferences(rows,r.state,{preferNewest:true});
 }
 
 export function upsertPref(taskStore, { id, text, actor, expectedVersion, expectedHash, operationId }) {
   if(process.env.MANAGE_BYPASS==='1'){
-   if(id){let exists=false;try{exists=listPrefs(taskStore,actor).some(row=>row.id===id);}catch{return {ok:false,code:'storage_error',error:'preference storage unavailable',status:503};}if(!exists)return {ok:false,code:'not_found',error:'preference not found',status:404};}
+   if(id){let exists=false;try{exists=listPrefs(taskStore,actor).some(row=>row.id===id);}catch{return preferenceStorageFailure();}if(!exists)return {ok:false,code:'not_found',error:'preference not found',status:404};}
    if(!operationId)return {ok:false,code:'version_required',error:'CAS version/hash/operationId required',status:409};
    const pid=id||'pref-'+operationId;
-   const r=taskStore.managementPreferences.compareAndSet({actor,operationId,expectedVersion,expectedHash,payload:{type:'preferenceEntry',id:pid,text},nowMs:Date.now()});
+   let r;
+   try{r=taskStore.managementPreferences.compareAndSet({actor,operationId,expectedVersion,expectedHash,payload:{type:'preferenceEntry',id:pid,text},nowMs:Date.now()});}catch{return preferenceStorageFailure();}
+   if(!r||typeof r!=='object')return preferenceStorageFailure();
    const entries=r.ok?(r.snapshot.content.preferenceEntries||{}):{};
    const preference=r.ok?(entries[pid]??(pid==='manage-text'?{id:pid,ownerId:actor,text:r.snapshot.content.text,updatedAt:r.snapshot.updatedAt}:undefined)):undefined;
    return r.ok?{ok:true,preference,snapshot:r.snapshot,created:!id,modified:!!id}: {...r,error:r.code};
@@ -83,23 +104,32 @@ export function upsertPref(taskStore, { id, text, actor, expectedVersion, expect
   const body = String(text).trim().slice(0, 500);
   if (id) {
     const view = visiblePreferenceSource(taskStore, actor, id);
+    if (!view.ok) return preferenceStorageFailure();
     if (!view.source) return { ok: false, error: 'preference not found', status: 404 };
     if (view.source === 'legacy') {
-      const r = taskStore.explicitPrefs.updateText({ id, ownerId: actor, text: body });
-      if (!r.ok) return { ok: false, error: 'update failed', status: 500 };
-      return { ok: true, preference: taskStore.explicitPrefs.get(id), modified: true };
+      let r;
+      try { r = taskStore.explicitPrefs.updateText({ id, ownerId: actor, text: body }); } catch { return preferenceStorageFailure(); }
+      if (!r || !r.ok) return preferenceStorageFailure();
+      let preference = null;
+      try { preference = taskStore.explicitPrefs.get(id); } catch { preference = null; }
+      if (!preference) preference = { id, ownerId: actor, text: body };
+      return { ok: true, preference, modified: true };
     }
     // 合并列表里可见的记录来自管理权威（例如 adjust 的 manage-text 或开关曾开启时写入的条目）：
     // 关态旧改口同样走管理 CAS 写回（凭可选 expectedVersion/expectedHash；未带时以当前快照为基线），
     // 不再出现「列表能看到、按 id 改 404」或改旧表后被管理条目盖回去。
     const opId = operationId || ('pref-upd-' + randomUUID().slice(0, 12));
     const snap = view.snapshot;
-    const cas = taskStore.managementPreferences.compareAndSet({
-      actor, operationId: opId,
-      expectedVersion: expectedVersion ?? snap.version,
-      expectedHash: expectedHash ?? snap.contentHash,
-      payload: { type: 'preferenceEntry', id, text: body }, nowMs: Date.now(),
-    });
+    let cas;
+    try {
+      cas = taskStore.managementPreferences.compareAndSet({
+        actor, operationId: opId,
+        expectedVersion: expectedVersion ?? snap.version,
+        expectedHash: expectedHash ?? snap.contentHash,
+        payload: { type: 'preferenceEntry', id, text: body }, nowMs: Date.now(),
+      });
+    } catch { return preferenceStorageFailure(); }
+    if (!cas || typeof cas !== 'object') return preferenceStorageFailure();
     if (!cas.ok) return { ...cas, error: cas.code || 'preference update failed', status: cas.status || (cas.code === 'version_conflict' ? 409 : cas.code === 'capability_denied' ? 403 : 503) };
     const entries = cas.snapshot.content.preferenceEntries || {};
     const preference = id === 'manage-text'
@@ -108,9 +138,13 @@ export function upsertPref(taskStore, { id, text, actor, expectedVersion, expect
     return { ok: true, preference, snapshot: cas.snapshot, modified: true };
   }
   const pid = 'pref-' + randomUUID().slice(0, 12);
-  const r = taskStore.explicitPrefs.create({ id: pid, ownerId: actor, text: body });
-  if (!r.ok) return { ok: false, error: 'create failed', status: 500 };
-  return { ok: true, preference: taskStore.explicitPrefs.get(pid), created: true };
+  let r;
+  try { r = taskStore.explicitPrefs.create({ id: pid, ownerId: actor, text: body }); } catch { return preferenceStorageFailure(); }
+  if (!r || !r.ok) return preferenceStorageFailure();
+  let preference = null;
+  try { preference = taskStore.explicitPrefs.get(pid); } catch { preference = null; }
+  if (!preference) preference = { id: pid, ownerId: actor, text: body };
+  return { ok: true, preference, created: true };
 }
 
 export function deletePref(taskStore, { id, actor, expectedVersion, expectedHash, operationId }) {
@@ -124,18 +158,21 @@ export function deletePref(taskStore, { id, actor, expectedVersion, expectedHash
    if(!id)return {ok:false,code:'invalid_input',error:'id required',status:400};
    if(!operationId)return {ok:false,code:'version_required',error:'CAS version/hash/operationId required',status:409};
    try {
-     const current=taskStore.managementPreferences.read(actor);if(!current.ok)return {...current,error:current.code};
+     const current=taskStore.managementPreferences.read(actor);if(!current||!current.ok||!current.state)return preferenceStorageFailure();
      const replay=Object.hasOwn(current.state.receipts||{},operationId);
      if(!replay&&!listPrefs(taskStore,actor).some(row=>row.id===id))return {ok:false,code:'not_found',error:'preference not found',status:404};
-   } catch{return {ok:false,code:'storage_error',error:'preference storage unavailable',status:503};}
-   const r=taskStore.managementPreferences.compareAndSet({actor,operationId,expectedVersion,expectedHash,payload:{type:'preferenceEntry',id,remove:true},nowMs:Date.now()});
-   return r.ok?{ok:true,removed:true,snapshot:r.snapshot}:{...r,error:r.code};
+   } catch{return preferenceStorageFailure();}
+   let r;
+   try{r=taskStore.managementPreferences.compareAndSet({actor,operationId,expectedVersion,expectedHash,payload:{type:'preferenceEntry',id,remove:true},nowMs:Date.now()});}catch{return preferenceStorageFailure();}
+   if(!r||typeof r!=='object')return preferenceStorageFailure();
+   return r.ok?{ok:true,removed:true,snapshot:r.snapshot}:{...r,error:r.code||'preference delete failed',status:r.status||(r.code==='version_conflict'?409:r.code==='capability_denied'?403:503)};
   }
   if (!actor || !id) return { ok: false, error: 'id/actor required', status: 400 };
   // task-120 P2-2：按同一 source 判定删除，避免「删了旧表又被管理条目盖回来」：
   // 合并视图里该 id 若存在管理条目（无论当前展示的是哪一侧），先/同时写管理墓碑；旧表有行也删掉。
   // 只删旧表无法隐藏管理条目，会让记录重新出现——因此管理墓碑失败时不删除旧表并如实返回错误。
   const view = visiblePreferenceSource(taskStore, actor, id);
+  if (!view.ok) return preferenceStorageFailure();
   const hasLegacy = !!view.legacy;
   const hasManagedLive = !!(view.managed && view.managed.row);
   if (!hasLegacy && !hasManagedLive) {
@@ -165,7 +202,9 @@ export function deletePref(taskStore, { id, actor, expectedVersion, expectedHash
     snapshot = cas.snapshot;
   }
   if (hasLegacy) {
-    const r = taskStore.explicitPrefs.remove({ id, ownerId: actor });
+    let r;
+    try { r = taskStore.explicitPrefs.remove({ id, ownerId: actor }); } catch { return preferenceStorageFailure(); }
+    if (!r || !r.ok) return preferenceStorageFailure();
     if (!r.removed && !hasManagedLive) return { ok: false, error: 'preference not found', status: 404 };
   }
   return { ok: true, removed: true, ...(snapshot ? { snapshot } : {}) };
