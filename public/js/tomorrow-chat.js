@@ -2726,7 +2726,13 @@
     var back = $(".back-btn", activeSub);
     if(back) back.click();
   });
-  $$("[data-dnav]").forEach(function(b){ b.addEventListener("click", function(){ closeDrawer(); goTab(b.getAttribute("data-dnav")); }); });
+  $$("[data-dnav]").forEach(function(b){ b.addEventListener("click", function(){
+    var name = b.getAttribute("data-dnav");
+    closeDrawer();
+    goTab(name);
+    var menu = document.querySelector("#page-" + name + ".active .page-menu-btn");
+    if(menu && menu.getClientRects().length) menu.focus({preventScroll:true});
+   }); });
   $$("[data-dsub]").forEach(function(b){ b.addEventListener("click", function(){ closeDrawer(); openSub(b.getAttribute("data-dsub")); }); });
   function drawerToAppearance(){ closeDrawer(); var b = $("#appearanceOpen"); if(b){ b.click(); } }
   var dAp = $("#drawerAppearance"); if(dAp){ dAp.addEventListener("click", drawerToAppearance); }

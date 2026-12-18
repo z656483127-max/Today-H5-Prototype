@@ -1119,18 +1119,41 @@
       if(!d || !Array.isArray(d.buckets)){ timing.innerHTML = '<p class="small" style="margin:0">暂时读不到时机反馈。</p>'; return; }
       var total = Number(d.n || 0);
       if(!total){ timing.innerHTML = '<p class="small" style="margin:0">还没有反馈过。提醒卡片上点“不合适”，它会记住哪个时段别打扰你。</p>'; return; }
-      var avoid = (d.avoid || []).map(function(a){ return (a.name || (a.from + ":00-" + a.to + ":00")); }).join("、");
-      var buckets = d.buckets.filter(function(b){ return (b.well || 0) + (b.poor || 0) > 0; })
-        .map(function(b){ return '<p class="small" style="margin:4px 0 0">' + b.name + '：合适 ' + (b.well || 0) + ' · 不合适 ' + (b.poor || 0) + '</p>'; }).join("");
-      timing.innerHTML = '<p class="small" style="margin:0">已收到 ' + total + ' 条反馈' + (avoid ? ' · 要避开的时段：' + avoid : '') + '</p>' + buckets;
+      var avoid = (Array.isArray(d.avoid) ? d.avoid : []).map(function(a){
+        if(typeof a === "string") return a;
+        if(!a) return "";
+        return a.name || (a.from != null && a.to != null ? a.from + ":00-" + a.to + ":00" : "");
+      }).filter(Boolean).join("、");
+      timing.textContent = "";
+      function line(text){
+        var p = document.createElement("p");
+        p.className = "small";
+        p.textContent = text;
+        timing.appendChild(p);
+      }
+      line("已收到 " + total + " 条反馈" + (avoid ? " · 要避开的时段：" + avoid : ""));
+      d.buckets.forEach(function(b){
+        if(b && b.name && (b.well || 0) + (b.poor || 0) > 0) line(b.name + "：合适 " + (b.well || 0) + " · 不合适 " + (b.poor || 0));
+      });
     }).catch(function(){ timing.innerHTML = '<p class="small" style="margin:0">暂时读不到时机反馈。</p>'; });
   }
   // 复用 review-card 的原始挂载点、切换状态和生成锁。
   var reviewHome = null;
+  var reviewChunkState = document.querySelector('script[data-tm-lazy="defer-lazy"]') ? "waiting" : "ready";
+  function reviewChunkChanged(e){
+    if(!e.detail || e.detail.id !== "defer-lazy") return;
+    reviewChunkState = e.type === "tm:lazy-loaded" ? "ready" : "failed";
+    if(!$("#page-review").hidden) showReview();
+  }
+  document.addEventListener("tm:lazy-loaded", reviewChunkChanged);
+  document.addEventListener("tm:lazy-load-failed", reviewChunkChanged);
   function showReview(){
     var card = $("#reviewCard"), notice = $("#reviewNotice"), retry = $("#reviewRetry");
     if(!card || typeof window.__reviewCardReload !== "function"){
-      notice.hidden = false; notice.textContent = "复盘暂时不可用，请稍后重试。"; retry.hidden = false; return;
+      notice.hidden = false;
+      notice.textContent = reviewChunkState === "waiting" ? "正在加载复盘…" : "复盘未能加载，请检查网络后刷新页面。";
+      retry.hidden = true;
+      return;
     }
     if(!reviewHome){
       reviewHome = document.createComment("review");
@@ -1139,7 +1162,7 @@
     }
     notice.hidden = !card.hidden;
     notice.textContent = "正在读取复盘…"; retry.hidden = true;
-    window.__reviewCardReload().then(function(){
+    window.__reviewCardReload(true).then(function(){
       notice.hidden = !card.hidden;
       retry.hidden = !card.hidden;
       if(card.hidden) notice.textContent = "没有读到复盘，请检查网络或确认是否已开通。";
