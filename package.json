@@ -662,6 +662,7 @@
     "server/tomorrow/work-memory.test.mjs",
     "server/tomorrow/card-feedback-p0.test.mjs",
     "server/tomorrow/work-notifications-store.test.mjs",
+    "server/tomorrow/notifications-ui.test.mjs",
     "server/tomorrow/work-receipts-real-tools.test.mjs",
     "server/tomorrow/work-overview.test.mjs",
     "server/tomorrow/work-receipts.test.mjs",

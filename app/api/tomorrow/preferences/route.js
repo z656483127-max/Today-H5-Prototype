@@ -14,7 +14,8 @@ export async function GET(request) {
   try {
     const store = storeForOwner(v.actor);
     const items = listPrefs(store, v.actor);
-    // 附带管理快照版本/哈希：客户端写偏好时在 MANAGE_BYPASS=1 下需要 CAS 元数据；关态忽略。
+    // 附带管理快照版本/哈希：MANAGE_BYPASS=1 写偏好必须带 CAS；关态旧表来源忽略，合并视图中来自管理权威的条目
+    // 在旧改/旧删时作为可选 CAS 基线（未带则以当前快照为基线）。
     let snapshot = null;
     try { const r = store.managementPreferences.read(v.actor); if (r && r.ok) snapshot = { version: r.snapshot.version, contentHash: r.snapshot.contentHash }; } catch { /* legacy list still valid */ }
     return NextResponse.json({ object: 'list', items, ...(snapshot || {}) });

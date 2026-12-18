@@ -149,9 +149,59 @@ export function createCardFeedbackService({feedback=defaultFeedbackStore,ownerSt
   const ps=prefState(actor);if(!ps.ok)return cardFail(ps.code||'storage_error',ps.status||503);
   return {ok:true,object:'card-feedback',authorized:true,alreadyAuthorized:false,snapshot:ps.snapshot,preferenceText:ps.preferenceText,capabilities:[ps.capability]};
  }
+ async function completeOutcome(actor,input,applied,{recovered=false}={}){
+  const action=input.action;
+  if(applied&&applied.ok&&applied.result&&applied.result.status==='applied'){
+   const op=applied.result;
+   if(applied.appliedNow===true){
+    if(action==='adjust'){
+     await emitEvent(EVENTS.PREFERENCE_CHANGED,{actor,text:input.content?.text??'',action:'adjust',at:now()});
+    }else{
+     const kind=action==='not-interested'?'not_interested':'rating';
+     await emitEvent(EVENTS.FEEDBACK_GIVEN,{actor,kind,taskId:input.targetId,at:now()});
+     if(action==='not-interested')await emitEvent(EVENTS.CARD_DISPOSITIONED,{actor,decision:kind,at:now()});
+    }
+   }
+   const body={ok:true,object:'card-feedback',operationStatus:'applied',action,operationId:input.operationId,feedbackId:op.feedbackId??null,operation:op};
+   if(recovered)body.recovered=true;
+   if(action==='adjust'){
+    const ps=prefState(actor);
+    if(ps.ok){body.snapshot=ps.snapshot;body.preferenceText=ps.preferenceText;body.capabilities=[ps.capability];}
+   }
+   return body;
+  }
+  if(applied&&applied.ok&&applied.result){
+   const op=applied.result;const status=op.status;
+   if(status==='queued')return {ok:true,object:'card-feedback',operationStatus:'queued',action,operationId:input.operationId,operation:op,...(recovered?{recovered:true}:{})};
+   const code=status||'feedback_failed';
+   const extra={operation:op};
+   if(recovered)extra.recovered=true;
+   if(action==='adjust'&&code==='version_conflict')extra.message='偏好版本已变化，请刷新后重试（本次未生效）';
+   return cardFail(code,CARD_FAIL_STATUS[code]||409,extra);
+  }
+  return cardFail(applied?.code||'storage_error',applied?.status||503,{operationId:input.operationId});
+ }
+ // task-120 P2-1：独立用户入口的 operationId 恢复。只处理本人已入队（queued）的四类卡片操作，
+ // 不调用 /api/tomorrow/manage/recover、不读 MANAGE_BYPASS；MANAGE_BYPASS=0 与 =1 下同样可用。
+ // 权限/目标版本重验与回执仍由同源 manage.process 完成；已 applied 的只回读，不重复落库/不重复发学习事件。
+ async function recover(actor,input){
+  if(!validManageId(actor))return cardFail('invalid_actor');
+  if(Object.keys(input).some(k=>!['action','operationId'].includes(k)))return cardFail('unknown_field');
+  if(!validManageId(input.operationId))return cardFail('invalid_input');
+  let loaded;try{loaded=manage.read(actor);}catch{return cardFail('storage_error',503);}
+  if(!loaded||!loaded.ok)return cardFail(loaded?.code||'storage_error',loaded?.status||503);
+  const op=(Array.isArray(loaded.operations)?loaded.operations:[]).find(item=>item&&item.operationId===input.operationId);
+  if(!op||!op.input||!CARD_ACTIONS.includes(op.input.action))return cardFail('not_found',404);
+  let applied;
+  if(op.status==='queued'){try{applied=manage.process(actor,input.operationId);}catch{applied=null;}}
+  else applied={ok:true,result:op};
+  if(!applied)return cardFail('storage_error',503,{operationId:input.operationId});
+  return completeOutcome(actor,op.input,applied,{recovered:true});
+ }
  async function submit(actor,input){
   if(!validManageId(actor))return cardFail('invalid_actor');
   if(!input||typeof input!=='object'||Array.isArray(input))return cardFail('invalid_input');
+  if(input.action==='recover')return recover(actor,input);
   if(input.action==='authorize-preferences')return authorize(actor,input);
   if(!CARD_ACTIONS.includes(input.action))return cardFail('unsupported_action');
   if(Object.keys(input).some(k=>!CARD_FIELDS.includes(k)))return cardFail('unknown_field');
@@ -167,33 +217,7 @@ export function createCardFeedbackService({feedback=defaultFeedbackStore,ownerSt
   let applied=null;
   if(written.status===202||(written.status===200&&written.operation)){try{applied=manage.process(actor,input.operationId);}catch{applied=null;}}
   else applied=written;
-  if(applied&&applied.ok&&applied.result&&applied.result.status==='applied'){
-   const op=applied.result;
-   if(applied.appliedNow===true){
-    if(input.action==='adjust'){
-     await emitEvent(EVENTS.PREFERENCE_CHANGED,{actor,text:input.content?.text??'',action:'adjust',at:now()});
-    }else{
-     const kind=input.action==='not-interested'?'not_interested':'rating';
-     await emitEvent(EVENTS.FEEDBACK_GIVEN,{actor,kind,taskId:input.targetId,at:now()});
-     if(input.action==='not-interested')await emitEvent(EVENTS.CARD_DISPOSITIONED,{actor,decision:kind,at:now()});
-    }
-   }
-   const body={ok:true,object:'card-feedback',operationStatus:'applied',action:input.action,operationId:input.operationId,feedbackId:op.feedbackId??null,operation:op};
-   if(input.action==='adjust'){
-    const ps=prefState(actor);
-    if(ps.ok){body.snapshot=ps.snapshot;body.preferenceText=ps.preferenceText;body.capabilities=[ps.capability];}
-   }
-   return body;
-  }
-  if(applied&&applied.ok&&applied.result){
-   const op=applied.result;const status=op.status;
-   if(status==='queued')return {ok:true,object:'card-feedback',operationStatus:'queued',action:input.action,operationId:input.operationId,operation:op};
-   const code=status||'feedback_failed';
-   const extra={operation:op};
-   if(input.action==='adjust'&&code==='version_conflict')extra.message='偏好版本已变化，请刷新后重试（本次未生效）';
-   return cardFail(code,CARD_FAIL_STATUS[code]||409,extra);
-  }
-  return cardFail(applied?.code||'storage_error',applied?.status||503,{operationId:input.operationId});
+  return completeOutcome(actor,input,applied);
  }
  return {read,submit};
 }

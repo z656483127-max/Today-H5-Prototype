@@ -11,6 +11,54 @@ export function mergeManagedPreferences(rows,state,{preferNewest=false}={}){
  if(state.content.text)values.set('manage-text',{id:'manage-text',ownerId:state.owner,text:state.content.text,updatedAt:state.updatedAt});
  return [...values.values()];
 }
+
+// task-120 P2-2：同一 source 判定。合并读口按 env 规则展示某 id 时，旧改/删入口必须命中同一来源：
+//   · MANAGE_BYPASS=1：管理条目（含 manage-text）优先，其次旧表行；墓碑隐藏全部；
+//   · MANAGE_BYPASS=0：读合并用 preferNewest（同 id 旧表更新者胜；并列/管理较新则管理胜），墓碑同样隐藏全部。
+// 返回 {source:'legacy'|'managed'|null, legacy, managed, state, snapshot, receipts}；旧表行只认 ownerId===actor，避免跨 owner 误改/误删。
+function managedPreferenceFor(state, id) {
+  const content = state && state.content ? state.content : {};
+  const entries = content.preferenceEntries || {};
+  if (id === 'manage-text') {
+    if (content.text) return { tombstone: false, row: { id: 'manage-text', ownerId: state.owner, text: content.text, updatedAt: state.updatedAt } };
+    if (Object.hasOwn(entries, 'manage-text')) return entries['manage-text'] === null ? { tombstone: true, row: null } : { tombstone: false, row: entries['manage-text'] };
+    return { tombstone: false, row: null };
+  }
+  if (Object.hasOwn(entries, id)) return entries[id] === null ? { tombstone: true, row: null } : { tombstone: false, row: entries[id] };
+  return { tombstone: false, row: null };
+}
+function legacyPreferenceFor(taskStore, actor, id) {
+  let row = null;
+  try { row = taskStore.explicitPrefs.get(id); } catch { row = null; }
+  if (!row || (row.ownerId !== undefined && row.ownerId !== null && row.ownerId !== actor)) return null;
+  return row;
+}
+function visiblePreferenceSource(taskStore, actor, id) {
+  const legacy = legacyPreferenceFor(taskStore, actor, id);
+  let state = null;
+  let snapshot = null;
+  let receipts = null;
+  try {
+    if (typeof taskStore.managementPreferences?.read === 'function') {
+      const r = taskStore.managementPreferences.read(actor);
+      if (r && r.ok) { state = r.state; snapshot = r.snapshot; receipts = r.state.receipts || {}; }
+    }
+  } catch { state = null; }
+  const managed = state ? managedPreferenceFor(state, id) : { tombstone: false, row: null };
+  let source = null;
+  if (managed.tombstone) source = null;
+  else if (process.env.MANAGE_BYPASS === '1') source = managed.row ? 'managed' : (legacy ? 'legacy' : null);
+  else if (managed.row) {
+    if (!legacy) source = 'managed';
+    else {
+      const legacyAt = Date.parse(legacy.updatedAt || '');
+      const managedAt = Date.parse(managed.row.updatedAt || '');
+      // 与 mergeManagedPreferences(preferNewest) 完全同口径：旧表严格更新才保留旧表，并列时管理条目胜出。
+      source = Number.isFinite(legacyAt) && Number.isFinite(managedAt) && legacyAt > managedAt ? 'legacy' : 'managed';
+    }
+  } else source = legacy ? 'legacy' : null;
+  return { source, legacy, managed, state, snapshot, receipts };
+}
 export function listPrefs(taskStore, actor) {
  const rows=taskStore.explicitPrefs.listByOwner(actor);
   if(process.env.MANAGE_BYPASS==='1'){const r=taskStore.managementPreferences.read(actor);if(!r.ok)throw Error(r.code);return mergeManagedPreferences(rows,r.state);}
@@ -34,11 +82,30 @@ export function upsertPref(taskStore, { id, text, actor, expectedVersion, expect
   if (!text || !String(text).trim()) return { ok: false, error: 'text required' };
   const body = String(text).trim().slice(0, 500);
   if (id) {
-    const cur = taskStore.explicitPrefs.get(id);
-    if (!cur || cur.ownerId !== actor) return { ok: false, error: 'preference not found', status: 404 };
-    const r = taskStore.explicitPrefs.updateText({ id, ownerId: actor, text: body });
-    if (!r.ok) return { ok: false, error: 'update failed', status: 500 };
-    return { ok: true, preference: taskStore.explicitPrefs.get(id), modified: true };
+    const view = visiblePreferenceSource(taskStore, actor, id);
+    if (!view.source) return { ok: false, error: 'preference not found', status: 404 };
+    if (view.source === 'legacy') {
+      const r = taskStore.explicitPrefs.updateText({ id, ownerId: actor, text: body });
+      if (!r.ok) return { ok: false, error: 'update failed', status: 500 };
+      return { ok: true, preference: taskStore.explicitPrefs.get(id), modified: true };
+    }
+    // 合并列表里可见的记录来自管理权威（例如 adjust 的 manage-text 或开关曾开启时写入的条目）：
+    // 关态旧改口同样走管理 CAS 写回（凭可选 expectedVersion/expectedHash；未带时以当前快照为基线），
+    // 不再出现「列表能看到、按 id 改 404」或改旧表后被管理条目盖回去。
+    const opId = operationId || ('pref-upd-' + randomUUID().slice(0, 12));
+    const snap = view.snapshot;
+    const cas = taskStore.managementPreferences.compareAndSet({
+      actor, operationId: opId,
+      expectedVersion: expectedVersion ?? snap.version,
+      expectedHash: expectedHash ?? snap.contentHash,
+      payload: { type: 'preferenceEntry', id, text: body }, nowMs: Date.now(),
+    });
+    if (!cas.ok) return { ...cas, error: cas.code || 'preference update failed', status: cas.status || (cas.code === 'version_conflict' ? 409 : cas.code === 'capability_denied' ? 403 : 503) };
+    const entries = cas.snapshot.content.preferenceEntries || {};
+    const preference = id === 'manage-text'
+      ? { id: 'manage-text', ownerId: actor, text: cas.snapshot.content.text, updatedAt: cas.snapshot.updatedAt }
+      : (entries[id] || { id, ownerId: actor, text: body, updatedAt: cas.snapshot.updatedAt });
+    return { ok: true, preference, snapshot: cas.snapshot, modified: true };
   }
   const pid = 'pref-' + randomUUID().slice(0, 12);
   const r = taskStore.explicitPrefs.create({ id: pid, ownerId: actor, text: body });
@@ -65,33 +132,43 @@ export function deletePref(taskStore, { id, actor, expectedVersion, expectedHash
    return r.ok?{ok:true,removed:true,snapshot:r.snapshot}:{...r,error:r.code};
   }
   if (!actor || !id) return { ok: false, error: 'id/actor required', status: 400 };
-  const r = taskStore.explicitPrefs.remove({ id, ownerId: actor });
-  if (r.removed) return { ok: true, removed: true };
-  // 关态兼容删除：该条目只存在于管理偏好权威（例如开关曾打开时写入，或卡片 adjust 写入的偏好）时，
-  // 合并读口仍会显示它；旧客户端删除同一 id 不应得到 404。凭可选 CAS 元数据走同一管理权威写墓碑；
-  // 未带 CAS 的旧客户端以当前快照为基线（仅限删除本人已可见的偏好），有并发写时由 CAS 返回版本冲突。
-  if (typeof taskStore.managementPreferences?.read === 'function') {
-    try {
-      const cur = taskStore.managementPreferences.read(actor);
-      if (cur.ok) {
-        const entries = cur.state.content?.preferenceEntries || {};
-        const inManaged = Object.hasOwn(entries, id) ? entries[id] !== null : (id === 'manage-text' && !!cur.state.content?.text);
-        if (inManaged) {
-          const opId = operationId || ('pref-del-' + randomUUID().slice(0, 12));
-          const snap = cur.snapshot;
-          const cas = taskStore.managementPreferences.compareAndSet({
-            actor, operationId: opId,
-            expectedVersion: expectedVersion ?? snap.version,
-            expectedHash: expectedHash ?? snap.contentHash,
-            payload: { type: 'preferenceEntry', id, remove: true }, nowMs: Date.now(),
-          });
-          if (cas.ok) return { ok: true, removed: true, snapshot: cas.snapshot };
-          return { ...cas, error: cas.code || 'preference delete failed', status: cas.status || (cas.code === 'version_conflict' ? 409 : 503) };
-        }
-      }
-    } catch { /* fall through to the legacy 404 below */ }
+  // task-120 P2-2：按同一 source 判定删除，避免「删了旧表又被管理条目盖回来」：
+  // 合并视图里该 id 若存在管理条目（无论当前展示的是哪一侧），先/同时写管理墓碑；旧表有行也删掉。
+  // 只删旧表无法隐藏管理条目，会让记录重新出现——因此管理墓碑失败时不删除旧表并如实返回错误。
+  const view = visiblePreferenceSource(taskStore, actor, id);
+  const hasLegacy = !!view.legacy;
+  const hasManagedLive = !!(view.managed && view.managed.row);
+  if (!hasLegacy && !hasManagedLive) {
+    // 关态同 operationId 重放：若该回执已把目标写成墓碑（删除已生效，仅响应丢失），幂等返回成功；其余情况仍 404。
+    if (operationId && view.receipts && view.receipts[operationId]) {
+      const snap = view.receipts[operationId].snapshot || {};
+      const entries = snap.content && snap.content.preferenceEntries ? snap.content.preferenceEntries : {};
+      const removedByReceipt = id === 'manage-text' ? !!(snap.content && snap.content.text === '') : entries[id] === null;
+      if (removedByReceipt) return { ok: true, removed: true, snapshot: snap, replayed: true };
+    }
+    return { ok: false, error: 'preference not found', status: 404 };
   }
-  return { ok: false, error: 'preference not found', status: 404 };
+  let snapshot = null;
+  if (hasManagedLive) {
+    const opId = operationId || ('pref-del-' + randomUUID().slice(0, 12));
+    const snap = view.snapshot;
+    let cas;
+    try {
+      cas = taskStore.managementPreferences.compareAndSet({
+        actor, operationId: opId,
+        expectedVersion: expectedVersion ?? snap.version,
+        expectedHash: expectedHash ?? snap.contentHash,
+        payload: { type: 'preferenceEntry', id, remove: true }, nowMs: Date.now(),
+      });
+    } catch { return { ok: false, error: 'preference storage unavailable', status: 503 }; }
+    if (!cas.ok) return { ...cas, error: cas.code || 'preference delete failed', status: cas.status || (cas.code === 'version_conflict' ? 409 : cas.code === 'capability_denied' ? 403 : 503) };
+    snapshot = cas.snapshot;
+  }
+  if (hasLegacy) {
+    const r = taskStore.explicitPrefs.remove({ id, ownerId: actor });
+    if (!r.removed && !hasManagedLive) return { ok: false, error: 'preference not found', status: 404 };
+  }
+  return { ok: true, removed: true, ...(snapshot ? { snapshot } : {}) };
 }
 
 // OWN 规则：偏好对后续呈现生效的机制（纯函数）。当前唯一规则：偏好文本含「简洁」→ give_now 降级为 give_brief。

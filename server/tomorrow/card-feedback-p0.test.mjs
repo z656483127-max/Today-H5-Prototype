@@ -63,6 +63,7 @@ const { storeForOwner } = await imp('server', 'tomorrow', 'authn', 'ownerStore.j
 const { topicKey, topicTextOfTask } = await imp('server', 'tomorrow', 'feedbackShadow.js');
 const { reviewNotificationBrake } = await imp('server', 'tomorrow', 'brakePolicy.js');
 const { createBrakeStore } = await imp('server', 'tomorrow', 'brake.js');
+const { manageHash } = await imp('server', 'store', 'managementPreferences.js');
 const { middleware } = await imp('middleware.js');
 
 const route = async (p) => imp('app', 'api', 'tomorrow', ...p.split('/'), 'route.js');
@@ -147,6 +148,28 @@ function decideCtx(extra = {}) {
     state: { params: { capacity: 'ok', context: 'work', relation: null, timing: 'yes' }, source: { capacity: 'explicit', context: 'explicit', relation: 'default', timing: 'default' }, samples: {} },
     wakes: new Map(), ...extra,
   };
+}
+// task-120：模拟「写入/入队成功但进程在 process 前中断」的遗留 queued 操作（与 manage.write 持久形状一致）。
+function enqueueCardOperation(actor, input) {
+  const fb = defaultFeedbackStore();
+  const digest = manageHash(input);
+  const committed = fb.manageCommit(actor, (state) => {
+    const operation = { operationId: input.operationId, digest, input: JSON.parse(JSON.stringify(input)), authority: 'manage/2', status: 'queued', createdAt: new Date().toISOString() };
+    state.operations[input.operationId] = operation;
+    return { result: operation };
+  });
+  assert.equal(committed.ok, true, '夹具：应能写入 queued 操作：' + JSON.stringify(committed));
+  return committed.result;
+}
+async function withExpectedActor(actor, fn) {
+  const previous = process.env.TOMORROW_DEMO_ACTOR;
+  process.env.TOMORROW_DEMO_ACTOR = actor;
+  try { return await fn(auth.issueSession(actor)); } finally {
+    if (previous === undefined) delete process.env.TOMORROW_DEMO_ACTOR; else process.env.TOMORROW_DEMO_ACTOR = previous;
+  }
+}
+function casAs(actor, operationId, payload, snapshot, nowMs) {
+  return store.managementPreferences.compareAndSet({ actor, operationId, payload, expectedVersion: snapshot.version, expectedHash: snapshot.contentHash, nowMs: nowMs ?? Date.now() });
 }
 
 // ============================================================================
@@ -549,9 +572,14 @@ test('MANAGE_BYPASS=1 回归：主题/语音/偏好 CAS 写入→GET 回读一�
     const pIn0 = await prefs();
     assert.ok(pIn0.items.some((row) => row.id === 'manage-text' && row.text === '环境=1 的管理偏好文本'), '切回 0 后 GET preferences 仍读回管理偏好文本');
     // 关态经典路径仍可写（旧表语义）+ 读回最新值，不破坏既有行为
+    // 注意：MANAGE_BYPASS=0 下 settings POST 仍写旧 explicitPrefs 表，不做 managed CAS（仅读回合并管理条目）；下方断言管理快照不推进。
+    const managementSnapBeforeLegacy = store.managementPreferences.read(ACTOR).snapshot;
     const legacyWrite = await call(await settingsRoute.POST(mk('POST', '/api/tomorrow/settings', { body: { theme: 'light' } })));
     assert.equal(legacyWrite.status, 200, JSON.stringify(legacyWrite.body));
     assert.equal(legacyWrite.body.theme, 'light');
+    const managementSnapAfterLegacy = store.managementPreferences.read(ACTOR).snapshot;
+    assert.equal(managementSnapAfterLegacy.version, managementSnapBeforeLegacy.version, '关态 settings 写旧表，不推进管理偏好 CAS 版本');
+    assert.equal(managementSnapAfterLegacy.contentHash, managementSnapBeforeLegacy.contentHash, '关态 settings 不写 managed 内容哈希');
     const gLegacy = await settings();
     assert.equal(gLegacy.theme, 'light', '关态覆盖后 GET 读回最新值（同 id 以较新写入为准）');
     assert.equal(gLegacy.voice.read, true, '其他未被覆盖的语音设置仍保留');
@@ -584,12 +612,17 @@ test('前端静态接线：卡片四类反馈走用户入口、adjust 显式同�
   const core = read('public/js/tomorrow-core.js');
   assert.doesNotMatch(chat, /TomorrowAPI\.post\("\/api\/tomorrow\/settings",\s*\{\s*theme:\s*AP_MODE\s*\}\)\.catch\(function\(\)\{\}\)/, '主题同步失败不得静默吞掉');
   assert.doesNotMatch(memory, /TomorrowAPI\.post\("\/api\/tomorrow\/settings",\s*\{\s*voice:/, '语音同步不得继续用静默 post');
-  assert.match(core, /syncSettings\s*:/, '统一设置同步 helper 应在 core 提供（CAS+读回，失败可见）');
+  assert.match(core, /syncSettings\s*:/, '统一设置同步 helper 应在 core 提供（=1 CAS+读回；=0 旧表写回，失败可见）');
   assert.match(chat, /TomorrowAPI\.syncSettings\(\{\s*theme:/, '主题同步应走 syncSettings');
   assert.match(memory, /TomorrowAPI\.syncSettings\(\{\s*voice:/, '语音同步应走 syncSettings');
   assert.match(chat, /偏好没存上|没存上：/, '偏好开关失败应有可见提示');
   assert.match(chat, /expectedVersion/, '偏好开关在开态应带快照 CAS 元数据');
-  const today = read('public/js/tomorrow-today.js');
+  assert.match(renderer, /action: 'recover'/, '渲染器应有独立 recover 恢复路径');
+  assert.match(renderer, /tm-card-feedback-pending-v1/, '渲染器应持久化 pending operationId 供超时/刷新恢复');
+    assert.match(core, /写成功后再次递增 GET epoch/, 'TomorrowAPI 写成功后应再次失效 GET 缓存/epoch');
+    assert.match(chat, /function apiSend[\s\S]{0,500}TomorrowAPI\.invalidate\(\)[\s\S]{0,1200}TomorrowAPI\.invalidate\(\)/, 'chat apiSend 非 GET 写前后也应失效 GET 缓存');
+    assert.match(chat, /function apiSend[\s\S]{0,700}proactive\/tick[\s\S]{0,700}clearGetOnWrite/, 'apiSend 的 proactive/tick 心跳必须与 TomorrowAPI.post 同样豁免清 GET 缓存，避免首屏重复请求');
+    const today = read('public/js/tomorrow-today.js');
   assert.match(today, /todayBatchesOnFeedback[\s\S]{0,700}invalidate\(\)[\s\S]{0,500}todayBatchesLoadFirst\(true\)/, '批次卡反馈生效后应失效 GET 缓存并重新拉取批次');
 });
 
@@ -621,14 +654,40 @@ test('渲染器联动：四类卡片按钮真实走 /api/tomorrow/feedback/card�
   const renderToken = auth.issueSession(RENDER_ACTOR);
   const previousActor = process.env.TOMORROW_DEMO_ACTOR;
   process.env.TOMORROW_DEMO_ACTOR = RENDER_ACTOR;
+  const storageData = {};
+  const fakeStorage = { getItem: (k) => Object.prototype.hasOwnProperty.call(storageData, k) ? storageData[k] : null, setItem: (k, v) => { storageData[k] = String(v); }, removeItem: (k) => { delete storageData[k]; } };
+  let dropNextCardPost = false; // 服务端已成功落库/应用，但响应在网络中丢失
+  let dropBeforeServerPost = false; // 请求未到服务端即断网
+  let queueNextCardPost = false; // 服务端已入队但只返回 202 queued（异常中断后待恢复）
+  const recordedPostBodies = [];
+  const baseFetch = async (url, init = {}) => {
+    const method = String(init.method || 'GET').toUpperCase();
+    if (url === '/api/tomorrow/feedback/card' && method === 'POST') {
+      const body = init.body ? JSON.parse(init.body) : {};
+      if (['useful', 'not-interested', 'report', 'adjust'].includes(body.action)) {
+        recordedPostBodies.push(body);
+        if (dropBeforeServerPost) { dropBeforeServerPost = false; throw new Error('simulated request lost'); }
+        if (dropNextCardPost) {
+          dropNextCardPost = false;
+          // 模拟服务端已成功应用，只是响应未回到浏览器
+          const realReq = new Request('http://local' + url, { method, headers: { ...(init.headers || {}), 'x-p5-session': renderToken }, body: init.body });
+          await cardRoute.POST(realReq);
+          throw new Error('simulated response lost');
+        }
+        if (queueNextCardPost) {
+          queueNextCardPost = false;
+          enqueueCardOperation(RENDER_ACTOR, body);
+          return new Response(JSON.stringify({ ok: true, object: 'card-feedback', operationStatus: 'queued', action: body.action, operationId: body.operationId }), { status: 202, headers: { 'content-type': 'application/json' } });
+        }
+      }
+    }
+    const req = new Request('http://local' + url, { method, headers: { ...(init.headers || {}), 'x-p5-session': renderToken }, body: init.body });
+    if (url === '/api/tomorrow/feedback/card') return method === 'GET' ? cardRoute.GET(req) : cardRoute.POST(req);
+    return new Response(JSON.stringify({ object: 'error', code: 'fixture.not_found' }), { status: 404 });
+  };
   const sandbox = {
-    document, console, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout,
-    fetch: async (url, init = {}) => {
-      const method = String(init.method || 'GET').toUpperCase();
-      const req = new Request('http://local' + url, { method, headers: { ...(init.headers || {}), 'x-p5-session': renderToken }, body: init.body });
-      if (url === '/api/tomorrow/feedback/card') return method === 'GET' ? cardRoute.GET(req) : cardRoute.POST(req);
-      return new Response(JSON.stringify({ object: 'error', code: 'fixture.not_found' }), { status: 404 });
-    },
+    document, console, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout, localStorage: fakeStorage,
+    fetch: baseFetch,
     };
     sandbox.window = sandbox;
     sandbox.TomorrowAPI = {
@@ -726,7 +785,536 @@ test('渲染器联动：四类卡片按钮真实走 /api/tomorrow/feedback/card�
     assert.ok(ctx.feedbackNoteEl.classList.contains('is-error'));
     assert.equal(btn(wrap, 'not_interested').disabled, false, '失败后按钮应恢复可重试');
     assert.equal(fbList(tStale.id).length, 0, '版本冲突不得落库');
+    // ===== task-120 P2-1 渲染器异常/重试/operationId 恢复（MANAGE_BYPASS=0，不依赖管理队列） =====
+    const countActionPosts = (taskId, action) => recordedPostBodies.filter((b) => b.targetId === taskId && b.action === action).length;
+    // A. 服务端已 applied 但响应丢失 → 本机 pending operationId 持久化；刷新（新渲染器实例）后同按钮回读恢复，不重复落库/计数
+    const tLost = seedTask('渲染器响应丢失任务');
+    const sigBeforeLost = { ...actorSignals() };
+    events = []; ctx = makeCtx(tLost, events); wrap = renderer.renderFeedback({}, ctx);
+    dropNextCardPost = true;
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.accepted === false && x.status === 0), '响应丢失失败事件');
+    assert.match(ctx.feedbackNoteEl.textContent, /网络不可用|未提交/);
+    assert.equal(fbList(tLost.id).length, 1, '服务端实际已落库（仅响应丢失）');
+    assert.equal(countActionPosts(tLost.id, 'useful'), 1);
+    assert.ok(storageData['tm-card-feedback-pending-v1'], 'pending operationId 应写入本机存储');
+    // 模拟刷新：新页面拿到旧页面已落盘的 localStorage 快照（旧渲染器实例/内存不再存在）
+    const reloadData = { ...storageData };
+    const reloadStorage = { getItem: (k) => Object.prototype.hasOwnProperty.call(reloadData, k) ? reloadData[k] : null, setItem: (k, v) => { reloadData[k] = String(v); }, removeItem: (k) => { delete reloadData[k]; } };
+    const sandbox2 = Object.assign({}, sandbox, { window: null, localStorage: reloadStorage });
+    sandbox2.window = sandbox2; sandbox2.TomorrowAPI = sandbox.TomorrowAPI; sandbox2.__tmSessionToken = sandbox.__tmSessionToken;
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'public/card-v2-renderer.js'), 'utf8'), sandbox2);
+    const renderer2 = sandbox2.CardV2Renderer;
+    const events2 = []; const ctx2 = makeCtx(tLost, events2); const wrap2 = renderer2.renderFeedback({}, ctx2);
+    btn(wrap2, 'useful').click();
+    await waitFor(() => events2.find((x) => x.done === true), '刷新后响应丢失恢复');
+    assert.equal(ctx2.feedbackNoteEl.textContent, '已生效（applied）');
+    assert.equal(btn(wrap2, 'useful').textContent, '已生效');
+    assert.equal(events2.find((x) => x.done === true)?.recovered, true, '恢复回执应标明 recovered');
+    assert.equal(fbList(tLost.id).length, 1, '恢复后不得重复落反馈');
+    assert.equal((actorSignals()['learning.feedback'] || 0) - (sigBeforeLost['learning.feedback'] || 0), 1, '恢复不得重复计学习信号');
+    assert.equal(countActionPosts(tLost.id, 'useful'), 1, '恢复不得以新 operationId 再次提交动作');
+    assert.equal(Object.keys(reloadData).length, 0, '刷新后恢复成功应清理 pending 存储');
+    // B. 服务端 202 queued 未生效 → 按钮变「重试确认」可点；再次点击经 recover 用同一 operationId 完成，不重复落库
+    const tQueued = seedTask('渲染器202待恢复任务');
+    const sigBeforeQueued = { ...actorSignals() };
+    events = []; ctx = makeCtx(tQueued, events); wrap = renderer.renderFeedback({}, ctx);
+    queueNextCardPost = true;
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.accepted === true && x.done === false && x.status === 'queued'), '202 queued 回执');
+    assert.match(ctx.feedbackNoteEl.textContent, /已受理（queued）/);
+    assert.equal(btn(wrap, 'useful').textContent, '重试确认');
+    assert.equal(btn(wrap, 'useful').disabled, false, 'queued 后应允许用户重试确认');
+    assert.equal(fbList(tQueued.id).length, 0, '202 不等于已生效');
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.done === true), '202 queued 后重试恢复');
+    assert.equal(ctx.feedbackNoteEl.textContent, '已生效（applied）');
+    assert.equal(btn(wrap, 'useful').textContent, '已生效');
+    assert.equal(fbList(tQueued.id).length, 1, '重试确认后只落一条反馈');
+    assert.equal((actorSignals()['learning.feedback'] || 0) - (sigBeforeQueued['learning.feedback'] || 0), 1, 'queued 恢复只计一次学习信号');
+    assert.equal(countActionPosts(tQueued.id, 'useful'), 1, 'queued 恢复不再发第二个动作请求');
+    // C. 请求未到服务端即断网：pending 保留；重试复用同一 operationId 重放原载荷，只落一条
+    const tOffline = seedTask('渲染器断网重试任务');
+    const sigBeforeOffline = { ...actorSignals() };
+    events = []; ctx = makeCtx(tOffline, events); wrap = renderer.renderFeedback({}, ctx);
+    dropBeforeServerPost = true;
+    btn(wrap, 'not_interested').click();
+    await waitFor(() => events.find((x) => x.accepted === false && x.status === 0), '断网失败事件');
+    assert.equal(fbList(tOffline.id).length, 0);
+    btn(wrap, 'not_interested').click();
+    await waitFor(() => events.find((x) => x.done === true), '断网后同 operationId 重放恢复');
+    const offlinePosts = recordedPostBodies.filter((b) => b.targetId === tOffline.id && b.action === 'not-interested');
+    assert.equal(offlinePosts.length, 2, '断网后重试应重放同一请求（而非换新 operationId 丢失旧操作）');
+    assert.equal(offlinePosts[0].operationId, offlinePosts[1].operationId, '重试必须复用同一 operationId');
+    assert.equal(fbList(tOffline.id).length, 1, '断网重放只落一条反馈');
+    assert.equal((actorSignals()['learning.disposition'] || 0) - (sigBeforeOffline['learning.disposition'] || 0), 1, '断网重放只计一次 disposition');
+    // D. 页面/进程中断遗留的 queued 操作（无本机 pending）：下次点击先经独立 recover 恢复，不重复新建
+    const tCrash = seedTask('渲染器遗留queued恢复任务');
+    const sigBeforeCrash = { ...actorSignals() };
+    enqueueCardOperation(RENDER_ACTOR, { action: 'not-interested', operationId: 'cf-ui-crash-1', targetType: 'task', targetId: tCrash.id, targetVersion: tCrash.version });
+    events = []; ctx = makeCtx(tCrash, events); wrap = renderer.renderFeedback({}, ctx);
+    btn(wrap, 'not_interested').click();
+    await waitFor(() => events.find((x) => x.done === true), '遗留 queued 自动恢复');
+    assert.equal(ctx.feedbackNoteEl.textContent, '已生效（applied）');
+    assert.equal(fbList(tCrash.id).length, 1, '遗留 queued 恢复应只落一条');
+    assert.equal(fbList(tCrash.id)[0].kind, 'not_interested');
+    assert.equal((actorSignals()['learning.disposition'] || 0) - (sigBeforeCrash['learning.disposition'] || 0), 1);
+    assert.equal(countActionPosts(tCrash.id, 'not-interested'), 0, '遗留 queued 恢复不得另起新 operationId 动作');
+    const remainingPending = JSON.parse(storageData['tm-card-feedback-pending-v1'] || '{}');
+    assert.equal(Object.keys(remainingPending).some((k) => k.includes(tQueued.id) || k.includes(tOffline.id) || k.includes(tCrash.id)), false, '本轮成功/恢复的 pending 记录应全部清理');
   } finally {
     if (previousActor === undefined) delete process.env.TOMORROW_DEMO_ACTOR; else process.env.TOMORROW_DEMO_ACTOR = previousActor;
+  }
+});
+
+// ============================================================================
+// 9. task-120 P2-1：operationId 异常恢复与管理队列/开关解耦（MANAGE_BYPASS=0 下独立 recover）。
+//    模拟「写入成功但 process 前中断」留下的 queued 操作；独立 recover 完成落库/学习事件，重放不重复；
+//    管理队列 recover 仍 404；跨 owner/未知/非法载荷拒绝；同 operationId 异载荷冲突。
+// ============================================================================
+test('P2-1 operationId 异常恢复：MANAGE_BYPASS=0 独立 recover 完成 queued 反馈/偏好且幂等，管理队列仍关闭', async () => {
+  const previousBypass = process.env.MANAGE_BYPASS;
+  process.env.MANAGE_BYPASS = '0';
+  try {
+    assert.equal(process.env.MANAGE_BYPASS, '0');
+    // 管理队列恢复仍关闭
+    const manageRecover = await call(await recoverRoute.POST(mk('POST', '/api/tomorrow/manage/recover', { body: {} })));
+    assert.equal(manageRecover.status, 404);
+    // 准备：授权偏好编辑（若前序测试未授权/被撤销）
+    let cap = store.managementPreferences.read(ACTOR).state.capabilities['preferences.edit'];
+    if (cap?.state !== 'granted') {
+      const snap = store.managementPreferences.read(ACTOR).snapshot;
+      const granted = casAs(ACTOR, 'p2-1-grant-pref', { type: 'grant', capabilityId: 'preferences.edit', state: 'granted', expectedCapabilityVersion: cap?.version ?? 0 }, snap);
+      assert.equal(granted.ok, true, JSON.stringify(granted));
+    }
+    const task = seedTask('异常恢复反馈任务');
+    const before = { ...signals() };
+    const usefulInput = { action: 'useful', operationId: 'cf-recover-useful-1', targetType: 'task', targetId: task.id, targetVersion: task.version };
+    enqueueCardOperation(ACTOR, usefulInput);
+    let state = await getCardState();
+    const queued = state.operations.find((op) => op.operationId === usefulInput.operationId);
+    assert.equal(queued?.status, 'queued', 'GET 应看到遗留 queued 操作');
+    assert.equal(defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id }).length, 0, '恢复前尚未落反馈');
+    // 非合法 recover 载荷
+    const extraField = await postCard({ action: 'recover', operationId: usefulInput.operationId, targetId: 'x' });
+    assert.equal(extraField.status, 400);
+    assert.equal(extraField.body.code, 'unknown_field');
+    const missingId = await postCard({ action: 'recover' });
+    assert.equal(missingId.status, 400);
+    assert.equal(missingId.body.code, 'invalid_input');
+    const unknown = await postCard({ action: 'recover', operationId: 'cf-recover-does-not-exist' });
+    assert.equal(unknown.status, 404);
+    assert.equal(unknown.body.code, 'not_found');
+    // 跨 owner：别人的 queued 操作不可由本账号恢复
+    const otherInput = { action: 'not-interested', operationId: 'cf-recover-other-1', targetType: 'task', targetId: task.id, targetVersion: task.version };
+    enqueueCardOperation('someone-else', otherInput);
+    const cross = await postCard({ action: 'recover', operationId: 'cf-recover-other-1' });
+    assert.equal(cross.status, 404, '不得跨 owner 恢复：' + JSON.stringify(cross.body));
+    const otherOp = defaultFeedbackStore().manageRead('someone-else').state.operations['cf-recover-other-1'];
+    assert.equal(otherOp.status, 'queued', '别人的 queued 操作必须保持原样');
+    // 独立 recover：不经过 /manage/recover、不改 MANAGE_BYPASS，完成落库+学习事件
+    const rec = await postCard({ action: 'recover', operationId: usefulInput.operationId });
+    assert.equal(rec.status, 200, JSON.stringify(rec.body));
+    assert.equal(rec.body.operationStatus, 'applied');
+    assert.equal(rec.body.recovered, true);
+    assert.equal(rec.body.action, 'useful');
+    assert.ok(rec.body.feedbackId, '恢复后应返回真实 feedbackId');
+    const rows = defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].kind, 'rating');
+    assert.equal(rows[0].rating, 'up');
+    assert.equal((signals()['learning.feedback'] || 0) - (before['learning.feedback'] || 0), 1, '恢复应用只计一次学习信号');
+    assert.equal((await getCardState()).operations.find((op) => op.operationId === usefulInput.operationId)?.status, 'applied');
+    // 重放 recover 幂等：不重复落库/不重复计学习信号
+    const recAgain = await postCard({ action: 'recover', operationId: usefulInput.operationId });
+    assert.equal(recAgain.status, 200, JSON.stringify(recAgain.body));
+    assert.equal(recAgain.body.operationStatus, 'applied');
+    assert.equal(recAgain.body.feedbackId, rec.body.feedbackId);
+    assert.equal(defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id }).length, 1);
+    assert.equal((signals()['learning.feedback'] || 0) - (before['learning.feedback'] || 0), 1, '重放 recover 不重复计数');
+    // 同 operationId 同载荷普通 POST 重放幂等；异载荷 → 409 operation_conflict（不新建）
+    const replay = await postCard(usefulInput);
+    assert.equal(replay.status, 200, JSON.stringify(replay.body));
+    assert.equal(replay.body.feedbackId, rec.body.feedbackId);
+    assert.equal(defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id }).length, 1);
+    const conflict = await postCard({ ...usefulInput, targetVersion: task.version + 1 });
+    assert.equal(conflict.status, 409, JSON.stringify(conflict.body));
+    assert.equal(conflict.body.code, 'operation_conflict');
+    assert.equal(defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id }).length, 1);
+    // 遗留 queued adjust 同样独立恢复：授权+CAS 重验在 process 内完成，写偏好并推进版本，重放不重复推进/不重复学习信号
+    const taskAdj = seedTask('异常恢复偏好任务');
+    const snap0 = store.managementPreferences.read(ACTOR).snapshot;
+    const beforePref = signals()['learning.preference'] || 0;
+    const adjustInput = { action: 'adjust', operationId: 'cf-recover-adjust-1', targetType: 'task', targetId: taskAdj.id, targetVersion: taskAdj.version, content: { text: '恢复后默认简洁' }, expectedVersion: snap0.version, expectedHash: snap0.contentHash };
+    enqueueCardOperation(ACTOR, adjustInput);
+    assert.equal((await getCardState()).preferenceText, '', '恢复前管理偏好文本未写');
+    const adjRec = await postCard({ action: 'recover', operationId: adjustInput.operationId });
+    assert.equal(adjRec.status, 200, JSON.stringify(adjRec.body));
+    assert.equal(adjRec.body.operationStatus, 'applied');
+    assert.equal(adjRec.body.recovered, true);
+    assert.equal(adjRec.body.preferenceText, '恢复后默认简洁');
+    assert.equal(adjRec.body.snapshot.version, snap0.version + 1, 'queued adjust 恢复应走同一 CAS，版本 +1');
+    assert.equal((await prefs()).items.find((row) => row.id === 'manage-text')?.text, '恢复后默认简洁');
+    assert.equal((signals()['learning.preference'] || 0) - beforePref, 1, '恢复 adjust 计一次 preference.changed');
+    const adjAgain = await postCard({ action: 'recover', operationId: adjustInput.operationId });
+    assert.equal(adjAgain.status, 200, JSON.stringify(adjAgain.body));
+    assert.equal(adjAgain.body.snapshot.version, snap0.version + 1, '重放 recover 不重复推进版本');
+    assert.equal((signals()['learning.preference'] || 0) - beforePref, 1, '重放 recover 不重复计 preference.changed');
+    // 清理管理文本，避免影响后续用例
+    const snapClean = store.managementPreferences.read(ACTOR).snapshot;
+    const cleaned = casAs(ACTOR, 'p2-1-cleanup-manage-text', { type: 'preferenceEntry', id: 'manage-text', remove: true }, snapClean);
+    assert.equal(cleaned.ok, true, JSON.stringify(cleaned));
+  } finally {
+    if (previousBypass === undefined) delete process.env.MANAGE_BYPASS; else process.env.MANAGE_BYPASS = previousBypass;
+  }
+});
+
+// ============================================================================
+// 10. task-120 P2-2：managed 偏好合并读取 vs 旧修改/删除路径统一。
+//     关态（0）下：合并列表里可见的 managed 条目经旧 POST 修改/旧 DELETE 删除命中同一来源；
+//     旧表+管理同 id 时按读合并同一权重判定来源，删除同时清两侧/写墓碑，不出现「删了又出现」；
+//     开态（1）下：旧表行/管理行都在列表内可改可删，旧表行删除后用墓碑隐藏、改/删不与读取矛盾。
+// ============================================================================
+test('P2-2 merged 偏好同源更新/删除：MANAGE_BYPASS=0/1 下合并列表每条可改可删、删除不复活', async () => {
+  const previousBypass = process.env.MANAGE_BYPASS;
+  const actor0 = 'pref-merge-zero';
+  const actor0b = 'pref-merge-zero-b';
+  const actor1 = 'pref-merge-one';
+  try {
+    process.env.MANAGE_BYPASS = '0';
+    // ---- A. 关态：仅存在于管理权威的条目可经旧接口改/删 ----
+    await withExpectedActor(actor0, async (token) => {
+      const req = (method, url, body) => mk(method, url, { body, token });
+      const get = async () => { const r = await call(await prefsRoute.GET(req('GET', '/api/tomorrow/preferences'))); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+      let snap = store.managementPreferences.read(actor0).snapshot;
+      const granted = await casAs(actor0, 'pm0-grant', { type: 'grant', capabilityId: 'preferences.edit', state: 'granted', expectedCapabilityVersion: 0 }, snap);
+      assert.equal(granted.ok, true, JSON.stringify(granted));
+      snap = store.managementPreferences.read(actor0).snapshot;
+      const added = await casAs(actor0, 'pm0-add', { type: 'preferenceEntry', id: 'managed-note', text: '来自管理权威' }, snap);
+      assert.equal(added.ok, true, JSON.stringify(added));
+      snap = store.managementPreferences.read(actor0).snapshot;
+      const textSet = await casAs(actor0, 'pm0-text', { type: 'preferences', text: '管理文本' }, snap);
+      assert.equal(textSet.ok, true, JSON.stringify(textSet));
+      let list = await get();
+      assert.ok(list.items.some((row) => row.id === 'managed-note' && row.text === '来自管理权威'), '关态 GET 合并列出管理条目');
+      assert.ok(list.items.some((row) => row.id === 'manage-text' && row.text === '管理文本'), '关态 GET 合并列出管理文本');
+      // 旧 POST 修改 managed preferenceEntry（无 CAS 元数据 → 关态以当前快照为基线）
+      let r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'managed-note', text: '旧改口更新管理条目' })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.preference?.text, '旧改口更新管理条目');
+      assert.equal(r.body.modified, true);
+      list = await get();
+      assert.equal(list.items.find((row) => row.id === 'managed-note')?.text, '旧改口更新管理条目', '修改后 GET 读回新值（不是 404/旧值）');
+      assert.equal(store.managementPreferences.read(actor0).state.content.preferenceEntries['managed-note'].text, '旧改口更新管理条目', '修改实际落到管理权威');
+      // 旧 POST 修改 manage-text 同样命中管理权威
+      r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'manage-text', text: '旧改口改管理文本' })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.preference?.text, '旧改口改管理文本');
+      list = await get();
+      assert.equal(list.items.find((row) => row.id === 'manage-text')?.text, '旧改口改管理文本');
+      const cardState = await call(await cardRoute.GET(req('GET', '/api/tomorrow/feedback/card')));
+      assert.equal(cardState.status, 200);
+      assert.equal(cardState.body.preferenceText, '旧改口改管理文本', 'card-feedback 回读同步更新');
+      // 旧 POST 带过期 CAS 元数据 → 409，不改写
+      r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'managed-note', text: '过期快照不应覆盖', operationId: 'pm0-stale', expectedVersion: 0, expectedHash: 'stale-hash' })));
+      assert.equal(r.status, 409, JSON.stringify(r.body));
+      assert.equal(r.body.code, 'version_conflict');
+      assert.equal((await get()).items.find((row) => row.id === 'managed-note')?.text, '旧改口更新管理条目');
+      // 旧 DELETE 删除仅存在于管理权威的 preferenceEntry → 写墓碑，GET 消失；同 operationId 重放幂等，换/无 operationId 重删 404
+      let del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/managed-note', { operationId: 'pm0-del-managed' }), p('managed-note')));
+      assert.equal(del.status, 200, JSON.stringify(del.body));
+      assert.equal((await get()).items.some((row) => row.id === 'managed-note'), false, '删除后 GET 不再出现');
+      del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/managed-note', { operationId: 'pm0-del-managed' }), p('managed-note')));
+      assert.equal(del.status, 200, '同 operationId 重放删除应幂等成功：' + JSON.stringify(del.body));
+      del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/managed-note', {}), p('managed-note')));
+      assert.equal(del.status, 404, '无新操作的回执/换 operationId 重删 404');
+      // 旧 DELETE manage-text → 清空并读回空
+      del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/manage-text', { operationId: 'pm0-del-text' }), p('manage-text')));
+      assert.equal(del.status, 200, JSON.stringify(del.body));
+      assert.equal((await get()).items.some((row) => row.id === 'manage-text'), false);
+      assert.equal(store.managementPreferences.read(actor0).state.content.text, '');
+      assert.equal((await call(await cardRoute.GET(req('GET', '/api/tomorrow/feedback/card')))).body.preferenceText, '');
+      // 旧表行仍保持旧行为：可改可删，重复删 404
+      r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { text: '关态旧表新偏好' })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      const legacyId = r.body.preference.id;
+      r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: legacyId, text: '关态旧表偏好改' })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal((await get()).items.find((row) => row.id === legacyId)?.text, '关态旧表偏好改');
+      del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/' + legacyId, {}), p(legacyId)));
+      assert.equal(del.status, 200, JSON.stringify(del.body));
+      assert.equal((await get()).items.some((row) => row.id === legacyId), false);
+      del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/' + legacyId, {}), p(legacyId)));
+      assert.equal(del.status, 404, '旧表行重复删除 404 保持');
+    });
+    // ---- B. 关态：旧表 + 管理同 id，按合并读同一权重判定来源；删除两侧都清，不能删了又出现 ----
+    await withExpectedActor(actor0b, async (token) => {
+      const req = (method, url, body) => mk(method, url, { body, token });
+      const get = async () => { const r = await call(await prefsRoute.GET(req('GET', '/api/tomorrow/preferences'))); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+      let snap = store.managementPreferences.read(actor0b).snapshot;
+      let granted = await casAs(actor0b, 'pm0b-grant', { type: 'grant', capabilityId: 'preferences.edit', state: 'granted', expectedCapabilityVersion: 0 }, snap);
+      assert.equal(granted.ok, true, JSON.stringify(granted));
+      // B1: 管理条目较新 → 读显示管理值；旧改命中管理源；旧删同时墓碑+删旧表，不复活
+      store.explicitPrefs.create({ id: 'shared-pref', ownerId: actor0b, text: '旧表旧值', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
+      snap = store.managementPreferences.read(actor0b).snapshot;
+      let added = await casAs(actor0b, 'pm0b-shared', { type: 'preferenceEntry', id: 'shared-pref', text: '管理新值' }, snap);
+      assert.equal(added.ok, true, JSON.stringify(added));
+      let list = await get();
+      assert.equal(list.items.find((row) => row.id === 'shared-pref')?.text, '管理新值', '管理较新时读显示管理值');
+      let r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'shared-pref', text: '旧改口更新管理新值' })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.preference?.text, '旧改口更新管理新值');
+      assert.equal(store.explicitPrefs.get('shared-pref').text, '旧表旧值', '旧改命中管理源，不误改旧表行');
+      assert.equal((await get()).items.find((row) => row.id === 'shared-pref')?.text, '旧改口更新管理新值');
+      let del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/shared-pref', {}), p('shared-pref')));
+      assert.equal(del.status, 200, JSON.stringify(del.body));
+      assert.equal(store.explicitPrefs.get('shared-pref'), null, '删除同 id 时旧表残留行一并清掉');
+      assert.equal((await get()).items.some((row) => row.id === 'shared-pref'), false, '删除后 GET 立即消失');
+      assert.equal((await get()).items.some((row) => row.id === 'shared-pref'), false, '再次 GET 不复活');
+      // B2: 旧表行较新（管理旧） → 读显示旧表值；旧改命中旧表源（不误写管理）；旧删同时墓碑管理旧条目，删后不复活
+      const older = Date.now() - 60000;
+      const legacyNewerAt = new Date(Date.now() - 30000).toISOString();
+      store.explicitPrefs.create({ id: 'legacy-newer', ownerId: actor0b, text: '旧表更新值', createdAt: legacyNewerAt, updatedAt: legacyNewerAt });
+      snap = store.managementPreferences.read(actor0b).snapshot;
+      added = await store.managementPreferences.compareAndSet({ actor: actor0b, operationId: 'pm0b-older', payload: { type: 'preferenceEntry', id: 'legacy-newer', text: '管理旧值' }, expectedVersion: snap.version, expectedHash: snap.contentHash, nowMs: older });
+      assert.equal(added.ok, true, JSON.stringify(added));
+      list = await get();
+      assert.equal(list.items.find((row) => row.id === 'legacy-newer')?.text, '旧表更新值', '旧表较新时读合并保留旧表值');
+      r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'legacy-newer', text: '旧改口更新旧表行' })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.preference?.text, '旧改口更新旧表行');
+      assert.equal(store.explicitPrefs.get('legacy-newer').text, '旧改口更新旧表行', '旧改命中旧表源');
+      assert.equal(store.managementPreferences.read(actor0b).state.content.preferenceEntries['legacy-newer'].text, '管理旧值', '旧改未误写管理旧条目');
+      assert.equal((await get()).items.find((row) => row.id === 'legacy-newer')?.text, '旧改口更新旧表行');
+      del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/legacy-newer', {}), p('legacy-newer')));
+      assert.equal(del.status, 200, JSON.stringify(del.body));
+      assert.equal(store.explicitPrefs.get('legacy-newer'), null);
+      assert.equal(store.managementPreferences.read(actor0b).state.content.preferenceEntries['legacy-newer'], null, '管理旧条目写墓碑，防止旧表删除后它又出现');
+      assert.equal((await get()).items.some((row) => row.id === 'legacy-newer'), false, '旧表删除后管理旧条目不得再出现');
+      assert.equal((await get()).items.some((row) => row.id === 'legacy-newer'), false, '再次 GET 仍不出现');
+    });
+    // ---- C. 开态（MANAGE_BYPASS=1）：合并列表里的旧表行/管理行都改/删一致 ----
+    process.env.MANAGE_BYPASS = '1';
+    await withExpectedActor(actor1, async (token) => {
+      const req = (method, url, body) => mk(method, url, { body, token });
+      const get = async () => { const r = await call(await prefsRoute.GET(req('GET', '/api/tomorrow/preferences'))); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+      let snap = store.managementPreferences.read(actor1).snapshot;
+      let granted = await casAs(actor1, 'pm1-grant', { type: 'grant', capabilityId: 'preferences.edit', state: 'granted', expectedCapabilityVersion: 0 }, snap);
+      assert.equal(granted.ok, true, JSON.stringify(granted));
+      // 旧表行（无管理条目）在开态合并读取可见
+      store.explicitPrefs.create({ id: 'legacy-only', ownerId: actor1, text: '旧表行值', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+      let list = await get();
+      assert.equal(list.items.find((row) => row.id === 'legacy-only')?.text, '旧表行值', '开态合并读可见旧表行');
+      // 开态旧 POST（带 CAS）修改旧表行 → CAS 写管理条目覆写，读回新值
+      let r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'legacy-only', text: '开态改旧表行', operationId: 'pm1-upd-legacy', expectedVersion: list.version, expectedHash: list.contentHash })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.preference?.text, '开态改旧表行');
+      list = await get();
+      assert.equal(list.items.find((row) => row.id === 'legacy-only')?.text, '开态改旧表行');
+      // 开态旧 DELETE（带 CAS）删除这条可见记录 → 管理墓碑隐藏旧表行，GET 不再出现，再 POST 同 id 404
+      let del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/legacy-only', { operationId: 'pm1-del-legacy', expectedVersion: list.version, expectedHash: list.contentHash }), p('legacy-only')));
+      assert.equal(del.status, 200, JSON.stringify(del.body));
+      assert.equal((await get()).items.some((row) => row.id === 'legacy-only'), false, '开态删除后 GET 不再出现');
+      r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: 'legacy-only', text: '已删不应可改', operationId: 'pm1-upd-hidden', expectedVersion: (await get()).version, expectedHash: (await get()).contentHash })));
+      assert.equal(r.status, 404, '已删/隐藏记录改应 404：' + JSON.stringify(r.body));
+      // 开态新建管理偏好 → 改 → 删（带 CAS）完整一致
+      let prefList = await get();
+      r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { text: '开态新建偏好', operationId: 'pm1-create', expectedVersion: prefList.version, expectedHash: prefList.contentHash })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      const pid = r.body.preference.id;
+      prefList = await get();
+      r = await call(await prefsRoute.POST(req('POST', '/api/tomorrow/preferences', { id: pid, text: '开态修改偏好', operationId: 'pm1-update', expectedVersion: prefList.version, expectedHash: prefList.contentHash })));
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      prefList = await get();
+      assert.equal(prefList.items.find((row) => row.id === pid)?.text, '开态修改偏好');
+      del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/' + pid, { operationId: 'pm1-delete', expectedVersion: prefList.version, expectedHash: prefList.contentHash }), p(pid)));
+      assert.equal(del.status, 200, JSON.stringify(del.body));
+      assert.equal((await get()).items.some((row) => row.id === pid), false);
+      // 保护项 setting-* 仍明确 403（不是静默成功/404）
+      del = await call(await prefsIdRoute.DELETE(req('DELETE', '/api/tomorrow/preferences/setting-theme', { operationId: 'pm1-del-setting', expectedVersion: (await get()).version, expectedHash: (await get()).contentHash }), p('setting-theme')));
+      assert.equal(del.status, 403);
+      assert.equal(del.body.code, 'preference_protected');
+    });
+  } finally {
+    process.env.MANAGE_BYPASS = previousBypass;
+  }
+});
+
+// ============================================================================
+// 11. task-120 P2-3：POST 成功后 GET 的缓存/epoch/inflight 竞争。
+//     真实加载 public/js/tomorrow-core.js（vm + 最小 DOM + 可控 fetch），用 deferred + 真实延时权重覆盖：
+//       · 写进行中启动的 GET 在写完成前/后返回两种时序；
+//       · 写前启动的旧 GET 在写完成后返回；
+//       · 写进行中的 inflight GET 合并与写后必须新拉；
+//       · sendResult/syncSettings/post/patch/del 以及正常 TTL 缓存仍命中。
+// ============================================================================
+test('P2-3 写成功后 GET 不回填 stale 缓存：post/sendResult/patch/del/syncSettings 并发时序与 inflight', async () => {
+  const vm = await import('node:vm');
+  const coreSource = fs.readFileSync(path.join(ROOT, 'public/js/tomorrow-core.js'), 'utf8');
+  const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+  const jsonResponse = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
+  const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
+  async function waitUntil(pred, label, timeoutMs = 2000) {
+    const end = Date.now() + timeoutMs;
+    while (Date.now() < end) { if (pred()) return; await delay(2); }
+    throw Error('等待超时：' + label);
+  }
+  function makeCore(handler) {
+    const noop = () => {};
+    function mkEl() {
+      return {
+        tagName: 'DIV', children: [], style: { setProperty: noop, removeProperty: noop }, dataset: {}, hidden: false, disabled: false, value: '', innerHTML: '', textContent: '', scrollTop: 0, scrollHeight: 0,
+        classList: { add: noop, remove: noop, toggle: () => false, contains: () => false },
+        setAttribute: noop, getAttribute: () => null, removeAttribute: noop, addEventListener: noop, removeEventListener: noop,
+        appendChild(c) { return c; }, insertBefore(c) { return c; }, remove: noop, focus: noop, click: noop,
+        querySelector: () => mkEl(), querySelectorAll: () => [], closest: () => null,
+        getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }), before: noop, after: noop, replaceWith: noop, contains: () => false,
+      };
+    }
+    const doc = {
+      documentElement: mkEl(), body: mkEl(), head: mkEl(), activeElement: null, hidden: false, visibilityState: 'visible',
+      querySelector: () => mkEl(), querySelectorAll: () => [], getElementById: () => mkEl(),
+      createElement: () => mkEl(), createTextNode: (t) => ({ textContent: t }), createComment: () => mkEl(), createDocumentFragment: () => mkEl(),
+      addEventListener: noop, removeEventListener: noop,
+    };
+    const lsData = {};
+    const storage = { getItem: (k) => Object.prototype.hasOwnProperty.call(lsData, k) ? lsData[k] : null, setItem: (k, v) => { lsData[k] = String(v); }, removeItem: (k) => { delete lsData[k]; } };
+    const wrappedFetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (u.endsWith('/api/tomorrow/session')) return jsonResponse({ token: 'test-token' });
+      return handler(u, opts || {});
+    };
+    const win = { TOMORROW_API_BASE: '', matchMedia: () => ({ matches: false, addEventListener: noop, addListener: noop }), addEventListener: noop, removeEventListener: noop, scrollTo: noop, localStorage: storage, document: doc, navigator: {}, location: { href: 'https://fixture.test/' }, setTimeout, clearTimeout, setInterval, clearInterval };
+    const sandbox = { console, document: doc, localStorage: storage, window: win, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout, setInterval, clearInterval, fetch: wrappedFetch, AbortController, Promise, Blob, crypto: globalThis.crypto };
+    win.window = win; Object.assign(win, { console, URL, TextEncoder, TextDecoder, AbortController, fetch: wrappedFetch, Promise });
+    vm.runInNewContext(coreSource, sandbox);
+    return win.TomorrowAPI;
+  }
+  const PATH = '/api/tomorrow/items';
+  async function runWriteRace(method, getDelay, writeDelay) {
+    const label = method + ' getDelay=' + getDelay + ' writeDelay=' + writeDelay;
+    let getCalls = 0, writeCalls = 0;
+    const writeGate = deferred(); const staleGate = deferred();
+    const api = makeCore(async (url, opts) => {
+      const m = String(opts.method || 'GET').toUpperCase();
+      if (url === PATH && m === 'GET') {
+        getCalls++;
+        if (getCalls === 1) { await delay(getDelay); return staleGate.promise; }
+        return jsonResponse({ ok: true, value: 'fresh-' + getCalls });
+      }
+      if (url === PATH && m === (method === 'SEND_POST' ? 'POST' : method)) {
+        writeCalls++;
+        await delay(writeDelay);
+        return writeGate.promise;
+      }
+      throw Error('unexpected ' + m + ' ' + url);
+    });
+    let writeP;
+    if (method === 'POST') writeP = api.post(PATH, { n: 1 });
+    else if (method === 'SEND_POST') writeP = api.sendResult('POST', PATH, { n: 1 });
+    else if (method === 'PATCH') writeP = api.patch(PATH, { n: 1 });
+    else if (method === 'DELETE') writeP = api.del(PATH);
+    else throw Error('bad method ' + method);
+    await waitUntil(() => writeCalls === 1, label + ' 写请求发出');
+    const staleP = api.getResult(PATH); // 写进行中启动的 GET：旧值
+    await waitUntil(() => getCalls === 1, label + ' 写中 GET 发出');
+    // 用真实延时权重控制两个响应到达先后：0/25 与 25/0 覆盖「旧 GET 先回填」与「写先完成再回填」两向竞争
+    setTimeout(() => { writeGate.resolve(jsonResponse({ ok: true, value: 'written' })); }, writeDelay);
+    setTimeout(() => { staleGate.resolve(jsonResponse({ ok: true, value: 'stale-1' })); }, getDelay);
+    await writeP;
+    const staleRes = await staleP;
+    assert.equal(staleRes.ok, true);
+    assert.equal(staleRes.data.value, 'stale-1', label + '：写中 GET 本身返回旧值（in-flight 事实）');
+    const fresh = await api.getResult(PATH);
+    assert.equal(fresh.data.value, 'fresh-2', label + '：写成功后 GET 不得回填/命中 stale 缓存');
+    assert.equal(getCalls, 2, label + '：写后应重新发起 GET');
+    const cached = await api.getResult(PATH);
+    assert.equal(cached.data.value, 'fresh-2');
+    assert.equal(getCalls, 2, label + '：正常短 TTL 缓存仍命中');
+  }
+  for (const method of ['POST', 'SEND_POST', 'PATCH', 'DELETE']) {
+    await runWriteRace(method, 0, 25); // 写中 GET 先返回并尝试缓存，写后完成
+    await runWriteRace(method, 25, 0); // 写先完成，写中 GET 后返回并尝试缓存
+  }
+  // 写开始前就发出的旧 GET，在写成功后返回：不得回填
+  {
+    let getCalls = 0, writeCalls = 0; const oldGate = deferred(); const writeGate = deferred();
+    const api = makeCore(async (url, opts) => {
+      const m = String(opts.method || 'GET').toUpperCase();
+      if (url === PATH && m === 'GET') { getCalls++; if (getCalls === 1) return oldGate.promise; return jsonResponse({ ok: true, value: 'fresh-' + getCalls }); }
+      if (url === PATH && m === 'POST') { writeCalls++; return writeGate.promise; }
+      throw Error('unexpected ' + m + ' ' + url);
+    });
+    const oldP = api.getResult(PATH);
+    await waitUntil(() => getCalls === 1, '写前 GET 发出');
+    const writeP = api.post(PATH, { n: 1 });
+    await waitUntil(() => writeCalls === 1, '写发出');
+    writeGate.resolve(jsonResponse({ ok: true }));
+    await writeP;
+    oldGate.resolve(jsonResponse({ ok: true, value: 'stale-before-write' }));
+    const oldRes = await oldP;
+    assert.equal(oldRes.data.value, 'stale-before-write');
+    const fresh = await api.getResult(PATH);
+    assert.equal(fresh.data.value, 'fresh-2', '写前启动、写后返回的旧 GET 不得回填缓存');
+    assert.equal(getCalls, 2);
+  }
+  // 写进行中同一路径 inflight 合并：两个读共享旧请求；写成功后下一次读必须新拉，不能命中旧 inflight/缓存
+  {
+    let getCalls = 0, writeCalls = 0; const staleGate = deferred(); const writeGate = deferred();
+    const api = makeCore(async (url, opts) => {
+      const m = String(opts.method || 'GET').toUpperCase();
+      if (url === PATH && m === 'GET') { getCalls++; if (getCalls === 1) return staleGate.promise; return jsonResponse({ ok: true, value: 'fresh-' + getCalls }); }
+      if (url === PATH && m === 'POST') { writeCalls++; return writeGate.promise; }
+      throw Error('unexpected ' + m + ' ' + url);
+    });
+    const writeP = api.post(PATH, { n: 1 });
+    await waitUntil(() => writeCalls === 1, 'inflight 场景写发出');
+    const g1 = api.getResult(PATH);
+    const g2 = api.getResult(PATH);
+    await waitUntil(() => getCalls === 1, 'inflight GET 发出');
+    await delay(5);
+    assert.equal(getCalls, 1, '写中相同 epoch 的 GET 应合并 inflight');
+    writeGate.resolve(jsonResponse({ ok: true }));
+    await writeP;
+    staleGate.resolve(jsonResponse({ ok: true, value: 'stale-inflight' }));
+    const [r1, r2] = await Promise.all([g1, g2]);
+    assert.equal(r1.data.value, 'stale-inflight');
+    assert.equal(r2.data.value, 'stale-inflight');
+    const fresh = await api.getResult(PATH);
+    assert.equal(fresh.data.value, 'fresh-2', '写成功后新 GET 不得复用旧 inflight/缓存');
+    assert.equal(getCalls, 2);
+  }
+  // syncSettings（sendResult GET→POST→GET）端到端：POST 进行中启动的旧设置 GET 在写成功后不能回填
+  {
+    let getCalls = 0, postCalls = 0; const postGate = deferred(); const staleGate = deferred(); let postedBody = null;
+    const api = makeCore(async (url, opts) => {
+      const m = String(opts.method || 'GET').toUpperCase();
+      if (url === '/api/tomorrow/settings' && m === 'GET') {
+        getCalls++;
+        if (getCalls === 1) return jsonResponse({ object: 'settings', theme: null, fontSize: null, voice: { asr: null, tts: null, read: null }, version: 0, contentHash: 'h0' });
+        if (getCalls === 2) return staleGate.promise;
+        return jsonResponse({ object: 'settings', theme: 'dark', fontSize: null, voice: { asr: null, tts: null, read: null }, version: 1, contentHash: 'h1' });
+      }
+      if (url === '/api/tomorrow/settings' && m === 'POST') { postCalls++; postedBody = JSON.parse(opts.body || '{}'); return postGate.promise; }
+      throw Error('unexpected ' + m + ' ' + url);
+    });
+    const syncP = api.syncSettings({ theme: 'dark' });
+    await waitUntil(() => postCalls === 1, 'syncSettings POST 发出');
+    assert.equal(postedBody.theme, 'dark');
+    assert.ok(postedBody.operationId, 'syncSettings 应带 operationId');
+    assert.equal(postedBody.expectedVersion, 0, 'syncSettings 带最新快照 version');
+    assert.equal(postedBody.expectedHash, 'h0', 'syncSettings 带最新快照 contentHash');
+    const staleP = api.getResult('/api/tomorrow/settings');
+    await waitUntil(() => getCalls === 2, 'syncSettings POST 中旧 GET 发出');
+    postGate.resolve(jsonResponse({ object: 'settings', theme: 'dark', version: 1, contentHash: 'h1' }));
+    const synced = await syncP;
+    assert.equal(synced.ok, true);
+    assert.equal(synced.data.theme, 'dark');
+    staleGate.resolve(jsonResponse({ object: 'settings', theme: null, version: 0, contentHash: 'h0' }));
+    await staleP;
+    const after = await api.getResult('/api/tomorrow/settings');
+    assert.equal(after.data.theme, 'dark', 'syncSettings POST 成功后 GET 必须读到新值，不能回填旧设置');
+    assert.equal(after.data.version, 1);
+    assert.equal(getCalls, 3);
   }
 });

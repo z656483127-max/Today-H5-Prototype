@@ -55,17 +55,37 @@
     } catch (e) {}
   }
 
-  var items = [], unread = 0, loaded = false, loadFailed = false;
-  var entryBtn = null, badge = null, banner = null, drawer = null, drawerBody = null, lastFocus = null;
+  var items = [], unread = 0, loaded = false, loadFailed = false, degraded = false, degradedReason = '';
+  var entryBtn = null, badge = null, banner = null, drawer = null, drawerBody = null, lastFocus = null, syncMark = null;
   var timer = null, backoffMs = POLL_MS, inflight = false, firstLoad = true;
 
+  function listPayload(data) {
+    return data && typeof data === 'object' && Array.isArray(data.items) ? data : null;
+  }
+  function renderEntryState() {
+    if (!entryBtn) return;
+    var mode = loadFailed ? 'error' : (degraded ? 'stale' : 'ok');
+    entryBtn.setAttribute('data-sync', mode);
+    if (entryBtn.classList) {
+      entryBtn.classList.toggle('ntf-entry-error', mode === 'error');
+      entryBtn.classList.toggle('ntf-entry-stale', mode === 'stale');
+    }
+    var label;
+    if (mode === 'error') label = '到点提醒（同步失败，点击查看并重试）';
+    else if (mode === 'stale') label = '到点提醒（可能不是最新，点击查看并重试）';
+    else label = unread > 0 ? '到点提醒，' + unread + ' 条未读' : '到点提醒';
+    entryBtn.setAttribute('aria-label', label);
+    try { entryBtn.title = mode === 'error' ? '提醒同步失败，点击查看并重试' : (mode === 'stale' ? '提醒可能不是最新，点击查看并重试' : ''); } catch (e) {}
+    if (syncMark) syncMark.hidden = mode === 'ok';
+    if (drawer) drawer.setAttribute('data-sync', mode);
+  }
   function renderBadge() {
     if (!badge) return;
     var text = unread > 99 ? '99+' : String(unread);
     if (badge.textContent !== text) badge.textContent = text;
     var show = unread > 0;
     if (badge.hidden === show) badge.hidden = !show;
-    if (entryBtn) entryBtn.setAttribute('aria-label', show ? '到点提醒，' + unread + ' 条未读' : '到点提醒');
+    renderEntryState();
   }
   function showBanner(item) {
     if (!banner) return;
@@ -89,6 +109,9 @@
     unread = typeof (data && data.unread) === 'number' ? data.unread
       : items.filter(function (x) { return x && !x.seenAt; }).length;
     loaded = true; loadFailed = false;
+    /* degraded=true：本次响应来自旧读口兜底，或主读口 200 但服务端补收失败（degraded 标记）。都不得冒充最新。 */
+    degraded = !!(opts && opts.stale) || !!(data && data.degraded === true);
+    degradedReason = (opts && opts.stale) ? 'legacy' : (data && data.degraded === true ? 'partial' : '');
     renderBadge();
     if (drawer && !drawer.hidden) renderList();
     if (!opts || !opts.skipBanner) {
@@ -111,15 +134,26 @@
     inflight = true;
     fetchJson('/api/tomorrow/views/inbox?limit=50').then(function (res) {
       /* B1 对齐：优先新只读视图；旧后端/视图异常时回退原列表接口，不改变铃铛行为。 */
-      if (res.ok && res.data) return res;
-      return fetchJson('/api/tomorrow/notifications?limit=50');
-    }).then(function (res) {
+      if (res && res.ok && listPayload(res.data)) return { res: res, source: 'inbox' };
+      return fetchJson('/api/tomorrow/notifications?limit=50').then(function (legacy) {
+        if (legacy && legacy.ok && listPayload(legacy.data)) return { res: legacy, source: 'legacy' };
+        return { res: null, source: null };
+      });
+    }).catch(function () {
+      return { res: null, source: null };
+    }).then(function (outcome) {
       inflight = false;
-      if (res.ok && res.data) { backoffMs = POLL_MS; applyData(res.data); }
-      else {
+      var payload = outcome && outcome.res ? listPayload(outcome.res.data) : null;
+      if (payload) {
+        backoffMs = POLL_MS;
+        /* 旧读口仅作兜底：成功也不冒充最新，保留可见提示与重试，等主读口恢复后清除。 */
+        applyData(payload, { stale: outcome.source !== 'inbox' });
+      } else {
+        /* 主读口与旧读口都失败/响应不是合法列表：不丢旧列表、不伪装空或最新，标记同步失败并退避。 */
         loadFailed = true;
         backoffMs = Math.min(backoffMs * 2, 240000);
-        if (drawer && !drawer.hidden && !loaded) renderList();
+        renderBadge();
+        if (drawer && !drawer.hidden) renderList();
       }
       schedule();
     });
@@ -180,15 +214,34 @@
   function renderList() {
     if (!drawerBody) return;
     while (drawerBody.firstChild) drawerBody.removeChild(drawerBody.firstChild);
-    if (!loaded && loadFailed) {
-      var box = el('div', 'ntf-state');
-      box.appendChild(el('p', 'ntf-note', '提醒暂时读不到，检查一下网络再试。'));
+    var noticeKind = loadFailed ? 'error' : (degraded ? 'stale' : '');
+    if (drawer) drawer.setAttribute('data-sync', loadFailed ? 'error' : (degraded ? 'stale' : 'ok'));
+    if (noticeKind) {
+      /* 同步失败/兜底通道：固定安全文案 + 重试；绝不回显服务端错误/路径/owner/堆栈，也不显示「暂时没有提醒」假空。 */
+      var box = el('div', 'ntf-state ntf-state-' + noticeKind);
+      box.setAttribute('role', 'alert');
+      box.setAttribute('data-sync', noticeKind);
+      var noteText;
+      if (loadFailed) {
+        noteText = !loaded ? '提醒暂时读不到，可能是服务暂时不可用，请稍后重试。'
+          : (items.length ? '提醒同步失败，下面显示的是上次的提醒，可能不是最新。' : '提醒同步失败，暂时无法确认有没有新提醒，请稍后重试。');
+      } else {
+        if (degradedReason === 'partial') {
+          noteText = items.length ? '提醒同步不完整，本次补收没有完成，下面显示的是已保存的提醒，可能不是最新。'
+            : '提醒同步不完整，本次补收没有完成，暂时无法确认有没有到点提醒，请稍后重试。';
+        } else {
+          noteText = items.length ? '提醒同步不完整，当前显示的是备用通道的数据，可能不是最新。'
+            : '提醒同步不完整，暂时无法确认有没有到点提醒，请稍后重试。';
+        }
+      }
+      box.appendChild(el('p', 'ntf-note', noteText));
       var retry = el('button', 'btn btn-ghost ntf-retry', '重试'); retry.type = 'button';
       retry.addEventListener('click', pollNow);
-      box.appendChild(retry); drawerBody.appendChild(box); return;
-    }
-    if (!items.length) {
-      drawerBody.appendChild(el('p', 'ntf-note', '暂时没有到点提醒'));
+      box.appendChild(retry); drawerBody.appendChild(box);
+      if (!items.length) return;
+    } else if (!items.length) {
+      /* 首次请求还在路上时先显示读取中，不把「尚未加载」伪装成「没有提醒」；只有成功加载到空列表才显示空态。 */
+      drawerBody.appendChild(el('p', 'ntf-note', loaded ? '暂时没有到点提醒' : '正在读取提醒…'));
       return;
     }
     items.forEach(function (item) {
@@ -247,6 +300,12 @@
     entryBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>';
     badge = el('span', 'ntf-badge', '0'); badge.hidden = true;
     entryBtn.appendChild(badge);
+    /* 同步失败/备用通道时在铃铛上给一个可见的「!」标记（不依赖外部 CSS，错误/降级状态也能被看到）。 */
+    syncMark = el('span', 'ntf-sync-mark', '!');
+    syncMark.hidden = true;
+    syncMark.setAttribute('aria-hidden', 'true');
+    syncMark.style.cssText = 'position:absolute;top:1px;right:1px;width:14px;height:14px;border-radius:50%;background:#b42318;color:#fff;font-size:11px;line-height:14px;text-align:center;font-weight:700;pointer-events:none;';
+    entryBtn.appendChild(syncMark);
     entryBtn.addEventListener('click', openDrawer);
     banner = el('div', 'ntf-banner'); banner.hidden = true;
     banner.setAttribute('role', 'status');
