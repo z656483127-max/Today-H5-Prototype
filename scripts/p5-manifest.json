@@ -685,7 +685,7 @@
     "scripts/eval/intent-alignment/score.test.mjs": "367b1ae13640c36b4137be0cc6ee08f1f42779b01741b65655478c32da74fd93",
     "scripts/eval/weekly-inbox.test.mjs": "14bdd01f009817228eff6a003fa11e8e4960737d900cb5cda42d25c5f27b7541",
     "scripts/open-accounts-20261214.test.mjs": "fa87e6337b1dcabc0720f746be653b37fb69905c51032703c7c26e660df4722b",
-    "scripts/ops/demo-sync.test.mjs": "447e6757129aafee7681478b46326a1e80424a66ca0bfe1e5ef7359cae50b994",
+    "scripts/ops/demo-sync.test.mjs": "14ef27c580eaefb10ede1d901ae919a0c802ec31b180a0e83871ade68fe278e7",
     "scripts/ops/deploy-smoke.test.mjs": "82d6e4d20490df80d376e6d31826356be681451864f83bd9daa2bef191bd85c9",
     "scripts/ops/launch-preflight.test.mjs": "49d41eac54c77ca6ef2b3c4f51a674c46bd8c5441fec82c4cbee9726e5502c77",
     "scripts/ops/p5-gate.test.mjs": "42b5a3529740ac8aca718431c519c55bb9f4c759e2039d077da8dc18d3c609b2",

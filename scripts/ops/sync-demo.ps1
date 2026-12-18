@@ -409,7 +409,7 @@ $rtResolvedFile = Write-RuntimeSwitchResolvedFile -Resolution $RT -Path (Join-Pa
 Say ('[runtime-switches] 解析结果: ' + $rtResolvedFile + ' (fingerprint=' + $RT.Fingerprint + ')')
 
 # 需要同步的目录（public 前端 + 后端源码）
-$dirs = @('public', 'server', 'app', 'lib', 'scripts', 'frontend')
+$dirs = @('public', 'server', 'app', 'lib', 'scripts', 'frontend', 'components')
 $copied = 0
 foreach ($d in $dirs) {
   $srcDir = Join-Path $SRC $d
@@ -417,7 +417,8 @@ foreach ($d in $dirs) {
   if (-not (Test-Path $srcDir)) { continue }
   if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Force -Path $dstDir | Out-Null }
   # 递归复制（跳过 node_modules / .next / 测试数据目录）
-  $files = Get-ChildItem $srcDir -Recurse -File -ErrorAction SilentlyContinue
+  # 必须用 -LiteralPath：动态路由目录名带 [eventId]/[id]，普通 -Path 会把方括号当通配符，静默漏同步。
+  $files = Get-ChildItem -LiteralPath $srcDir -Recurse -File -ErrorAction SilentlyContinue
   foreach ($f in $files) {
     $rel = $f.FullName.Substring($srcDir.Length).TrimStart('\')
     if ($rel -match 'node_modules|\.next|\\data\\|\\backups\\') { continue }
@@ -430,7 +431,7 @@ foreach ($d in $dirs) {
 }
 # 根文件（next.config.mjs 含 serverExternalPackages，漏同步会让 TCK 路由运行期炸；
 # package-lock.json 供 npm install 按主仓口径装齐新增依赖）
-foreach ($f in @('middleware.js', 'instrumentation.js', 'package.json', 'server-3803.js', 'next.config.mjs', 'package-lock.json')) {
+foreach ($f in @('middleware.js', 'instrumentation.js', 'package.json', 'server-3803.js', 'server.js', 'next.config.mjs', 'package-lock.json')) {
   $p = Join-Path $SRC $f
   if (Test-Path $p) { Copy-Item $p (Join-Path $DST $f) -Force; $copied++ }
 }
