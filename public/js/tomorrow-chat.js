@@ -4115,11 +4115,13 @@
       return fetch(b + path, o).then(function(r){ if(r.status === 401){ __apiSessionToken = null; } return r; });
     });
   }
-  function apiSend(method, path, body){
-    if(!apiOn()){ return Promise.resolve({ ok:false, status:0, data:{ message:"本地模式，没有连接服务" } }); }
-    if(method === "GET") return TomorrowAPI.getResult(path);
-    /* task-120 P2-3：非 GET 写入前后都清 GET 缓存/推进 epoch，避免写进行中启动的旧 GET 在写成功后回填 stale 缓存。 */
-    try { TomorrowAPI.invalidate(); } catch(e){}
+    function apiSend(method, path, body){
+      if(!apiOn()){ return Promise.resolve({ ok:false, status:0, data:{ message:"本地模式，没有连接服务" } }); }
+      if(method === "GET") return TomorrowAPI.getResult(path);
+      /* task-120 P2-3：非 GET 写入前后都清 GET 缓存/推进 epoch，避免写进行中启动的旧 GET 在写成功后回填 stale 缓存。
+         proactive/tick 是只读心跳（与 TomorrowAPI.post 同一豁免），不能清缓存，否则会打断首屏 GET 合并并产生重复请求。 */
+      var clearGetOnWrite = String(path).split("?")[0] !== "/api/tomorrow/proactive/tick";
+      if (clearGetOnWrite) { try { TomorrowAPI.invalidate(); } catch(e){} }
     var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 15000);
     var once = function(){
       return apiStream(method, path, body, ctl.signal).then(function(r){
@@ -4128,7 +4130,7 @@
     };
     return once().then(function(res){ return res.status === 401 ? once() : res; })
       .catch(function(e){ return { ok:false, status:0, data:{ message: ctl.signal.aborted ? "服务超时" : ("网络不通：" + ((e && e.message) || e)) } }; })
-      .then(function(res){ clearTimeout(tm); try { TomorrowAPI.invalidate(); } catch(e){} return res; });
+        .then(function(res){ clearTimeout(tm); if (clearGetOnWrite) { try { TomorrowAPI.invalidate(); } catch(e){} } return res; });
   }
   var ERR_TEXT = { illegal_transition:"当前状态不能直接这样改（先恢复到待处置）", illegal_action:"不支持这个操作" };
   function apiErr(r){ var d = (r && r.data) || {}; var m = d.message || d.error || ("请求失败（" + (r ? r.status : "?") + "）"); return ERR_TEXT[m] || m; }

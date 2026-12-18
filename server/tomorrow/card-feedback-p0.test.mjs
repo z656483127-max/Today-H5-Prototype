@@ -619,9 +619,10 @@ test('前端静态接线：卡片四类反馈走用户入口、adjust 显式同�
   assert.match(chat, /expectedVersion/, '偏好开关在开态应带快照 CAS 元数据');
   assert.match(renderer, /action: 'recover'/, '渲染器应有独立 recover 恢复路径');
   assert.match(renderer, /tm-card-feedback-pending-v1/, '渲染器应持久化 pending operationId 供超时/刷新恢复');
-  assert.match(core, /写成功后再次递增 GET epoch/, 'TomorrowAPI 写成功后应再次失效 GET 缓存/epoch');
-  assert.match(chat, /function apiSend[\s\S]{0,500}TomorrowAPI\.invalidate\(\)[\s\S]{0,1200}TomorrowAPI\.invalidate\(\)/, 'chat apiSend 非 GET 写前后也应失效 GET 缓存');
-  const today = read('public/js/tomorrow-today.js');
+    assert.match(core, /写成功后再次递增 GET epoch/, 'TomorrowAPI 写成功后应再次失效 GET 缓存/epoch');
+    assert.match(chat, /function apiSend[\s\S]{0,500}TomorrowAPI\.invalidate\(\)[\s\S]{0,1200}TomorrowAPI\.invalidate\(\)/, 'chat apiSend 非 GET 写前后也应失效 GET 缓存');
+    assert.match(chat, /function apiSend[\s\S]{0,700}proactive\/tick[\s\S]{0,700}clearGetOnWrite/, 'apiSend 的 proactive/tick 心跳必须与 TomorrowAPI.post 同样豁免清 GET 缓存，避免首屏重复请求');
+    const today = read('public/js/tomorrow-today.js');
   assert.match(today, /todayBatchesOnFeedback[\s\S]{0,700}invalidate\(\)[\s\S]{0,500}todayBatchesLoadFirst\(true\)/, '批次卡反馈生效后应失效 GET 缓存并重新拉取批次');
 });
 
