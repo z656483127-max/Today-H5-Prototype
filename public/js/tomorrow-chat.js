@@ -2559,7 +2559,7 @@
       rows.forEach(function(r){ r.classList.toggle("mine-more-hidden", !open); });
       moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
       var sub = moreBtn.querySelector(".sub");
-      if(sub){ sub.textContent = open ? "收起（点这里回到简洁版）" : "早报生成、今天压下的、全景、云端守护、引导重看"; }
+      if(sub){ sub.textContent = open ? "收起（点这里回到简洁版）" : "早报生成、今天压下的、观察与设置、云端守护、引导重看"; }
     });
   })();
   /* 退出登录（2026-12-03 内测补；2026-12-10 P0 修复）：
@@ -2699,10 +2699,21 @@
       }
       return;
     }
-    if(e.key === "Escape" && apPage && !apPage.hidden && apPage.contains(e.target)){ closeAppearance(); return; }
-    if(e.key !== "Escape" || !e.target.closest || !e.target.closest(".subpage") || $(".v4-sheet-wrap:not([hidden])")) return;
-    if(e.target.type === "search" && e.target.value) return;
-    var back = $(".back-btn",e.target.closest(".subpage"));
+    if(e.key !== "Escape") return;
+    /* v4 底部抽屉：只认 .show 为可见。wrap 创建后常驻 DOM（从不设 hidden，只切 .show），
+       旧写法 `.v4-sheet-wrap:not([hidden])` 会把“开过又关了”的抽屉当成仍打开，导致此后二级页 Esc 永久失效。
+       抽屉打开时 Esc 先关抽屉并返回，不误关底层二级页。 */
+    var openSheets = $$(".v4-sheet-wrap.show");
+    if(openSheets.length){ openSheets[openSheets.length - 1].classList.remove("show"); return; }
+    /* 外观页 / 二级页：不再依赖 e.target（点空白后 activeElement 会落到 BODY），从 DOM 找当前可见页。 */
+    if(apPage && !apPage.hidden){ closeAppearance(); return; }
+    var activeSub = $("#page-rel-detail:not([hidden])") || $(".subpage:not([hidden])");
+    if(!activeSub) return;
+    /* 搜索框有值时不关（原语义）：不依赖 keydown 的 target，换成当前可见页里带值的搜索框。 */
+    var subSearch = $("input[type='search']", activeSub);
+    if(subSearch && subSearch.value) return;
+    if(e.target && e.target.type === "search" && e.target.value) return;
+    var back = $(".back-btn", activeSub);
     if(back) back.click();
   });
   $$("[data-dnav]").forEach(function(b){ b.addEventListener("click", function(){ closeDrawer(); goTab(b.getAttribute("data-dnav")); }); });
@@ -6054,11 +6065,14 @@
     sec.id = 'page-profile';
     sec.hidden = true;
     sec.setAttribute('aria-label', '画像');
+    /* 结构同 calendar / review：backbar 固定在顶部，内容放进 .sp-body 滚动容器（#page-profile 是 fixed 全屏层，自身不滚）。 */
     sec.innerHTML = '<div class="backbar"><button class="back-btn" type="button" data-subclose="profile" aria-label="返回">‹</button><span class="title">我的画像</span></div>' +
+      '<div class="sp-body">' +
       '<div class="card"><p style="margin:0;font-size:15px;line-height:1.6">画像只从你确认过的事和真实记录里来。称呼、身份、维度、记忆攒起来之后，这里会一层层长出来；拿不准的会标出来，不对就点「改」。</p></div>' +
       '<div id="profileList"></div>' +
       '<h3 class="tier-lab">不同场合的我</h3><div class="card"><div id="fourSelfList"></div></div>' +
-      '<h3 class="tier-lab">我的处境</h3><div class="card"><div id="powerGrid"></div><p class="small" id="powerNote" style="margin-top:10px">点一个格子，看它是什么意思。</p></div>';
+      '<h3 class="tier-lab">我的处境</h3><div class="card"><div id="powerGrid"></div><p class="small" id="powerNote" style="margin-top:10px">点一个格子，看它是什么意思。</p></div>' +
+      '</div>';
     var minePage = document.getElementById('page-mine');
     if (minePage && minePage.parentNode) { minePage.parentNode.insertBefore(sec, minePage.nextSibling); }
     else { document.body.appendChild(sec); }
@@ -6294,6 +6308,8 @@
     ensureProfilePage();
     PROFILE_SECTION.hidden = false;
     renderProfile(); renderFourSelf(); renderPower();
+    var body = PROFILE_SECTION.querySelector('.sp-body');
+    if (body) body.scrollTop = 0;
     PROFILE_SECTION.scrollTop = 0;
     PROFILE_SECTION.querySelector('.back-btn').focus({preventScroll:true});
   }

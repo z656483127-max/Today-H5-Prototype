@@ -2103,3 +2103,7 @@ html.drawer-open .ntf-entry{visibility:hidden}
 #usageQuota summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--color-brand-solid)}
 #usageQuota summary::after{content:"＋";margin-inline-start:auto}
 #usageQuota details[open] summary::after{content:"−"}
+/* P2-4：动态（RSS 资讯）窄屏 320px 不横向溢出。长英文/链接在卡片里会撑出 7px；只影响动态列表的换行。
+   版块说明按钮此前被 backbar 的 -16px 外边距推到屏幕右侧外（320 宽时右缘 328）；动态页 backbar 收回视口内。 */
+#activityList{overflow-wrap:anywhere}
+#page-activity>.backbar{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
