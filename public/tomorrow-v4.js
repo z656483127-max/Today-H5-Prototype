@@ -489,34 +489,6 @@
     var group = $('personalSettings');
     if (group) { group.open = true; group.scrollIntoView({block:'start'}); }
   });
-  function mineTidy() {
-    /* 复盘卡默认收起（整卡 1000px+ 会把设置族全顶出首屏）：钳高+展开按钮，重渲染后补回 */
-    var rc = $('reviewCard');
-    if (rc && !rc.querySelector('.review-fold-btn')) {
-      rc.classList.add('review-folded');
-      var fb = document.createElement('button');
-      fb.type = 'button'; fb.className = 'review-fold-btn'; fb.textContent = '展开本周复盘';
-      fb.setAttribute('aria-expanded', 'false');
-      fb.addEventListener('click', function () {
-        var open = rc.classList.toggle('review-open');
-        fb.textContent = open ? '收起本周复盘' : '展开本周复盘';
-        fb.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      rc.appendChild(fb);
-      if (!rc.__foldObs) { rc.__foldObs = new MutationObserver(function () { mineTidy(); }); rc.__foldObs.observe(rc, { childList: true }); }
-    }
-    /* R10.4 按 Today 梳理：日历不再埋在「通知与提醒」下面 3063px 处——提到资料页顶部（profile 之后、本周复盘之前）；
-       幂等：日历标题+卡已在 reviewCard 前就不动。 */
-    var mp = $('page-mine'), rc = $('reviewCard'), sc = $('schedCard'), pf = mp && mp.querySelector(':scope > .profile');
-    if (mp && rc && sc && pf && mp === rc.parentNode && mp === sc.parentNode && mp === pf.parentNode) {
-      var sh = sc.previousElementSibling;
-      var sht = sh && sh.classList && sh.classList.contains('sec-title') ? sh : null;
-      if (sc.nextSibling !== rc || (sht && sht.nextSibling !== sc)) {
-        if (sht) mp.insertBefore(sht, rc);
-        mp.insertBefore(sc, rc);
-      }
-    }
-  }
   // P0-8 第一次建带时间的任务、还没开推送：弹一次怎么收提醒
   window.__v4PushGuide = function () {
     try { if (localStorage.getItem('tm-push-guide') === '1') return; localStorage.setItem('tm-push-guide', '1'); } catch (e) { return; }
@@ -629,10 +601,8 @@
     if (!box) {
       box = document.createElement('section');
       box.id = 'v4Routines'; box.className = 'v4-routines';
-      /* R10.3 按 Today 梳理：定时例程是独立一类，放到「待办 / 看板」标题之前（列表/看板都可见），
-         不再埋在 20+ 条待办之后折叠着看不见；下方待办任务按「已逾期→今天→接下来」时间排。 */
-      var secTitle = view.querySelector('.task-sec-title');
-      var anchor = secTitle || $('taskList') || $('taskSchedEntry');
+      // 先展示任务列表或看板，例程和日历作为后续入口。
+      var anchor = $('taskSchedEntry');
       if (anchor && anchor.parentNode === view) view.insertBefore(box, anchor);
       else view.appendChild(box);
       box.addEventListener('click', onRoutineClick);
@@ -1842,7 +1812,7 @@
     foldPages();
     keepProactive();
     skillEntries();
-    todayTidy(); mineTidy(); setTimeout(mineTidy, 1200); setTimeout(mineTidy, 3500); document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="mine"]')) setTimeout(mineTidy, 300); });
+    todayTidy();
     // 兜底：首次加载骨架最多 12 秒（请求异常没回调时也不会一直转）。
     // 但 12 秒后不能摘 v4-loading——摘掉会让「现在没有待处理的任务 / 还没有事实记忆」这种假空露出来（慢网 P1）。
     // 改为保留骨架 + v4-slow 一行「网络有点慢，还在读取…（重试）」；请求落地（成功或失败）后自动收起。
@@ -1879,7 +1849,7 @@
     });
     ['tckToday', 'todayBatchesList'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { childList: true, subtree: true }); });
     ['todayBatchesSkeleton', 'todayBatchesError', 'page-today'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { attributes: true, attributeFilter: ['hidden', 'class'] }); });
-    var dl = $('dimList'); if (dl) new MutationObserver(mineTidy).observe(dl, { childList: true });
+
     var cb = $('chatBody'); if (cb) new MutationObserver(function () { skillEntries(); agentCards(); }).observe(cb, { childList: true, subtree: true });
     agentCards();
     document.addEventListener('click', function (e) { if (e.target.closest('[data-v4-skills]')) { e.preventDefault(); openSkills(); } });

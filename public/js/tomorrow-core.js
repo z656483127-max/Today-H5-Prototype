@@ -1065,11 +1065,43 @@
       timing.innerHTML = '<p class="small" style="margin:0">已收到 ' + total + ' 条反馈' + (avoid ? ' · 要避开的时段：' + avoid : '') + '</p>' + buckets;
     }).catch(function(){ timing.innerHTML = '<p class="small" style="margin:0">暂时读不到时机反馈。</p>'; });
   }
-  function openSub(name){
+  // 复用 review-card 的原始挂载点、切换状态和生成锁。
+  var reviewHome = null;
+  function showReview(){
+    var card = $("#reviewCard"), notice = $("#reviewNotice"), retry = $("#reviewRetry");
+    if(!card || typeof window.__reviewCardReload !== "function"){
+      notice.hidden = false; notice.textContent = "复盘暂时不可用，请稍后重试。"; retry.hidden = false; return;
+    }
+    if(!reviewHome){
+      reviewHome = document.createComment("review");
+      card.before(reviewHome);
+      notice.before(card);
+    }
+    notice.hidden = !card.hidden;
+    notice.textContent = "正在读取复盘…"; retry.hidden = true;
+    window.__reviewCardReload().then(function(){
+      notice.hidden = !card.hidden;
+      retry.hidden = !card.hidden;
+      if(card.hidden) notice.textContent = "没有读到复盘，请检查网络或确认是否已开通。";
+    });
+  }
+  $("#reviewRetry").addEventListener("click", showReview);
+  // 旧聊天回执和通知仍通过这个日期定位入口打开日历。
+  document.addEventListener("DOMContentLoaded", function(){
+    var locate = window.__tmOpenSchedDay;
+    if(typeof locate !== "function") return;
+    window.__tmOpenSchedDay = function(start){
+      if($("#page-calendar").hidden) openSub("calendar", true);
+      locate(start);
+    };
+  });
+  function openSub(name, locatingDay){
     var el = document.getElementById("page-" + name);
     if(!el){ return; }
     closeSubs();
     el.hidden = false;
+    if(name === "review") showReview();
+    if(name === "calendar" && !locatingDay && window.__tmRefreshSched) window.__tmRefreshSched();
     document.querySelectorAll("[data-nav]").forEach(function (button) {
       var selected = button.getAttribute("data-nav") === name;
       button.classList.toggle("active", selected);
@@ -1082,7 +1114,8 @@
     window.scrollTo(0,0);
   }
   function closeSubs(){
-    ["page-insight","page-relations","page-system","page-rel-detail","page-search","page-activity","page-ideas","page-library","page-viz","page-guardian","page-usage","page-profile","page-account-security"].forEach(function(id){ var el = document.getElementById(id); if(el){ el.hidden = true; } });
+    if(reviewHome){ reviewHome.replaceWith($("#reviewCard")); reviewHome = null; }
+    ["page-calendar","page-review","page-insight","page-relations","page-system","page-rel-detail","page-search","page-activity","page-ideas","page-library","page-viz","page-guardian","page-usage","page-profile","page-account-security"].forEach(function(id){ var el = document.getElementById(id); if(el){ el.hidden = true; } });
   }
   document.addEventListener("click", function(e){
     var sub = e.target && e.target.closest ? e.target.closest("[data-sub]") : null;
@@ -1101,7 +1134,7 @@
   $$("[data-nav]").forEach(function(t){ t.addEventListener("click", function(){ goTab(t.getAttribute("data-nav")); }); });
   var sbAp = $("#sbAppearance");
   if(sbAp){ sbAp.addEventListener("click", function(){ var b = $("#appearanceOpen"); if(b){ b.click(); } }); }
-  $$("[data-goto]").forEach(function(b){ b.addEventListener("click", function(){ goTab(b.getAttribute("data-goto")); }); });
+  $$("[data-goto]:not([data-nav])").forEach(function(b){ b.addEventListener("click", function(){ goTab(b.getAttribute("data-goto")); }); });
 
   /* ---------- 大标题随滚动收起（iOS Large Title：任务 / 记忆页头） ---------- */
   var pageHeads = $$(".page-head");

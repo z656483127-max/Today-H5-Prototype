@@ -164,7 +164,7 @@
         <span>资源库</span>
       </button>
       <p class="sb-sec">我的</p>
-      <button class="sb-item" type="button" data-nav="mine">
+      <button class="sb-item" type="button" data-nav="mine" data-goto="mine">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="9.4" r="2.7"/><path d="M6.4 17.9c1.1-2.4 3.1-3.6 5.6-3.6s4.5 1.2 5.6 3.6"/></svg>
         <span>我的</span>
       </button>
@@ -251,8 +251,9 @@
       <div class="today-sched-head">
         <h2>今天的安排</h2>
         <span class="today-sched-links">
-          <button class="today-sched-all" type="button" data-goto="tasks">任务页 →</button>
-          <button class="today-sched-all" type="button" data-goto="mine" data-scroll-to="schedCard">日历 →</button>
+          <button class="today-sched-all" type="button" data-goto="tasks">任务</button>
+          <button class="today-sched-all" type="button" data-sub="calendar">日历</button>
+          <button class="today-sched-all" type="button" data-sub="review">复盘</button>
         </span>
       </div>
       <div id="todaySchedBody" aria-live="polite"><p class="today-sched-state">正在读你今天的安排…</p></div>
@@ -390,8 +391,8 @@
       <div id="taskBoardView" class="task-board-view" hidden></div>
       <div id="taskList"></div>
       <!-- 工作前端补齐 §1.4 分区：定时任务区由 tomorrow-v4.js 挂到 #taskSchedEntry 之前（列表/看板都可见） -->
-      <button class="card task-sched-entry" id="taskSchedEntry" type="button" data-goto="mine" data-scroll-to="schedCard">
-        <span class="task-sched-entry-t">日程 · 某天几点的安排</span>
+      <button class="card task-sched-entry" id="taskSchedEntry" type="button" data-sub="calendar">
+        <span class="task-sched-entry-t">日程</span>
         <span class="task-sched-entry-n">查看日历 →</span>
       </button>
       <p class="muted-note">
@@ -462,6 +463,7 @@
         <button class="btn btn-ghost" type="submit">记下来</button>
       </form>
     </section>
+    <div id="tmnMemBar" class="tmn-membar" role="group" aria-label="记忆工具"></div>
     <!-- 摘要条不再重复事实条数（网格头 #memGridCount 已随筛选显示），只留偏好/禁忌 -->
     <div class="strip" aria-label="记忆摘要">
       <span>偏好 <b id="memPrefsN">0 条</b></span><span aria-hidden="true">·</span>
@@ -676,63 +678,6 @@
       </div>
     </div>
     </details>
-    <!-- P0 日历：日/周/月（读 /api/tomorrow/events/range；新建走 POST /api/tomorrow/events） -->
-    <h2 class="sec-title mine-sub-title">日历</h2>
-    <div class="card sched" id="schedCard">
-      <div class="sched-head">
-        <div class="sched-tabs" role="tablist" aria-label="日历视图">
-          <button class="sched-tab on" type="button" role="tab" data-sched-view="day" aria-selected="true">日</button>
-          <button class="sched-tab" type="button" role="tab" data-sched-view="week" aria-selected="false">周</button>
-          <button class="sched-tab" type="button" role="tab" data-sched-view="month" aria-selected="false">月</button>
-        </div>
-        <div class="sched-nav">
-          <button class="btn btn-quiet" type="button" id="schedPrev" aria-label="上一段">‹</button>
-          <button class="btn btn-quiet" type="button" id="schedToday">今天</button>
-          <button class="btn btn-quiet" type="button" id="schedNext" aria-label="下一段">›</button>
-        </div>
-      </div>
-      <p class="sched-range" id="schedRange">今天</p>
-      <div id="schedBody"></div>
-      <p class="small" id="schedError" role="alert" hidden></p>
-      <div class="sched-form" id="schedForm" hidden>
-        <input id="schedTitle" type="text" maxlength="200" placeholder="标题（例如：和周明对需求）" autocomplete="off">
-        <div class="sched-row">
-          <label class="small" for="schedDate">日期</label>
-          <input id="schedDate" type="date">
-          <label class="small" for="schedStart">开始</label>
-          <input id="schedStart" type="time" value="09:00">
-          <label class="small" for="schedEnd">结束</label>
-          <input id="schedEnd" type="time">
-        </div>
-        <div class="sched-row">
-          <label class="small" for="schedRepeat">重复</label>
-          <select id="schedRepeat">
-            <option value="">不重复</option>
-            <option value="FREQ=DAILY">每天</option>
-            <option value="FREQ=WEEKLY">每周</option>
-            <option value="FREQ=MONTHLY">每月</option>
-          </select>
-          <label class="small" for="schedReminder">提醒</label>
-          <select id="schedReminder">
-            <option value="">不提醒</option>
-            <option value="0">准点</option>
-            <option value="10">提前 10 分钟</option>
-            <option value="30">提前 30 分钟</option>
-            <option value="60">提前 1 小时</option>
-          </select>
-        </div>
-        <input id="schedLocation" type="text" maxlength="120" placeholder="地点（可选）" autocomplete="off">
-        <p class="small" id="schedFormHint"></p>
-        <div class="sched-actions">
-          <button class="btn btn-primary" type="button" id="schedSave">保存</button>
-          <button class="btn btn-ghost" type="button" id="schedCancel">取消</button>
-        </div>
-      </div>
-      <div class="card-actions">
-        <button class="btn btn-quiet" type="button" id="schedAdd">新建日程</button>
-      </div>
-    </div>
-
     <h2 class="sec-title mine-group-title" data-mine-group="more">通用与更多</h2>
     <div class="card" style="padding-top:6px;padding-bottom:6px">
       <button class="mine-row" type="button" id="mineMore" aria-expanded="false">
@@ -1005,6 +950,83 @@
   </div>
 </section>
 
+<section class="subpage" id="page-calendar" hidden aria-label="日历">
+  <div class="backbar">
+    <button class="back-btn" type="button" data-sub-back aria-label="返回">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
+    </button>
+    <span class="title">日历</span>
+  </div>
+  <div class="sp-body">
+    <div class="card sched" id="schedCard">
+      <div class="sched-head">
+        <div class="sched-tabs" role="tablist" aria-label="日历视图">
+          <button class="sched-tab on" type="button" role="tab" data-sched-view="day" aria-selected="true">日</button>
+          <button class="sched-tab" type="button" role="tab" data-sched-view="week" aria-selected="false">周</button>
+          <button class="sched-tab" type="button" role="tab" data-sched-view="month" aria-selected="false">月</button>
+        </div>
+        <div class="sched-nav">
+          <button class="btn btn-quiet" type="button" id="schedPrev" aria-label="上一段">‹</button>
+          <button class="btn btn-quiet" type="button" id="schedToday">今天</button>
+          <button class="btn btn-quiet" type="button" id="schedNext" aria-label="下一段">›</button>
+        </div>
+      </div>
+      <p class="sched-range" id="schedRange">今天</p>
+      <div id="schedBody"></div>
+      <p class="small" id="schedError" role="alert" hidden></p>
+      <div class="sched-form" id="schedForm" hidden>
+        <input id="schedTitle" type="text" maxlength="200" placeholder="标题（例如：和周明对需求）" autocomplete="off">
+        <div class="sched-row">
+          <label class="small" for="schedDate">日期</label>
+          <input id="schedDate" type="date">
+          <label class="small" for="schedStart">开始</label>
+          <input id="schedStart" type="time" value="09:00">
+          <label class="small" for="schedEnd">结束</label>
+          <input id="schedEnd" type="time">
+        </div>
+        <div class="sched-row">
+          <label class="small" for="schedRepeat">重复</label>
+          <select id="schedRepeat">
+            <option value="">不重复</option>
+            <option value="FREQ=DAILY">每天</option>
+            <option value="FREQ=WEEKLY">每周</option>
+            <option value="FREQ=MONTHLY">每月</option>
+          </select>
+          <label class="small" for="schedReminder">提醒</label>
+          <select id="schedReminder">
+            <option value="">不提醒</option>
+            <option value="0">准点</option>
+            <option value="10">提前 10 分钟</option>
+            <option value="30">提前 30 分钟</option>
+            <option value="60">提前 1 小时</option>
+          </select>
+        </div>
+        <input id="schedLocation" type="text" maxlength="120" placeholder="地点（可选）" autocomplete="off">
+        <p class="small" id="schedFormHint"></p>
+        <div class="sched-actions">
+          <button class="btn btn-primary" type="button" id="schedSave">保存</button>
+          <button class="btn btn-ghost" type="button" id="schedCancel">取消</button>
+        </div>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-quiet" type="button" id="schedAdd">新建日程</button>
+      </div>
+    </div>
+
+  </div>
+</section>
+<section class="subpage" id="page-review" hidden aria-label="周月复盘">
+  <div class="backbar">
+    <button class="back-btn" type="button" data-sub-back aria-label="返回">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
+    </button>
+    <span class="title">周月复盘</span>
+  </div>
+  <div class="sp-body">
+    <p class="card" role="status" id="reviewNotice">正在读取复盘…</p>
+    <button type="button" class="btn btn-quiet" id="reviewRetry" hidden>重新读取</button>
+  </div>
+</section>
 <!-- ============ 照见（生长层：四类 × 三层发现，每条给最小一步，不评分不打卡）============ -->
 <section class="subpage" id="page-insight" hidden aria-label="照见">
   <div class="backbar">
@@ -1647,11 +1669,11 @@
 <script defer data-tm-bundle="defer" src="/build/classic/classic-defer-47898899.js"></script>
 <!-- TM_BUNDLE:defer:END -->
 <!-- TM_BUNDLE:defer-lazy:BEGIN -->
-<script data-tm-lazy="defer-lazy" data-src="/build/classic/classic-defer-lazy-af116789.js"></script><!-- TM_BUNDLE:defer-lazy:END -->
+<script data-tm-lazy="defer-lazy" data-src="/build/classic/classic-defer-lazy-80d6a2bc.js"></script><!-- TM_BUNDLE:defer-lazy:END -->
 <script data-tm-core src="/build/classic/tm-core-ZS2IPLCV.js"></script>
 <!-- 主脚本按模块拆分：core → tasks → memory → today → misc → opening-hook（首屏同步）；chat 为独立同步分块（main 之后立即执行，为后续懒加载保留边界） -->
 <!-- TM_BUNDLE:main:BEGIN -->
-<script data-tm-bundle="main" src="/build/classic/classic-main-13f00ae9.js"></script>
+<script data-tm-bundle="main" src="/build/classic/classic-main-df8059cd.js"></script>
 <!-- TM_BUNDLE:main:END -->
 <!-- TM_BUNDLE:chat:BEGIN -->
 <script data-tm-bundle="chat" src="/build/classic/classic-chat-6584bba7.js"></script>

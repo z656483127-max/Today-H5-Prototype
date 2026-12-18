@@ -2079,7 +2079,7 @@ html .page-chat .chat-head:has(> #nomemBtn[hidden])::after {
 .mine-fold>.card{margin:0;border:0;border-top:1px solid var(--color-line);border-radius:0;background:transparent;box-shadow:none}
 .mine-fold>.sec-title,.mine-fold>.tier-lab{padding-inline:20px}
 #ideaQuickList .mine-row{overflow-wrap:anywhere;text-align:left}
-#page-mine #schedCard .sched-tab.on{background:var(--color-ink-1);color:var(--color-surface)}
+#page-calendar #schedCard .sched-tab.on{background:var(--color-ink-1);color:var(--color-surface)}
 
 /* 手机端保留固定通知按钮的点击区域。 */
 #page-memory .page-head-menu{padding-inline-end:56px}
@@ -2092,3 +2092,9 @@ html .page-chat .chat-head:has(> #nomemBtn[hidden])::after {
 #v4Routines .v4-rt[open]>summary::after{transform:rotate(90deg)}
 #v4Routines .v4-rt-n{margin-inline-start:auto}
 #composerInput::placeholder{white-space:nowrap;text-overflow:ellipsis}
+
+#page-mine > #reviewCard,#tmnMemBar:empty{display:none}
+#page-today .today-sched-head{flex-wrap:wrap;gap:4px}
+#page-today .today-sched-links{gap:0}
+#page-today .today-sched-all{min-width:44px}
+#page-calendar .sched-head{flex-wrap:wrap}
