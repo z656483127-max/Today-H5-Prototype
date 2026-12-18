@@ -35,6 +35,22 @@
 //   · 新增「schema 已就绪、seed 表全空」的并发 seed 竞争窗口（3 轮 × 6 个全新进程、统一 GO）：把竞争直接压到
 //     seedIfEmpty/seedContent 的快路径检查与写事务之间；去掉事务内 recheck 的临时负向版本在此稳定失败
 //     （batches rowid 变为 11–20 / 51–60 等），旧行数断言仍为绿；恢复产品修复后 3/3 全绿。
+//
+// task-103/105 补强（只改本测试文件）：第 4 个 test「启动总预算」覆盖：
+//   A) 单阶段静默等锁：注入预算 500ms ≪ busy_timeout 3000ms，父持锁 1200ms（>预算、<busy_timeout，留 1800ms 裕量）→ attempt 静默成功（无 busy
+//      异常/lastBusyError=null），但总预算已过 → 后续阶段入口 fail-closed 抛预算错，仍带 busy 语义（errcode/errno=5 + message
+//      database is locked）；已成功同值写不误报；失败后快照不变；同进程重试成功；totalChanges 用严格增量（second > first 且
+//      delta ≥ widgets 行数）证明 initializedDb 未提前置位（P2-3）。
+//   B) 多阶段预算消耗（P2-2）：预算放宽到 6000ms、阶段1 慢 INSERT 缩到 ~0.5s（负载下仍远 <预算，不会提前撞预算）；阶段1 静默等锁到
+//      1500ms 后提交；父进程重取写锁并持有到 6500ms（>共享 budget、<阶段2 每阶段重置整预算 ≈stage2start+6000 ≥ ~8000）→
+//      阶段2 COMMIT 前 ROLLBACK+预算错；每阶段重置版会成功（可区分）。
+//   C) 冷 seed 事务跨 deadline：BEGIN 静默等锁成功但预算已过 → COMMIT 前 ROLLBACK，seed 全表不落盘；同进程重试完整 seed。
+//   D) 迁移 040 应用跨 deadline（慢 UPDATE 触发器 + attempt1 标准 busy cause）→ COMMIT 前 ROLLBACK，迁移不登记/对象不残留，
+//      错误不被 migration failed 包装且保留 code/errcode/cause；重试后 040 恰好应用一次。
+//   E) 非 busy 错误（DROP TABLE widgets → no such table: widgets）立即原样抛出：不重试、不吞、不改写成 busy/budget。
+//   如实口径（P2-4）：生产默认 15000ms 不降低；单次 attempt 的 busy_timeout=3000 可越过 deadline，因此默认持续持锁最坏仍约
+//   budget+一次 busy_timeout ≈ 16.8s（不是硬性 ≤15s）；共享预算解决多阶段不再各自重置 15s 累加、后续阶段到期 fail-closed、
+//   已提交成功不再事后误报失败。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,6 +58,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { performance } from 'node:perf_hooks';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'sqlite-coldstart-'));
@@ -74,6 +91,52 @@ const ENSURE_ROUNDS = 4;
 // 额外并发 seed 竞争窗口（schema 已就绪、seed 表全空）：让 6 个全新进程在 seedIfEmpty/seedContent 的
 // 快路径检查与写事务之间直接相撞，用于可靠暴露「去掉事务内 recheck 后重复 INSERT OR REPLACE」的回归。
 const SEED_RACE_ROUNDS = 3;
+
+// task-103/105：ensure 全阶段共享总预算测试（生产默认 STARTUP_BUDGET_MS=15000 不降低；仅测试用 ensureSqlite({startupBudgetMs}) 注入短预算）。
+// 如实口径（P2-4）：默认 15000ms 下，外部持续持锁且只走到一个阻塞写阶段时，最坏仍约 budget + 一次 busy_timeout
+// ≈ 16.8s（单次 attempt 可越过 deadline），并非硬性 ≤15s；共享预算解决的是多阶段不再各自重置 15s 累加、越界后不再开启新阶段、
+// 已提交成功不再事后误报。测试用注入短预算 + 多阶段窗口把该差异确定性放大。
+const PROD_BUSY_TIMEOUT_MS = 3000; // 生产 busy_timeout 保持 3000；单次 attempt 允许越过 deadline 的宽限依据
+const NONBUSY_BUDGET_MS = 5000;
+
+// A) 单阶段静默等锁：注入预算 500ms ≪ busy_timeout 3000ms；父持锁 1200ms（>预算、<busy_timeout，留 1800ms 抗负载裕量）→
+//    attempt 静默成功（不抛 busy），但总预算已过：后续阶段入口必须 fail-closed 并抛带 busy 语义的预算错（无 busy cause）；同进程重试成功。
+const LOCK_BUDGET_MS = 500;
+const LOCK_HOLD_MS = 1200;
+const LOCK_FIRST_MIN_MS = LOCK_BUDGET_MS; // 必须确实越过注入预算才失败
+const LOCK_FIRST_MAX_MS = LOCK_BUDGET_MS + PROD_BUSY_TIMEOUT_MS + 3000; // 6500ms 宽限
+
+// B) 多阶段预算消耗（区分“每阶段重置预算”）：预算放宽到 6000ms，阶段1 慢 INSERT 事务缩短到 ~0.5s（负载下也远 <6000ms，
+//    不会像旧版 3000ms 那样在负载下提前撞预算）；阶段1 静默等锁到 1500ms(<busy_timeout) 后提交并落在共享预算内；
+//    父进程在阶段1事务期间紧密自旋重取写锁并持有到 6500ms(>共享 budget 6000ms，但 < 阶段2 每阶段重置后的整预算 ≈ stage2start+6000 ≥ ~8000ms)；
+//    阶段2(seedContent BEGIN/COMMIT) 等到 6500ms 才静默成功（期间可能经历 1 次 busy_timeout 后重试，最终成功）：共享预算必须 COMMIT 前 ROLLBACK+预算错；
+//    每阶段重置版在 6500ms 仍小于自身整预算 → 成功（被断言抓住）。
+const MULTI_BUDGET_MS = 6000;
+const MULTI_FIRST_RELEASE_MS = 1500; // < busy_timeout：首次等待静默成功
+const MULTI_REACQUIRE_GAP_MS = 250; // 释放后先让 child 的 busy handler 醒来并进入阶段1慢事务，再自旋重取锁（避免立刻抢回只阻塞阶段1）
+const MULTI_SECOND_RELEASE_MS = 6500; // > budget 6000；阶段2 每阶段重置预算 deadline≈stage2start+6000≈8000+ > 6500（~1500ms+裕量）
+const MULTI_SLOW_INSERT_CTE = 50000; // 阶段1慢 INSERT 约 0.5s 正常（负载下 ~1–1.5s 仍远 < 6000ms 预算）；给父进程自旋重取锁足够窗口
+const MULTI_SLOW_UPDATE_CTE = 50000; // ~0.3–0.5s 正常 backfill 窗口（负载下更长），避免父进程重取锁滑到最后 ingest
+const MULTI_FIRST_MIN_MS = 5600; // 首次失败必须发生在越过共享预算 6000ms 附近（旧实现/阶段重置版会 ok:true 被更早断言抓住）
+const MULTI_FIRST_MAX_MS = 11500; // 6500ms 第二段释放 + 慢 backfill 收尾 + 负载宽限
+
+// C) 冷 seed 事务跨 deadline：空 seed 库 + 注入预算 500ms；父持锁 1000ms(>预算、<busy_timeout，留 2000ms 裕量) → seedIfEmpty 的
+//    BEGIN IMMEDIATE 静默等锁成功，但 COMMIT 前检查已过期 → ROLLBACK+预算错；seed 表必须保持全空（不得落盘）。
+const SEED_CROSS_BUDGET_MS = 500;
+const SEED_CROSS_RELEASE_MS = 1000;
+const SEED_CROSS_MIN_MS = 800;
+const SEED_CROSS_MAX_MS = 5000;
+
+// D) 迁移应用跨 deadline（回退 040 制造待应用迁移 + 慢 UPDATE 触发器 ~1.5s）：
+//    注入预算 5800ms；父持锁 5000ms（比 busy_timeout=3000 多 2000ms 裕量）：attempt1 busy_timeout(~3.0–3.3s) 抛标准 busy；
+//    attempt2 在释放后静默成功并执行 040 慢迁移（~1.5s），使 COMMIT 前越过预算 5800ms → ROLLBACK+预算错（带 attempt1 的 busy cause）；
+//    migrate 不得包成 migration failed，必须保留 code/cause。
+const MIG_BUDGET_MS = 5800;
+const MIG_FIRST_RELEASE_MS = 5000;
+const MIG_SLOW_ROWS = 40;
+const MIG_SLOW_UPDATE_CTE = 200000; // ~40ms/行 × 40 行 ≈ 1.5s 正常（负载下更长，只会更稳越过预算）
+const MIG_FIRST_MIN_MS = 5600;
+const MIG_FIRST_MAX_MS = 11000;
 
 // 冷启动并发波冻结的 seed 时刻（仅测试 child 的无参 new Date()；Date.now() 仍为真实时钟，busy 重试/GO 轮询不受影响）。
 // seedContent 的 memories.updated_at 与 migrate 的 applied_at 用 new Date().toISOString()；冻结后同一轮所有行严格相等，
@@ -138,7 +201,7 @@ const childSource = [
   '}',
   'let mod;',
   'try {',
-  '  mod = await import(spec.mode === "ensure" ? spec.sqliteUrl : spec.kernelUrl);',
+  '  mod = await import(spec.mode === "ensure" || spec.mode === "lock-retry" ? spec.sqliteUrl : spec.kernelUrl);',
   '} catch (error) {',
   '  if (!spec.noBarrier) publish(spec.readyFile, { pid: process.pid, index: spec.index, importError: String((error && error.stack) || error) });',
   '  else publish(spec.resultFile, { pid: process.pid, index: spec.index, importError: String((error && error.stack) || error) });',
@@ -148,12 +211,56 @@ const childSource = [
   '  publish(spec.readyFile, { pid: process.pid, index: spec.index, readyAt: Date.now() });',
   '  waitForGo();',
   '}',
+  'if (spec.mode === "lock-retry") {',
+  '  // task-103：外部连接持写锁期间首次 ensure 应在注入的短总预算附近有界失败；',
+  '  // 父进程释放锁后，同一进程再次 ensure 必须真正重跑幂等初始化并成功（证明失败未把 initializedDb 置位）。',
+  '  publish(spec.startedFile, { pid: process.pid, at: Date.now() });',
+  '  let first;',
+  '  {',
+  '    const t = performance.now();',
+  '    try {',
+  '      mod.ensureSqlite({ startupBudgetMs: spec.firstBudgetMs });',
+  '      first = { ok: true, ms: Math.round(performance.now() - t) };',
+  '    } catch (error) {',
+  '      first = { ok: false, ms: Math.round(performance.now() - t), error: { name: error && error.name, message: String((error && error.message) || error), code: error && error.code, errcode: error && error.errcode, errno: error && error.errno, cause: error && error.cause ? { name: error.cause.name, message: String(error.cause.message || error.cause), code: error.cause.code, errcode: error.cause.errcode, errno: error.cause.errno } : null } };',
+  '    }',
+  '  }',
+  '  // P2-3：记录首次失败后同一连接累计 total_changes；重试后的 totalChanges 必须严格大于它（增量证明真正重跑初始化）。',
+  '  try {',
+  '    const dbf = globalThis.__todaySqlite;',
+  '    first.totalChanges = dbf ? Number(dbf.prepare("SELECT total_changes() AS c").get().c) : 0;',
+  '  } catch { first.totalChanges = 0; }',
+  '  publish(spec.firstResultFile, first);',
+  '  const releaseDeadline = Date.now() + 60000;',
+  '  while (!fs.existsSync(spec.releaseFile)) {',
+  '    if (Date.now() > releaseDeadline) throw new Error("RELEASE_TIMEOUT");',
+  '    sleep(5);',
+  '  }',
+  '  let second;',
+  '  {',
+  '    const t = performance.now();',
+  '    try {',
+  '      const db = mod.ensureSqlite(spec.retryBudgetMs ? { startupBudgetMs: spec.retryBudgetMs } : undefined);',
+  '      second = {',
+  '        ok: true, ms: Math.round(performance.now() - t),',
+  '        migrations: Number(db.prepare("SELECT COUNT(*) AS c FROM schema_migrations").get().c),',
+  '        journalMode: db.prepare("PRAGMA journal_mode").get().journal_mode,',
+  '        integrity: Object.values(db.prepare("PRAGMA integrity_check").get())[0],',
+  '        totalChanges: Number(db.prepare("SELECT total_changes() AS c").get().c),',
+  '      };',
+  '    } catch (error) {',
+  '      second = { ok: false, ms: Math.round(performance.now() - t), error: { name: error && error.name, message: String((error && error.message) || error), code: error && error.code, errcode: error && error.errcode, errno: error && error.errno, cause: error && error.cause ? { name: error.cause.name, message: String(error.cause.message || error.cause), code: error.cause.code, errcode: error.cause.errcode, errno: error.cause.errno } : null } };',
+  '    }',
+  '  }',
+  '  publish(spec.resultFile, { phase: "lock-retry-finished", pid: process.pid, index: spec.index, first, second });',
+  '  process.exit(0);',
+  '}',
   'const startedAt = Date.now();',
   'let payload;',
   'try {',
   '  if (spec.mode === "ensure") {',
   '    // 真实冷启动：首次 ensureSqlite() → connect(WAL/busy_timeout) + migrate(001–061) + 列补齐 + seed + backfill + ingest',
-  '    const db = mod.ensureSqlite();',
+  '    const db = mod.ensureSqlite(spec.ensureOptions || undefined);',
   '    payload = {',
   '      pid: process.pid, index: spec.index, startedAt, finishedAt: Date.now(), ok: true,',
   '      journalMode: db.prepare("PRAGMA journal_mode").get().journal_mode,',
@@ -375,7 +482,7 @@ async function runBarrierRound({ dir, storeDir, label, count, specOf }) {
 }
 
 // 单次独立子进程（用于 pending 重试 / 再次 ensure / 最终 replay 核对）；noBarrier 跳过 READY/GO。
-async function runOneShot({ dir, storeDir, label, spec }) {
+async function runOneShot({ dir, storeDir, label, spec, allowThrown = false }) {
   const specPath = path.join(dir, `${label}-spec.json`);
   const resultFile = path.join(dir, `${label}-result.json`);
   fs.writeFileSync(specPath, JSON.stringify({ index: 0, noBarrier: true, resultFile, ...spec }));
@@ -387,12 +494,26 @@ async function runOneShot({ dir, storeDir, label, spec }) {
     assert.ok(fs.existsSync(resultFile), `${label}: 未写结果文件；${childDiagnostics(state)}`);
     const payload = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
     assert.equal(payload.pid, state.child.pid, `${label}: 结果文件必须由对应子进程写出`);
-    assert.ok(!payload.thrown, `${label}: 子进程抛出未捕获异常：${JSON.stringify(payload.thrown)}`);
+    if (!allowThrown) assert.ok(!payload.thrown, `${label}: 子进程抛出未捕获异常：${JSON.stringify(payload.thrown)}`);
     assert.ok(!payload.importError, `${label}: 模块导入失败：${payload.importError}`);
     return payload;
   } finally {
     terminateStray(state);
   }
+}
+
+// 等待子进程写出 marker 文件（不要求子进程已退出；用于锁预算测试先读首次失败结果再释放外部锁）。
+async function waitForFile(filePath, timeoutMs, label, state) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (fs.existsSync(filePath)) return;
+    if (state && (state.child.exitCode !== null || state.child.signalCode !== null)) {
+      if (fs.existsSync(filePath)) return;
+      throw new Error(`${label}: 子进程在写出 marker 前退出（code=${state.child.exitCode}, signal=${state.child.signalCode}）；${childDiagnostics(state)}`);
+    }
+    await sleep(5);
+  }
+  throw new Error(`${label}: 等待文件超时 ${timeoutMs}ms：${filePath}；${state ? childDiagnostics(state) : ''}`);
 }
 
 // ===========================================================================
@@ -521,15 +642,47 @@ function seedDiagnostics(db) {
   };
 }
 
+// 清空全部 seed 表与自增序列，保留 schema/迁移/补齐列（用于“空 seed 竞争窗口”与冷 seed 回滚测试）。
+function clearSeedData(db, label) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const table of ['brief_preferences', 'widgets', 'batches', 'briefs', 'feature_flags', 'tasks', 'diaries', 'memories', 'events']) db.exec(`DELETE FROM ${table}`);
+    db.exec('DELETE FROM sqlite_sequence');
+    db.exec('COMMIT');
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+    throw error;
+  }
+  assertSeedTablesEmpty(db, label);
+}
+
 // “空 seed 竞争窗口”前置检查：只清了 seed 数据，schema/迁移/补齐列仍在；seed 表全空、sqlite_sequence 归零。
 function assertSeedTablesEmpty(db, label) {
   for (const [table] of TEXT_PK_SEED_TABLES) {
-    assert.equal(countRows(db, table), 0, `${label}: 清空后 ${table} 必须为空`);
+    assert.equal(countRows(db, table), 0, `${label}: ${table} 必须为空（seed 行不得落盘/残留）`);
   }
-  assert.equal(countRows(db, 'memories'), 0, `${label}: 清空后 memories 必须为空`);
-  assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM sqlite_sequence').get().c), 0, `${label}: 清空后 sqlite_sequence 必须为空（memories 下次应从 id=1 开始）`);
+  assert.equal(countRows(db, 'memories'), 0, `${label}: memories 必须为空`);
+  assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM sqlite_sequence').get().c), 0, `${label}: sqlite_sequence 必须为空（memories 下次应从 id=1 开始）`);
   assert.equal(countRows(db, 'schema_migrations'), MIGRATION_FILES.length, `${label}: 迁移登记必须保留（只清 seed 数据，不重建 schema）`);
   assertTaskColumns(db, label);
+}
+
+// P1 预算错误统一断言：code 保留、始终 busy 语义、不得包装成 migration failed、cause 按场景断言。
+function assertBudgetBusyError(error, label, { expectCause = false, expectNoCause = false } = {}) {
+  assert.ok(error && typeof error === 'object', `${label}: 缺少预算错误对象：${JSON.stringify(error)}`);
+  assert.equal(error.code, 'SQLITE_STARTUP_BUDGET_EXCEEDED', `${label}: 预算错误 code 应保留 SQLITE_STARTUP_BUDGET_EXCEEDED：${JSON.stringify(error)}`);
+  const message = String(error.message || '');
+  const busySemantics = error.errcode === 5 || error.errno === 5 || /database is locked|SQLITE_BUSY|SQLITE_LOCKED|database table is locked/i.test(message);
+  assert.ok(busySemantics, `${label}: 预算错误必须始终带 busy 语义（errcode/errno=5 或 message 含 database is locked），否则 operationLedger.isBusyError 会误归 storage_error：${JSON.stringify(error)}`);
+  assert.match(message, /startup budget exceeded/i, `${label}: 预算错误 message 应明确 budget：${JSON.stringify(message)}`);
+  assert.ok(!/^migration failed/i.test(message), `${label}: 预算错误不得被包装成 migration failed：${JSON.stringify(message)}`);
+  if (expectCause) {
+    assert.ok(error.cause && typeof error.cause === 'object', `${label}: 应保留最后一次 busy cause：${JSON.stringify(error)}`);
+    const causeMessage = String(error.cause.message || '');
+    assert.ok(error.cause.errcode === 5 || error.cause.errno === 5 || /database is locked|SQLITE_BUSY|SQLITE_LOCKED|database table is locked/i.test(causeMessage), `${label}: cause 应是标准 busy 错误：${JSON.stringify(error.cause)}`);
+  }
+  if (expectNoCause) assert.ok(!error.cause, `${label}: 静默等锁成功场景不应有 busy cause（lastBusyError=null），仍须靠 errcode/errno=5 + message busy 语义归类：${JSON.stringify(error)}`);
+  return error;
 }
 
 function assertTaskColumns(db, label) {
@@ -957,6 +1110,475 @@ test('冷启动并发·直接 ensureSqlite：6 个真实子进程无预热同时
   }
 });
 
+// ===========================================================================
+// 测试 4（task-103/105）：ensure 全阶段共享单调时钟总预算（外部长事务持写锁）
+//   A) 单阶段静默等锁：注入预算 500ms ≪ busy_timeout 3000ms，父持锁 1200ms(>预算、<busy_timeout，1800ms 裕量) → attempt 静默成功（无 busy 异常），
+//      但总预算已过 → 后续阶段入口 fail-closed，抛带 busy 语义的预算错（errcode/errno=5 + message database is locked，cause=null）；
+//      已成功/已提交的同值写不误报；失败不改数据；同进程重试成功；totalChanges 严格增量（P2-3）。
+//   B) 多阶段预算消耗（P2-2）：预算 6000ms、阶段1 seedIfEmpty 慢 INSERT 事务（~0.5s 正常；负载下仍远 < 预算）静默等锁到 1500ms 后提交；
+//      父进程在阶段1事务期间自旋重取写锁并持有到 6500ms(>共享 budget 6000，但 < 阶段2 每阶段重置后的整预算 ≈stage2start+6000 ≥ ~8000)；
+//      阶段2 seedContent 的 BEGIN/COMMIT 等到 6500ms 才成功（可能经历一次 busy_timeout 重试）→ 共享预算必须在 COMMIT 前 ROLLBACK+预算错；每阶段重置版会成功。
+//   C) 冷 seed 事务跨 deadline：空 seed 库 + 预算 500ms；父持锁 1000ms(>预算、<busy_timeout，2000ms 裕量) → BEGIN 静默成功但预算已过 →
+//      COMMIT 前 ROLLBACK+预算错（静默等锁、无 cause，仍 busy 语义）；seed 全表不得落盘；同进程重试后完整 seed。
+//   D) 迁移 040 应用跨 deadline（回退 040 + 慢 UPDATE 触发器 ~1.5s）：预算 5800ms；父持锁 5000ms（比 busy_timeout 多 2000ms 裕量）→ attempt1 标准 busy 失败，
+//      attempt2 释放后静默成功并执行慢迁移，但 COMMIT 前已过期 → ROLLBACK+预算错（保留 attempt1 的 busy cause）；migrate 必须原样
+//      抛出预算错（不包成 migration failed，保留 code/errcode/cause），040 不得登记/残留对象；重试后 040 恰好应用且数据正确。
+//   E) 非 busy 错误立即原样抛出：不重试、不吞、不改写成 busy/budget。
+//
+// 如实口径（P2-4）：生产默认 STARTUP_BUDGET_MS=15000；单次 attempt 的 busy_timeout=3000 可越过 deadline（允许），
+// 因此默认 15000ms 下持续持锁最坏仍约 budget+一次 busy_timeout ≈ 16.8s，本文件不声称硬性 ≤15s；共享预算解决多阶段累加、
+// 到期 fail-closed、已提交不误报。
+// 为让测试快速且确定性区分语义，仅通过 ensureSqlite({startupBudgetMs}) 在测试中注入更短预算（生产默认值不降低）。
+// ===========================================================================
+function lockRetryPaths(dir, tag) {
+  return {
+    startedFile: path.join(dir, `${tag}-started.json`),
+    firstResultFile: path.join(dir, `${tag}-first-result.json`),
+    releaseFile: path.join(dir, `${tag}-release.flag`),
+    resultFile: path.join(dir, `${tag}-final-result.json`),
+  };
+}
+
+function writeAtomic(filePath, value) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  fs.writeFileSync(filePath + '.tmp', text);
+  fs.renameSync(filePath + '.tmp', filePath);
+}
+
+function readJsonFile(filePath, label) {
+  assert.ok(fs.existsSync(filePath), `${label}: 缺少结果文件 ${filePath}`);
+  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+function spawnLockRetryChild({ dir, storeDir, label, firstBudgetMs, paths, retryBudgetMs }) {
+  const specPath = path.join(dir, `${label}-spec.json`);
+  fs.writeFileSync(specPath, JSON.stringify({
+    mode: 'lock-retry', noBarrier: true, index: 0, sqliteUrl: SQLITE_URL, freezeSeedIso: SEED_CLOCK_ISO,
+    firstBudgetMs, ...(retryBudgetMs ? { retryBudgetMs } : {}), ...paths,
+  }));
+  return spawnChild(specPath, storeDir, dir, label);
+}
+
+async function setupFrozenEnsureStore(dir, storeDir, label) {
+  const setup = await runOneShot({ dir, storeDir, label, spec: { mode: 'ensure', sqliteUrl: SQLITE_URL, freezeSeedIso: SEED_CLOCK_ISO } });
+  assert.equal(setup.ok, true, `${label}: setup ensure 必须成功：${describePayload(setup)}`);
+  assert.equal(setup.migrations, MIGRATION_FILES.length, `${label}: setup 应完成全部迁移`);
+  return setup;
+}
+
+function slowWidgetTriggerSql(name, event, cteIterations) {
+  return `CREATE TRIGGER ${name} BEFORE ${event} ON widgets BEGIN WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM cnt WHERE x < ${cteIterations}) SELECT count(*) FROM cnt; END;`;
+}
+
+test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界失败；已提交不误报、静默等锁预算错仍带 busy 语义、冷 seed/迁移跨 deadline 不落盘、多阶段可区分每阶段重置预算；同进程重试成功数据完整', { timeout: 240000 }, async (t) => {
+  // ── A) 单阶段静默等锁成功但总预算已过：后续阶段 fail-closed；已写不误报；同进程重试成功 ──
+  {
+    const { dir, storeDir } = prepareRound('budget-single');
+    const label = '总预算·A单阶段';
+    let lockDb = null;
+    let state = null;
+    try {
+      await setupFrozenEnsureStore(dir, storeDir, 'budget-single-setup');
+      const before = withDb(storeDir, `${label}·持锁前快照`, (db) => {
+        assertIntegrityOk(db, `${label}·持锁前`);
+        assertSeedOnceInvariants(db, `${label}·持锁前`, SEED_CLOCK_ISO);
+        return captureSeedSnapshot(db);
+      });
+      lockDb = new DatabaseSync(path.join(storeDir, 'app.sqlite'));
+      lockDb.exec('PRAGMA busy_timeout = 0');
+      lockDb.exec('BEGIN IMMEDIATE');
+      const paths = lockRetryPaths(dir, 'budget-single');
+      state = spawnLockRetryChild({ dir, storeDir, label: 'budget-single-child', firstBudgetMs: LOCK_BUDGET_MS, paths });
+      await waitForFile(paths.startedFile, 30000, `${label}·child 进入 ensure`, state);
+      const holdStart = performance.now();
+      await sleep(LOCK_HOLD_MS); // 1200ms：> 预算 500ms、< busy_timeout 3000ms（留 1800ms 抗负载裕量）→ attempt 静默成功（不抛 busy）
+      lockDb.exec('ROLLBACK');
+      lockDb.close();
+      lockDb = null;
+      const holdMs = Math.round(performance.now() - holdStart);
+      assert.ok(holdMs >= LOCK_BUDGET_MS, `${label}: 外部写锁必须持有超过注入预算（实际 ${holdMs}ms，预算 ${LOCK_BUDGET_MS}ms）`);
+      await waitForFile(paths.firstResultFile, 30000, `${label}·首次 ensure 结果`, state);
+      const first = readJsonFile(paths.firstResultFile, `${label}·首次结果`);
+      assert.equal(first.ok, false, `${label}: 外部持锁超过总预算时首次 ensure 必须失败（不得成功）：${JSON.stringify(first)}`);
+      const firstError = assertBudgetBusyError(first.error, label, { expectNoCause: true });
+      // 静默等锁成功（没抛过 busy，cause=null）也必须带 busy 语义：errcode/errno=5 + message 含 database is locked。
+      assert.equal(firstError.errcode, 5, `${label}: 预算错误 errcode 必须为 5（SQLITE_BUSY 语义）`);
+      assert.equal(firstError.errno, 5, `${label}: 预算错误 errno 必须为 5`);
+      assert.match(String(firstError.message), /database is locked/i, `${label}: 静默等锁场景的预算错误 message 必须含 database is locked`);
+      assert.ok(first.ms >= LOCK_FIRST_MIN_MS, `${label}: 首次 ensure 必须等到越过注入预算才失败（实际 ${first.ms}ms < ${LOCK_FIRST_MIN_MS}ms）`);
+      assert.ok(first.ms <= LOCK_FIRST_MAX_MS, `${label}: 首次 ensure 耗时上限 ${LOCK_FIRST_MAX_MS}ms，实际 ${first.ms}ms`);
+      // 首次 ensure 中 backfill 的 44 次同值 UPDATE 已成功/已提交（后续 ingest 入口 fail-closed），不得反过来报已提交写失败。
+      const firstTotal = Number(first.totalChanges);
+      assert.ok(Number.isFinite(firstTotal) && firstTotal >= SEED.widgets, `${label}: 首次 ensure 应已完成 backfill 的 ${SEED.widgets} 次同值 UPDATE（first.totalChanges=${firstTotal}）`);
+      withDb(storeDir, `${label}·首次失败后`, (db) => {
+        assertIntegrityOk(db, `${label}·首次失败后`);
+        assert.deepEqual(captureSeedSnapshot(db), before, `${label}: 首次 ensure 失败不得改动任何 seed 行/rowid/updated_at/sqlite_sequence/迁移 applied_at`);
+      });
+      writeAtomic(paths.releaseFile, { releasedAt: Date.now() });
+      const exit = await waitForExit(state, 30000, `${label}·重试子进程`);
+      assert.equal(exit.signal, null, `${label}: 重试子进程应正常退出，实际 signal=${exit.signal}；${childDiagnostics(state)}`);
+      assert.equal(exit.code, 0, `${label}: 重试子进程退出码应为 0，实际 code=${exit.code}；${childDiagnostics(state)}`);
+      const finalPayload = readJsonFile(paths.resultFile, `${label}·最终结果`);
+      assert.equal(finalPayload.phase, 'lock-retry-finished', `${label}: 最终结果 phase`);
+      assert.equal(finalPayload.pid, state.child.pid, `${label}: 最终结果必须由同一 child 写出`);
+      assert.equal(finalPayload.first && finalPayload.first.ok, false, `${label}: 最终结果中首次 ensure 应记录为失败`);
+      const second = finalPayload.second || {};
+      assert.equal(second.ok, true, `${label}: 释放锁后同进程重试 ensure 必须成功：${JSON.stringify(second)}`);
+      assert.equal(second.migrations, MIGRATION_FILES.length, `${label}: 重试成功后迁移数应为 ${MIGRATION_FILES.length}，实际 ${second.migrations}`);
+      assert.equal(second.journalMode, 'wal', `${label}: 重试成功后 journal_mode 应为 wal，实际 ${second.journalMode}`);
+      assert.equal(second.integrity, 'ok', `${label}: 重试成功后 integrity_check 应为 ok，实际 ${second.integrity}`);
+      // P2-3：不能拿绝对 totalChanges>=44 当证明（首次 attempt 已做 44 次同值 UPDATE）；必须比较第二次相对首次的严格增量。
+      const secondTotal = Number(second.totalChanges);
+      assert.ok(secondTotal > firstTotal, `${label}: 第二次 ensure 后 totalChanges 必须严格大于首次失败时（first=${firstTotal}, second=${secondTotal}）；若 initializedDb 提前置位，第二次跳过初始化 → 增量 0`);
+      assert.ok(secondTotal - firstTotal >= SEED.widgets, `${label}: 第二次 ensure 必须真正重跑幂等初始化，totalChanges 增量应 ≥ widgets 行数 ${SEED.widgets}（first=${firstTotal}, second=${secondTotal}, delta=${secondTotal - firstTotal}）`);
+      assert.ok(second.ms <= 8000, `${label}: 释放锁后重试应快速成功，实际 ${second.ms}ms`);
+      withDb(storeDir, `${label}·重试成功后`, (db) => {
+        assertIntegrityOk(db, `${label}·重试成功后`);
+        assertSeedOnceInvariants(db, `${label}·重试成功后`, SEED_CLOCK_ISO);
+        assertTaskColumns(db, `${label}·重试成功后`);
+        assert.deepEqual(captureSeedSnapshot(db), before, `${label}: 重试成功数据快照必须与持锁前完全一致`);
+      });
+      t.diagnostic(`${label} ${JSON.stringify({ firstBudgetMs: LOCK_BUDGET_MS, holdMs, first: { ok: first.ok, ms: first.ms, code: firstError.code, errcode: firstError.errcode, errno: firstError.errno, message: firstError.message, totalChanges: firstTotal }, second: { ok: second.ok, ms: second.ms, totalChanges: secondTotal }, totalChangesDelta: secondTotal - firstTotal, silentWaitNoBusyCause: true, seedUnchanged: true })}`);
+    } finally {
+      if (lockDb) { try { lockDb.exec('ROLLBACK'); } catch { /* ignore */ } try { lockDb.close(); } catch { /* ignore */ } }
+      if (state) terminateStray(state);
+      cleanupRound(dir);
+    }
+  }
+
+  // ── B) 多阶段预算消耗：阶段1 静默等锁后提交；父重取锁让阶段2 超共享剩余预算（仍 < 每阶段重置整预算）──
+  {
+    const { dir, storeDir } = prepareRound('budget-multistage');
+    const label = '总预算·B多阶段';
+    let lockDb = null;
+    let state = null;
+    try {
+      await setupFrozenEnsureStore(dir, storeDir, 'budget-multistage-setup');
+      const expectedSnapshot = withDb(storeDir, `${label}·预期完整快照`, (db) => {
+        assertIntegrityOk(db, `${label}·预期完整快照`);
+        assertSeedOnceInvariants(db, `${label}·预期完整快照`, SEED_CLOCK_ISO);
+        return captureSeedSnapshot(db);
+      });
+      // 清空 seed 数据 + 给 widgets 加慢 INSERT（阶段1慢事务）/慢 UPDATE（backfill 窗口）触发器；schema/列保留。
+      withDb(storeDir, `${label}·准备空 seed+慢触发`, (db) => {
+        assertIntegrityOk(db, `${label}·准备空 seed+慢触发`);
+        clearSeedData(db, `${label}·清空后`);
+        db.exec(slowWidgetTriggerSql('test_slow_widget_insert', 'INSERT', MULTI_SLOW_INSERT_CTE));
+        db.exec(slowWidgetTriggerSql('test_slow_widget_update', 'UPDATE', MULTI_SLOW_UPDATE_CTE));
+      });
+      // 初始外部写锁：让阶段1（seedIfEmpty）的 BEGIN IMMEDIATE 静默等待到 1500ms(<预算3000、<busy_timeout3000) 后成功。
+      lockDb = new DatabaseSync(path.join(storeDir, 'app.sqlite'));
+      lockDb.exec('PRAGMA busy_timeout = 0');
+      lockDb.exec('BEGIN IMMEDIATE');
+      const holdStart = performance.now();
+      const paths = lockRetryPaths(dir, 'budget-multistage');
+      state = spawnLockRetryChild({ dir, storeDir, label: 'budget-multistage-child', firstBudgetMs: MULTI_BUDGET_MS, paths });
+      await waitForFile(paths.startedFile, 30000, `${label}·child 进入 ensure`, state);
+      const tStart = performance.now();
+      await sleep(MULTI_FIRST_RELEASE_MS);
+      lockDb.exec('ROLLBACK');
+      const firstReleaseAt = performance.now();
+      const firstHoldMs = Math.round(firstReleaseAt - holdStart);
+      // 先给 child 的 busy handler 醒来的窗口，让它进入阶段1慢 INSERT 事务（~0.5s 正常；负载下仍远 <6000ms 预算）；随后父进程紧密自旋尝试重取写锁（busy_timeout=0，
+      // 不使用 1ms 定时等待——Windows 上 Atomics.wait(1) 实际可睡 ~15ms，会错过阶段1提交后到阶段2 BEGIN 前的短窗口）。
+      // 阶段1一提交即抢到并持有到 6500ms（只阻塞阶段2及之后，不阻塞阶段1，从而构成“阶段1在预算内完成、阶段2超共享剩余预算”的多阶段窗口）。
+      await sleep(MULTI_REACQUIRE_GAP_MS);
+      const spinDeadline = tStart + MULTI_BUDGET_MS + 2500; // 阶段1必须在共享预算内提交；自旋最多等到预算后 2.5s 宽限
+      let reacquired = false;
+      let reacquireStamp = 0;
+      while (performance.now() < spinDeadline) {
+        try {
+          lockDb.exec('BEGIN IMMEDIATE');
+          reacquired = true;
+          reacquireStamp = performance.now();
+          break;
+        } catch (error) {
+          if (!/database is locked|SQLITE_BUSY/i.test(String(error && error.message))) throw error;
+          // tight spin：立即重试，抢在阶段2 BEGIN IMMEDIATE 之前拿到写锁。
+        }
+      }
+      assert.ok(reacquired, `${label}: 父进程应在阶段1事务提交后重新取得写锁（否则无法构成阶段2阻塞窗口）`);
+      const reacquiredAtMs = Math.round(reacquireStamp - tStart);
+      assert.ok(reacquiredAtMs > MULTI_FIRST_RELEASE_MS, `${label}: 重取写锁应发生在首次释放之后（reacquiredAtMs=${reacquiredAtMs}）`);
+      const remain = MULTI_SECOND_RELEASE_MS - (performance.now() - tStart);
+      if (remain > 0) await sleep(remain);
+      lockDb.exec('ROLLBACK');
+      lockDb.close();
+      lockDb = null;
+      const secondHoldMs = Math.round(performance.now() - reacquireStamp);
+      const totalLockMs = firstHoldMs + secondHoldMs;
+      // 注意：第二段持锁必须 < 阶段2“每阶段重置后的整预算”（否则重置版也会因 COMMIT 过期而失败），因此累计持锁时长不保证恒 > budget；
+      // 本场景证明共享预算的关键是“阶段1在共享预算内提交、阶段2在共享预算之后才成功 → 共享 COMMIT 前判过期，而重置版允许”。
+      assert.ok(firstHoldMs >= MULTI_FIRST_RELEASE_MS, `${label}: 第一段外部写锁至少持有到首次释放（firstHold=${firstHoldMs}ms）`);
+      assert.ok(secondHoldMs > 0, `${label}: 第二段外部写锁应持有到 ${MULTI_SECOND_RELEASE_MS}ms 释放（secondHold=${secondHoldMs}ms）`);
+      await waitForFile(paths.firstResultFile, 30000, `${label}·首次 ensure 结果`, state);
+      const first = readJsonFile(paths.firstResultFile, `${label}·首次结果`);
+      // 共享预算：阶段2 从 stage2start(≈1800–3000ms) 等到 6500ms 才成功（越过共享 deadline 6000ms），COMMIT 前已过期 → ROLLBACK+预算错；
+      // 期间若 busy_timeout(3000ms) 先到期会重试一次（从而 budget 错可能带 attempt1 的 busy cause）；无 busy 异常时 cause=null，两者都允许。
+      // 每阶段重置预算：阶段2 有整 6000ms（deadline≈stage2start+6000≥~7800ms），6500ms 提交成功 → ensure ok:true（被此断言抓住）。
+      assert.equal(first.ok, false, `${label}: 阶段2 越过共享总预算后必须失败（每阶段重置预算会成功）：${JSON.stringify(first)}`);
+      const firstError = assertBudgetBusyError(first.error, label);
+      if (firstError.cause) {
+        const causeMessage = String(firstError.cause.message || '');
+        assert.ok(firstError.cause.errcode === 5 || firstError.cause.errno === 5 || /database is locked|SQLITE_BUSY|SQLITE_LOCKED|database table is locked/i.test(causeMessage), `${label}: 若带 cause 必须是标准 busy 错误：${JSON.stringify(firstError.cause)}`);
+      }
+      assert.equal(firstError.errcode, 5, `${label}: 预算错误 errcode 必须为 5`);
+      assert.equal(firstError.errno, 5, `${label}: 预算错误 errno 必须为 5`);
+      assert.match(String(firstError.message), /database is locked/i, `${label}: 静默等锁预算错误 message 必须含 database is locked`);
+      assert.ok(first.ms >= MULTI_FIRST_MIN_MS, `${label}: 首次 ensure 必须越过共享预算 ${MULTI_BUDGET_MS}ms 后才失败（第二段锁释放≈${MULTI_SECOND_RELEASE_MS}ms），实际 ${first.ms}ms < ${MULTI_FIRST_MIN_MS}ms`);
+      assert.ok(first.ms <= MULTI_FIRST_MAX_MS, `${label}: 首次 ensure 耗时上限 ${MULTI_FIRST_MAX_MS}ms，实际 ${first.ms}ms（共享预算+慢 backfill 收尾）`);
+      // 阶段1（seedIfEmpty）在预算内已提交完整；跨 deadline 的阶段（seedContent）要么全回滚（全空）要么在更晚阶段失败前已整体提交（全量），不得半写。
+      withDb(storeDir, `${label}·首次失败后`, (db) => {
+        assertIntegrityOk(db, `${label}·首次失败后`);
+        assertRowidDense(db, 'batches', SEED.batches, `${label}·首次失败后`);
+        assertRowidDense(db, 'widgets', SEED.widgets, `${label}·首次失败后`);
+        assertRowidDense(db, 'briefs', SEED.briefs, `${label}·首次失败后`);
+        assertRowidDense(db, 'brief_preferences', SEED.briefPreferences, `${label}·首次失败后`);
+        assertRowidDense(db, 'feature_flags', SEED.featureFlags, `${label}·首次失败后`);
+        const content = {
+          tasks: countRows(db, 'tasks'),
+          diaries: countRows(db, 'diaries'),
+          memories: countRows(db, 'memories'),
+        };
+        const contentEmpty = content.tasks === 0 && content.diaries === 0 && content.memories === 0;
+        const contentFull = content.tasks === SEED.tasks && content.diaries === SEED.diaries && content.memories === SEED.memories;
+        assert.ok(contentEmpty || contentFull, `${label}: seedContent 事务必须要么整体回滚（全空）要么整体提交（全量），不得半写：${JSON.stringify(content)}`);
+        if (contentEmpty) {
+          assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM sqlite_sequence').get().c), 0, `${label}: seedContent 回滚后 sqlite_sequence 应为空`);
+        } else {
+          assertRowidDense(db, 'tasks', SEED.tasks, `${label}·首次失败后`);
+          assertRowidDense(db, 'diaries', SEED.diaries, `${label}·首次失败后`);
+          assert.equal(Number(db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'memories'").get().seq), SEED.memories, `${label}: seedContent 提交后 memories.seq 应为 ${SEED.memories}`);
+        }
+        assert.equal(countRows(db, 'events'), 0, `${label}: 首次失败时 ingest 尚未提交（events 应全空）`);
+      });
+      writeAtomic(paths.releaseFile, { releasedAt: Date.now() });
+      const exit = await waitForExit(state, 30000, `${label}·重试子进程`);
+      assert.equal(exit.signal, null, `${label}: 重试子进程应正常退出，实际 signal=${exit.signal}；${childDiagnostics(state)}`);
+      assert.equal(exit.code, 0, `${label}: 重试子进程退出码应为 0，实际 code=${exit.code}；${childDiagnostics(state)}`);
+      const finalPayload = readJsonFile(paths.resultFile, `${label}·最终结果`);
+      assert.equal(finalPayload.phase, 'lock-retry-finished', `${label}: 最终结果 phase`);
+      assert.equal(finalPayload.pid, state.child.pid, `${label}: 最终结果必须由同一 child 写出`);
+      assert.equal(finalPayload.first && finalPayload.first.ok, false, `${label}: 最终结果中首次 ensure 应记录为失败`);
+      const second = finalPayload.second || {};
+      assert.equal(second.ok, true, `${label}: 释放锁后同进程重试 ensure 必须成功：${JSON.stringify(second)}`);
+      assert.equal(second.migrations, MIGRATION_FILES.length, `${label}: 重试成功后迁移数`);
+      assert.equal(second.journalMode, 'wal', `${label}: 重试成功后 journal_mode`);
+      assert.equal(second.integrity, 'ok', `${label}: 重试成功后 integrity_check`);
+      const firstTotal = Number(finalPayload.first && finalPayload.first.totalChanges);
+      const secondTotal = Number(second.totalChanges);
+      const seedIfEmptyWrites = SEED.batches + SEED.widgets + SEED.briefs + SEED.briefPreferences + SEED.featureFlags;
+      assert.ok(Number.isFinite(firstTotal) && firstTotal >= seedIfEmptyWrites, `${label}: 首次失败时阶段1已提交 ${seedIfEmptyWrites} 行 seed（first.totalChanges=${firstTotal}）`);
+      assert.ok(secondTotal > firstTotal, `${label}: 第二次 ensure 后 totalChanges 必须严格大于首次失败时（first=${firstTotal}, second=${secondTotal}）；若 initializedDb 提前置位则增量 0`);
+      assert.ok(secondTotal - firstTotal >= SEED.widgets, `${label}: 第二次 ensure 必须真正重跑 ≥${SEED.widgets} 次幂等写（first=${firstTotal}, second=${secondTotal}, delta=${secondTotal - firstTotal}）`);
+      withDb(storeDir, `${label}·重试成功后`, (db) => {
+        assertIntegrityOk(db, `${label}·重试成功后`);
+        assertSeedOnceInvariants(db, `${label}·重试成功后`, SEED_CLOCK_ISO);
+        assertTaskColumns(db, `${label}·重试成功后`);
+        assert.deepEqual(captureSeedSnapshot(db), expectedSnapshot, `${label}: 重试成功后的完整 seed 快照（含 rowid/seq/updated_at/迁移 applied_at）必须等于初始化基线`);
+      });
+      t.diagnostic(`${label} ${JSON.stringify({ firstBudgetMs: MULTI_BUDGET_MS, firstReleaseMs: MULTI_FIRST_RELEASE_MS, secondReleaseMs: MULTI_SECOND_RELEASE_MS, reacquiredAtMs, firstHoldMs, secondHoldMs, totalLockMs, first: { ok: first.ok, ms: first.ms, code: firstError.code, errcode: firstError.errcode, errno: firstError.errno, message: firstError.message, cause: firstError.cause ? { errcode: firstError.cause.errcode, message: firstError.cause.message } : null, totalChanges: firstTotal }, second: { ok: second.ok, ms: second.ms, totalChanges: secondTotal }, totalChangesDelta: secondTotal - firstTotal, sharedBudgetFails: true, perStageResetWouldSucceed: true, silentWaitNoBusyCause: !firstError.cause, causeBusy: Boolean(firstError.cause), finalSnapshotMatchesBaseline: true })}`);
+    } finally {
+      if (lockDb) { try { lockDb.exec('ROLLBACK'); } catch { /* ignore */ } try { lockDb.close(); } catch { /* ignore */ } }
+      if (state) terminateStray(state);
+      cleanupRound(dir);
+    }
+  }
+
+  // ── C) 冷 seed 事务跨 deadline：BEGIN 静默等锁成功但预算已过 → COMMIT 前 ROLLBACK（seed 不落盘），同进程重试成功 ──
+  {
+    const { dir, storeDir } = prepareRound('seed-cross-deadline');
+    const label = '总预算·C冷seed跨deadline';
+    let lockDb = null;
+    let state = null;
+    try {
+      await setupFrozenEnsureStore(dir, storeDir, 'seed-cross-setup');
+      const expectedSnapshot = withDb(storeDir, `${label}·预期完整快照`, (db) => {
+        assertIntegrityOk(db, `${label}·预期完整快照`);
+        assertSeedOnceInvariants(db, `${label}·预期完整快照`, SEED_CLOCK_ISO);
+        return captureSeedSnapshot(db);
+      });
+      withDb(storeDir, `${label}·清空 seed 数据`, (db) => {
+        assertIntegrityOk(db, `${label}·清空 seed 数据`);
+        clearSeedData(db, `${label}·清空后`);
+      });
+      lockDb = new DatabaseSync(path.join(storeDir, 'app.sqlite'));
+      lockDb.exec('PRAGMA busy_timeout = 0');
+      lockDb.exec('BEGIN IMMEDIATE');
+      const paths = lockRetryPaths(dir, 'seed-cross');
+      state = spawnLockRetryChild({ dir, storeDir, label: 'seed-cross-child', firstBudgetMs: SEED_CROSS_BUDGET_MS, paths });
+      await waitForFile(paths.startedFile, 30000, `${label}·child 进入 ensure`, state);
+      const holdStart = performance.now();
+      await sleep(SEED_CROSS_RELEASE_MS); // 1000ms：> 预算 500ms、< busy_timeout 3000ms（留 2000ms 裕量）→ seedIfEmpty 的 BEGIN 静默成功（没抛 busy）
+      lockDb.exec('ROLLBACK');
+      lockDb.close();
+      lockDb = null;
+      const holdMs = Math.round(performance.now() - holdStart);
+      assert.ok(holdMs >= SEED_CROSS_BUDGET_MS, `${label}: 外部写锁应持有超过注入预算（实际 ${holdMs}ms，预算 ${SEED_CROSS_BUDGET_MS}ms）`);
+      await waitForFile(paths.firstResultFile, 30000, `${label}·首次 ensure 结果`, state);
+      const first = readJsonFile(paths.firstResultFile, `${label}·首次结果`);
+      assert.equal(first.ok, false, `${label}: 冷 seed 事务跨 deadline 必须失败（不得报成功）：${JSON.stringify(first)}`);
+      // P1(a)：先验“不得报失败但已写”——跨 deadline 的 seedIfEmpty 事务必须在 COMMIT 前 ROLLBACK：所有 seed 表全空、sqlite_sequence 空、
+      // 迁移/列保留（旧实现 COMMIT 成功后才抛预算错 → 此处会看到 seed 行已落盘而失败）。
+      withDb(storeDir, `${label}·首次失败后`, (db) => {
+        assertIntegrityOk(db, `${label}·首次失败后`);
+        assertSeedTablesEmpty(db, `${label}·首次失败后（seed 不得落盘）`);
+        assert.equal(Number(db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='table' AND name IN ('batches','widgets','briefs','brief_preferences','feature_flags','tasks','diaries','memories','events') AND sql IS NOT NULL").get().c), 9, `${label}: schema 表结构必须保留（只回滚数据）`);
+      });
+      const firstError = assertBudgetBusyError(first.error, label, { expectNoCause: true });
+      assert.equal(firstError.errcode, 5, `${label}: 预算错误 errcode 必须为 5`);
+      assert.equal(firstError.errno, 5, `${label}: 预算错误 errno 必须为 5`);
+      assert.match(String(firstError.message), /database is locked/i, `${label}: 静默等锁预算错误 message 必须含 database is locked`);
+      assert.ok(first.ms >= SEED_CROSS_MIN_MS, `${label}: 首次 ensure 应等到越过预算后才失败，实际 ${first.ms}ms < ${SEED_CROSS_MIN_MS}ms`);
+      assert.ok(first.ms <= SEED_CROSS_MAX_MS, `${label}: 首次 ensure 耗时上限 ${SEED_CROSS_MAX_MS}ms，实际 ${first.ms}ms`);
+      writeAtomic(paths.releaseFile, { releasedAt: Date.now() });
+      const exit = await waitForExit(state, 30000, `${label}·重试子进程`);
+      assert.equal(exit.signal, null, `${label}: 重试子进程应正常退出，实际 signal=${exit.signal}；${childDiagnostics(state)}`);
+      assert.equal(exit.code, 0, `${label}: 重试子进程退出码应为 0，实际 code=${exit.code}；${childDiagnostics(state)}`);
+      const finalPayload = readJsonFile(paths.resultFile, `${label}·最终结果`);
+      assert.equal(finalPayload.phase, 'lock-retry-finished', `${label}: 最终结果 phase`);
+      assert.equal(finalPayload.pid, state.child.pid, `${label}: 最终结果必须由同一 child 写出`);
+      const second = finalPayload.second || {};
+      assert.equal(second.ok, true, `${label}: 释放锁后同进程重试 ensure 必须成功（证明回滚后 initializedDb 未置位、可收敛）：${JSON.stringify(second)}`);
+      assert.equal(second.migrations, MIGRATION_FILES.length, `${label}: 重试成功后迁移数`);
+      assert.equal(second.journalMode, 'wal', `${label}: 重试成功后 journal_mode`);
+      assert.equal(second.integrity, 'ok', `${label}: 重试成功后 integrity_check`);
+      const firstTotal = Number(finalPayload.first && finalPayload.first.totalChanges);
+      const secondTotal = Number(second.totalChanges);
+      assert.ok(secondTotal > firstTotal, `${label}: 重试 totalChanges 必须严格大于首次失败时（first=${firstTotal}, second=${secondTotal}）；若 initializedDb 提前置位则不会重新 seed`);
+      assert.ok(secondTotal - firstTotal >= SEED.widgets, `${label}: 重试必须真正重新 seed/回填，增量应 ≥ ${SEED.widgets}（first=${firstTotal}, second=${secondTotal}, delta=${secondTotal - firstTotal}）`);
+      withDb(storeDir, `${label}·重试成功后`, (db) => {
+        assertIntegrityOk(db, `${label}·重试成功后`);
+        assertSeedOnceInvariants(db, `${label}·重试成功后`, SEED_CLOCK_ISO);
+        assertTaskColumns(db, `${label}·重试成功后`);
+        assert.deepEqual(captureSeedSnapshot(db), expectedSnapshot, `${label}: 重试成功后 seed 全量（含 rowid/seq/updated_at/migrations）必须等于初始化基线`);
+      });
+      t.diagnostic(`${label} ${JSON.stringify({ firstBudgetMs: SEED_CROSS_BUDGET_MS, holdMs, first: { ok: first.ok, ms: first.ms, code: firstError.code, errcode: firstError.errcode, errno: firstError.errno, message: firstError.message, totalChanges: firstTotal }, seedTablesEmptyAfterRollback: true, second: { ok: second.ok, ms: second.ms, totalChanges: secondTotal }, totalChangesDelta: secondTotal - firstTotal, silentWaitNoBusyCause: true, seedRestored: true })}`);
+    } finally {
+      if (lockDb) { try { lockDb.exec('ROLLBACK'); } catch { /* ignore */ } try { lockDb.close(); } catch { /* ignore */ } }
+      if (state) terminateStray(state);
+      cleanupRound(dir);
+    }
+  }
+
+  // ── D) 迁移 040 应用跨 deadline：带前一次 busy cause 的预算错，COMMIT 前 ROLLBACK（不登记/不残留），不被 migration failed 包装 ──
+  {
+    const { dir, storeDir } = prepareRound('migration-cross-deadline');
+    const label = '总预算·D迁移跨deadline';
+    let lockDb = null;
+    let state = null;
+    try {
+      await setupFrozenEnsureStore(dir, storeDir, 'migration-cross-setup');
+      // 回退到 040 未应用：删除 040 登记与对象，插入 MIG_SLOW_ROWS 行 tomorrow_events + 哨兵计数 7，并加慢 UPDATE 触发器（~1.5s 正常；负载下更长）。
+      withDb(storeDir, `${label}·回退040并加慢触发`, (db) => {
+        assertIntegrityOk(db, `${label}·回退040`);
+        db.exec('DROP TRIGGER IF EXISTS tev_evidence_initial_counts');
+        db.exec('DROP TRIGGER IF EXISTS tev_evidence_append');
+        db.exec('DROP TRIGGER IF EXISTS tev_evidence_tombstone');
+        db.exec('DROP INDEX IF EXISTS idx_tev_evidence_source');
+        db.exec('DROP TABLE IF EXISTS tomorrow_event_evidence');
+        db.exec('ALTER TABLE tomorrow_events DROP COLUMN fresh_until');
+        db.exec("DELETE FROM schema_migrations WHERE version = '040_event_evidence.sql'");
+        const insertEvent = db.prepare('INSERT INTO tomorrow_events(event_id, actor, identity_key, channel, occurred_at, recorded_at, depth) VALUES (?,?,?,?,?,?,?)');
+        for (let i = 0; i < MIG_SLOW_ROWS; i += 1) insertEvent.run(`budget-mig-evt-${i}`, 'budget-mig-actor', `budget-mig-id-${i}`, 'system', NOW, NOW, 'mid');
+        db.exec('UPDATE tomorrow_events SET evidence_count = 7, unique_count = 7');
+        db.exec(`CREATE TRIGGER test_slow_tev_update BEFORE UPDATE ON tomorrow_events BEGIN WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM cnt WHERE x < ${MIG_SLOW_UPDATE_CTE}) SELECT count(*) FROM cnt; END;`);
+        // 校验回退状态：040 未应用。
+        const versions = list(db, 'SELECT version FROM schema_migrations ORDER BY version').map((row) => row.version);
+        assert.ok(!versions.includes('040_event_evidence.sql'), `${label}: 前置回退后 040 不应在 schema_migrations`);
+        assert.ok(!columnNames(db, 'tomorrow_events').includes('fresh_until'), `${label}: 前置回退后 tomorrow_events 不应有 fresh_until`);
+        assert.equal(Number(db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='table' AND name='tomorrow_event_evidence'").get().c), 0, `${label}: 前置回退后不应有 tomorrow_event_evidence`);
+        assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM tomorrow_events').get().c), MIG_SLOW_ROWS, `${label}: 前置插入 ${MIG_SLOW_ROWS} 行事件`);
+        assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM tomorrow_events WHERE evidence_count=7 AND unique_count=7').get().c), MIG_SLOW_ROWS, `${label}: 前置哨兵计数 7`);
+      });
+      lockDb = new DatabaseSync(path.join(storeDir, 'app.sqlite'));
+      lockDb.exec('PRAGMA busy_timeout = 0');
+      lockDb.exec('BEGIN IMMEDIATE');
+      const paths = lockRetryPaths(dir, 'migration-cross');
+      state = spawnLockRetryChild({ dir, storeDir, label: 'migration-cross-child', firstBudgetMs: MIG_BUDGET_MS, paths });
+      await waitForFile(paths.startedFile, 30000, `${label}·child 进入 ensure`, state);
+      await sleep(MIG_FIRST_RELEASE_MS); // 5000ms：比 busy_timeout 多 2000ms 裕量：attempt1 busy_timeout(~3.0–3.3s) 已抛标准 busy；attempt2 仍在等锁；此时释放
+      lockDb.exec('ROLLBACK');
+      lockDb.close();
+      lockDb = null;
+      await waitForFile(paths.firstResultFile, 30000, `${label}·首次 ensure 结果`, state);
+      const first = readJsonFile(paths.firstResultFile, `${label}·首次结果`);
+      assert.equal(first.ok, false, `${label}: 迁移应用跨 total budget 必须失败（不得报成功）：${JSON.stringify(first)}`);
+      // P1(b)：先验“不得报失败但已写”——迁移事务在 COMMIT 前已过期 → 整体回滚：登记行/列/表/触发器都不存在，哨兵计数 7 保留
+      // （旧实现 COMMIT 成功后抛错并把 040 包成 migration failed → 此处会看到迁移已登记/列已存在而失败）。
+      withDb(storeDir, `${label}·首次失败后`, (db) => {
+        assertIntegrityOk(db, `${label}·首次失败后`);
+        const versions = list(db, 'SELECT version FROM schema_migrations ORDER BY version').map((row) => row.version);
+        assert.ok(!versions.includes('040_event_evidence.sql'), `${label}: 未提交的迁移 040 不应登记（不得“已应用却 migration failed”）`);
+        assert.ok(!columnNames(db, 'tomorrow_events').includes('fresh_until'), `${label}: 迁移 040 的 ADD COLUMN 必须回滚`);
+        assert.equal(Number(db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='table' AND name='tomorrow_event_evidence'").get().c), 0, `${label}: 迁移 040 的表必须回滚`);
+        assert.equal(Number(db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='trigger' AND name='tev_evidence_initial_counts'").get().c), 0, `${label}: 迁移 040 的触发器必须回滚`);
+        assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM tomorrow_events').get().c), MIG_SLOW_ROWS, `${label}: 迁移失败不得丢事件行`);
+        assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM tomorrow_events WHERE evidence_count=7 AND unique_count=7').get().c), MIG_SLOW_ROWS, `${label}: 迁移 040 的 UPDATE 必须回滚（哨兵值 7 保留）`);
+      });
+      const firstError = assertBudgetBusyError(first.error, label, { expectCause: true });
+      assert.equal(firstError.errcode, 5, `${label}: 预算错误 errcode 必须为 5`);
+      assert.equal(firstError.errno, 5, `${label}: 预算错误 errno 必须为 5`);
+      assert.match(String(firstError.message), /startup budget exceeded/i, `${label}: 应明确为预算错误`);
+      assert.ok(!/^migration failed/i.test(String(firstError.message)), `${label}: migrate 不得把预算错误改包成 migration failed：${firstError.message}`);
+      assert.match(String(firstError.cause.message || ''), /database is locked/i, `${label}: 应保留 attempt1 的标准 busy cause：${JSON.stringify(firstError.cause)}`);
+      assert.ok(first.ms >= MIG_FIRST_MIN_MS, `${label}: 首次 ensure 应跨过预算+慢迁移后才失败，实际 ${first.ms}ms < ${MIG_FIRST_MIN_MS}ms`);
+      assert.ok(first.ms <= MIG_FIRST_MAX_MS, `${label}: 首次 ensure 耗时上限 ${MIG_FIRST_MAX_MS}ms，实际 ${first.ms}ms`);
+      writeAtomic(paths.releaseFile, { releasedAt: Date.now() });
+      const exit = await waitForExit(state, 30000, `${label}·重试子进程`);
+      assert.equal(exit.signal, null, `${label}: 重试子进程应正常退出，实际 signal=${exit.signal}；${childDiagnostics(state)}`);
+      assert.equal(exit.code, 0, `${label}: 重试子进程退出码应为 0，实际 code=${exit.code}；${childDiagnostics(state)}`);
+      const finalPayload = readJsonFile(paths.resultFile, `${label}·最终结果`);
+      assert.equal(finalPayload.phase, 'lock-retry-finished', `${label}: 最终结果 phase`);
+      assert.equal(finalPayload.pid, state.child.pid, `${label}: 最终结果必须由同一 child 写出`);
+      assert.equal(finalPayload.first && finalPayload.first.ok, false, `${label}: 最终结果中首次 ensure 应记录为失败`);
+      const second = finalPayload.second || {};
+      assert.equal(second.ok, true, `${label}: 释放锁后同进程重试 ensure 必须成功（迁移 040 已回滚好可重跑）：${JSON.stringify(second)}`);
+      assert.equal(second.migrations, MIGRATION_FILES.length, `${label}: 重试成功后迁移数应为 ${MIGRATION_FILES.length}，实际 ${second.migrations}`);
+      assert.equal(second.journalMode, 'wal', `${label}: 重试成功后 journal_mode 应为 wal`);
+      assert.equal(second.integrity, 'ok', `${label}: 重试成功后 integrity_check 应为 ok`);
+      assert.ok(second.ms <= 8000, `${label}: 重试（含慢迁移）应快速成功，实际 ${second.ms}ms`);
+      withDb(storeDir, `${label}·重试成功后`, (db) => {
+        assertIntegrityOk(db, `${label}·重试成功后`);
+        const versions = list(db, 'SELECT version FROM schema_migrations ORDER BY version').map((row) => row.version);
+        assert.deepEqual(versions, MIGRATION_FILES, `${label}: 重试成功后 schema_migrations 应恰好为全部迁移（040 恰好登记一次）`);
+        assert.ok(columnNames(db, 'tomorrow_events').includes('fresh_until'), `${label}: 重试成功后 040 的 fresh_until 列应存在`);
+        assert.equal(Number(db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='table' AND name='tomorrow_event_evidence'").get().c), 1, `${label}: 重试成功后 040 的 tomorrow_event_evidence 表应存在`);
+        assert.equal(Number(db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='trigger' AND name='tev_evidence_initial_counts'").get().c), 1, `${label}: 重试成功后 040 的触发器应存在`);
+        assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM tomorrow_events').get().c), MIG_SLOW_ROWS, `${label}: 重试迁移不得丢事件行`);
+        assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM tomorrow_events WHERE evidence_count=0 AND unique_count=0').get().c), MIG_SLOW_ROWS, `${label}: 重试成功后 040 的 UPDATE 应生效（evidence/unique=0）`);
+      });
+      t.diagnostic(`${label} ${JSON.stringify({ firstBudgetMs: MIG_BUDGET_MS, firstReleaseMs: MIG_FIRST_RELEASE_MS, slowRows: MIG_SLOW_ROWS, first: { ok: first.ok, ms: first.ms, code: firstError.code, errcode: firstError.errcode, errno: firstError.errno, message: firstError.message, cause: firstError.cause && { errcode: firstError.cause.errcode, errno: firstError.cause.errno, message: firstError.cause.message } }, migrationNotAppliedAfterFailure: true, notWrappedAsMigrationFailed: true, causeBusyPreserved: true, second: { ok: second.ok, ms: second.ms, migrations: second.migrations }, migrationAppliedAfterRetry: true })}`);
+    } finally {
+      if (lockDb) { try { lockDb.exec('ROLLBACK'); } catch { /* ignore */ } try { lockDb.close(); } catch { /* ignore */ } }
+      if (state) terminateStray(state);
+      cleanupRound(dir);
+    }
+  }
+
+  // ── E) 非 busy 错误语义不变：不重试、不吞、不等到预算耗尽、不包装成 busy/budget ──
+  {
+    const { dir, storeDir } = prepareRound('nonbusy-error');
+    const label = '总预算·E非busy';
+    try {
+      await setupFrozenEnsureStore(dir, storeDir, 'nonbusy-setup');
+      withDb(storeDir, `${label}·破坏 schema`, (db) => { db.exec('DROP TABLE widgets'); });
+      const payload = await runOneShot({
+        dir, storeDir, label: 'nonbusy-ensure', allowThrown: true,
+        spec: { mode: 'ensure', sqliteUrl: SQLITE_URL, ensureOptions: { startupBudgetMs: NONBUSY_BUDGET_MS } },
+      });
+      assert.ok(payload.thrown, `${label}: 非 busy 错误（no such table: widgets）必须原样抛出，不得被吞/转为 busy 或 budget：${describePayload(payload)}`);
+      const message = String(payload.thrown.message || '');
+      assert.match(message, /no such table: widgets/i, `${label}: 非 busy 错误信息应保留原始 SQLite 语义，实际=${JSON.stringify(message)}`);
+      assert.ok(!/startup budget|database is locked|SQLITE_BUSY|SQLITE_LOCKED/i.test(message), `${label}: 非 busy 错误不得被改写成 busy/budget 错误，实际=${JSON.stringify(message)}`);
+      const elapsedMs = Number(payload.finishedAt) - Number(payload.startedAt);
+      assert.ok(Number.isFinite(elapsedMs) && elapsedMs < 2500, `${label}: 非 busy 错误必须立即抛出（不得按 busy 重试到注入预算 ${NONBUSY_BUDGET_MS}ms 或 busy_timeout ${PROD_BUSY_TIMEOUT_MS}ms），实际 ${elapsedMs}ms`);
+      t.diagnostic(`${label} ${JSON.stringify({ ok: false, error: message, elapsedMs, budgetMs: NONBUSY_BUDGET_MS, retried: false })}`);
+    } finally {
+      cleanupRound(dir);
+    }
+  }
+});
 test.after(() => {
   for (const state of activeChildren) terminateStray(state);
   try { fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* 清理兜底 */ }
