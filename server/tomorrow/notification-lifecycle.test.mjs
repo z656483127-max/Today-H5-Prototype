@@ -132,6 +132,16 @@ function setConsent(actor, flags) {
   const r = pushService.createPushService({ env: process.env }).setConsent(actor, { enabled: true, pushNow: true, pushBrief: true, pushRemind: true, ...flags });
   assert.equal(r.ok, true, 'setConsent ' + actor + ': ' + JSON.stringify(r));
 }
+const NOTIF_FILE = path.join(dir, 'work-notifications.json');
+const NOTIF_CODES = notificationStore.WORK_NOTIFICATIONS_ERROR_CODES;
+// 自定义 provider 内存替身：记录 deliver 实际调用（category/target/actor），不联网、不写订阅存储。
+// 注意 resolvePushProvider 会把 PUSH_PROVIDER 小写化查找：name 必须全小写。
+function installSpyProvider(name) {
+  const calls = [];
+  pushService.registerPushProvider(name, { async send(request) { calls.push(request); return { ok: true, sent: 1, removed: 0 }; } });
+  process.env.PUSH_PROVIDER = name;
+  return calls;
+}
 
 // ── A1. 日程提醒：删除 → 未读移除/历史保留；改期 → 旧 fireAt 失效、新 fireAt 新增（不重复） ─────────
 test('A1 日程删除/改期：旧到点通知软作废（保留历史）、未读清零；改期后仅新 fireAt 有效且不重复', async () => {
@@ -668,4 +678,215 @@ test('E UI 文案：pushRemind 统一到点提醒口径；pushBrief 标注暂未
   assert.equal(memory.includes('{ key:"pushRemind", label:"任务到期提醒"'), false);
   const lines = html.split(/\r?\n/).length;
   assert.ok(lines <= 11200, 'tomorrow.html 行数门不因文案改动上涨: ' + lines);
+});
+
+// ── F. task-129 fail-closed：对账/作废/读列表/补收任一失败 → 该 owner 不推 + errors；恢复后正常推 ─────────────
+test('F1 已删日程旧通知 + revoke 写失败（rename 注入）：deliver 0 次、errors>0；strict 抛错而宽容 inbox 仍 200 降级；恢复后旧通知撤销且有效提醒仍推', async () => {
+  const NOW = Date.parse('2026-12-30T10:00:00.000Z');
+  const actor = 'nl-fail-revoke';
+  subscribe(actor);
+  setConsent(actor, { enabled: true, pushNow: true, pushBrief: true, pushRemind: true });
+  const evD = schedule.createEventFor(actor, { title: '已删日程', start: new Date(NOW - 5 * MIN).toISOString(), reminders: [0] });
+  const evV = schedule.createEventFor(actor, { title: '仍有效日程', start: new Date(NOW - 3 * MIN).toISOString(), reminders: [0] });
+  assert.equal(evD.status, 201);
+  assert.equal(evV.status, 201);
+  const setup = workDelivery.collectDueDeliveries(actor, { nowMs: NOW, env: process.env });
+  assert.equal(setup.ok, true, JSON.stringify(setup));
+  assert.equal(setup.added, 2);
+  const before = active(actor).items;
+  const dNotice = before.find((x) => x.refId === evD.body.event.id);
+  const vNotice = before.find((x) => x.refId === evV.body.event.id);
+  assert.ok(dNotice && vNotice);
+  assert.equal(schedule.deleteEventFor(actor, evD.body.event.id, { expectedVersion: 1 }).status, 200);
+  const now = NOW + 2 * MIN;
+  const realRename = fs.renameSync;
+  let spy = installSpyProvider('nlspyf1');
+  // 仅当通知文件原子写失败时抛错（真实 persistence 故障注入；旧通知仍是 active 未撤销）
+  fs.renameSync = function patchedRename(from, to) {
+    if (String(to) === NOTIF_FILE) { const error = new Error('injected notification write failure'); error.code = 'EIO'; throw error; }
+    return realRename.apply(fs, arguments);
+  };
+  try {
+    const pushed = await workDelivery.pushDueReminders({ now, actors: [actor], env: process.env });
+    assert.equal(pushed.ok, false, 'revoke 写失败必须 fail-closed: ' + JSON.stringify(pushed));
+    assert.ok(pushed.errors >= 1, JSON.stringify(pushed));
+    assert.equal(pushed.sent, 0);
+    assert.deepEqual(spy, [], '对账/作废失败时 deliver 必须 0 次（旧 active 通知不得发出）');
+    assert.equal(active(actor).items.length, 2, '写失败时旧通知仍在 raw store（未假装已撤销）');
+    // strict：直接抛错，不返回可能已失效的列表
+    let strictError = null;
+    try { workDelivery.notificationsForActor(actor, { limit: 80, nowMs: now, env: process.env, strictReconciled: true }); } catch (error) { strictError = error; }
+    assert.ok(strictError, 'strictReconciled 必须在对账失败时抛错');
+    assert.equal(strictError.code, NOTIF_CODES.WRITE_FAILED);
+    // 宽容路径（inbox 旧行为）仍返回既有列表；readInboxView 200 + degraded:true，不把同步不完整冒充正常
+    const tolerant = workDelivery.notificationsForActor(actor, { limit: 80, nowMs: now, env: process.env });
+    assert.equal(tolerant.total, 2, '默认宽容读口行为不破坏（inbox 可展示旧列表并标降级）');
+    const inbox = views.readInboxView(actor, { nowMs: now });
+    assert.equal(inbox.status, 200);
+    assert.equal(inbox.body.degraded, true);
+    assert.equal(inbox.body.items.length, 2);
+  } finally {
+    fs.renameSync = realRename;
+    delete process.env.PUSH_PROVIDER;
+  }
+  // 恢复：正常撤销旧通知并推有效提醒
+  spy = installSpyProvider('nlspyf1b');
+  try {
+    const recovered = await workDelivery.pushDueReminders({ now, actors: [actor], env: process.env });
+    assert.equal(recovered.ok, true, JSON.stringify(recovered));
+    assert.equal(recovered.errors, 0);
+    assert.equal(recovered.sent, 1, '恢复后仅有效提醒被推送');
+    assert.equal(spy.length, 1, '旧已删日程不推，有效日程推 1 次');
+    assert.equal(spy[0].target, '/tomorrow.html?notif=' + encodeURIComponent(vNotice.id));
+    assert.equal(spy.some((x) => x.target.includes(dNotice.id)), false, '已删日程旧通知绝不推送');
+    const strictAfter = workDelivery.notificationsForActor(actor, { limit: 80, nowMs: now, env: process.env, strictReconciled: true });
+    assert.equal(strictAfter.total, 1);
+    assert.equal(strictAfter.items[0].refId, evV.body.event.id);
+    assert.equal(active(actor).items.some((x) => x.id === dNotice.id), false, '恢复后旧通知已作废');
+  } finally {
+    delete process.env.PUSH_PROVIDER;
+  }
+});
+
+test('F2 collect ok:false（新通知落盘 rename 失败）：pushDueReminders 不推 + errors；恢复后正常新增并推送', async () => {
+  const NOW = Date.parse('2026-12-31T10:00:00.000Z');
+  const actor = 'nl-fail-collect';
+  subscribe(actor);
+  setConsent(actor, { enabled: true, pushNow: true, pushBrief: true, pushRemind: true });
+  const ev = schedule.createEventFor(actor, { title: '落盘失败期间的提醒', start: new Date(NOW - 2 * MIN).toISOString(), reminders: [0] });
+  assert.equal(ev.status, 201);
+  const realRename = fs.renameSync;
+  let spy = installSpyProvider('nlspyf2');
+  fs.renameSync = function patchedRename(from, to) {
+    if (String(to) === NOTIF_FILE) { const error = new Error('injected notification write failure'); error.code = 'EIO'; throw error; }
+    return realRename.apply(fs, arguments);
+  };
+  try {
+    const pushed = await workDelivery.pushDueReminders({ now: NOW, actors: [actor], env: process.env });
+    assert.equal(pushed.ok, false, 'collect ok:false 必须 fail-closed: ' + JSON.stringify(pushed));
+    assert.ok(pushed.errors >= 1);
+    assert.equal(pushed.sent, 0);
+    assert.deepEqual(spy, [], 'collect 失败时 deliver 0 次');
+    assert.equal(active(actor).total, 0, '落盘失败不应有通知可推');
+  } finally {
+    fs.renameSync = realRename;
+    delete process.env.PUSH_PROVIDER;
+  }
+  spy = installSpyProvider('nlspyf2b');
+  try {
+    const pushed = await workDelivery.pushDueReminders({ now: NOW, actors: [actor], env: process.env });
+    assert.equal(pushed.ok, true, JSON.stringify(pushed));
+    assert.equal(pushed.errors, 0);
+    assert.equal(pushed.sent, 1);
+    assert.equal(spy.length, 1);
+    assert.equal(active(actor).total, 1);
+    const strict = workDelivery.notificationsForActor(actor, { limit: 80, nowMs: NOW, env: process.env, strictReconciled: true });
+    assert.equal(strict.total, 1);
+  } finally {
+    delete process.env.PUSH_PROVIDER;
+  }
+});
+
+test('F3 来源读取失败（日程表不可读）→ reconcile ok:false：strict 抛错、push 不推 + errors；宽容读口保留旧列表；恢复后正常推', async () => {
+  const NOW = Date.parse('2027-01-01T10:00:00.000Z');
+  const actor = 'nl-fail-source';
+  subscribe(actor);
+  setConsent(actor, { enabled: true, pushNow: true, pushBrief: true, pushRemind: true });
+  const ev = schedule.createEventFor(actor, { title: '源读失败期间的旧提醒', start: new Date(NOW - 2 * MIN).toISOString(), reminders: [0] });
+  assert.equal(ev.status, 201);
+  const setup = workDelivery.collectDueDeliveries(actor, { nowMs: NOW, env: process.env });
+  assert.equal(setup.ok, true, JSON.stringify(setup));
+  assert.equal(setup.added, 1);
+  const now = NOW + 30 * 1000;
+  const db = ensureSqlite();
+  let spy = installSpyProvider('nlspyf3');
+  db.exec('ALTER TABLE tomorrow_schedule_events RENAME TO nl_tse_hidden');
+  try {
+    const pushed = await workDelivery.pushDueReminders({ now, actors: [actor], env: process.env });
+    assert.equal(pushed.ok, false, '源读失败（对账 errors>0）必须 fail-closed: ' + JSON.stringify(pushed));
+    assert.ok(pushed.errors >= 1);
+    assert.equal(pushed.sent, 0);
+    assert.deepEqual(spy, [], '对账来源读取失败时 deliver 0 次');
+    let strictError = null;
+    try { workDelivery.notificationsForActor(actor, { limit: 80, nowMs: now, env: process.env, strictReconciled: true }); } catch (error) { strictError = error; }
+    assert.ok(strictError, 'strict 必须在对账来源读取失败时抛错');
+    assert.equal(strictError.code, 'work_delivery.reconcile_failed');
+    const tolerant = workDelivery.notificationsForActor(actor, { limit: 80, nowMs: now, env: process.env });
+    assert.equal(tolerant.total, 1, '宽容读口仍返回旧列表（inbox 既有行为不破坏）');
+  } finally {
+    db.exec('ALTER TABLE nl_tse_hidden RENAME TO tomorrow_schedule_events');
+    delete process.env.PUSH_PROVIDER;
+  }
+  spy = installSpyProvider('nlspyf3b');
+  try {
+    const pushed = await workDelivery.pushDueReminders({ now, actors: [actor], env: process.env });
+    assert.equal(pushed.ok, true, JSON.stringify(pushed));
+    assert.equal(pushed.errors, 0);
+    assert.equal(pushed.sent, 1);
+    assert.equal(spy.length, 1);
+  } finally {
+    delete process.env.PUSH_PROVIDER;
+  }
+});
+
+test('F4 collect 成功后二次对账/严格读列表失败（通知读故障注入）→ 仍不推 + errors；无故障正常推', async () => {
+  const NOW = Date.parse('2027-01-02T10:00:00.000Z');
+  const actor = 'nl-fail-second';
+  subscribe(actor);
+  setConsent(actor, { enabled: true, pushNow: true, pushBrief: true, pushRemind: true });
+  const ev = schedule.createEventFor(actor, { title: '二次对账读失败', start: new Date(NOW - 2 * MIN).toISOString(), reminders: [0] });
+  assert.equal(ev.status, 201);
+  const seeded = workDelivery.collectDueDeliveries(actor, { nowMs: NOW, env: process.env });
+  assert.equal(seeded.ok, true, JSON.stringify(seeded));
+  assert.equal(seeded.added, 1);
+  const now = NOW + 30 * 1000;
+  const spy = installSpyProvider('nlspyf4');
+  const realRead = fs.readFileSync;
+  let strictReads = 0;
+  let failStrictReadAt = 0;
+  // 只对 notificationsForActor 调用栈内的通知文件读注入失败（collect 自己的 record/reconcile 读不受影响）
+  fs.readFileSync = function patchedRead(file, ...args) {
+    if (String(file) === NOTIF_FILE && String((new Error().stack) || '').includes('notificationsForActor')) {
+      strictReads += 1;
+      if (failStrictReadAt && strictReads === failStrictReadAt) { const error = new Error('injected notification read failure'); error.code = 'EIO'; throw error; }
+    }
+    return realRead.call(fs, file, ...args);
+  };
+  try {
+    // (a) strict 读口：对账阶段读失败 → 抛 code=read_failed
+    strictReads = 0; failStrictReadAt = 1;
+    let strictError = null;
+    try { workDelivery.notificationsForActor(actor, { limit: 80, nowMs: now, env: process.env, strictReconciled: true }); } catch (error) { strictError = error; }
+    assert.ok(strictError, 'strict 读取失败必须抛错');
+    assert.equal(strictError.code, NOTIF_CODES.READ_FAILED, String(strictError && strictError.code));
+    assert.ok(strictReads >= 1, '失败注入应命中 strict 对账读: ' + strictReads);
+    // (b) collect 成功后，二次对账（strict reconcile 的通知读）失败 → push 不推
+    strictReads = 0; failStrictReadAt = 1;
+    let pushed = await workDelivery.pushDueReminders({ now, actors: [actor], env: process.env });
+    assert.equal(pushed.ok, false, '二次对账失败必须 fail-closed: ' + JSON.stringify(pushed));
+    assert.ok(pushed.errors >= 1);
+    assert.equal(pushed.sent, 0);
+    assert.deepEqual(spy, [], '二次对账失败时 deliver 0 次');
+    assert.ok(strictReads >= 1, '失败注入应命中 strict 对账读: ' + strictReads);
+    // (c) collect 成功且二次对账通过，但严格读列表失败 → 仍不推
+    strictReads = 0; failStrictReadAt = 2;
+    pushed = await workDelivery.pushDueReminders({ now, actors: [actor], env: process.env });
+    assert.equal(pushed.ok, false, '严格读列表失败必须 fail-closed: ' + JSON.stringify(pushed));
+    assert.ok(pushed.errors >= 1);
+    assert.equal(pushed.sent, 0);
+    assert.deepEqual(spy, [], '严格读列表失败时 deliver 0 次');
+    assert.ok(strictReads >= 2, '应依次执行 strict reconcile + list 两次通知读: ' + strictReads);
+    // (d) 无故障：正常推送一次
+    strictReads = 0; failStrictReadAt = 0;
+    pushed = await workDelivery.pushDueReminders({ now, actors: [actor], env: process.env });
+    assert.equal(pushed.ok, true, JSON.stringify(pushed));
+    assert.equal(pushed.errors, 0);
+    assert.equal(pushed.sent, 1);
+    assert.equal(spy.length, 1);
+    assert.equal(spy[0].target, '/tomorrow.html?notif=' + encodeURIComponent(active(actor).items[0].id));
+    assert.ok(strictReads >= 2, '正常路径 strict 仍执行 reconcile+list 两次通知读: ' + strictReads);
+  } finally {
+    fs.readFileSync = realRead;
+    delete process.env.PUSH_PROVIDER;
+  }
 });

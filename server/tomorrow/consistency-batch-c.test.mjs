@@ -576,7 +576,7 @@ test('资源库 x9：新增记下服务端 id → UI 删除走真实 DELETE /api
   await waitFor(() => h.listBox.children.some((c) => String(c.innerHTML).includes('还没有收藏')), '删空后显示正常空态');
 });
 
-test('资源库 x9：远端只读收藏现在可删；旧本机条目（无 x9Id）对齐远端后真删；读失败诚实提示且不清本地、可重试', async () => {
+test('资源库 x9：远端只读收藏可删；无 x9Id 旧条目只删本机不猜远端、远端记录仍存在并单独显示；读失败保留旧数据可重试', async () => {
   try { fs.rmSync(X9_PATH, { force: true }); } catch { /* ignore */ }
   const api = createClassicCoreApi(x9RouteFetch);
   const h = makeLibraryHarness(api);
@@ -600,17 +600,30 @@ test('资源库 x9：远端只读收藏现在可删；旧本机条目（无 x9Id
   assert.equal((h.serverLibrary() || []).length, 0, '远端记录已真实删除');
   assert.equal(h.S.library.length, 0);
 
-  // 2) 旧本机条目（补丁前没有 x9Id）：按同文案 + 60s 内时间对齐远端记录并删除，刷新后不复活。
+  // 2) 旧本机条目（补丁前没有 x9Id）：不按同文案 + 时间窗猜远端；删除只删本机副本、不调 DELETE，
+  //    远端记录仍存在并作为独立卡片显示（claimed 只认显式 x9Id，不做模糊占位）。
   const remote2 = await postRemote('旧本机收藏');
   h.S.library = [{ id: 'lib-legacy-1', kind: 'msg', text: '旧本机收藏', at: Date.parse(remote2.createdAt) + 55 }];
   await h.ctx.x9Fetch();
   h.ctx.renderLibrary();
   cards = h.libraryCards();
-  assert.equal(cards.length, 1, '旧本机条目与远端同一条只显示一张（不重复）');
-  assert.equal(cards[0]._parts['.lib-tx'].textContent, '旧本机收藏');
+  assert.equal(cards.length, 2, '无 x9Id 旧条目不做模糊合并：本机副本与远端记录分别显示');
+  assert.ok(cards.every((c) => c._parts['.lib-tx'].textContent === '旧本机收藏'));
+  assert.deepEqual((h.serverLibrary() || []).map((x) => x.id), [remote2.id]);
+  const successToastCount = h.toasts.filter((t) => t === '已从资源库删除').length;
   cards[0]._parts.button.click();
-  await waitFor(() => h.S.library.length === 0 && h.ctx.X9.library.length === 0, '旧本机条目删除并清远端缓存');
-  assert.equal((h.serverLibrary() || []).length, 0, '旧本机条目删除也走到了真实后端（不是只删本地）');
+  await waitFor(() => h.S.library.length === 0 && h.toasts.some((t) => /已从本机删除/.test(t)), '旧条目只删本机副本并明确提示');
+  const localOnlyToast = h.toasts.find((t) => /已从本机删除/.test(t));
+  assert.match(localOnlyToast, /云端若有同名收藏会单独列出，可再点删除/, '旧条目删除提示要说清云端未删、可单独再删');
+  assert.equal(h.toasts.filter((t) => t === '已从资源库删除').length, successToastCount, '未删远端不得提示「已从资源库删除」');
+  assert.equal(h.ctx.X9.library.length, 1, '删除旧本机条目不得动远端缓存记录');
+  assert.deepEqual((h.serverLibrary() || []).map((x) => x.id), [remote2.id], '删除旧本机条目不得调 DELETE 删远端记录');
+  assert.equal(h.libraryCards().length, 1, '旧本机条目删掉后，云端记录仍作为独立卡片留在列表');
+  assert.equal(h.libraryCards()[0]._parts['.lib-tx'].textContent, '旧本机收藏');
+  // 远端这张独立卡片仍可再点删除（走真实 DELETE）。
+  h.libraryCards()[0]._parts.button.click();
+  await waitFor(() => h.ctx.X9.library.length === 0 && h.libraryCards().length === 0, '云端记录可单独删除');
+  assert.equal((h.serverLibrary() || []).length, 0, '用户再点删除后远端记录才真正删除');
 
   // 2b) 本机记着 x9Id 但服务端已不存在（DELETE 404）：视为已删并清掉本地，不能卡死在「删不掉」。
   h.S.library = [{ id: 'lib-ghost', kind: 'msg', text: '服务端已没有', at: Date.now(), x9Id: 'x9-does-not-exist' }];
@@ -643,4 +656,86 @@ test('资源库 x9：远端只读收藏现在可删；旧本机条目（无 x9Id
   } finally {
     fs.writeFileSync(X9_PATH, goodRaw);
   }
+});
+
+// GPT 三轮复审 P1-A 真实回归：同文案 A（已绑定 x9Id）与 B（未绑定）相隔约 5 秒，删 B 不得误删 A 的远端记录。
+test('资源库 x9 GPT 场景：A 刚收藏拿到 x9Id、B 同文案未绑定且相隔 5 秒；删 B 不得 DELETE A，A 仍显示且之后可删', async () => {
+  try { fs.rmSync(X9_PATH, { force: true }); } catch { /* ignore */ }
+  const deleteCalls = [];
+  const api = createClassicCoreApi(async (url, opts = {}) => {
+    const method = String(opts.method || 'GET').toUpperCase();
+    if (method === 'DELETE') deleteCalls.push(String(url));
+    return x9RouteFetch(url, opts);
+  });
+  const h = makeLibraryHarness(api);
+
+  // A：通过真实收藏入口新增，POST 回包后拿到自己的 x9Id → 远端只有 A 这一条记录。
+  h.ctx.addToLibrary('msg', '同一句收藏');
+  await waitFor(() => h.S.library.length === 1 && h.S.library[0].x9Id, 'A 收藏拿到 x9Id');
+  const a = h.S.library[0];
+  const serverAfterA = h.serverLibrary();
+  assert.equal(serverAfterA.length, 1);
+  const remoteAId = serverAfterA[0].id;
+  assert.equal(a.x9Id, remoteAId, 'A 显式绑定远端记录');
+
+  // B：同文案、没有 x9Id 的旧本机条目，时间比 A 晚约 5 秒（旧实现按同文案 + 60s 最近一条会误配到 A 并 DELETE 它）。
+  h.S.library.push({ id: 'lib-legacy-b', kind: 'msg', text: '同一句收藏', at: a.at + 5000 });
+  h.ctx.renderLibrary();
+  let cards = h.libraryCards();
+  assert.equal(cards.length, 2, 'A、B 两条本机收藏都显示；已绑定的远端 A 不重复渲染成第 3 张');
+  assert.equal(deleteCalls.length, 0, '渲染/收藏不得发 DELETE');
+
+  // 删 B（第 2 张，未绑定）：只能删本机副本并提示，绝不能有 DELETE 请求。
+  cards[1]._parts.button.click();
+  await waitFor(() => h.S.library.length === 1 && h.S.library[0].id === a.id && h.toasts.some((t) => /已从本机删除/.test(t)), 'B 只删本机并提示');
+  assert.equal(deleteCalls.length, 0, '删未绑定的 B 不得调用 DELETE（旧实现会删掉 A 的远端记录）');
+  assert.match(h.toasts.find((t) => /已从本机删除/.test(t)), /云端若有同名收藏会单独列出，可再点删除/);
+  assert.deepEqual((h.serverLibrary() || []).map((x) => x.id), [remoteAId], 'A 的远端记录未被误删');
+  assert.deepEqual(JSON.parse(JSON.stringify(h.ctx.X9.library.map((x) => x.id))), [remoteAId], 'A 的远端缓存仍在');
+
+  // A 仍显示且可正常删除；此时才第一次发 DELETE，且 id 是 A 自己显式绑定的 remoteAId。
+  cards = h.libraryCards();
+  assert.equal(cards.length, 1, '删 B 后 A 仍显示（B 已删；远端 A 被 A 认领不重复）');
+  assert.equal(cards[0]._parts['.lib-tx'].textContent, '同一句收藏');
+  cards[0]._parts.button.click();
+  await waitFor(() => h.S.library.length === 0 && h.ctx.X9.library.length === 0, 'A 之后可正常删除');
+  assert.equal(deleteCalls.length, 1, '删 A 才调用一次 DELETE');
+  assert.ok(deleteCalls[0].includes('kind=library') && deleteCalls[0].includes(encodeURIComponent(remoteAId)), 'DELETE 的 id 必须是 A 自己显式绑定的 remoteAId');
+  assert.equal((h.serverLibrary() || []).length, 0, 'A 的远端记录此时才被删除');
+  assert.ok(h.toasts.includes('已从资源库删除'));
+});
+
+// 同一 remote 不能被多条本地条目认领：重复绑定条目只删本机，不误删远端；首条绑定条目仍可正常删。
+test('资源库 x9：同一 remote 只归首条显式绑定条目认领；重复绑定条目不隐藏远端、不调 DELETE 误删', async () => {
+  try { fs.rmSync(X9_PATH, { force: true }); } catch { /* ignore */ }
+  const deleteCalls = [];
+  const api = createClassicCoreApi(async (url, opts = {}) => {
+    const method = String(opts.method || 'GET').toUpperCase();
+    if (method === 'DELETE') deleteCalls.push(String(url));
+    return x9RouteFetch(url, opts);
+  });
+  const h = makeLibraryHarness(api);
+  h.ctx.addToLibrary('msg', '共享绑定');
+  await waitFor(() => h.S.library.length === 1 && h.S.library[0].x9Id, 'A 显式绑定');
+  const a = h.S.library[0];
+  // 异常数据：第二条本机条目带着与 A 相同的 x9Id；它不应再认领/删除同一条远端记录。
+  h.S.library.push({ id: 'lib-dup', kind: 'msg', text: '共享绑定', at: a.at + 100, x9Id: a.x9Id });
+  await h.ctx.x9Fetch();
+  h.ctx.renderLibrary();
+  let cards = h.libraryCards();
+  assert.equal(cards.length, 2, '两条本机条目都显示；同一条远端只被首条认领，不重复渲染也不隐藏成一条');
+
+  cards[1]._parts.button.click();
+  await waitFor(() => h.S.library.length === 1 && h.S.library[0].id === a.id && h.toasts.some((t) => /已从本机删除/.test(t)), '重复绑定条目只删本机');
+  assert.equal(deleteCalls.length, 0, '同一 remote 不匹配多条本地：重复绑定条目不调 DELETE');
+  assert.deepEqual((h.serverLibrary() || []).map((x) => x.id), [a.x9Id], '远端记录未误删');
+  assert.equal(h.ctx.X9.library.length, 1);
+
+  cards = h.libraryCards();
+  assert.equal(cards.length, 1, '首条绑定条目仍显示');
+  cards[0]._parts.button.click();
+  await waitFor(() => h.S.library.length === 0 && h.ctx.X9.library.length === 0, '首条绑定条目可正常删除');
+  assert.equal(deleteCalls.length, 1, '只有首条绑定条目删除时才发一次 DELETE');
+  assert.ok(deleteCalls[0].includes(encodeURIComponent(a.x9Id)));
+  assert.equal((h.serverLibrary() || []).length, 0);
 });

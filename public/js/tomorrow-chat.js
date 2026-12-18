@@ -3598,22 +3598,20 @@
       syncing.then(function(){ delete x9PendingLibrary[item.id]; }, function(){ delete x9PendingLibrary[item.id]; });
     }
   }
-  /* 本机收藏对应的远端 x9 id：新条目用收藏时记下的 x9Id；旧条目（补丁前没有 x9Id）按同文案 +
-     收藏时间 60 秒内最近一条对齐（POST 在收藏后立刻发出，时间来自同一条时间线）。 */
+  /* 本机条目对应的远端 x9 id：只认显式绑定——addToLibrary 拿到服务端回包后写入的 x9Id。
+     旧条目没有 x9Id 就返回 []，绝不按同文案/时间窗猜测远端记录（猜错会误删别人的收藏）。
+     同一 remote 只认第一条显式绑定它的本机条目，避免一条远端被多条本地共用/重复删。 */
   function x9LocalRemoteIds(it){
-    var list = Array.isArray(X9.library) ? X9.library : [];
-    if(it && it.x9Id){ return [String(it.x9Id)]; }
-    var text = String(it && it.text || "").trim();
-    var at = Number(it && it.at) || 0;
-    if(!text || !at){ return []; }
-    var hit = null, hitDiff = Infinity;
-    list.forEach(function(r){
-      if(!r || !r.id || x9Text(r).slice(0, 300) !== text){ return; }
-      var rt = x9Time(r);
-      var diff = rt > 0 ? Math.abs(rt - at) : Infinity;
-      if(diff <= 60000 && diff < hitDiff){ hit = r; hitDiff = diff; }
+    if(!it || !it.x9Id){ return []; }
+    var id = String(it.x9Id);
+    var owner = null;
+    (S.library || []).some(function(x){
+      if(x && x.x9Id && String(x.x9Id) === id){ owner = x; return true; }
+      return false;
     });
-    return hit ? [String(hit.id)] : [];
+    if(!owner){ return [id]; }
+    var same = owner === it || (it && it.id && owner.id === it.id);
+    return same ? [id] : [];
   }
   /* 逐条调 DELETE /api/tomorrow/x9?kind=library&id=…；2xx 或 404（服务端已不存在）算删成功，
      网络/5xx/其它非 2xx 一律 ok:false（调用方保留本地条目并提示，绝不假装删掉）。 */
@@ -3641,23 +3639,25 @@
   }
   function x9DeleteLocalItem(it, btn){
     if(btn){ btn.disabled = true; }
-    /* 刚收藏还没回包就被点删除：等那次 POST 落定（拿到 x9Id 或确认失败）再删，避免 POST 晚到造成“刷新复活”。 */
+    /* 刚收藏还没回包就被点删除：等那次 POST 落定（拿到 x9Id 或确认失败）再决定能否删远端，避免 POST 晚到造成“刷新复活”。 */
     var pending = x9PendingLibrary[it.id];
     Promise.resolve(pending || null).then(function(){
-      if(!apiOn()){ x9RemoveLocalLibrary(it); renderLibrary(); showToast("已从资源库删除"); return; }
-      /* 旧条目没有 x9Id 时先读一次后端，确认它有没有远端对应记录；读失败就不动本地，避免远端记录刷新后复活。 */
-      var prepare = it.x9Id ? Promise.resolve(true) : x9Fetch();
-      return prepare.then(function(fetched){
-        if(!it.x9Id && fetched === false){ x9LibraryDeleteFailed(btn); return; }
-        var ids = x9LocalRemoteIds(it);
-        if(!ids.length){ x9RemoveLocalLibrary(it); renderLibrary(); showToast("已从资源库删除"); return; }
-        return x9DeleteLibraryIds(ids).then(function(res){
-          if(!res.ok){ x9LibraryDeleteFailed(btn); return; }
-          X9.library = (X9.library || []).filter(function(r){ return !(r && res.removed.indexOf(String(r.id)) >= 0); });
-          x9RemoveLocalLibrary(it);
-          renderLibrary();
-          showToast("已从资源库删除");
-        });
+      var ids = apiOn() ? x9LocalRemoteIds(it) : [];
+      if(!ids.length){
+        /* 无法证明它对应哪条云端记录（旧条目没有 x9Id，或同一 remote 已归另一条本机条目）：
+           只删本机副本，不猜、不调 DELETE；云端若有同名收藏会在列表里单独列出，用户可再点删除。 */
+        x9RemoveLocalLibrary(it);
+        renderLibrary();
+        showToast(apiOn() ? "已从本机删除；云端若有同名收藏会单独列出，可再点删除" : "已从资源库删除");
+        return;
+      }
+      /* 有显式 x9Id：只删除自己明确绑定的那一条远端记录。 */
+      return x9DeleteLibraryIds(ids).then(function(res){
+        if(!res.ok){ x9LibraryDeleteFailed(btn); return; }
+        X9.library = (X9.library || []).filter(function(r){ return !(r && res.removed.indexOf(String(r.id)) >= 0); });
+        x9RemoveLocalLibrary(it);
+        renderLibrary();
+        showToast("已从资源库删除");
       });
     }).catch(function(){ x9LibraryDeleteFailed(btn); });
   }
@@ -3715,7 +3715,8 @@
       h2.className = "gs-sec"; h2.textContent = "收藏";
       box.appendChild(h2);
     }
-    /* X9：后端收藏是增强——与本机合并去重（本机条目已通过 x9Id / 旧条目文案+时间占用的远端记录不再重复渲染）。
+    /* X9：后端收藏是增强——claimed 只认显式 x9Id（同一 remote 只由第一条本地绑定认领），
+       不做同文案/时间窗模糊占位：无 x9Id 的旧本机条目与云端记录各自独立显示、分别可删。
        远端条目也带「删除」按钮：删的是后端真实记录，刷新后不会复活。 */
     var claimed = {};
     (S.library || []).forEach(function(x){ x9LocalRemoteIds(x).forEach(function(id){ claimed[id] = true; }); });
