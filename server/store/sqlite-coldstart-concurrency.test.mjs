@@ -36,11 +36,12 @@
 //     seedIfEmpty/seedContent 的快路径检查与写事务之间；去掉事务内 recheck 的临时负向版本在此稳定失败
 //     （batches rowid 变为 11–20 / 51–60 等），旧行数断言仍为绿；恢复产品修复后 3/3 全绿。
 //
-// task-103/105 补强（只改本测试文件）：第 4 个 test「启动总预算」覆盖：
-//   A) 单阶段静默等锁：注入预算 500ms ≪ busy_timeout 3000ms，父持锁 1200ms（>预算、<busy_timeout，留 1800ms 裕量）→ attempt 静默成功（无 busy
-//      异常/lastBusyError=null），但总预算已过 → 后续阶段入口 fail-closed 抛预算错，仍带 busy 语义（errcode/errno=5 + message
-//      database is locked）；已成功同值写不误报；失败后快照不变；同进程重试成功；totalChanges 用严格增量（second > first 且
-//      delta ≥ widgets 行数）证明 initializedDb 未提前置位（P2-3）。
+// task-103/105/108 补强（只改本测试文件）：第 4 个 test「启动总预算」覆盖：
+//   A) 单阶段静默等锁 + 仅必要写（task-108 warm 零写后）：构造 1 个 widget source 缺失 + 1 个缺失 event；注入预算 500ms ≪ busy_timeout 3000ms，
+//      父持锁 1200ms（>预算、<busy_timeout，留 1800ms 裕量）→ backfill 仅 1 次必要 UPDATE 静默等锁成功（无 busy 异常/lastBusyError=null），
+//      但总预算已过 → 后续 ingest 入口 fail-closed 抛预算错，仍带 busy 语义（errcode/errno=5 + message database is locked）；已提交的
+//      1 行修正不误报；缺失 event 仍缺；同进程重试只补 1 行 event（totalChanges 1→2，严格增量 1）证明 initializedDb 未提前置位，
+//      恢复后内容快照=基线（仅补回 event 的 rowid 位置变化）。
 //   B) 多阶段预算消耗（P2-2）：预算放宽到 6000ms、阶段1 慢 INSERT 缩到 ~0.5s（负载下仍远 <预算，不会提前撞预算）；阶段1 静默等锁到
 //      1500ms 后提交；父进程重取写锁并持有到 6500ms（>共享 budget、<阶段2 每阶段重置整预算 ≈stage2start+6000 ≥ ~8000）→
 //      阶段2 COMMIT 前 ROLLBACK+预算错；每阶段重置版会成功（可区分）。
@@ -99,8 +100,9 @@ const SEED_RACE_ROUNDS = 3;
 const PROD_BUSY_TIMEOUT_MS = 3000; // 生产 busy_timeout 保持 3000；单次 attempt 允许越过 deadline 的宽限依据
 const NONBUSY_BUDGET_MS = 5000;
 
-// A) 单阶段静默等锁：注入预算 500ms ≪ busy_timeout 3000ms；父持锁 1200ms（>预算、<busy_timeout，留 1800ms 抗负载裕量）→
-//    attempt 静默成功（不抛 busy），但总预算已过：后续阶段入口必须 fail-closed 并抛带 busy 语义的预算错（无 busy cause）；同进程重试成功。
+// A) 单阶段静默等锁 + 仅必要写：注入预算 500ms ≪ busy_timeout 3000ms；父持锁 1200ms（>预算、<busy_timeout，留 1800ms 抗负载裕量）→
+//    预置 1 个 widget source 缺失 + 1 个缺失 event：backfill 的唯一 UPDATE 静默等锁成功（不抛 busy，cause=null），随后 ingest 入口 fail-closed
+//    抛带 busy 语义的预算错；已提交 1 行修正不误报；缺失 event 仍缺；同进程重试只补 1 行（totalChanges 1→2）。
 const LOCK_BUDGET_MS = 500;
 const LOCK_HOLD_MS = 1200;
 const LOCK_FIRST_MIN_MS = LOCK_BUDGET_MS; // 必须确实越过注入预算才失败
@@ -116,9 +118,8 @@ const MULTI_FIRST_RELEASE_MS = 1500; // < busy_timeout：首次等待静默成�
 const MULTI_REACQUIRE_GAP_MS = 250; // 释放后先让 child 的 busy handler 醒来并进入阶段1慢事务，再自旋重取锁（避免立刻抢回只阻塞阶段1）
 const MULTI_SECOND_RELEASE_MS = 6500; // > budget 6000；阶段2 每阶段重置预算 deadline≈stage2start+6000≈8000+ > 6500（~1500ms+裕量）
 const MULTI_SLOW_INSERT_CTE = 50000; // 阶段1慢 INSERT 约 0.5s 正常（负载下 ~1–1.5s 仍远 < 6000ms 预算）；给父进程自旋重取锁足够窗口
-const MULTI_SLOW_UPDATE_CTE = 50000; // ~0.3–0.5s 正常 backfill 窗口（负载下更长），避免父进程重取锁滑到最后 ingest
 const MULTI_FIRST_MIN_MS = 5600; // 首次失败必须发生在越过共享预算 6000ms 附近（旧实现/阶段重置版会 ok:true 被更早断言抓住）
-const MULTI_FIRST_MAX_MS = 11500; // 6500ms 第二段释放 + 慢 backfill 收尾 + 负载宽限
+const MULTI_FIRST_MAX_MS = 11500; // 6500ms 第二段释放 + 慢阶段收尾 + 负载宽限
 
 // C) 冷 seed 事务跨 deadline：空 seed 库 + 注入预算 500ms；父持锁 1000ms(>预算、<busy_timeout，留 2000ms 裕量) → seedIfEmpty 的
 //    BEGIN IMMEDIATE 静默等锁成功，但 COMMIT 前检查已过期 → ROLLBACK+预算错；seed 表必须保持全空（不得落盘）。
@@ -201,7 +202,7 @@ const childSource = [
   '}',
   'let mod;',
   'try {',
-  '  mod = await import(spec.mode === "ensure" || spec.mode === "lock-retry" ? spec.sqliteUrl : spec.kernelUrl);',
+  '  mod = await import(spec.mode === "ensure" || spec.mode === "lock-retry" || spec.mode === "warm-zero" ? spec.sqliteUrl : spec.kernelUrl);',
   '} catch (error) {',
   '  if (!spec.noBarrier) publish(spec.readyFile, { pid: process.pid, index: spec.index, importError: String((error && error.stack) || error) });',
   '  else publish(spec.resultFile, { pid: process.pid, index: spec.index, importError: String((error && error.stack) || error) });',
@@ -253,6 +254,51 @@ const childSource = [
   '    }',
   '  }',
   '  publish(spec.resultFile, { phase: "lock-retry-finished", pid: process.pid, index: spec.index, first, second });',
+  '  process.exit(0);',
+  '}',
+  'if (spec.mode === "warm-zero") {',
+  '  // task-108：真实新进程 warm ensure 零写探针。',
+  '  // 先用独立观察连接核对“打开时 total_changes=0 / data_version / journal_mode / integrity”；',
+  '  // 再调用真实 ensureSqlite（默认预算，无注入），最后从 app 连接读取 total_changes、从观察连接读取 data_version。',
+  '  const { DatabaseSync: CheckDB } = await import("node:sqlite");',
+  '  const obs = new CheckDB(spec.dbPath);',
+  '  obs.exec("PRAGMA busy_timeout = 5000");',
+  '  const observerBefore = {',
+  '    totalChanges: Number(obs.prepare("SELECT total_changes() AS c").get().c),',
+  '    dataVersion: Number(obs.prepare("PRAGMA data_version").get().data_version),',
+  '    journalMode: String(obs.prepare("PRAGMA journal_mode").get().journal_mode || "").toLowerCase(),',
+  '    integrity: Object.values(obs.prepare("PRAGMA integrity_check").get())[0],',
+  '  };',
+  '  const t = performance.now();',
+  '  let payload;',
+  '  try {',
+  '    const db = mod.ensureSqlite(spec.ensureOptions || undefined);',
+  '    const appDb = globalThis.__todaySqlite || db;',
+  '    // 额外直接验证“全部预期 id 已存在时 ingestEvents 不 BEGIN/不 exec/不写”：传入只计数 exec 的 facade。',
+  '    // 旧实现即使全部事件已存在也会 exec(BEGIN)+exec(COMMIT)（共 2 次）→ 被 ingestExecCalls===0 抓住。',
+  '    const collect = await import(spec.collectUrl);',
+  '    let ingestExecCalls = 0;',
+  '    const facade = { prepare: (sql) => appDb.prepare(sql), exec: (sql) => { ingestExecCalls += 1; return appDb.exec(sql); } };',
+  '    collect.ingestEvents(facade);',
+  '    payload = {',
+  '      pid: process.pid, index: spec.index, ok: true, ms: Math.round(performance.now() - t),',
+  '      totalChanges: Number(appDb.prepare("SELECT total_changes() AS c").get().c),',
+  '      ingestExecCalls,',
+  '      migrations: Number(appDb.prepare("SELECT COUNT(*) AS c FROM schema_migrations").get().c),',
+  '      journalMode: String(appDb.prepare("PRAGMA journal_mode").get().journal_mode || "").toLowerCase(),',
+  '      integrity: Object.values(appDb.prepare("PRAGMA integrity_check").get())[0],',
+  '      observerBefore,',
+  '      observerAfter: {',
+  '        totalChanges: Number(obs.prepare("SELECT total_changes() AS c").get().c),',
+  '        dataVersion: Number(obs.prepare("PRAGMA data_version").get().data_version),',
+  '        journalMode: String(obs.prepare("PRAGMA journal_mode").get().journal_mode || "").toLowerCase(),',
+  '        integrity: Object.values(obs.prepare("PRAGMA integrity_check").get())[0],',
+  '      },',
+  '    };',
+  '  } catch (error) {',
+  '    payload = { pid: process.pid, index: spec.index, ok: false, ms: Math.round(performance.now() - t), error: { name: error && error.name, message: String((error && error.message) || error), code: error && error.code, errcode: error && error.errcode, errno: error && error.errno } };',
+  '  } finally { try { obs.close(); } catch { /* ignore */ } }',
+  '  publish(spec.resultFile, payload);',
   '  process.exit(0);',
   '}',
   'const startedAt = Date.now();',
@@ -1171,7 +1217,9 @@ function slowWidgetTriggerSql(name, event, cteIterations) {
 }
 
 test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界失败；已提交不误报、静默等锁预算错仍带 busy 语义、冷 seed/迁移跨 deadline 不落盘、多阶段可区分每阶段重置预算；同进程重试成功数据完整', { timeout: 240000 }, async (t) => {
-  // ── A) 单阶段静默等锁成功但总预算已过：后续阶段 fail-closed；已写不误报；同进程重试成功 ──
+  // ── A) 单阶段静默等锁 + 仅必要写：构造 1 个待修 widget source + 1 个缺失 event；外部持锁下 backfill 只 UPDATE 1 行（静默等锁成功），
+  //      随后 ingest 阶段入口 fail-closed → 预算错（busy 语义、cause=null）；已提交的 1 行修正不误报；缺失 event 仍缺；
+  //      同进程重试只补 1 行 event（totalChanges 1→2，零冗余写），快照内容恢复基线（events rowid 因删后补插排到末尾）。 ──
   {
     const { dir, storeDir } = prepareRound('budget-single');
     const label = '总预算·A单阶段';
@@ -1184,6 +1232,17 @@ test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界
         assertSeedOnceInvariants(db, `${label}·持锁前`, SEED_CLOCK_ISO);
         return captureSeedSnapshot(db);
       });
+      const eventContent = (rows) => rows.map(({ rid, ...rest }) => rest).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      const expectedBatchIds = new Set((readFixture('batches.json').batches || []).map((b) => b.id));
+      // task-108：warm 零写后，已初始化库需要真实待修写入才会触碰外部写锁；构造 1 行 source 错 + 1 行缺失 event。
+      const corruption = withDb(storeDir, `${label}·构造待修缺陷`, (db) => {
+        const victim = list(db, 'SELECT id, batch_id, source FROM widgets ORDER BY rowid LIMIT 1')[0];
+        const expectedSource = expectedBatchIds.has(victim.batch_id) ? 'history' : 'generated';
+        db.prepare('UPDATE widgets SET source = ? WHERE id = ?').run('', victim.id);
+        const victimEvent = list(db, 'SELECT rowid AS rid, id, source, ts, entities_json, payload_json, content_hash FROM events ORDER BY rowid LIMIT 1')[0];
+        db.prepare('DELETE FROM events WHERE id = ?').run(victimEvent.id);
+        return { widgetId: victim.id, expectedSource, eventId: victimEvent.id, victimEvent };
+      });
       lockDb = new DatabaseSync(path.join(storeDir, 'app.sqlite'));
       lockDb.exec('PRAGMA busy_timeout = 0');
       lockDb.exec('BEGIN IMMEDIATE');
@@ -1191,7 +1250,7 @@ test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界
       state = spawnLockRetryChild({ dir, storeDir, label: 'budget-single-child', firstBudgetMs: LOCK_BUDGET_MS, paths });
       await waitForFile(paths.startedFile, 30000, `${label}·child 进入 ensure`, state);
       const holdStart = performance.now();
-      await sleep(LOCK_HOLD_MS); // 1200ms：> 预算 500ms、< busy_timeout 3000ms（留 1800ms 抗负载裕量）→ attempt 静默成功（不抛 busy）
+      await sleep(LOCK_HOLD_MS); // 1200ms：> 预算 500ms、< busy_timeout 3000ms（留 1800ms 抗负载裕量）→ backfill 的唯一 UPDATE 静默等锁成功（不抛 busy）
       lockDb.exec('ROLLBACK');
       lockDb.close();
       lockDb = null;
@@ -1207,12 +1266,25 @@ test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界
       assert.match(String(firstError.message), /database is locked/i, `${label}: 静默等锁场景的预算错误 message 必须含 database is locked`);
       assert.ok(first.ms >= LOCK_FIRST_MIN_MS, `${label}: 首次 ensure 必须等到越过注入预算才失败（实际 ${first.ms}ms < ${LOCK_FIRST_MIN_MS}ms）`);
       assert.ok(first.ms <= LOCK_FIRST_MAX_MS, `${label}: 首次 ensure 耗时上限 ${LOCK_FIRST_MAX_MS}ms，实际 ${first.ms}ms`);
-      // 首次 ensure 中 backfill 的 44 次同值 UPDATE 已成功/已提交（后续 ingest 入口 fail-closed），不得反过来报已提交写失败。
+      // 首次 ensure 只做了 1 次必要 UPDATE（source 不匹配的 1 行；不含 43 个已匹配行/20 个已存在 event 的同值写）并已提交；
+      // 缺失 event 尚未补（在后续 ingest 阶段入口被 fail-closed，预算错不是“已写却报错”）。
       const firstTotal = Number(first.totalChanges);
-      assert.ok(Number.isFinite(firstTotal) && firstTotal >= SEED.widgets, `${label}: 首次 ensure 应已完成 backfill 的 ${SEED.widgets} 次同值 UPDATE（first.totalChanges=${firstTotal}）`);
+      assert.equal(firstTotal, 1, `${label}: 首次 ensure 应只完成 1 次必要 widget source 修正（first.totalChanges=1；旧无条件 backfill 会是 44/45），实际 ${firstTotal}`);
       withDb(storeDir, `${label}·首次失败后`, (db) => {
         assertIntegrityOk(db, `${label}·首次失败后`);
-        assert.deepEqual(captureSeedSnapshot(db), before, `${label}: 首次 ensure 失败不得改动任何 seed 行/rowid/updated_at/sqlite_sequence/迁移 applied_at`);
+        const victimRow = db.prepare('SELECT source FROM widgets WHERE id = ?').get(corruption.widgetId);
+        assert.equal(victimRow && victimRow.source, corruption.expectedSource, `${label}: 首次失败前已提交的 widget source 修正必须保留（不得被误报回滚），实际 ${JSON.stringify(victimRow)}`);
+        for (const w of list(db, 'SELECT id, batch_id, source FROM widgets')) {
+          const expected = expectedBatchIds.has(w.batch_id) ? 'history' : 'generated';
+          assert.equal(w.source, expected, `${label}: widget ${w.id} source 应为 ${expected}，实际 ${w.source}`);
+        }
+        assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM events').get().c), SEED.events - 1, `${label}: 首次 ensure 在 ingest 入口 fail-closed，缺失 event 应仍未补（count=${SEED.events - 1}）`);
+        assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM events WHERE id = ?').get(corruption.eventId).c), 0, `${label}: 缺失 event 不应在失败时被写入`);
+        const firstSnap = captureSeedSnapshot(db);
+        for (const key of Object.keys(before)) {
+          if (key !== 'events') assert.deepEqual(firstSnap[key], before[key], `${label}: 首次失败后除缺失 event 外，${key} 快照必须与基线一致（已提交的 1 行 source 修正恢复为期望值，其余行/rowid/seq/updated_at/migrations 不变）`);
+        }
+        assert.deepEqual(eventContent(firstSnap.events), eventContent(before.events.filter((e) => e.id !== corruption.eventId)), `${label}: 首次失败后其余 ${SEED.events - 1} 个 event 内容/哈希/rowid 值必须与基线一致（仅缺被删行）`);
       });
       writeAtomic(paths.releaseFile, { releasedAt: Date.now() });
       const exit = await waitForExit(state, 30000, `${label}·重试子进程`);
@@ -1227,18 +1299,28 @@ test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界
       assert.equal(second.migrations, MIGRATION_FILES.length, `${label}: 重试成功后迁移数应为 ${MIGRATION_FILES.length}，实际 ${second.migrations}`);
       assert.equal(second.journalMode, 'wal', `${label}: 重试成功后 journal_mode 应为 wal，实际 ${second.journalMode}`);
       assert.equal(second.integrity, 'ok', `${label}: 重试成功后 integrity_check 应为 ok，实际 ${second.integrity}`);
-      // P2-3：不能拿绝对 totalChanges>=44 当证明（首次 attempt 已做 44 次同值 UPDATE）；必须比较第二次相对首次的严格增量。
+      // P2-3：第二次必须真正重跑初始化并补 1 行缺失 event（totalChanges 1→2，严格增量 1）；已匹配 43 widget / 20 event 不得再写。
+      // 若 initializedDb 提前置位：第二次直接返回，缺失 event 仍缺且 totalChanges 增量 0 → 被以下断言/DB 断言抓住。
       const secondTotal = Number(second.totalChanges);
       assert.ok(secondTotal > firstTotal, `${label}: 第二次 ensure 后 totalChanges 必须严格大于首次失败时（first=${firstTotal}, second=${secondTotal}）；若 initializedDb 提前置位，第二次跳过初始化 → 增量 0`);
-      assert.ok(secondTotal - firstTotal >= SEED.widgets, `${label}: 第二次 ensure 必须真正重跑幂等初始化，totalChanges 增量应 ≥ widgets 行数 ${SEED.widgets}（first=${firstTotal}, second=${secondTotal}, delta=${secondTotal - firstTotal}）`);
+      assert.equal(secondTotal - firstTotal, 1, `${label}: 第二次 ensure 只应补 1 行缺失 event（backfill 已零写；20 个已存在 event 的 OR IGNORE 不得计入/不重写），实际增量 ${secondTotal - firstTotal}（first=${firstTotal}, second=${secondTotal}）`);
       assert.ok(second.ms <= 8000, `${label}: 释放锁后重试应快速成功，实际 ${second.ms}ms`);
       withDb(storeDir, `${label}·重试成功后`, (db) => {
         assertIntegrityOk(db, `${label}·重试成功后`);
-        assertSeedOnceInvariants(db, `${label}·重试成功后`, SEED_CLOCK_ISO);
         assertTaskColumns(db, `${label}·重试成功后`);
-        assert.deepEqual(captureSeedSnapshot(db), before, `${label}: 重试成功数据快照必须与持锁前完全一致`);
+        assertMemoriesSeedOnce(db, `${label}·重试成功后`, SEED_CLOCK_ISO);
+        assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM events').get().c), SEED.events, `${label}: 重试成功后 events 应恢复 ${SEED.events} 行`);
+        const restoredEventRows = db.prepare('SELECT id, source, ts, entities_json, payload_json, content_hash FROM events WHERE id = ?').all(corruption.eventId);
+        assert.equal(restoredEventRows.length, 1, `${label}: 被删 event 应恰好补回 1 行`);
+        const expectedEvent = { ...corruption.victimEvent };
+        delete expectedEvent.rid;
+        assert.deepEqual({ ...restoredEventRows[0] }, expectedEvent, `${label}: 补回的 event 内容/id/hash/ts 必须与原行完全一致`);
+        // 恢复后内容与基线一致；由于删除后补插，events 被补回的 1 行 rowid 排在末尾（内容/其余表 rowid 完全一致）。
+        const restoredSnap = captureSeedSnapshot(db);
+        const strip = (snap) => ({ ...snap, events: eventContent(snap.events) });
+        assert.deepEqual(strip(restoredSnap), strip(before), `${label}: 重试成功后除补回 event 的 rowid 位置外，全部快照（widgets/events 内容、rowid、sqlite_sequence、updated_at、migrations）必须与持锁前基线一致`);
       });
-      t.diagnostic(`${label} ${JSON.stringify({ firstBudgetMs: LOCK_BUDGET_MS, holdMs, first: { ok: first.ok, ms: first.ms, code: firstError.code, errcode: firstError.errcode, errno: firstError.errno, message: firstError.message, totalChanges: firstTotal }, second: { ok: second.ok, ms: second.ms, totalChanges: secondTotal }, totalChangesDelta: secondTotal - firstTotal, silentWaitNoBusyCause: true, seedUnchanged: true })}`);
+      t.diagnostic(`${label} ${JSON.stringify({ firstBudgetMs: LOCK_BUDGET_MS, holdMs, first: { ok: first.ok, ms: first.ms, code: firstError.code, errcode: firstError.errcode, errno: firstError.errno, message: firstError.message, totalChanges: firstTotal }, second: { ok: second.ok, ms: second.ms, totalChanges: secondTotal }, totalChangesDelta: secondTotal - firstTotal, widgetRepairs: 1, eventRepairs: 1, silentWaitNoBusyCause: true, restoredBaselineContent: true })}`);
     } finally {
       if (lockDb) { try { lockDb.exec('ROLLBACK'); } catch { /* ignore */ } try { lockDb.close(); } catch { /* ignore */ } }
       if (state) terminateStray(state);
@@ -1259,14 +1341,14 @@ test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界
         assertSeedOnceInvariants(db, `${label}·预期完整快照`, SEED_CLOCK_ISO);
         return captureSeedSnapshot(db);
       });
-      // 清空 seed 数据 + 给 widgets 加慢 INSERT（阶段1慢事务）/慢 UPDATE（backfill 窗口）触发器；schema/列保留。
+      // 清空 seed 数据 + 给 widgets 加慢 INSERT 触发器（阶段1 seedIfEmpty 慢事务，给父进程稳定重取锁窗口）；schema/列保留。
+      // task-108 后 backfillSources 条件零写（seedIfEmpty 已写入正确 source=history），本场景不再依赖慢 UPDATE/backfill 写。
       withDb(storeDir, `${label}·准备空 seed+慢触发`, (db) => {
         assertIntegrityOk(db, `${label}·准备空 seed+慢触发`);
         clearSeedData(db, `${label}·清空后`);
         db.exec(slowWidgetTriggerSql('test_slow_widget_insert', 'INSERT', MULTI_SLOW_INSERT_CTE));
-        db.exec(slowWidgetTriggerSql('test_slow_widget_update', 'UPDATE', MULTI_SLOW_UPDATE_CTE));
       });
-      // 初始外部写锁：让阶段1（seedIfEmpty）的 BEGIN IMMEDIATE 静默等待到 1500ms(<预算3000、<busy_timeout3000) 后成功。
+      // 初始外部写锁：让阶段1（seedIfEmpty）的 BEGIN IMMEDIATE 静默等待到 1500ms(<预算6000、<busy_timeout3000) 后成功。
       lockDb = new DatabaseSync(path.join(storeDir, 'app.sqlite'));
       lockDb.exec('PRAGMA busy_timeout = 0');
       lockDb.exec('BEGIN IMMEDIATE');
@@ -1326,8 +1408,9 @@ test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界
       assert.equal(firstError.errno, 5, `${label}: 预算错误 errno 必须为 5`);
       assert.match(String(firstError.message), /database is locked/i, `${label}: 静默等锁预算错误 message 必须含 database is locked`);
       assert.ok(first.ms >= MULTI_FIRST_MIN_MS, `${label}: 首次 ensure 必须越过共享预算 ${MULTI_BUDGET_MS}ms 后才失败（第二段锁释放≈${MULTI_SECOND_RELEASE_MS}ms），实际 ${first.ms}ms < ${MULTI_FIRST_MIN_MS}ms`);
-      assert.ok(first.ms <= MULTI_FIRST_MAX_MS, `${label}: 首次 ensure 耗时上限 ${MULTI_FIRST_MAX_MS}ms，实际 ${first.ms}ms（共享预算+慢 backfill 收尾）`);
+      assert.ok(first.ms <= MULTI_FIRST_MAX_MS, `${label}: 首次 ensure 耗时上限 ${MULTI_FIRST_MAX_MS}ms，实际 ${first.ms}ms（共享预算+慢阶段收尾）`);
       // 阶段1（seedIfEmpty）在预算内已提交完整；跨 deadline 的阶段（seedContent）要么全回滚（全空）要么在更晚阶段失败前已整体提交（全量），不得半写。
+      let firstContentEmpty = null;
       withDb(storeDir, `${label}·首次失败后`, (db) => {
         assertIntegrityOk(db, `${label}·首次失败后`);
         assertRowidDense(db, 'batches', SEED.batches, `${label}·首次失败后`);
@@ -1343,6 +1426,7 @@ test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界
         const contentEmpty = content.tasks === 0 && content.diaries === 0 && content.memories === 0;
         const contentFull = content.tasks === SEED.tasks && content.diaries === SEED.diaries && content.memories === SEED.memories;
         assert.ok(contentEmpty || contentFull, `${label}: seedContent 事务必须要么整体回滚（全空）要么整体提交（全量），不得半写：${JSON.stringify(content)}`);
+        firstContentEmpty = contentEmpty;
         if (contentEmpty) {
           assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM sqlite_sequence').get().c), 0, `${label}: seedContent 回滚后 sqlite_sequence 应为空`);
         } else {
@@ -1370,7 +1454,10 @@ test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界
       const seedIfEmptyWrites = SEED.batches + SEED.widgets + SEED.briefs + SEED.briefPreferences + SEED.featureFlags;
       assert.ok(Number.isFinite(firstTotal) && firstTotal >= seedIfEmptyWrites, `${label}: 首次失败时阶段1已提交 ${seedIfEmptyWrites} 行 seed（first.totalChanges=${firstTotal}）`);
       assert.ok(secondTotal > firstTotal, `${label}: 第二次 ensure 后 totalChanges 必须严格大于首次失败时（first=${firstTotal}, second=${secondTotal}）；若 initializedDb 提前置位则增量 0`);
-      assert.ok(secondTotal - firstTotal >= SEED.widgets, `${label}: 第二次 ensure 必须真正重跑 ≥${SEED.widgets} 次幂等写（first=${firstTotal}, second=${secondTotal}, delta=${secondTotal - firstTotal}）`);
+      // task-108 零写口径：已匹配 widgets 的 backfill 不再 UPDATE（0 写），已存在 events 的 OR IGNORE 不计写；
+      // 第二次只需写首次失败的 seedContent（若被回滚：tasks+diaries+memories=21 行）+ 全部缺失 events（21 行）。
+      const expectedSecondWrites = SEED.events + (firstContentEmpty ? SEED.tasks + SEED.diaries + SEED.memories : 0);
+      assert.equal(secondTotal - firstTotal, expectedSecondWrites, `${label}: 第二次 ensure 只应写必要行（seedContent=${firstContentEmpty ? SEED.tasks + SEED.diaries + SEED.memories : 0} + events=${SEED.events}；backfill/已存在 events 零写），预期增量 ${expectedSecondWrites}，实际 ${secondTotal - firstTotal}（first=${firstTotal}, second=${secondTotal}）`);
       withDb(storeDir, `${label}·重试成功后`, (db) => {
         assertIntegrityOk(db, `${label}·重试成功后`);
         assertSeedOnceInvariants(db, `${label}·重试成功后`, SEED_CLOCK_ISO);
@@ -1577,6 +1664,152 @@ test('启动总预算：外部持写锁 > 注入预算时 ensure 总预算有界
     } finally {
       cleanupRound(dir);
     }
+  }
+});
+
+// ===========================================================================
+// 测试 5（task-108）：warm ensure 零写（真实新进程/新连接）
+//   - 已初始化库：新进程打开观察连接时 total_changes=0；真实 ensureSqlite（默认预算、无注入）后 app 连接 total_changes===0，
+//     观察连接 PRAGMA data_version 不变、journal_mode=wal、integrity_check=ok；seed 全量快照（rowid/seq/updated_at/migrations）不变。
+//   - 补齐能力仍在：构造 1 个 widget source 缺失（''；预期 history）+ 1 个 fixture 外 widget（预期 generated）+ 删 1 个 events 行；
+//     新进程 ensure 只写必要行（2 次 source UPDATE + 1 次缺失 event INSERT；其余 43 widget/20 event 不写），值全部修正/恢复；
+//     清理临时 fixture 外 widget 后再用新进程 ensure：仍 total_changes===0、data_version 不变、快照完全不变。
+// ===========================================================================
+test('warm ensure 零写：已初始化库全新进程默认 ensure total_changes=0、data_version/快照不变、WAL+integrity ok；缺 source/缺 events 仅补必要行且补齐后再 ensure 0 写', { timeout: 120000 }, async (t) => {
+  const { dir, storeDir } = prepareRound('warm-zero-write');
+  const label = 'warm零写';
+  const dbPath = path.join(storeDir, 'app.sqlite');
+  try {
+    // 1) 真实首次初始化（冻结 T1）→ 建立完整基线快照。
+    await setupFrozenEnsureStore(dir, storeDir, 'warm-zero-setup');
+    const baseline = withDb(storeDir, `${label}·基线`, (db) => {
+      assertIntegrityOk(db, `${label}·基线`);
+      assertSeedOnceInvariants(db, `${label}·基线`, SEED_CLOCK_ISO);
+      return captureSeedSnapshot(db);
+    });
+    const stripEventRowids = (snapshot) => ({
+      ...snapshot,
+      // events 被删后由 INSERT OR IGNORE 补回会拿新 rowid（内容/哈希/id 必须完全一致；rowid 顺序不作为该场景内容相等要求）。
+      events: snapshot.events.map(({ rid, ...rest }) => rest).sort((a, b) => String(a.id).localeCompare(String(b.id))),
+    });
+
+    // 真实全新子进程：内部用独立观察连接先核对打开时 total_changes=0/data_version/journal/integrity，
+    // 再调用真实 ensureSqlite（不传 ensureOptions → 生产默认预算/默认行为）。
+    const runWarmZero = async (tag) => {
+      const specPath = path.join(dir, `warm-zero-${tag}-spec.json`);
+      const resultFile = path.join(dir, `warm-zero-${tag}-result.json`);
+      const collectUrl = pathToFileURL(path.join(ROOT, 'server', 'pipeline', 'collect.js')).href;
+      fs.writeFileSync(specPath, JSON.stringify({ mode: 'warm-zero', noBarrier: true, index: 0, sqliteUrl: SQLITE_URL, collectUrl, dbPath, resultFile }));
+      const state = spawnChild(specPath, storeDir, dir, `warm-zero-${tag}`);
+      const exit = await waitForExit(state, 30000, `${label}·${tag}`);
+      assert.equal(exit.signal, null, `${label}·${tag}: 子进程应正常退出，实际 signal=${exit.signal}；${childDiagnostics(state)}`);
+      assert.equal(exit.code, 0, `${label}·${tag}: 子进程退出码应为 0，实际 code=${exit.code}；${childDiagnostics(state)}`);
+      const payload = readJsonFile(resultFile, `${label}·${tag}`);
+      assert.equal(payload.ok, true, `${label}·${tag}: ensure 应成功：${JSON.stringify(payload)}`);
+      return payload;
+    };
+
+    const assertZeroWritePayload = (payload, labelTag) => {
+      assert.equal(payload.observerBefore.totalChanges, 0, `${labelTag}: 新观察连接打开时 total_changes 必须为 0，实际 ${payload.observerBefore.totalChanges}`);
+      assert.equal(payload.observerBefore.journalMode, 'wal', `${labelTag}: 打开时 journal_mode 应为 wal，实际 ${payload.observerBefore.journalMode}`);
+      assert.equal(payload.observerBefore.integrity, 'ok', `${labelTag}: 打开时 integrity_check 应为 ok，实际 ${payload.observerBefore.integrity}`);
+      assert.equal(payload.totalChanges, 0, `${labelTag}: warm ensure 必须零写：ensure 连接 total_changes 应=0，实际 ${payload.totalChanges}`);
+      assert.equal(payload.ingestExecCalls, 0, `${labelTag}: 全部事件已存在时 ingestEvents 必须直接 return：不得 BEGIN/COMMIT/任何 exec（实际 exec 次数 ${payload.ingestExecCalls}）`);
+      assert.equal(payload.observerAfter.totalChanges, 0, `${labelTag}: 观察连接只读 total_changes 应=0，实际 ${payload.observerAfter.totalChanges}`);
+      assert.equal(payload.observerAfter.dataVersion, payload.observerBefore.dataVersion, `${labelTag}: warm ensure 不得提交任何写：观察连接 PRAGMA data_version 必须不变（before=${payload.observerBefore.dataVersion}, after=${payload.observerAfter.dataVersion}）`);
+      assert.equal(payload.journalMode, 'wal', `${labelTag}: ensure 连接 journal_mode 应为 wal，实际 ${payload.journalMode}`);
+      assert.equal(payload.integrity, 'ok', `${labelTag}: ensure 连接 integrity_check 应为 ok，实际 ${payload.integrity}`);
+      assert.equal(payload.observerAfter.journalMode, 'wal', `${labelTag}: 观察连接 after journal_mode 应为 wal，实际 ${payload.observerAfter.journalMode}`);
+      assert.equal(payload.observerAfter.integrity, 'ok', `${labelTag}: 观察连接 after integrity_check 应为 ok，实际 ${payload.observerAfter.integrity}`);
+      assert.equal(payload.migrations, MIGRATION_FILES.length, `${labelTag}: 迁移数应为 ${MIGRATION_FILES.length}，实际 ${payload.migrations}`);
+    };
+
+    // 2) 已初始化库 + 全新进程默认 ensure：零写；快照/rowid/sqlite_sequence/memories.updated_at/migrations.applied_at 完全不变。
+    const warm1 = await runWarmZero('warm-1');
+    assertZeroWritePayload(warm1, `${label}·首次warm`);
+    withDb(storeDir, `${label}·首次warm后`, (db) => {
+      assertIntegrityOk(db, `${label}·首次warm后`);
+      assertSeedOnceInvariants(db, `${label}·首次warm后`, SEED_CLOCK_ISO);
+      assert.deepEqual(captureSeedSnapshot(db), baseline, `${label}·首次warm: seed 全量快照（含 rowid/sqlite_sequence/memories.updated_at/schema_migrations.applied_at）必须完全不变`);
+    });
+    t.diagnostic(`${label}·首次warm ${JSON.stringify({ totalChanges: warm1.totalChanges, ingestExecCalls: warm1.ingestExecCalls, observerBefore: warm1.observerBefore, observerAfter: warm1.observerAfter, ms: warm1.ms })}`);
+
+    // 3) 构造缺陷：1 个 fixture 内 widget source 置空（预期 history）；1 个 fixture 外 widget source 错为 history（预期 generated）；
+    //    删除 1 个 events 行（预期由 ingest 补回）。不触碰其他 43 widget / 20 events / 其他表。
+    const expectedBatchIds = new Set((readFixture('batches.json').batches || []).map((b) => b.id));
+    const syntheticWidgetId = 'warm-zero-extra-widget';
+    const syntheticBatchId = '__warm_zero_batch_not_in_fixture__';
+    const corruption = withDb(storeDir, `${label}·构造缺陷`, (db) => {
+      assertIntegrityOk(db, `${label}·构造缺陷`);
+      const victim = list(db, 'SELECT id, batch_id, source FROM widgets ORDER BY rowid LIMIT 1')[0];
+      const expectedSource = expectedBatchIds.has(victim.batch_id) ? 'history' : 'generated';
+      assert.equal(victim.source, expectedSource, `${label}: 前置 victim widget 初始 source 应已匹配预期（实际 ${victim.source}）`);
+      db.prepare('UPDATE widgets SET source = ? WHERE id = ?').run('', victim.id);
+      // fixture 批次集合外的 widget：正确期望为 generated；先写错为 history，验证 backfill 的 generated 分支仍生效。
+      db.prepare('INSERT INTO widgets(id,batch_id,ord,source,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?,?)')
+        .run(syntheticWidgetId, syntheticBatchId, 999, 'history', '{}', null, 0);
+      const victimEvent = list(db, 'SELECT rowid AS rid, id, source, ts, entities_json, payload_json, content_hash FROM events ORDER BY rowid LIMIT 1')[0];
+      db.prepare('DELETE FROM events WHERE id = ?').run(victimEvent.id);
+      return { victimId: victim.id, expectedSource, victimEvent };
+    });
+    withDb(storeDir, `${label}·缺陷确认`, (db) => {
+      assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM widgets').get().c), SEED.widgets + 1, `${label}: 构造后应有 ${SEED.widgets + 1} 个 widget`);
+      assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM widgets WHERE id <> ? AND source = ?').get(syntheticWidgetId, corruption.expectedSource).c), SEED.widgets - 1, `${label}: 构造后匹配预期 source 的 fixture widget 应少 1 个`);
+      assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM events').get().c), SEED.events - 1, `${label}: 构造后 events 应少 1 行`);
+      assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM events WHERE id = ?').get(corruption.victimEvent.id).c), 0, `${label}: 被删 event 应不存在`);
+    });
+
+    // 4) 真实新进程 ensure 补齐：只写必要行（2 次 widget source UPDATE + 1 次缺失 event INSERT = 3）。
+    const repair = await runWarmZero('repair');
+    assert.equal(repair.observerBefore.totalChanges, 0, `${label}·补齐: 新观察连接打开时 total_changes=0，实际 ${repair.observerBefore.totalChanges}`);
+    assert.equal(repair.observerBefore.journalMode, 'wal', `${label}·补齐: 打开时 journal_mode 应为 wal`);
+    assert.equal(repair.observerBefore.integrity, 'ok', `${label}·补齐: 打开时 integrity_check 应为 ok`);
+    assert.equal(repair.totalChanges, 3, `${label}·补齐: 只应写必要行（victim source 修正 1 + fixture 外 widget source 修正 1 + 缺失 event 插入 1 = 3；其余 43 widget/20 event 不得写），实际 total_changes=${repair.totalChanges}`);
+    assert.equal(repair.ingestExecCalls, 0, `${label}·补齐: ensure 补齐后事件已全部存在，再调 ingestEvents 应直接 return（exec 次数=0），实际 ${repair.ingestExecCalls}`);
+    assert.ok(repair.observerAfter.dataVersion > repair.observerBefore.dataVersion, `${label}·补齐: 有提交的 ensure 应使观察连接 data_version 变化（before=${repair.observerBefore.dataVersion}, after=${repair.observerAfter.dataVersion}）`);
+    assert.equal(repair.journalMode, 'wal', `${label}·补齐: ensure 连接 journal_mode 应为 wal`);
+    assert.equal(repair.integrity, 'ok', `${label}·补齐: ensure 连接 integrity_check 应为 ok`);
+    assert.equal(repair.migrations, MIGRATION_FILES.length, `${label}·补齐: 迁移数应为 ${MIGRATION_FILES.length}`);
+    const repairedSnapshot = withDb(storeDir, `${label}·补齐后`, (db) => {
+      assertIntegrityOk(db, `${label}·补齐后`);
+      const victimRow = db.prepare('SELECT source FROM widgets WHERE id = ?').get(corruption.victimId);
+      assert.equal(victimRow && victimRow.source, corruption.expectedSource, `${label}·补齐: 缺 source 的 widget 必须被修正为 ${corruption.expectedSource}，实际 ${JSON.stringify(victimRow)}`);
+      const syntheticRow = db.prepare('SELECT source FROM widgets WHERE id = ?').get(syntheticWidgetId);
+      assert.equal(syntheticRow && syntheticRow.source, 'generated', `${label}·补齐: fixture 外 widget 必须被修正为 generated，实际 ${JSON.stringify(syntheticRow)}`);
+      for (const w of list(db, 'SELECT id, batch_id, source FROM widgets')) {
+        const expected = w.id === syntheticWidgetId ? 'generated' : (expectedBatchIds.has(w.batch_id) ? 'history' : 'generated');
+        assert.equal(w.source, expected, `${label}·补齐: widget ${w.id} source 应为 ${expected}，实际 ${w.source}`);
+      }
+      const restoredEventRows = db.prepare('SELECT id, source, ts, entities_json, payload_json, content_hash FROM events WHERE id = ?').all(corruption.victimEvent.id);
+      assert.equal(restoredEventRows.length, 1, `${label}·补齐: 被删 event 应恰好补回 1 行`);
+      const expectedEvent = { ...corruption.victimEvent };
+      delete expectedEvent.rid;
+      assert.deepEqual({ ...restoredEventRows[0] }, expectedEvent, `${label}·补齐: 补回的 event 内容/id/hash/ts 必须与原行完全一致`);
+      assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM events').get().c), SEED.events, `${label}·补齐: events 行数应恢复为 ${SEED.events}`);
+      // 清理临时 fixture 外 widget（进入下一阶段前恢复原 seed 行集），然后保存“修复后快照”。
+      db.prepare('DELETE FROM widgets WHERE id = ?').run(syntheticWidgetId);
+      assertRowidDense(db, 'widgets', SEED.widgets, `${label}·补齐清理后`);
+      assertIntegrityOk(db, `${label}·补齐清理后`);
+      const snap = captureSeedSnapshot(db);
+      assert.deepEqual(stripEventRowids(snap), stripEventRowids(baseline), `${label}·补齐后: 除被删 events 行补回后的 rowid 位置外，全部快照（widgets source/rowid、events 内容、seq、updated_at、migrations）必须恢复为基线`);
+      return snap;
+    });
+    t.diagnostic(`${label}·补齐 ${JSON.stringify({ totalChanges: repair.totalChanges, ingestExecCalls: repair.ingestExecCalls, observerBefore: repair.observerBefore, observerAfter: repair.observerAfter, ms: repair.ms, widgetRepairs: 2, eventRepairs: 1 })}`);
+
+    // 5) 补齐后再用全新进程默认 ensure：仍零写；data_version/快照（含修复后的 events rowid 布局）完全不变。
+    const warm2 = await runWarmZero('warm-2');
+    assertZeroWritePayload(warm2, `${label}·补齐后warm`);
+    withDb(storeDir, `${label}·补齐后warm后`, (db) => {
+      assertIntegrityOk(db, `${label}·补齐后warm后`);
+      const snap = captureSeedSnapshot(db);
+      assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM widgets').get().c), SEED.widgets, `${label}·补齐后warm: widgets 行数应为 ${SEED.widgets}`);
+      assert.equal(Number(db.prepare('SELECT COUNT(*) AS c FROM events').get().c), SEED.events, `${label}·补齐后warm: events 行数应为 ${SEED.events}`);
+      assert.deepEqual(snap, repairedSnapshot, `${label}·补齐后warm: 修复后再次 warm ensure 必须零写且快照（含 events rowid 布局）完全不变`);
+      assert.deepEqual(stripEventRowids(snap), stripEventRowids(baseline), `${label}·补齐后warm: 内容/其他 rowid/seq/updated_at/migrations 仍与基线一致`);
+    });
+    t.diagnostic(`${label}·补齐后warm ${JSON.stringify({ totalChanges: warm2.totalChanges, ingestExecCalls: warm2.ingestExecCalls, observerBefore: warm2.observerBefore, observerAfter: warm2.observerAfter, ms: warm2.ms })}`);
+  } finally {
+    cleanupRound(dir);
   }
 });
 test.after(() => {
