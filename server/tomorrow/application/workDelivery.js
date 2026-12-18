@@ -388,12 +388,29 @@ export function runWorkDeliveryTick({ now = Date.now(), env = process.env, actor
 // 读通知列表：文件不存在/从未创建 → 合法空；损坏/读失败/版本不支持 → 抛 WorkNotificationsStoreError。
 // 调用方（inbox/旧 notifications/推送）不得把异常当空列表静默吞掉。
 // task-126：先按来源现状收敛（软作废失效记录），再返回有效列表；reconcile:false 可跳过（仅读原始有效项）。
+// task-129 fail-closed：默认行为保持宽容（存量/inbox：对账失败仍可读旧列表，但读口带 degraded 由 collect 暴露）；
+//   推送必须传 strictReconciled:true —— 对账抛错或 ok!==true 时直接抛错（带 code/status=503），绝不返回可能已失效的旧 active 列表。
+function strictReconcileError(reconciled) {
+  const error = new Error((reconciled && reconciled.message) || '通知对账未通过，停止使用可能已过期的通知');
+  error.name = 'WorkNotificationsReconcileError';
+  error.code = (reconciled && reconciled.code) || 'work_delivery.reconcile_failed';
+  error.status = 503;
+  if (reconciled && typeof reconciled === 'object') error.reconciled = reconciled;
+  return error;
+}
+
 export function notificationsForActor(actor, opts = {}) {
   const options = opts && typeof opts === 'object' ? opts : {};
-  if (options.reconcile !== false) {
-    try { reconcileNotifications(actor, { nowMs: options.nowMs, env: options.env || process.env }); } catch { /* 收敛失败不掩盖下面的严格读取；存储损坏仍会抛 */ }
+  const strict = options.strictReconciled === true || options.strictReconcile === true;
+  if (strict || options.reconcile !== false) {
+    let reconciled = null;
+    try { reconciled = reconcileNotifications(actor, { nowMs: options.nowMs, env: options.env || process.env }); } catch (error) {
+      if (strict) throw error; // 严格路径：对账异常直接拒绝返回列表
+      /* 宽容路径（inbox 旧行为）：收敛失败不掩盖下面的严格读取；存储损坏仍由 listNotifications 抛错 */
+    }
+    if (strict && (!reconciled || reconciled.ok !== true)) throw strictReconcileError(reconciled);
   }
-  const { reconcile: _reconcile, nowMs: _nowMs, ...listOpts } = options;
+  const { reconcile: _reconcile, strictReconciled: _strictReconciled, strictReconcile: _strictReconcile, nowMs: _nowMs, ...listOpts } = options;
   return listNotifications(actor, listOpts);
 }
 export function markSeenForActor(actor, ids = null, opts = {}) {
@@ -445,12 +462,17 @@ export async function pushDueReminders({ now = Date.now(), env = process.env, ac
     try { snapshot = svc.deliverySnapshot(actor); } catch { snapshot = { ok: false }; }
     if (!snapshot || snapshot.ok !== true) { errors += 1; continue; }
     const consent = snapshot.consent || {};
-    // 先补收/收敛该订阅者的到点通知（即使总开关/偏好关闭、或本轮 owner 预算轮转尚未轮到它，
-    // 站内记录也按同一套幂等键生成并保留；随后只按偏好决定是否推系统推送）。
-    try { collectDueDeliveries(actor, { nowMs: now, env }); } catch { /* 读取失败由下面严格读取暴露 */ }
+    // task-129 fail-closed：先补收/收敛该订阅者的到点通知；collect 抛错或 ok!==true（含对账/作废/写盘失败）
+    // → 该 owner 本轮不推送并计 errors，绝不拿旧 active/未撤销通知兜底发送。
+    let collected;
+    try { collected = collectDueDeliveries(actor, { nowMs: now, env }); } catch { collected = null; }
+    if (!collected || collected.ok !== true) { errors += 1; continue; }
     if (consent.enabled !== true) { suppressed += 1; continue; }
     const remindAllowed = consent.pushRemind === true;
-    let listed; try { listed = notificationsForActor(actor, { limit: 80, nowMs: now, env }); } catch { errors += 1; continue; }
+    // 推送前先走严格读口：二次对账失败（源读失败/revoke 写失败/读列表失败）→ 抛错 → 该 owner 不推 + errors。
+    let listed;
+    try { listed = notificationsForActor(actor, { limit: 80, nowMs: now, env, strictReconciled: true }); } catch { errors += 1; continue; }
+    if (!listed || !Array.isArray(listed.items)) { errors += 1; continue; }
     const items = listed && Array.isArray(listed.items) ? listed.items : [];
     for (const it of items) {
       // 2026-12-15（R8.9）：到点提醒 + 例程（每天九点提醒我吃药等）都发系统推送；站内通知之外的「定时任务」也到点真正通知。
