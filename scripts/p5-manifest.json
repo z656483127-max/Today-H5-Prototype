@@ -980,7 +980,7 @@
     "server/tomorrow/flag-rollout.test.mjs": "e41bd726a052e7efe0b061f641baab1e00f039d95c524dedb4f612b8f2b9d64a",
     "server/tomorrow/fourSelf.test.mjs": "0087193a34f5f290ac95182e8244c9cab86ad02886b22270325072e515049ade",
     "server/tomorrow/freshness-budget.test.mjs": "6d33381acf0e8cf692fe9f07ea10d0cc3f42728a46f6059462114d8f81aba990",
-    "server/tomorrow/frontend-wiring-p0.test.mjs": "c6a081f5f16f331c6b6c2480edccb8a6342c953be032e5e4aee6414932b2ae35",
+    "server/tomorrow/frontend-wiring-p0.test.mjs": "8dea3518950c6baa43216200e65bc0a7f11714e7305662dfa24ad9e34935e9e1",
     "server/tomorrow/frontend-wiring-p1.test.mjs": "f375547c160a53c74a8e8d72c9114201ddbecb389a549bee939f4c6b3b83ab59",
     "server/tomorrow/frozenRun.test.mjs": "2daac61520b3a62c8d1b4637c416f77d486073df80f0310567c3d345903d0c5b",
     "server/tomorrow/g10-concurrency.test.mjs": "952c348740cccb9f98d612dd095156845d8f51ff2184e370364805b4725945bf",
