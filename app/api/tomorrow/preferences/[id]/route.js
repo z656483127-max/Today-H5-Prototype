@@ -18,7 +18,12 @@ export async function DELETE(request, { params }) {
    // 关态仍兼容无 body 的旧 DELETE；若新客户端附带 CAS 元数据则读取，供合并视图中管理来源条目的同源删除使用（缺省以当前快照为基线）。
    try{const raw=await request.text();if(raw&&raw.trim()){const body=JSON.parse(raw);if(body&&typeof body==='object'&&!Array.isArray(body))cas={expectedVersion:body.expectedVersion,expectedHash:body.expectedHash,operationId:body.operationId};}}catch{/* legacy DELETE without JSON body stays valid */}
   }
-  const r = deletePref(storeForOwner(session.actor), { id: String(id || ''), actor: session.actor,expectedVersion:cas.expectedVersion,expectedHash:cas.expectedHash,operationId:cas.operationId });
+  let r;
+  try {
+    r = deletePref(storeForOwner(session.actor), { id: String(id || ''), actor: session.actor,expectedVersion:cas.expectedVersion,expectedHash:cas.expectedHash,operationId:cas.operationId });
+  } catch {
+    return NextResponse.json({ object: 'error', code: 'storage_error', message: '偏好存储暂不可用，请稍后重试' }, { status: 503, headers: session.headers });
+  }
   if (!r.ok) return NextResponse.json({ object: 'error', code: r.code || (r.status === 404 ? 'demo.not_found' : 'demo.invalid_input'), message: r.error }, { status: r.status || 400,headers:session.headers });
   return NextResponse.json({ object: 'preference', removed: true,...(r.snapshot?{snapshot:r.snapshot}:{}) },{headers:session.headers});
 }

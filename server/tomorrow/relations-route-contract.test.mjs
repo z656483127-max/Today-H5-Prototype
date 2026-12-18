@@ -152,14 +152,15 @@ test('KG-04 前端：详情展示关系叫法/别名/来源/证据强度（有�
   assert.equal(UI.clampLabel('老婆'), '老婆');
 });
 
-test('KG-04 前端接线：tomorrow.html 引入 relation-label-ui.js 并接上列表/详情/编辑（不涨行数门）', () => {
+test('KG-04 前端接线：relation-label-ui.js 随首屏同步 bundle 加载并接上列表/详情/编辑（不涨行数门）', () => {
   const html = tomorrowPageSource();
-  // B2：旧早段同步脚本已同序打成 early bundle；仍须随首屏加载（直连标签或 early bundle 包含 RelationLabelUI）。
+  // B2/task-123 性能回补：关系标签脚本已从 early 移到 main 同步 bundle（避免 early 超 85KiB）；
+  // 仍须随首屏同步加载，早于使用时暴露 RelationLabelUI。
   if (!html.includes('<script src="./relation-label-ui.js"></script>')) {
-    const bundleRef = /data-tm-bundle="early" src="(\/build\/classic\/classic-early-[^"]+\.js)"/.exec(html);
-    assert.ok(bundleRef, 'relation-label-ui.js 未接线（缺少 early bundle）');
-    const bundle = fs.readFileSync(path.join(ROOT, 'public', bundleRef[1].replace(/^\//, '')), 'utf8');
-    assert.ok(bundle.includes('RelationLabelUI'), 'early bundle 必须包含 relation-label-ui.js');
+    const bundleRefs = [...html.matchAll(/data-tm-bundle="(?:early|main)" src="(\/build\/classic\/classic-(?:early|main)-[^"]+\.js)"/g)].map((m) => m[1]);
+    assert.ok(bundleRefs.length >= 2, 'relation-label-ui.js 未接线（缺少 early/main 同步 bundle）');
+    const bundles = bundleRefs.map((ref) => fs.readFileSync(path.join(ROOT, 'public', ref.replace(/^\//, '')), 'utf8'));
+    assert.ok(bundles.some((bundle) => bundle.includes('RelationLabelUI')), '首屏同步 early/main bundle 必须包含 relation-label-ui.js（RelationLabelUI）');
   }
   assert.match(html, /function mapRelations\(d\)\{ return window\.RelationLabelUI\.mapRelations\(d, DEPTH_TIER\); \}/);
   assert.match(html, /RelationLabelUI\.rowSub\(p, TIER_LABEL, relRoleText\)/);
