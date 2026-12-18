@@ -15,12 +15,11 @@
     "23fd0657cec2461c",
     "fe4cf0073f60d5f1"
   ],
-  "public/card-v2-renderer.js": [
-    "0507eb844d0c0013",
-    "23fd0657cec2461c",
-    "24898a8bada58ffe",
-    "444ec026a43dddc9"
-  ],
+    "public/card-v2-renderer.js": [
+      "0507eb844d0c0013",
+      "23fd0657cec2461c",
+      "444ec026a43dddc9"
+    ],
   "public/collect-sources.html": [
     "da88901eeff26994"
   ],

@@ -72,12 +72,13 @@
   // [开始] 函数 apiCardFeedback（独立用户反馈 API 请求：保留 HTTP status 与 JSON，用于区分 applied/409/403）
   async function apiCardFeedback(method, body) {
     try {
-      var init = { method: method, credentials: 'include', headers: await withSessionHeaders({ 'X-Requested-With': 'fetch' }) };
-      if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
-      var response = await fetch(CARD_FEEDBACK_URL, init);
-      var data = null;
-      try { data = await response.json(); } catch (e) { data = null; }
-      return { status: response.status, ok: response.ok, data: data };
+      var api = typeof window !== 'undefined' ? window.TomorrowAPI : null;
+      if (!api) { return { status: 0, ok: false, data: null, error: 'api_unavailable' }; }
+      var result = method === 'GET'
+        ? (typeof api.getResult === 'function' ? await api.getResult(CARD_FEEDBACK_URL) : null)
+        : (typeof api.sendResult === 'function' ? await api.sendResult(method, CARD_FEEDBACK_URL, body) : null);
+      if (!result) { return { status: 0, ok: false, data: null, error: 'api_unavailable' }; }
+      return { status: result.status || 0, ok: !!result.ok, data: result.data || null, error: result.error };
     } catch (error) {
       return { status: 0, ok: false, data: null, error: error && error.message ? error.message : 'network_error' };
     }

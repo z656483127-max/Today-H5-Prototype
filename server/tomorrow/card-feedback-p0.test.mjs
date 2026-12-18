@@ -629,9 +629,25 @@ test('渲染器联动：四类卡片按钮真实走 /api/tomorrow/feedback/card�
       if (url === '/api/tomorrow/feedback/card') return method === 'GET' ? cardRoute.GET(req) : cardRoute.POST(req);
       return new Response(JSON.stringify({ object: 'error', code: 'fixture.not_found' }), { status: 404 });
     },
-  };
-  sandbox.window = sandbox;
-  sandbox.__tmSessionToken = () => Promise.resolve(renderToken);
+    };
+    sandbox.window = sandbox;
+    sandbox.TomorrowAPI = {
+      getResult: async (url) => {
+        const r = await sandbox.fetch(url, { method: 'GET' });
+        let data = null;
+        try { data = await r.json(); } catch (e) {}
+        return { ok: r.ok, status: r.status, data };
+      },
+      sendResult: async (method, url, body) => {
+        const init = { method, headers: { 'Content-Type': 'application/json' } };
+        if (body !== undefined) init.body = JSON.stringify(body);
+        const r = await sandbox.fetch(url, init);
+        let data = null;
+        try { data = await r.json(); } catch (e) {}
+        return { ok: r.ok, status: r.status, data };
+      },
+    };
+    sandbox.__tmSessionToken = () => Promise.resolve(renderToken);
   try {
     vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'public/card-v2-renderer.js'), 'utf8'), sandbox);
     const renderer = sandbox.CardV2Renderer;
