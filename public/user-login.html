@@ -1633,7 +1633,9 @@ function onLoginSuccess(result) {
     if (result && result.ownerId) {
       var prevOwner = localStorage.getItem("tm-owner");
       if (prevOwner && prevOwner !== result.ownerId) {
-        ["tomorrow.v1." + prevOwner, "tm-onboarded." + prevOwner, "tm-perm-seen." + prevOwner, "tm-perm-seen._",
+        /* 引导/首屏授权是纯布尔状态（owner 后缀、无隐私）：切号保留 tm-onboarded.<owner> 与 tm-perm-seen.<owner>，
+           同账号再登录不重弹；其余账号数据缓存仍清掉，避免串号。 */
+        ["tomorrow.v1." + prevOwner, "tm-perm-seen._",
          "tm-layout-adopted." + prevOwner, "tm-brief-len." + prevOwner].forEach(function (k) { localStorage.removeItem(k); });
         for (var i = localStorage.length - 1; i >= 0; i--) {
           var key = localStorage.key(i);

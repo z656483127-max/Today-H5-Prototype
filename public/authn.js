@@ -12,10 +12,11 @@
     if (!ownerId) return;
     // 真实键清单（与 tomorrow-core / tck / 各模块对齐）：账号专属键 + 旧版全局键。
     // 旧版全局键没有 owner 后缀，留着会把上一个账号的偏好/抑制状态带给下一个账号，一并清掉。
+    // 保留纯布尔引导状态键（owner 后缀、无隐私）：tm-onboarded.<owner> 与 tm-perm-seen.<owner>
+    // 退出/切号后同账号再登录不再重弹引导/权限补看；这两个键不删，其余数据缓存照旧清掉。
     const exact = new Set([
       'tomorrow.v1.' + ownerId,
-      'tm-onboarded.' + ownerId,
-      'tm-perm-seen.' + ownerId, 'tm-perm-seen._',
+      'tm-perm-seen._',
       'tm-layout-adopted', 'tm-layout-adopted.' + ownerId,
       'tm-brief-len', 'tm-brief-len.' + ownerId,
       'tm-push-guide', 'tm-task-view', 'tm-nomem', 'tm-tips-seen', 'tm-tf-done',

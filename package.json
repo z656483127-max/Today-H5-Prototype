@@ -666,6 +666,7 @@
     "server/tomorrow/calendar-unified-source.test.mjs",
     "server/tomorrow/notification-lifecycle.test.mjs",
     "server/tomorrow/consistency-batch-c.test.mjs",
+    "server/tomorrow/onboarding-state.test.mjs",
     "server/tomorrow/work-receipts-real-tools.test.mjs",
     "server/tomorrow/work-overview.test.mjs",
     "server/tomorrow/work-receipts.test.mjs",

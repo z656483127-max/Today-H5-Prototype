@@ -630,6 +630,7 @@
     "server/tomorrow/calendar-unified-source.test.mjs",
     "server/tomorrow/notification-lifecycle.test.mjs",
     "server/tomorrow/consistency-batch-c.test.mjs",
+    "server/tomorrow/onboarding-state.test.mjs",
     "server/tomorrow/work-receipts-real-tools.test.mjs",
     "server/tomorrow/work-overview.test.mjs",
     "server/tomorrow/work-receipts.test.mjs",
@@ -1113,6 +1114,7 @@
     "server/tomorrow/notification-lifecycle.test.mjs": "435500f298fbb093b3aebc349103055771bb0c7bb2c76b5658545f3fa667554e",
     "server/tomorrow/notifications-ui.test.mjs": "182ec049ba684fe34ab21885682260c34f337f69e93ecb3d16f1d56ef487546f",
     "server/tomorrow/o14-notify-hold.test.mjs": "86c66e16981ae8039dec73fe3df9f129522b3902cec15da80c7d9dd358812d31",
+    "server/tomorrow/onboarding-state.test.mjs": "9118efc998751b3cb9ba858a03836b99cfc9ec038a5b2a2a7cc3eb3d0f87202b",
     "server/tomorrow/opening-hook.test.mjs": "d30ad29bbc6fe4a3976d4f616403bd6fe8aeb44359ea145438d902135850e445",
     "server/tomorrow/owner-slots.test.mjs": "ab5fc77fd182577b7a27c9edaedaaa7b32aa648f673ac13c00aa8eabe612863a",
     "server/tomorrow/ownerRead.test.mjs": "93f83c8112288f373734a5682403248c24e0ef4e2b11f973e38ee817d377d387",
@@ -1275,7 +1277,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 5402,
+  "cases": 5413,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

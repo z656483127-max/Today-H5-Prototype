@@ -1937,11 +1937,31 @@
     save();
     try { localStorage.setItem("tm-perm-seen." + (TM_OWNER || "_"), "1"); } catch(e){}
   }
+  /* task-130：引导完成状态账号级同步（复用 /api/tomorrow/settings 的 onboardingDone）。
+     本机标记已先写；同步失败静默，不阻塞/不影响本次完成，在线时同账号跨 origin 也不重弹。 */
+  function obSyncOnboardingDone(){
+    try {
+      if(typeof TomorrowAPI !== "undefined" && TomorrowAPI && typeof TomorrowAPI.syncSettings === "function"){
+        var sync = TomorrowAPI.syncSettings({ onboardingDone: true });
+        if(sync && typeof sync.catch === "function"){ sync.catch(function(){}); }
+      }
+    } catch(e){}
+  }
+  /* task-130：账号级 onboardingDone=true → 补写本机 tm-onboarded/tm-perm-seen 与 S.onboarded，跳过引导/权限补看。 */
+  function obApplyServerDone(){
+    S.onboarded = true;
+    var c = obPermCtx();
+    if(!c.permissionsSeenAt){ c.permissionsSeenAt = new Date().toISOString(); }
+    try { localStorage.setItem("tm-perm-seen." + (TM_OWNER || "_"), "1"); } catch(e){}
+    try { localStorage.setItem("tm-onboarded." + (TM_OWNER || "_"), "1"); } catch(e){}
+    save();
+  }
   function obPermOnlyFinish(){
     if(obDone){ return; }
     obDone = true; obClearTimers();
     S.onboarded = true; /* 老用户补看首屏授权：原引导已完成，记回同一口径；不追加引导开场白 */
     obMarkPermSeen();
+    obSyncOnboardingDone(); /* task-130：旧用户补看授权完成也写账号级 onboardingDone */
     onboarding.hidden = true;
     setAvatarState("idle"); setStatus(STATUS_IDLE);
     try { openReturnTab(); } catch(e){}
@@ -2373,6 +2393,7 @@
     if(obIdentity){ S.identity = obIdentity; }
     if(obFocus){ S.focus = obFocus; } if(window.__v4SaveProfile && (obName || obIdentity || obFocus)){ var obPatch = {}; if(obName){ obPatch.userName = obName; } if(obIdentity){ obPatch.identity = obIdentity; } if(obFocus){ obPatch.focus = obFocus; } window.__v4SaveProfile(obPatch); }
     save(); renderToday(); renderDims();
+    obSyncOnboardingDone(); /* task-130：本机标记已写；账号级同步失败静默，不影响进入 */
     goTab("chat");
     openReturnTab();
     scrollDrawer();
@@ -2592,7 +2613,9 @@
       var done = function(){
         try {
           var o = localStorage.getItem("tm-owner") || "";
-          ["tomorrow.v1." + o, "tm-onboarded." + o, "tm-perm-seen." + o, "tm-perm-seen._", "tm-layout-adopted", "tm-layout-adopted." + o,
+          /* task-130：退出保留纯布尔引导标记 tm-onboarded.<owner> / tm-perm-seen.<owner>（owner 后缀、无隐私），
+             同账号再登录不重弹；其余本机数据缓存照旧清掉。 */
+          ["tomorrow.v1." + o, "tm-perm-seen._", "tm-layout-adopted", "tm-layout-adopted." + o,
            "tm-brief-len", "tm-brief-len." + o, "tm-push-guide", "tm-task-view", "tm-nomem",
            "tm-tips-seen", "tm-tf-done", "tm-onboarded._"].forEach(function(k){ localStorage.removeItem(k); });
           for (var i = localStorage.length - 1; i >= 0; i--) {
@@ -6168,12 +6191,45 @@
     goTab(returnTab);
     returnTab = null;
   }
+  /* ================= task-130：引导启动门 =================
+     本机标记（S.onboarded / tm-onboarded.<owner>）优先；本地未完成且在线时，才先隐藏引导并读账号级
+     onboardingDone（复用 /api/tomorrow/settings）：true → 补写 tm-onboarded/tm-perm-seen + S.onboarded 并跳过
+     完整/权限引导；false/null/读取失败 → 回退原本地逻辑。深链（任务/通知）与离线不请求、不延迟，避免误弹/闪烁。
+     每次启动只会进入 full / permOnly / skipped 中至多一个分支，不会重复 obStart。 */
+  function obBootGate(opts){
+    opts = opts || {};
+    var localDone = !!opts.localDone, permSeen = !!opts.permSeen;
+    function localDecision(){
+      if(opts.deepLink){ opts.skipped(); return { mode:"deep-link" }; }
+      if(!localDone){ opts.full(); return { mode:"full" }; }
+      if(!permSeen){ opts.permOnly(); return { mode:"perm-only" }; }
+      opts.skipped(); return { mode:"skip" };
+    }
+    if(opts.deepLink || localDone || !opts.online){ return Promise.resolve(localDecision()); }
+    /* 本地未完成且在线：先隐藏引导，避免已引导账号在请求返回前看到一闪的引导。 */
+    try { opts.hide(); } catch(e){}
+    var check;
+    try { check = opts.loadServer(); } catch(e){ check = Promise.reject(e); }
+    return Promise.resolve(check).then(function(serverDone){
+      if(serverDone === true){
+        try { opts.applyServerDone(); } catch(e){}
+        opts.skipped();
+        return { mode:"server-done", server:true };
+      }
+      return localDecision();
+    }, function(){ return localDecision(); });
+  }
+  /* task-130 boot gate BEGIN */
   var __obDone = S.onboarded || (function(){ try { return localStorage.getItem('tm-onboarded.' + (typeof TM_OWNER !== 'undefined' && TM_OWNER ? TM_OWNER : '_')) === '1'; } catch(e){ return false; } })();
   var __permSeen = obPermSeen();
-  if(!__obDone && !fromTaskLink && !fromNotifLink){
+  var __obOnline = apiOn() && (typeof navigator === "undefined" || navigator.onLine !== false);
+  function __obShowFull(){
     /* 新用户：完整三步；若首屏授权已看过（如中途刷新），obStart 会直接跳到「认识一下」不重复弹 */
+    onboarding.hidden = false;
+    setAvatarState("idle");
     obStart();
-  } else if(__obDone && !__permSeen && !fromTaskLink && !fromNotifLink){
+  }
+  function __obShowPermOnly(){
     /* 老用户首次进入新版本：只补看一次首屏授权（不重走认识/盯什么、不往聊天里塞引导话）；
        看过后写 tm-perm-seen / permissionsSeenAt，之后永远不再自动出现。 */
     obPermOnly = true;
@@ -6181,12 +6237,30 @@
     onboarding.hidden = false;
     setAvatarState("idle");
     obStart(true);
-  } else {
+  }
+  function __obSkipAll(){
     onboarding.hidden = true;
     openReturnTab();
     obDone = true;
     setAvatarState("idle"); setStatus(STATUS_IDLE);
   }
+  obBootGate({
+    localDone: !!__obDone,
+    permSeen: !!__permSeen,
+    deepLink: !!(fromTaskLink || fromNotifLink),
+    online: !!__obOnline,
+    hide: function(){ onboarding.hidden = true; },
+    loadServer: function(){
+      return apiSend("GET", "/api/tomorrow/settings").then(function(r){
+        return !!(r && r.ok && r.data && r.data.onboardingDone === true);
+      }, function(){ return false; });
+    },
+    applyServerDone: obApplyServerDone,
+    full: __obShowFull,
+    permOnly: __obShowPermOnly,
+    skipped: __obSkipAll
+  });
+  /* task-130 boot gate END */
 
 /* ===== 以下为原第二个内联脚本（N6 批2 画像页 + 批3 八模块界面），逐字保留 ===== */
 /* ============ N6：批2 画像页 + 批3 八模块界面（移植自旧 UI B2F/B3，数据走 TomorrowAPI） ============ */

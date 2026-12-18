@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic';
 //   已有行走 updateText、新行走 create（sqlite 为 INSERT OR REPLACE），重复 POST 不积压重复行；用户自由偏好不受影响。
 // 读取 = 按文案前缀解析，listByOwner 已按 updated_at DESC，同一标签先出现（较新）生效；
 //   未设置一律 null（不猜默认值）；voice 布尔用文案「开/关」。
-// 协议：theme ∈ light|dark|system；fontSize ∈ small|medium|large；voice.{asr,tts,read} 为布尔。
+// 协议：theme ∈ light|dark|system；fontSize ∈ small|medium|large；voice.{asr,tts,read} 为布尔；
+//   onboardingDone 为布尔（账号级「已完成引导」，跨 origin/重新登录不再重弹；文本「已引导：是/否」，未设置读回 null）。
 // 前端仍是本机 localStorage 为主、本端点为增强同步（写失败返回非 200 错误信封），映射见 tomorrow.html（O8+J2）。
 // CAS 覆盖范围（task-120 澄清）：仅 MANAGE_BYPASS=1 时 POST 走 managementPreferences.compareAndSet（需 operationId/
 //   expectedVersion/expectedHash + preferences.edit 授权）；MANAGE_BYPASS=0 时忽略这些快照字段，仍写旧 explicitPrefs 表，
@@ -31,11 +32,16 @@ function normOnOff(v) {
   if (OFF_WORDS.indexOf(v) >= 0) return false;
   return null;
 }
+function normOnboardingDone(v) {
+  if (v === '是' || ON_WORDS.indexOf(v) >= 0) return true;
+  if (v === '否' || OFF_WORDS.indexOf(v) >= 0) return false;
+  return null;
+}
 
 // 文案标签（写与读共用，保证往返一致）：asr=语音输入 / tts=语音合成 / read=语音朗读
 function readSettings(actor) {
   const rows = storeForOwner(actor).explicitPrefs.listByOwner(actor) || [];
-  const out = { theme: null, fontSize: null, voice: { asr: null, tts: null, read: null } };
+  const out = { theme: null, fontSize: null, voice: { asr: null, tts: null, read: null }, onboardingDone: null };
   rows.forEach(function(r){
     const t = String(r.text || '').trim();
     const i = t.indexOf('：');
@@ -47,8 +53,9 @@ function readSettings(actor) {
     else if (label === '语音朗读' && out.voice.read === null) { out.voice.read = normOnOff(value); }
     else if (label === '语音输入' && out.voice.asr === null) { out.voice.asr = normOnOff(value); }
     else if (label === '语音合成' && out.voice.tts === null) { out.voice.tts = normOnOff(value); }
+    else if (label === '已引导' && out.onboardingDone === null) { out.onboardingDone = normOnboardingDone(value); }
   });
-  const result = { object: 'settings', theme: out.theme, fontSize: out.fontSize, voice: out.voice };
+  const result = { object: 'settings', theme: out.theme, fontSize: out.fontSize, voice: out.voice, onboardingDone: out.onboardingDone };
   // 读回统一：附带当前管理快照版本/哈希，供客户端在 MANAGE_BYPASS=1（CAS 权威）时带版本写入；
   // 关态下这些字段只是只读元数据，POST 仍走既有旧表语义。
   try {
@@ -97,8 +104,14 @@ export async function POST(request) {
     });
     if (bad) return NextResponse.json(errorBody('demo.invalid_input', 'voice.asr/tts/read 仅支持布尔值'), { status: 400 });
   }
+  if (body.onboardingDone !== undefined) {
+    if (typeof body.onboardingDone !== 'boolean') {
+      return NextResponse.json(errorBody('demo.invalid_input', 'onboardingDone 仅支持布尔值'), { status: 400 });
+    }
+    writes.push({ id: 'setting-onboarding', text: '已引导：' + (body.onboardingDone ? '是' : '否') });
+  }
   if (!writes.length) {
-    return NextResponse.json(errorBody('demo.invalid_input', '没有可写的设置字段（theme/fontSize/voice）'), { status: 400 });
+    return NextResponse.json(errorBody('demo.invalid_input', '没有可写的设置字段（theme/fontSize/voice/onboardingDone）'), { status: 400 });
   }
   try {
     const store = storeForOwner(session.actor);
