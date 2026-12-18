@@ -2,7 +2,7 @@ import { storeForOwner } from '../authn/ownerStore.js';
 import { defaultFeedbackStore } from '../feedback.js';
 import { createSuppressionStore } from '../suppression.js';
 import { createSceneStore } from '../sceneContext.js';
-import { createCalendarStore } from '../calendarStore.js';
+import { readUnifiedCalendarEntries } from '../../store/calendarEntries.js';
 import { candidatePipelineEnabled, readRoutedTasks } from '../candidatePipeline.js';
 import { readDayState } from '../events/state.js';
 import { buildDecideContext, parseStateHeader, decideFeed, summarizeFeed } from '../judge/decide.js';
@@ -104,10 +104,14 @@ export function readJudgedFeed(input, brakeReviews) {
     const ds = readDayState({ actor, fields: ['relationRecent', 'mood', 'bodyState', 'interrupted'] });
     if (ds?.ok) dayStateApplied = dayStateToJudge({ dayStateValues: ds.values, existing: explicitState });
   } catch {}
+  // task-125：dayLoad 的统一日程输入与 /api/tomorrow/calendar、建议、推送判断同源（SQLite 正式日程 + 旧 calendar.json 兼容条目）。
+  const calendarNow = Number.isFinite(now) ? now : Date.now();
+  let calendarEntries = [];
+  try { calendarEntries = readUnifiedCalendarEntries(actor, { now: calendarNow }) || []; } catch { calendarEntries = []; }
   const ctx = buildDecideContext({ actor, tasks: all, prefs: storeForOwner(actor).explicitPrefs.listByOwner(actor),
     fbSnapshot, suppressionRules, scene, header: explicitState, stateHints: dayStateApplied, brakeReviews,
     ...(Number.isFinite(now) ? {now} : {}),
-    calendarEntries: createCalendarStore().list({ actor }) });
+    calendarEntries });
   ctx.importanceLedger = input.importanceLedger || null;
   const grouped = createRelationStore().grouped(actor);
   if (!grouped.ok) throw new Error('无法读取关系证据，请稍后重试');

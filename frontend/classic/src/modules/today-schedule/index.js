@@ -14,8 +14,15 @@ const KIND_LABEL = { event: '日程', routine: '例程', task: '待办' };
 
 function render(view) {
   const rows = Array.isArray(view && view.timeline) ? view.timeline : [];
+  const missing = view && view.partial && Array.isArray(view.partial.missing) ? view.partial.missing : [];
+  const missingNames = missing.map((key) => ({ events: '日程', routines: '例程', tasks: '待办' }[key] || key)).filter(Boolean);
   let html = '';
-  if (!rows.length) html += '<p class="today-sched-state">今天没有安排。</p>';
+  if (!rows.length) {
+    // 有来源没读到时不能说「今天没有安排」——那是假空；只如实说缺了什么，并给可恢复的重试。
+    html += missingNames.length
+      ? '<p class="today-sched-state today-sched-partial">部分安排暂时没取到（' + esc(missingNames.join('、')) + '），稍后再试。</p>'
+      : '<p class="today-sched-state">今天没有安排。</p>';
+  }
   rows.forEach((row) => {
     const kind = Object.prototype.hasOwnProperty.call(KIND_LABEL, row && row.kind) ? row.kind : 'task';
     const time = row && row.time != null ? row.time : (row && row.timeLabel != null ? row.timeLabel : '');
@@ -35,10 +42,9 @@ function render(view) {
     html += '<button type="button" class="today-sched-more" data-goto="tasks">还有 '
       + overdue + ' 件更早的已逾期待办 · 去任务页处理 →</button>';
   }
-  const missing = view && view.partial && Array.isArray(view.partial.missing) ? view.partial.missing : [];
-  if (missing.length) {
-    const names = missing.map((key) => ({ events: '日程', routines: '例程', tasks: '待办' }[key] || key)).filter(Boolean);
-    if (names.length) html += '<p class="today-sched-state">部分安排暂时没取到（' + esc(names.join('、')) + '），稍后再试。</p>';
+  if (missingNames.length) {
+    if (rows.length) html += '<p class="today-sched-state today-sched-partial">部分安排暂时没取到（' + esc(missingNames.join('、')) + '），上面只列了已读到的部分。</p>';
+    html += '<button type="button" class="btn btn-ghost today-sched-retry" id="tmTodaySchedRetry">重试</button>';
   }
   return html;
 }
@@ -67,8 +73,11 @@ export function registerTodaySchedule(TM) {
     try {
       const view = await TM.api.get('views/today');
       if (my !== seq) return;
+      if (!view || typeof view !== 'object' || !Array.isArray(view.timeline)) {
+        throw new Error('today-view shape invalid');
+      }
       el.innerHTML = render(view);
-      rendered = true;
+      rendered = !(view.partial && Array.isArray(view.partial.missing) && view.partial.missing.length);
     } catch (error) {
       if (my !== seq) return;
       rendered = false;

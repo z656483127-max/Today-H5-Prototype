@@ -3,7 +3,7 @@
 // 目标：灵感不再是写死的 6 句，而是从 owner 当前真实信号里长出来的 3–5 条「下一步」。
 // 数据源（全部 owner 隔离、只读；复用既有读口，不新建存储、不写任何生产数据）：
 //   - 任务：listTasks(actor) → 未完成、非测试/seed、按 Asia/Shanghai 业务日切「今天到期 / 7 天内 / 已过期 / 无截止」
-//   - 日程：listCalendar(actor) → 今天 / 未来 7 天（过滤验收/可删除等测试日程）
+//   - 日程：listCalendar(actor, { now }) → 今天 / 未来 7 天（task-125：统一读 SQLite 日程 + 旧 calendar.json 兼容条目；过滤验收/可删除等测试日程）
 //   - 记忆：createMemoryStore().list({ actor, scope: 'global' }) → 保守过滤 question/greeting/meta/test/system/敏感/禁忌
 //   - 待确认：listPending(actor) → 计数与真实 pending id（不把原文写进 chip）
 //   - 材料：listOwnerArtifacts(actor) → 最近材料标题 / 缺口数
@@ -463,7 +463,8 @@ export function collectOwnerSuggestSignals(actor, { now = Date.now(), env = proc
   }
 
   const rawTasks = read('openTasks', 'tasks', () => listTasks(actor, 200), []);
-  const calendarResult = read('calendar', 'calendar', () => listCalendar(actor), null);
+  // task-125：把调用方业务时钟传给统一日程读口（SQLite 正式日程 + 旧 calendar.json 兼容层），避免建议窗口与实际“今天”错位。
+  const calendarResult = read('calendar', 'calendar', () => listCalendar(actor, { now: nowMs }), null);
   const rawEvents = read('events', 'calendar', () => (supplied.calendar !== undefined || supplied.events !== undefined ? [] : (calendarResult && Array.isArray(calendarResult.items) ? calendarResult.items : [])), []);
   const rawFacts = read('facts', 'memory', () => {
     const r = createMemoryStore().list({ actor, scope: 'global' });

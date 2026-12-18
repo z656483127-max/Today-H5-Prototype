@@ -54,10 +54,38 @@
       localStorage.setItem(PROMPTED_KEY, JSON.stringify(a.slice(-200)));
     } catch (e) {}
   }
+  /* task-126 深链：系统推送 ?notif=<通知id> 定位到对应通知/页面/任务/日期；actionRoute 的 ?date= / ?routineId= 也能直接打开。 */
+  function urlParam(name) {
+    try {
+      if (typeof window === 'undefined' || !window.location || typeof window.location.search !== 'string') return '';
+      var value = new URLSearchParams(window.location.search).get(name);
+      return typeof value === 'string' ? value : '';
+    } catch (e) { return ''; }
+  }
+  function itemOccurrenceStart(item) {
+    if (!item || typeof item !== 'object') return null;
+    if (typeof item.occurrenceStart === 'string' && isFinite(Date.parse(item.occurrenceStart))) return item.occurrenceStart;
+    var meta = item.meta && typeof item.meta === 'object' ? item.meta : {};
+    var raw = meta.occurrenceStart || meta.start;
+    return typeof raw === 'string' && isFinite(Date.parse(raw)) ? raw : null;
+  }
+  function itemRefId(item) {
+    if (!item || typeof item !== 'object') return '';
+    if (typeof item.refId === 'string' && item.refId) return item.refId;
+    var meta = item.meta && typeof item.meta === 'object' ? item.meta : {};
+    return meta.taskId || meta.routineId || meta.eventId || '';
+  }
+  function routeParam(route, name) {
+    if (typeof route !== 'string' || !route) return '';
+    var q = route.indexOf('?');
+    if (q < 0) return '';
+    try { return new URLSearchParams(route.slice(q + 1)).get(name) || ''; } catch (e) { return ''; }
+  }
 
   var items = [], unread = 0, loaded = false, loadFailed = false, degraded = false, degradedReason = '';
   var entryBtn = null, badge = null, banner = null, drawer = null, drawerBody = null, lastFocus = null, syncMark = null;
   var timer = null, backoffMs = POLL_MS, inflight = false, firstLoad = true;
+  var pendingNotifId = urlParam('notif').slice(0, 160), deepLinkHandled = false;
 
   function listPayload(data) {
     return data && typeof data === 'object' && Array.isArray(data.items) ? data : null;
@@ -156,6 +184,7 @@
         if (drawer && !drawer.hidden) renderList();
       }
       schedule();
+      handleDeepLink();
     });
   }
   function schedule() {
@@ -166,13 +195,23 @@
 
   function jump(item) {
     closeDrawer();
+    if (!item || typeof item !== 'object') return;
     if (item.kind === 'task_due') {
-      /* R8.10：任务到期提醒点开 → 任务页（到点提醒和任务放在同一个铃铛里） */
+      /* R8.10：任务到期提醒点开 → 任务页；task-126：优先用 refId/actionRoute 打开具体任务详情，不再只滚列表顶部。 */
+      var taskId = itemRefId(item) || routeParam(item.actionRoute, 'taskId') || routeParam(item.actionRoute, 'task');
+      if (taskId && typeof window.__tmOpenTaskById === 'function') {
+        try { if (window.__tmOpenTaskById(taskId)) return; } catch (e) {}
+      }
+      if (taskId && typeof item.actionRoute === 'string' && /[?&]taskId=/.test(item.actionRoute) && window.location && typeof window.location.assign === 'function') {
+        window.location.assign(item.actionRoute);
+        return;
+      }
       var tt = document.querySelector('.tab[data-tab="tasks"]'); if (tt) tt.click();
       setTimeout(function () { var box = document.getElementById('taskListView') || document.getElementById('taskList') || document.querySelector('[data-tasks-list]') || document.querySelector('.tasks-list'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'start' }); }, 350);
       return;
     }
     if (item.kind === 'routine') {
+      var routineId = itemRefId(item) || routeParam(item.actionRoute, 'routineId');
       var t = document.querySelector('.tab[data-tab="tasks"]'); if (t) t.click();
       setTimeout(function () {
         var r = document.getElementById('v4Routines');
@@ -182,19 +221,73 @@
           if (!box) { return; }
           box.dataset.open = '1';
           var det = box.querySelector('details'); if (det) { det.open = true; }
-          if (box.scrollIntoView) { box.scrollIntoView({ block: 'start' }); }
+          var target = (routineId && /^[A-Za-z0-9._-]{1,160}$/.test(routineId)) ? box.querySelector('[data-rt-toggle="' + routineId + '"], [data-rt-del="' + routineId + '"]') : null;
+          if (target && target.scrollIntoView) { target.scrollIntoView({ block: 'center' }); }
+          else if (box.scrollIntoView) { box.scrollIntoView({ block: 'start' }); }
         }, 350);
       }, 350);
     } else {
-      /* lead 复验修正：先真的切到「我的」日历，再定位到事件当天（用事件开始时间，跨午夜提醒不跑偏）；再滚到日程卡 */
+      /* 先真的切到「我的」日历，再按 occurrenceStart（真实发生时刻，含跨午夜）定位到事件当天；旧记录回退 fireAt；再滚到日程卡。 */
       var m = document.querySelector('.tab[data-tab="mine"]'); if (m) m.click();
-      var start = (item.meta && (item.meta.occurrenceStart || item.meta.start)) || item.fireAt;
+      var start = itemOccurrenceStart(item) || item.fireAt;
       setTimeout(function () {
         if (typeof window.__tmOpenSchedDay === 'function' && start) { try { window.__tmOpenSchedDay(start); } catch (_) {} }
         setTimeout(function () {
           var c = document.getElementById('schedCard'); if (c && c.scrollIntoView) { c.scrollIntoView({ block: 'start' }); }
         }, 120);
       }, 300);
+    }
+  }
+  function openLinkedDate(dateKey) {
+    var clean = /^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || '')) ? String(dateKey) : '';
+    if (!clean) return false;
+    var m = document.querySelector('.tab[data-tab="mine"]'); if (m) m.click();
+    setTimeout(function () {
+      if (typeof window.__tmOpenSchedDay === 'function') { try { window.__tmOpenSchedDay(clean + 'T00:00:00+08:00'); } catch (_) {} }
+      setTimeout(function () { var c = document.getElementById('schedCard'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); }, 120);
+    }, 300);
+    return true;
+  }
+  function openLinkedRoutine(routineId) {
+    if (!/^[A-Za-z0-9._-]{1,160}$/.test(String(routineId || ''))) return false;
+    var t = document.querySelector('.tab[data-tab="tasks"]'); if (t) t.click();
+    setTimeout(function () {
+      if (typeof window.__v4RefreshRoutines === 'function') { try { window.__v4RefreshRoutines(); } catch (_) {} }
+      setTimeout(function () {
+        var box = document.getElementById('v4Routines'); if (!box) return;
+        box.dataset.open = '1';
+        var det = box.querySelector('details'); if (det) det.open = true;
+        var target = box.querySelector('[data-rt-toggle="' + routineId + '"], [data-rt-del="' + routineId + '"]');
+        if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
+        else if (box.scrollIntoView) box.scrollIntoView({ block: 'start' });
+      }, 350);
+    }, 350);
+    return true;
+  }
+  function handleDeepLink() {
+    if (deepLinkHandled) return;
+    if (pendingNotifId) {
+      if (loadFailed) return; // 同步失败时保留待处理，等重试/下一次成功
+      deepLinkHandled = true;
+      var want = pendingNotifId; pendingNotifId = '';
+      var found = null;
+      for (var i = 0; i < items.length; i++) { if (items[i] && String(items[i].id) === want) { found = items[i]; break; } }
+      if (found) { markSeen([found.id], found); }
+      else { openDrawer(); } // 已被删除/作废/不存在：不跳空页，打开通知中心看当前有效列表
+      return;
+    }
+    var dateKey = urlParam('date');
+    if (dateKey) { if (openLinkedDate(dateKey)) deepLinkHandled = true; return; }
+    var routineId = urlParam('routineId');
+    if (routineId) { if (openLinkedRoutine(routineId)) deepLinkHandled = true; return; }
+    /* ?task= / ?tab=tasks&taskId= 由 chat 主入口 openTaskLink 打开任务详情；主入口已处理则这里不重复请求。 */
+    var taskId = urlParam('task') || (urlParam('tab') === 'tasks' ? urlParam('taskId') : '');
+    if (taskId) {
+      if (window.__tmDeepLinkTaskHandled) { deepLinkHandled = true; return; }
+      if (typeof window.__tmOpenTaskById === 'function') {
+        deepLinkHandled = true;
+        try { if (!window.__tmOpenTaskById(taskId)) deepLinkHandled = false; } catch (e) { deepLinkHandled = false; }
+      }
     }
   }
   function markSeen(ids, item) {
@@ -316,11 +409,12 @@
   function init() {
     ensureEntry();
     poll();
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) pollNow(); });
-    window.addEventListener('focus', pollNow);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { pollNow(); handleDeepLink(); } });
+    window.addEventListener('focus', function () { pollNow(); handleDeepLink(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   window.__tmOpenNotifications = openDrawer;
   window.__tmPollNotifications = pollNow;
+  window.__tmHandleNotificationLink = handleDeepLink;
 })();

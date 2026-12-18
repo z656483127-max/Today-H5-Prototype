@@ -25,7 +25,7 @@ import path from 'node:path';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { readDayState } from '../events/state.js';
 import { localDayKey } from '../events/identity.js';
-import { createCalendarStore } from '../calendarStore.js';
+import { readUnifiedCalendarEntries } from '../../store/calendarEntries.js';
 import { readPushContext } from './pushInputs.js';
 import { buildDecideContext, decideTask } from '../judge/decide.js';
 import { dayStateToJudge } from '../judge/dayStateInput.js';
@@ -146,8 +146,9 @@ export function buildPushJudgeContext({ actor, now = Date.now(), env = process.e
   catch (error) { return { ok: false, code: 'push_judge.storage_error', message: '无法读取任务：' + String((error && error.message) || error) }; }
   let prefs = [];
   try { prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor) || []; } catch { prefs = []; }
+  // task-125：推送判断的 dayLoad 与 /api/tomorrow/calendar、建议、feed 同源（SQLite 正式日程 + 旧 calendar.json 兼容条目）。
   let calendarEntries = [];
-  try { calendarEntries = createCalendarStore().list({ actor }) || []; } catch { calendarEntries = []; }
+  try { calendarEntries = readUnifiedCalendarEntries(actor, { now: nowMs }) || []; } catch { calendarEntries = []; }
   let stateHints = {};
   try {
     const ds = readDayState({ actor, fields: ['relationRecent', 'mood', 'bodyState', 'interrupted'] });

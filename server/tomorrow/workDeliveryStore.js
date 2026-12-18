@@ -2,6 +2,8 @@
 // 口径：提醒(event.reminders) 到点 / 例程(routine) 到点执行 → 服务端记一条通知（去重、错过补发一次、Asia/Shanghai）。
 // 去重键 = owner|kind|refId|fireAt；同一条提醒/同一次例程只记一次（重启/重复拉取不重复）。
 // 保留：每 owner 最近 200 条、全局 14 天；文件锁 + 原子写。
+// 生命周期（task-126）：被作废的记录不物理删除，写 revokedAt/revokedReason 留作历史；默认读取/未读/推送都只看有效记录。
+//   同 key 的有效事件再次出现（例如延后到期后回到窗口）时重新激活原记录，不产生第二条（去重键不变）。
 // 读取口径（task-117/119/122）：文件不存在/从未创建 = 合法空；文件存在且逐条通过记录级 schema + 统一时间解析 = 正常读；
 //   损坏（JSON/结构/记录字段/类型/非法 fireAt 等）或读失败 = WorkNotificationsStoreError（fail-closed，禁止当空覆盖旧数据）；
 //   版本不受支持 = 同样拒绝读写并保留原文件。观测口 notificationStats 不抛错，但带 ok:false/code。schema 见文件末。
@@ -111,6 +113,7 @@ export function recordNotifications(entries = [], { nowMs = Date.now(), env = pr
     withFileLock(file, () => {
       const s = readStore(file);
       const have = new Set(s.items.map(keyOf));
+      const byKey = new Map(s.items.map((item) => [keyOf(item), item]));
       const now = Number(nowMs) || Date.now();
       for (const e of rawList) {
         const item = {
@@ -135,8 +138,20 @@ export function recordNotifications(entries = [], { nowMs = Date.now(), env = pr
         const recordProblem = notificationRecordProblem(item);
         if (recordProblem) throw storeError(WORK_NOTIFICATIONS_ERROR_CODES.CORRUPT, '待写入通知记录不合法（' + recordProblem + '），未写入');
         const k = keyOf(item);
-        if (have.has(k)) { skipped += 1; continue; }
+        if (have.has(k)) {
+          const prior = byKey.get(k);
+          // 已作废的历史记录：同一事件/同一 fireAt 重新具备资格时重新激活（保留原 id，重新未读），不算重复。
+          if (prior && prior.revokedAt) {
+            const index = s.items.indexOf(prior);
+            if (index >= 0) s.items[index] = item;
+            byKey.set(k, item);
+            addedItems.push(item);
+            continue;
+          }
+          skipped += 1; continue;
+        }
         have.add(k);
+        byKey.set(k, item);
         addedItems.push(item);
         s.items.push(item);
       }
@@ -180,18 +195,20 @@ export function recordNotifications(entries = [], { nowMs = Date.now(), env = pr
 }
 
 // 列出 owner 的通知（按 fireAt 降序=最新在前）；sinceMs 过滤；limit 默认 50（1..200）。
+// 默认只返回有效记录（revokedAt 为空）；includeRevoked:true 连历史作废记录一起返回（审计/测试用）。
 // 文件不存在 → 合法空列表；损坏/读失败/版本不支持 → 抛 WorkNotificationsStoreError（调用方必须报错，不得当空）。
-export function listNotifications(owner, { sinceMs = null, limit = 50, env = process.env } = {}) {
+export function listNotifications(owner, { sinceMs = null, limit = 50, env = process.env, includeRevoked = false } = {}) {
   const s = readStore(workNotificationsPath(env));
   const lim = Math.max(1, Math.min(200, Number.isFinite(Number(limit)) ? Math.floor(Number(limit)) : 50));
   let items = s.items.filter((it) => it.owner === String(owner));
+  if (!includeRevoked) items = items.filter((it) => !it.revokedAt);
   if (Number.isFinite(Number(sinceMs))) items = items.filter((it) => notificationFireMs(it) >= Number(sinceMs));
   items = items.slice().sort((a, b) => notificationFireMs(b) - notificationFireMs(a) || String(b.id).localeCompare(String(a.id)));
-  const unread = items.filter((it) => !it.seenAt).length;
+  const unread = items.filter((it) => !it.seenAt && !it.revokedAt).length;
   return { items: items.slice(0, lim), total: items.length, unread };
 }
 
-// 标记已读（ids 缺省 = 该 owner 全部未读）；只改 seenAt，不动其它字段。
+// 标记已读（ids 缺省 = 该 owner 全部未读）；只改 seenAt，不动其它字段；已作废记录不计未读、不可被标记。
 // 读取/校验/写入失败 → {ok:false, code, message} 且 changed=0；原文件保持不变。
 export function markNotificationsSeen(owner, ids = null, { nowMs = Date.now(), env = process.env } = {}) {
   const file = workNotificationsPath(env);
@@ -202,7 +219,7 @@ export function markNotificationsSeen(owner, ids = null, { nowMs = Date.now(), e
       const s = readStore(file);
       const stamp = new Date(Number(nowMs) || Date.now()).toISOString();
       for (const it of s.items) {
-        if (it.owner !== String(owner) || it.seenAt) continue;
+        if (it.owner !== String(owner) || it.seenAt || it.revokedAt) continue;
         if (want && !want.has(String(it.id))) continue;
         it.seenAt = stamp; changed += 1;
       }
@@ -212,12 +229,53 @@ export function markNotificationsSeen(owner, ids = null, { nowMs = Date.now(), e
   } catch (error) { return { ok: false, changed: 0, ...failureOf(error) }; }
 }
 
+// 软作废一批通知（task-126 生命周期）：只对 owner 自己、当前仍有效的记录写 revokedAt/revokedReason；
+// 记录保留在文件中作为历史（默认 list 不返回），重复调用幂等。决策项：{id, reason} 或 id 字符串。
+// 读取/校验/写入失败 → {ok:false, revoked:0, code, message} 且原文件保持不变。
+export function revokeNotifications(owner, decisions = [], { nowMs = Date.now(), env = process.env } = {}) {
+  const reasonById = new Map();
+  for (const decision of Array.isArray(decisions) ? decisions : []) {
+    const id = typeof decision === 'string' ? decision : (decision && decision.id);
+    if (!isNonEmptyString(id)) continue;
+    const rawReason = typeof decision === 'object' && decision ? decision.reason : '';
+    reasonById.set(String(id), typeof rawReason === 'string' && rawReason.trim() ? rawReason.trim().slice(0, 60) : 'source_invalid');
+  }
+  if (!reasonById.size) return { ok: true, revoked: 0 };
+  const file = workNotificationsPath(env);
+  try {
+    let revoked = 0;
+    const stamp = new Date(Number(nowMs) || Date.now()).toISOString();
+    withFileLock(file, () => {
+      const s = readStore(file);
+      for (const it of s.items) {
+        if (it.owner !== String(owner) || it.revokedAt) continue;
+        const reason = reasonById.get(String(it.id));
+        if (!reason) continue;
+        it.revokedAt = stamp;
+        it.revokedReason = reason;
+        revoked += 1;
+      }
+      if (revoked) persistOrThrow(file, s);
+    });
+    return { ok: true, revoked };
+  } catch (error) { return { ok: false, revoked: 0, ...failureOf(error) }; }
+}
+
+// 当前仍有有效通知的 owner 列表（unreadOnly:true 时只算未读，投递 tick 用于清理残留未读候选）；
+// 损坏/读失败时抛错（由调用方如实处理）。
+export function notificationOwners(env = process.env, { unreadOnly = false } = {}) {
+  const s = readStore(workNotificationsPath(env));
+  return [...new Set(s.items.filter((it) => !it.revokedAt && (!unreadOnly || !it.seenAt)).map((it) => it.owner))];
+}
+
 // health 观测用：全量计数（不挑 owner）。保持「不抛错」的观测口径：读不到 → total/failCount=0，
 // 但用 ok:false + code 标明是存储异常而非真实空；正常（含文件不存在）→ ok:true。
+// total 仍是落盘记录总数（含作废历史，保持既有观测口径）；另给 active/revoked 细分。
 export function notificationStats(env = process.env) {
   try {
     const s = readStore(workNotificationsPath(env));
-    return { ok: true, total: s.items.length, failCount: s.items.filter((it) => it.failed === true).length };
+    const revoked = s.items.filter((it) => Boolean(it.revokedAt)).length;
+    return { ok: true, total: s.items.length, failCount: s.items.filter((it) => it.failed === true).length, revoked, active: s.items.length - revoked };
   } catch (error) {
     return { ok: false, total: 0, failCount: 0, ...failureOf(error, WORK_NOTIFICATIONS_ERROR_CODES.READ_FAILED) };
   }
@@ -230,10 +288,12 @@ export function notificationStats(env = process.env) {
 //   title/text/sourceKind/sourceBasis/source/origin：字符串；
 //   meta/sourceObject：普通对象（sourceObject.type 字符串、sourceObject.id 非空字符串）；
 //   createdAt：时间字符串；seenAt：null 或时间字符串；failed：布尔。
+//   revokedAt：null 或时间字符串；revokedReason：作废原因（字符串；仅历史记录出现，默认读取不返回）。
 // 未知的额外字段忽略（允许后续 additive 扩展）。
 export const WORK_NOTIFICATION_REQUIRED_FIELDS = Object.freeze(['id', 'owner', 'kind', 'refId', 'fireAt']);
 export const WORK_NOTIFICATION_OPTIONAL_FIELDS = Object.freeze([
   'title', 'text', 'meta', 'createdAt', 'seenAt', 'sourceKind', 'sourceBasis', 'sourceObject', 'source', 'origin', 'failed',
+  'revokedAt', 'revokedReason',
 ]);
 const ISO_DATE_TIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|[+-]\d{2}:?\d{2})$/;
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -278,6 +338,8 @@ function notificationRecordProblem(record) {
   if (Object.hasOwn(record, 'createdAt') && !isNotificationDateString(record.createdAt)) return 'createdAt 必须是有效时间字符串';
   if (Object.hasOwn(record, 'seenAt') && record.seenAt !== null && !isNotificationDateString(record.seenAt)) return 'seenAt 必须是 null 或有效时间字符串';
   if (Object.hasOwn(record, 'failed') && typeof record.failed !== 'boolean') return 'failed 必须是布尔值';
+  if (Object.hasOwn(record, 'revokedAt') && record.revokedAt !== null && !isNotificationDateString(record.revokedAt)) return 'revokedAt 必须是 null 或有效时间字符串';
+  if (Object.hasOwn(record, 'revokedReason') && typeof record.revokedReason !== 'string') return 'revokedReason 必须是字符串';
   if (Object.hasOwn(record, 'sourceObject')) {
     const so = record.sourceObject;
     if (!isPlainObject(so)) return 'sourceObject 必须是对象';

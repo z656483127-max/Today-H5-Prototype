@@ -381,22 +381,37 @@
         } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(null); }
       }).then(function(value){ __apiGetClear(); return value; });
     },
-    del: function(path){
-      __apiGetClear();
-      var b = this.base();
-      if(b === null || typeof fetch !== "function"){ return Promise.resolve(false); }
-      return apiSessionToken().then(function(token){
-        var ctl = null, timer = null;
-        try {
-          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
-          var opts = { method:"DELETE", headers:apiSessionHeader(token, "DELETE", path) };
-          if(ctl){ opts.signal = ctl.signal; }
-          return fetch(b + path, opts)
-            .then(function(r){ if(timer){ clearTimeout(timer); } if(r && r.ok){ __tmNetOk(); return true; } if(!r || r.status >= 500){ __tmNetIssue(path, r && r.status); } return false; })
-            .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return false; });
-        } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(false); }
-      }).then(function(value){ __apiGetClear(); return value; });
-    },
+      del: function(path, asResult){
+        __apiGetClear();
+        var b = this.base();
+        if(b === null || typeof fetch !== "function"){ return Promise.resolve(asResult ? { ok:false, status:0, data:{ code:"offline", message:"本地模式，没有连接服务" } } : false); }
+        return apiSessionToken().then(function(token){
+          var ctl = null, timer = null;
+          try {
+            if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
+            var opts = { method:"DELETE", headers:apiSessionHeader(token, "DELETE", path) };
+            if(ctl){ opts.signal = ctl.signal; }
+            return fetch(b + path, opts)
+              .then(function(r){
+                if(timer){ clearTimeout(timer); }
+                if(r && r.ok){
+                  __tmNetOk();
+                  return asResult ? r.json().catch(function(){ return {}; }).then(function(j){ return { ok:true, status:r.status, data:j || {} }; }) : true;
+                }
+                if(!r || r.status >= 500){ __tmNetIssue(path, r && r.status); }
+                if(!asResult){ return false; }
+                if(!r){ return { ok:false, status:0, data:{ code:"network" } }; }
+                return r.json().catch(function(){ return {}; }).then(function(j){ return { ok:false, status:r.status, data:j || {} }; });
+              })
+              .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return asResult ? { ok:false, status:0, data:{ code:ctl && ctl.signal.aborted ? "timeout" : "network" } } : false; });
+          } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(asResult ? { ok:false, status:0, data:{ code:"network" } } : false); }
+        }).then(function(value){ __apiGetClear(); return value; });
+      },
+    /* 带状态码的 DELETE（资源库 x9 等需要区分 2xx 成功 / 404 已不存在 / 其它失败）；
+       与 del 同语义：非 2xx 不抛异常、不伪装成功，返回 {ok,status,data} 供调用方决定本地是否保留。 */
+      delResult: function(path){
+        return this.del(path, true);
+      },
     /* 带状态码的写/读结果（task-115）：用于设置同步/偏好开关等需要区分 200/409/403 的场景；非 2xx 不抛异常、不伪装成功。 */
     sendResult: function(method, path, body){
       /* 复用已审的统一请求入口（同一 fetch 调用点），不新增 raw fetch。 */
@@ -1085,6 +1100,18 @@
   /* ---------- 子页面（照见 / 关系）：手机从明天页/记忆页入口进，桌面从边栏进 ---------- */
   /* P0：用量与节奏（读 usage / quota / timing-feedback 三个只读接口） */
   function fmtCost(v){ var n = Number(v || 0); return "¥" + n.toFixed(2); }
+  /* timingProfile.avoid 的权威形状是时段名字符串数组（如 ["下午"]）；兼容旧对象形状 {name,from,to}。 */
+  function timingAvoidText(list){
+    if(!Array.isArray(list)){ return ""; }
+    return list.map(function(a){
+      if(typeof a === "string"){ return a.trim(); }
+      if(a && typeof a === "object"){
+        if(typeof a.name === "string" && a.name.trim()){ return a.name.trim(); }
+        if(a.from != null && a.to != null){ return String(a.from) + ":00-" + String(a.to) + ":00"; }
+      }
+      return "";
+    }).filter(Boolean).join("、");
+  }
   function renderUsage(){
     var sum = $("#usageSummary"), quota = $("#usageQuota"), timing = $("#usageTiming");
     if(!sum || !window.TomorrowAPI || !TomorrowAPI.get){ return; }
@@ -1119,10 +1146,10 @@
       if(!d || !Array.isArray(d.buckets)){ timing.innerHTML = '<p class="small" style="margin:0">暂时读不到时机反馈。</p>'; return; }
       var total = Number(d.n || 0);
       if(!total){ timing.innerHTML = '<p class="small" style="margin:0">还没有反馈过。提醒卡片上点“不合适”，它会记住哪个时段别打扰你。</p>'; return; }
-      var avoid = (d.avoid || []).map(function(a){ return (a.name || (a.from + ":00-" + a.to + ":00")); }).join("、");
+      var avoid = timingAvoidText(d.avoid);
       var buckets = d.buckets.filter(function(b){ return (b.well || 0) + (b.poor || 0) > 0; })
         .map(function(b){ return '<p class="small" style="margin:4px 0 0">' + b.name + '：合适 ' + (b.well || 0) + ' · 不合适 ' + (b.poor || 0) + '</p>'; }).join("");
-      timing.innerHTML = '<p class="small" style="margin:0">已收到 ' + total + ' 条反馈' + (avoid ? ' · 要避开的时段：' + avoid : '') + '</p>' + buckets;
+      timing.innerHTML = '<p class="small" style="margin:0">已收到 ' + total + ' 条反馈' + (avoid ? ' · 要避开的时段：' + esc(avoid) : '') + '</p>' + buckets;
     }).catch(function(){ timing.innerHTML = '<p class="small" style="margin:0">暂时读不到时机反馈。</p>'; });
   }
   // 复用 review-card 的原始挂载点、切换状态和生成锁。

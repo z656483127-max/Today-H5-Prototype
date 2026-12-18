@@ -2593,14 +2593,14 @@
     "file": "server/tomorrow/workDeliveryStore.js",
     "layer": 3,
     "responsibility": "工作域到点投递记录存储（2026-12-14 第二轮 P0-3，L3）：STORE_DATA_DIR/work-notifications.json，去重键 owner|kind|refId|fireAt；每 owner 200 条/全局 2000/14 天保留；标记已读；health stats。",
-    "evidenceLine": 89,
+    "evidenceLine": 91,
     "evidence": "export function recordNotifications(entries = [], { nowMs = Date.now(), env = process.env } = {}) {"
   },
   {
     "file": "server/tomorrow/application/workDelivery.js",
     "layer": 4,
     "responsibility": "工作域到点投递（2026-12-14 第二轮 P0-3，L4）：collectDueDeliveries（reminders 到点 + routine lastRun → 幂等记通知，错过补发一次、3h 窗口）；runWorkDeliveryTick（loopScheduler work_delivery 作业调用）。",
-    "evidenceLine": 22,
+    "evidenceLine": 141,
     "evidence": "export function collectDueDeliveries(actor, { nowMs = Date.now(), lookbackMs = null, env = process.env } = {}) {"
   },
   {

@@ -322,7 +322,8 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const pushService = createPushService({ env });
   const deliveryState = pushService.deliverySnapshot(actor);
   if (!deliveryState.ok) return { ok: false, code: 'storage_error', note: deliveryState.message };
-  if (!deliveryState.consent.enabled || !deliveryState.consent.pushNow) return { ok: true, skipped: 'consent_blocked' };
+  // task-126：pushNow 管判断结果/主动提醒，pushRemind 管到点提醒（日程/任务/例程）；任一开且总开关开就还能发对应类别。
+  if (!deliveryState.consent.enabled || (!deliveryState.consent.pushNow && !deliveryState.consent.pushRemind)) return { ok: true, skipped: 'consent_blocked' };
   const vapid = pushService.ensureConfigured();
   if (!vapid.ok) return { ok: false, code: vapid.code, message: vapid.message };
   if (!deliveryState.subscriptions.length) return { ok: true, skipped: 'no_subscriptions' };
@@ -337,7 +338,13 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     return { ok: false, code: 'storage_error', note: '全局状态读失败，本轮不推（fail-closed）' };
   }
   const delivered = Number((vals.deliveredToday && vals.deliveredToday.count) || 0);
-  const due = env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' ? [] : duePushTargets({ actor, now: nowMs });
+  // 到期判据总是计算：候选准入仍由候选管线/旧路径各自决定，但偏好分类（pushRemind）与「关 pushRemind 不推到期任务」始终生效。
+  const pipelineEnabled = env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1';
+  const dueAll = duePushTargets({ actor, now: nowMs });
+  const dueIdSet = new Set(dueAll.map((row) => row.taskId));
+  // 关闭 pushRemind：到点任务不再推（站内通知仍保留；本函数不 claim/发送；pushDueReminders 同样按该偏好拦截）。
+  const due = !pipelineEnabled && deliveryState.consent.pushRemind ? dueAll : [];
+  const allowProactive = deliveryState.consent.pushNow === true;
   // 统一打扰预算（cc 2026-12-10）：他嫌打扰（回复「太打扰」/卡片常划掉/时机常不合适/今天常打断）→ 主动推送上限从 5 降到 3 或 1；
   // 到点提醒不受影响。TOMORROW_INTERRUPT_BUDGET=0 关 = 固定 5 条。
   const interruptedNow = Number((vals.interrupted && vals.interrupted.count) || 0);
@@ -376,11 +383,18 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   // P1 推送到期判据：到期任务进候选且到期优先（排在既有候选之前）。recent-first 候选读取
   // （openPushReview 上限 100）会漏掉窗口内老任务；已进候选的到期任务按原顺序去重不重复追加。
   // 候选管线启用时由管线自持候选准入口径（路由表），不在此旁路——路由表外任务不进候选。
-  if (env.TOMORROW_CANDIDATE_PIPELINE_ENABLED !== '1') {
+  if (!pipelineEnabled) {
     const dueIds = new Set(due.map((row) => row.taskId));
     // 已在既有候选里的到期任务也标成到期提醒（走豁免口径），且排到最前
-    const rest = candidates.entries.filter((entry) => !dueIds.has(entry.taskId));
+    // 关闭 pushNow：只保留到期提醒（pushRemind），主动开口候选不进入本轮。
+    // 另：pushRemind 关闭时，到期任务也不得以「主动候选」身份绕过（用全部到期任务 id 排除）。
+    const rest = allowProactive ? candidates.entries.filter((entry) => !dueIds.has(entry.taskId) && !dueIdSet.has(entry.taskId)) : [];
     candidates.entries = [...due.map((row) => ({ taskId: row.taskId, dueEntry: true })), ...(gated ? [] : rest)];
+  } else {
+    // 候选管线启用：准入仍由管线自持；这里只应用偏好分类——pushRemind 关闭则去掉到期任务，pushNow 关闭则只留到期任务（并标 dueEntry）。
+    candidates.entries = candidates.entries
+      .filter((entry) => (dueIdSet.has(entry.taskId) ? deliveryState.consent.pushRemind === true : allowProactive))
+      .map((entry) => (dueIdSet.has(entry.taskId) ? { ...entry, dueEntry: true } : entry));
   }
   // M1 观察期：候选确定后先跑 L1 判断层并记录「推/不推 + reasonCode」，不 claim 不投递；
   // 真推路径（skill 判断/judgeSpeakForSend/额度/发送）在下面原样保留，仅由显式 PUSH_JUDGE_DRYRUN=0 启用。
@@ -460,6 +474,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
         target: taskNotificationUrl(entry.taskId),
         dedupKey,
         vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
+        category: entry.dueEntry ? 'pushRemind' : 'pushNow',
         nowMs,
       });
       if (!r.ok) {

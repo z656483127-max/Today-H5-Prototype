@@ -2002,7 +2002,7 @@
     if(kind === "notify"){
       /* 只有本机这次引导里真的确认成功、且浏览器权限仍是 granted，才显示「已开启」；
          不拿服务端旧 consent 单独当成本机已开（换浏览器/被拒时不能假绿）。
-         实际发送方目前只看 enabled+pushNow（早报/到期提醒发送未接入），文案只承诺「有新结果时推」。 */
+         引导只开启用户本次允许的「判断结果」(pushNow)；到期提醒(pushRemind)按「我的→通知与提醒」偏好生效，不擅自改写；早报推送未接入，文案只承诺「有新结果时推」。 */
       var on = !!(p.notify === "granted" && S.notify && S.notify.enabled && S.notify.pushNow
         && ("Notification" in window) && Notification.permission === "granted");
       if(on){ obPermSetRow("#obPermNotify", "#obPermNotifyHint", "已开启", "有新结果时会推到你手机", { ok:true }); }
@@ -3190,9 +3190,11 @@
     S.activity = backfill.slice(0, 60);
   }
   /* ---------- X9：动态 / 点子 / 资源库后端同步胶水（后端泳道 B 建 /api/tomorrow/x9，返回 {activities,ideas,library}；
-     本机数据仍是主体照常显示，后端数据是增强：合并去重按 updatedAt；新增条目 POST，失败静默 toast「仅本机保存」） ---------- */
+     本机数据仍是主体照常显示，后端数据是增强：合并去重按 updatedAt；新增条目 POST，资源库删除走真实 DELETE 后端） ---------- */
   var X9 = { activities: [], ideas: [], library: [] };
-  var x9Fetching = false;
+  var x9Fetching = null;
+  var x9LibraryError = false;
+  var x9PendingLibrary = {};
   function x9Time(it){
     if(it && it.updatedAt){ var u = Date.parse(String(it.updatedAt)); if(Number.isFinite(u)){ return u; } }
     if(it && it.at){ var a = Date.parse(String(it.at)); if(Number.isFinite(a)){ return a; } }
@@ -3201,24 +3203,30 @@
     return 0;
   }
   function x9Text(it){ return String(it && (it.text || it.title || it.d) || "").trim(); }
-  function x9DupKey(it){ return x9Time(it) + "|" + x9Text(it); }
   function x9Post(kind, text){
-    if(!apiOn() || !text){ return; }
-    TomorrowAPI.post("/api/tomorrow/x9", { kind: kind, text: text }).then(function(r){
-      if(!r){ /* 动态同步失败：不打扰用户，本机已留 */ }
-    });
+    if(!apiOn() || !text){ return Promise.resolve({ ok:false, status:0, data:{ code:"offline" } }); }
+    return TomorrowAPI.post("/api/tomorrow/x9", { kind: kind, text: text }, true).then(function(r){
+      return r || { ok:false, status:0, data:{} };
+    }, function(){ return { ok:false, status:0, data:{} }; });
   }
   function x9Fetch(){
-    if(!apiOn() || x9Fetching){ return; }
-    x9Fetching = true;
-    TomorrowAPI.get("/api/tomorrow/x9").then(function(d){
-      x9Fetching = false;
-      if(!d || typeof d !== "object"){ return; }
-      X9.activities = Array.isArray(d.activities) ? d.activities : [];
-      X9.ideas = Array.isArray(d.ideas) ? d.ideas : [];
-      X9.library = Array.isArray(d.library) ? d.library : [];
+    if(!apiOn()){ return Promise.resolve(false); }
+    if(x9Fetching){ return x9Fetching; }
+    x9Fetching = TomorrowAPI.get("/api/tomorrow/x9").then(function(d){
+      x9Fetching = null;
+      if(!d || typeof d !== "object" || Array.isArray(d)
+        || !Array.isArray(d.activities) || !Array.isArray(d.ideas) || !Array.isArray(d.library)){
+        /* 严格读：读失败/形状不对时保留旧数据并亮可重试提示，不静默当空、不覆盖本机收藏。 */
+        x9LibraryError = true; renderLibrary(); return false;
+      }
+      x9LibraryError = false;
+      X9.activities = d.activities;
+      X9.ideas = d.ideas;
+      X9.library = d.library;
       renderActivity(); renderIdeas(); renderLibrary();
-    });
+      return true;
+    }, function(){ x9Fetching = null; x9LibraryError = true; renderLibrary(); return false; });
+    return x9Fetching;
   }
   function relTime(t){
     var d = Date.now() - (t || 0);
@@ -3565,14 +3573,122 @@
   function addToLibrary(kind, text){
     text = (text || "").trim(); if(!text){ return; }
     if(!Array.isArray(S.library)){ S.library = []; }
-    S.library.unshift({ id:"lib-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 999), kind:kind, text:text.slice(0, 300), at:Date.now() });
+    var item = { id:"lib-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 999), kind:kind, text:text.slice(0, 300), at:Date.now() };
+    S.library.unshift(item);
     save();
     logActivity("资源库 · 收藏了一条" + (kind === "card" ? "卡片" : "消息"));
-    x9Post("library", text); /* X9：资源库同步后端（失败静默 toast「仅本机保存」） */
+    /* X9：资源库同步后端。记下服务端返回的 x9 id，删除时据此真正删后端记录（不再只删本机）。 */
+    if(apiOn()){
+      var syncing = x9Post("library", text).then(function(r){
+        var saved = r && r.ok && r.data && r.data.item;
+        if(!saved || !saved.id){ return null; }
+        item.x9Id = String(saved.id);
+        if(!Array.isArray(X9.library)){ X9.library = []; }
+        if(!X9.library.some(function(x){ return x && x.id === item.x9Id; })){ X9.library.push(saved); }
+        save();
+        return saved;
+      });
+      x9PendingLibrary[item.id] = syncing;
+      syncing.then(function(){ delete x9PendingLibrary[item.id]; }, function(){ delete x9PendingLibrary[item.id]; });
+    }
+  }
+  /* 本机收藏对应的远端 x9 id：新条目用收藏时记下的 x9Id；旧条目（补丁前没有 x9Id）按同文案 +
+     收藏时间 60 秒内最近一条对齐（POST 在收藏后立刻发出，时间来自同一条时间线）。 */
+  function x9LocalRemoteIds(it){
+    var list = Array.isArray(X9.library) ? X9.library : [];
+    if(it && it.x9Id){ return [String(it.x9Id)]; }
+    var text = String(it && it.text || "").trim();
+    var at = Number(it && it.at) || 0;
+    if(!text || !at){ return []; }
+    var hit = null, hitDiff = Infinity;
+    list.forEach(function(r){
+      if(!r || !r.id || x9Text(r).slice(0, 300) !== text){ return; }
+      var rt = x9Time(r);
+      var diff = rt > 0 ? Math.abs(rt - at) : Infinity;
+      if(diff <= 60000 && diff < hitDiff){ hit = r; hitDiff = diff; }
+    });
+    return hit ? [String(hit.id)] : [];
+  }
+  /* 逐条调 DELETE /api/tomorrow/x9?kind=library&id=…；2xx 或 404（服务端已不存在）算删成功，
+     网络/5xx/其它非 2xx 一律 ok:false（调用方保留本地条目并提示，绝不假装删掉）。 */
+  function x9DeleteLibraryIds(ids){
+    var list = (Array.isArray(ids) ? ids : []).filter(Boolean);
+    var removed = [];
+    var chain = Promise.resolve();
+    list.forEach(function(id){
+      chain = chain.then(function(){
+        return TomorrowAPI.delResult("/api/tomorrow/x9?kind=library&id=" + encodeURIComponent(id)).then(function(r){
+          if(r && (r.ok === true || r.status === 404)){ removed.push(String(id)); return; }
+          throw new Error((r && r.data && r.data.message) || "删除失败");
+        });
+      });
+    });
+    return chain.then(function(){ return { ok:true, removed:removed }; }, function(){ return { ok:false, removed:removed }; });
+  }
+  function x9RemoveLocalLibrary(it){
+    S.library = (S.library || []).filter(function(x){ return x.id !== it.id; });
+    save();
+  }
+  function x9LibraryDeleteFailed(btn){
+    if(btn){ btn.disabled = false; }
+    showToast("没删成：资源库同步失败，稍后再试");
+  }
+  function x9DeleteLocalItem(it, btn){
+    if(btn){ btn.disabled = true; }
+    /* 刚收藏还没回包就被点删除：等那次 POST 落定（拿到 x9Id 或确认失败）再删，避免 POST 晚到造成“刷新复活”。 */
+    var pending = x9PendingLibrary[it.id];
+    Promise.resolve(pending || null).then(function(){
+      if(!apiOn()){ x9RemoveLocalLibrary(it); renderLibrary(); showToast("已从资源库删除"); return; }
+      /* 旧条目没有 x9Id 时先读一次后端，确认它有没有远端对应记录；读失败就不动本地，避免远端记录刷新后复活。 */
+      var prepare = it.x9Id ? Promise.resolve(true) : x9Fetch();
+      return prepare.then(function(fetched){
+        if(!it.x9Id && fetched === false){ x9LibraryDeleteFailed(btn); return; }
+        var ids = x9LocalRemoteIds(it);
+        if(!ids.length){ x9RemoveLocalLibrary(it); renderLibrary(); showToast("已从资源库删除"); return; }
+        return x9DeleteLibraryIds(ids).then(function(res){
+          if(!res.ok){ x9LibraryDeleteFailed(btn); return; }
+          X9.library = (X9.library || []).filter(function(r){ return !(r && res.removed.indexOf(String(r.id)) >= 0); });
+          x9RemoveLocalLibrary(it);
+          renderLibrary();
+          showToast("已从资源库删除");
+        });
+      });
+    }).catch(function(){ x9LibraryDeleteFailed(btn); });
+  }
+  function x9DeleteRemoteItem(it, btn){
+    if(btn){ btn.disabled = true; }
+    x9DeleteLibraryIds([it.remoteId]).then(function(res){
+      if(!res.ok){ x9LibraryDeleteFailed(btn); return; }
+      X9.library = (X9.library || []).filter(function(r){ return !(r && String(r.id) === String(it.remoteId)); });
+      renderLibrary();
+      showToast("已从资源库删除");
+    }, function(){ x9LibraryDeleteFailed(btn); });
+  }
+  function x9LibraryCard(kind, text, at, onDelete){
+    var card = document.createElement("div");
+    card.className = "card lib-card";
+    card.innerHTML = '<div class="lib-top"><span class="tag tag-brief"></span><span class="lib-tm"></span></div><p class="lib-tx"></p><div class="lib-act"><button class="btn btn-quiet" type="button">删除</button></div>';
+    $(".tag", card).textContent = kind === "card" ? "卡片" : "消息";
+    $(".lib-tm", card).textContent = relTime(at);
+    $(".lib-tx", card).textContent = text;
+    $("button", card).addEventListener("click", function(){ onDelete(this); });
+    return card;
   }
   function renderLibrary(){
     var box = $("#libraryList"); if(!box){ return; }
     box.innerHTML = "";
+    var syncNote = null;
+    if(x9LibraryError && apiOn()){
+      syncNote = document.createElement("p");
+      syncNote.className = "small lib-sync-note";
+      syncNote.setAttribute("role", "status");
+      syncNote.textContent = "资源库同步没读全，暂时只显示这台设备上的收藏。";
+      var syncRetry = document.createElement("button");
+      syncRetry.type = "button"; syncRetry.className = "btn btn-ghost"; syncRetry.id = "libSyncRetry"; syncRetry.textContent = "重试";
+      syncRetry.addEventListener("click", function(){ syncRetry.disabled = true; x9Fetch(); });
+      syncNote.appendChild(syncRetry);
+      box.appendChild(syncNote);
+    }
     if(S.vizPages.length){
       var h = document.createElement("h3");
       h.className = "gs-sec"; h.textContent = "生成的页面";
@@ -3593,39 +3709,25 @@
       h2.className = "gs-sec"; h2.textContent = "收藏";
       box.appendChild(h2);
     }
-    /* X9：后端收藏是增强——与本机合并去重（同文案同时间只留一条）后追加渲染，本机结构不动 */
-    var remoteLib = (X9.library || []).map(function(it){ return { id:"x9-" + x9DupKey(it), kind: (it && it.kind) === "card" ? "card" : "msg", text:x9Text(it).slice(0, 300), at:x9Time(it) }; })
-      .filter(function(it){ return it.text; });
+    /* X9：后端收藏是增强——与本机合并去重（本机条目已通过 x9Id / 旧条目文案+时间占用的远端记录不再重复渲染）。
+       远端条目也带「删除」按钮：删的是后端真实记录，刷新后不会复活。 */
+    var claimed = {};
+    (S.library || []).forEach(function(x){ x9LocalRemoteIds(x).forEach(function(id){ claimed[id] = true; }); });
+    var remoteLib = (X9.library || []).map(function(it){ return { remoteId: it && it.id ? String(it.id) : "", kind: (it && it.kind) === "card" ? "card" : "msg", text:x9Text(it).slice(0, 300), at:x9Time(it) }; })
+      .filter(function(it){ return !!it.text && !!it.remoteId && !claimed[it.remoteId]; });
     if(!S.library.length && !remoteLib.length){
+      if(syncNote){ return; }
       var emp = document.createElement("div");
       emp.className = "card";
       emp.innerHTML = '<p class="empty-note">还没有收藏。在对话里长按一条消息选「收藏」，或在今日页的卡片上点「收藏」，就会存到这里。</p>';
       box.appendChild(emp);
       return;
     }
-    S.library.forEach(function(it){
-      var card = document.createElement("div");
-      card.className = "card lib-card";
-      card.innerHTML = '<div class="lib-top"><span class="tag tag-brief"></span><span class="lib-tm"></span></div><p class="lib-tx"></p><div class="lib-act"><button class="btn btn-quiet" type="button">删除</button></div>';
-      $(".tag", card).textContent = it.kind === "card" ? "卡片" : "消息";
-      $(".lib-tm", card).textContent = relTime(it.at);
-      $(".lib-tx", card).textContent = it.text;
-      $("button", card).addEventListener("click", function(){
-        S.library = S.library.filter(function(x){ return x.id !== it.id; });
-        save(); renderLibrary(); showToast("已从资源库删除");
-      });
-      box.appendChild(card);
+    (S.library || []).forEach(function(it){
+      box.appendChild(x9LibraryCard(it.kind, it.text, it.at, function(btn){ x9DeleteLocalItem(it, btn); }));
     });
     remoteLib.forEach(function(it){
-      var dup = S.library.some(function(x){ return x.text === it.text && x.at === it.at; });
-      if(dup){ return; }
-      var card = document.createElement("div");
-      card.className = "card lib-card";
-      card.innerHTML = '<div class="lib-top"><span class="tag tag-brief"></span><span class="lib-tm"></span></div><p class="lib-tx"></p>';
-      $(".tag", card).textContent = it.kind === "card" ? "卡片" : "消息";
-      $(".lib-tm", card).textContent = relTime(it.at);
-      $(".lib-tx", card).textContent = it.text;
-      box.appendChild(card);
+      box.appendChild(x9LibraryCard(it.kind, it.text, it.at, function(btn){ x9DeleteRemoteItem(it, btn); }));
     });
   }
 
@@ -4464,15 +4566,15 @@
       updated: (f.version || 1) > 1 && f.updatedAt && typeof relLastText === "function" ? relLastText(f.updatedAt) : "",
       declared: f.provenance === "user_statement" };
   }
-  function openTaskLink(){
-    var params = new URLSearchParams(window.location.search);
-    var taskId = params.get("taskId");
-    if(params.get("tab") !== "tasks" || !taskId){ return false; }
+  /* task-126：通知/系统推送的 ?task=<id> 与 ?tab=tasks&taskId=<id> 都定位到具体任务详情；并暴露给铃铛 task_due 跳转。 */
+  function openTaskById(taskId){
     goTab("tasks");
-    if(!/^[A-Za-z0-9._-]{1,150}$/.test(taskId)){
+    if(!/^[A-Za-z0-9._-]{1,150}$/.test(String(taskId || ""))){
       showToast("任务编号无效");
       return true;
     }
+    /* 铃铛/推送可能从已打开的另一条任务详情跳来：先关旧详情再读新任务，避免被 currentDetail 守卫吞掉。 */
+    if(typeof closeDetail === "function" && currentDetail){ try { closeDetail(); } catch(e){} }
     apiSend("GET", "/api/tomorrow/tasks/" + encodeURIComponent(taskId)).then(function(r){
       if(document.documentElement.getAttribute("data-tab") !== "tasks" || currentDetail){ return; }
       var task = r.data && r.data.task;
@@ -4484,6 +4586,14 @@
     });
     return true;
   }
+  function openTaskLink(){
+    var params = new URLSearchParams(window.location.search);
+    var taskId = params.get("taskId") || params.get("task");
+    if(!taskId || (params.get("tab") !== "tasks" && !params.get("task"))){ return false; }
+    window.__tmDeepLinkTaskHandled = true;
+    return openTaskById(taskId);
+  }
+  window.__tmOpenTaskById = openTaskById;
   var DEPTH_TIER = { core:"core", peripheral:"often", stranger:"rare" }, TIER_DEPTH = { core:"core", often:"peripheral", rare:"stranger" };
   function mapRelations(d){ return window.RelationLabelUI.mapRelations(d, DEPTH_TIER); }
   /* ---------- 对话：路由（记忆指令 / 整理成任务 / 聊天），全部真链路 ---------- */
@@ -6041,7 +6151,10 @@
   flushFeedback(); /* 打开页面先补发一次队列里积压的反馈（没填接口地址时自动跳过） */
   if(apiOn()){ syncPrefsFromServer(); setTimeout(recoverOpenRun, 800); x9Fetch(); brief3Fetch(); }
   var fromTaskLink = openTaskLink();
-  var returnTab = new URLSearchParams(window.location.search).get("tab");
+  var returnParams = new URLSearchParams(window.location.search);
+  var returnTab = returnParams.get("tab");
+  /* ?notif= / ?date= / ?routineId= 通知深链同样不叠首屏引导（由 tomorrow-notifications.js 定位通知/页面/日期）。 */
+  var fromNotifLink = !!(returnParams.get("notif") || /^\d{4}-\d{2}-\d{2}$/.test(returnParams.get("date") || "") || returnParams.get("routineId"));
   if(fromTaskLink || !["today", "tasks", "memory", "mine"].includes(returnTab)){ returnTab = null; }
   function openReturnTab(){
     if(!returnTab){ return; }
@@ -6050,10 +6163,10 @@
   }
   var __obDone = S.onboarded || (function(){ try { return localStorage.getItem('tm-onboarded.' + (typeof TM_OWNER !== 'undefined' && TM_OWNER ? TM_OWNER : '_')) === '1'; } catch(e){ return false; } })();
   var __permSeen = obPermSeen();
-  if(!__obDone && !fromTaskLink){
+  if(!__obDone && !fromTaskLink && !fromNotifLink){
     /* 新用户：完整三步；若首屏授权已看过（如中途刷新），obStart 会直接跳到「认识一下」不重复弹 */
     obStart();
-  } else if(__obDone && !__permSeen && !fromTaskLink){
+  } else if(__obDone && !__permSeen && !fromTaskLink && !fromNotifLink){
     /* 老用户首次进入新版本：只补看一次首屏授权（不重走认识/盯什么、不往聊天里塞引导话）；
        看过后写 tm-perm-seen / permissionsSeenAt，之后永远不再自动出现。 */
     obPermOnly = true;

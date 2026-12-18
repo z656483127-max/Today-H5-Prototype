@@ -2,8 +2,9 @@ import { readCalendar, derivationSources, sourceForEntry, saveEntry, calendarEnt
 import { recordCalendarSaved } from '../../store/eventCommands.js';
 import { errorBody } from '../errorEnvelope.js';
 
-export function listCalendar(actor) {
-  return { object: 'calendar', ...readCalendar(actor) };
+export function listCalendar(actor, options) {
+  // task-125：readCalendar 已统一读 SQLite 正式日程 + 旧 calendar.json 兼容条目；options.now 便于调用方对齐业务时钟。
+  return { object: 'calendar', ...readCalendar(actor, options) };
 }
 
 function failure(status, code, message) {
