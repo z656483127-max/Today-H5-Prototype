@@ -1154,10 +1154,21 @@
   }
   // 复用 review-card 的原始挂载点、切换状态和生成锁。
   var reviewHome = null;
+  var reviewChunkState = document.querySelector('script[data-tm-lazy="defer-lazy"]') ? "waiting" : "ready";
+  function reviewChunkChanged(e){
+    if(!e.detail || e.detail.id !== "defer-lazy") return;
+    reviewChunkState = e.type === "tm:lazy-loaded" ? "ready" : "failed";
+    if(!$("#page-review").hidden) showReview();
+  }
+  document.addEventListener("tm:lazy-loaded", reviewChunkChanged);
+  document.addEventListener("tm:lazy-load-failed", reviewChunkChanged);
   function showReview(){
     var card = $("#reviewCard"), notice = $("#reviewNotice"), retry = $("#reviewRetry");
     if(!card || typeof window.__reviewCardReload !== "function"){
-      notice.hidden = false; notice.textContent = "复盘暂时不可用，请稍后重试。"; retry.hidden = false; return;
+      notice.hidden = false;
+      notice.textContent = reviewChunkState === "waiting" ? "正在加载复盘…" : "复盘未能加载，请检查网络后刷新页面。";
+      retry.hidden = true;
+      return;
     }
     if(!reviewHome){
       reviewHome = document.createComment("review");
@@ -1166,7 +1177,7 @@
     }
     notice.hidden = !card.hidden;
     notice.textContent = "正在读取复盘…"; retry.hidden = true;
-    window.__reviewCardReload().then(function(){
+    window.__reviewCardReload(true).then(function(){
       notice.hidden = !card.hidden;
       retry.hidden = !card.hidden;
       if(card.hidden) notice.textContent = "没有读到复盘，请检查网络或确认是否已开通。";
