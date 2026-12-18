@@ -424,8 +424,8 @@ foreach ($d in $dirs) {
     if ($rel -match 'node_modules|\.next|\\data\\|\\backups\\') { continue }
     $target = Join-Path $dstDir $rel
     $targetDir = Split-Path $target -Parent
-    if (-not (Test-Path $targetDir)) { New-Item -ItemType Directory -Force -Path $targetDir | Out-Null }
-    Copy-Item $f.FullName $target -Force
+    if (-not (Test-Path -LiteralPath $targetDir)) { [IO.Directory]::CreateDirectory($targetDir) | Out-Null }
+    Copy-Item -LiteralPath $f.FullName -Destination $target -Force
     $copied++
   }
 }
@@ -433,7 +433,7 @@ foreach ($d in $dirs) {
 # package-lock.json 供 npm install 按主仓口径装齐新增依赖）
 foreach ($f in @('middleware.js', 'instrumentation.js', 'package.json', 'server-3803.js', 'server.js', 'next.config.mjs', 'package-lock.json')) {
   $p = Join-Path $SRC $f
-  if (Test-Path $p) { Copy-Item $p (Join-Path $DST $f) -Force; $copied++ }
+  if (Test-Path -LiteralPath $p) { Copy-Item -LiteralPath $p -Destination (Join-Path $DST $f) -Force; $copied++ }
 }
 Say ('已同步 ' + $copied + ' 个文件')
 

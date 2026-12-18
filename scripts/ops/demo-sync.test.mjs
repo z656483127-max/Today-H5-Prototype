@@ -207,6 +207,8 @@ test('⑥ sync-demo.ps1 接线冻结：rev-parse 取 SHA → fail-closed → doc
     // 2026-12-18 真实事故：Get-ChildItem 的 -Path 把 [eventId]/[id] 当通配符，动态 API 路由从未同步到线上；
     // components/ 与根 server.js 也不在复制清单，导致线上跑 12/11 旧代码。必须使用 -LiteralPath 且覆盖这些路径。
     assert.match(ps1, /Get-ChildItem -LiteralPath \$srcDir -Recurse -File/, '源码递归复制必须用 -LiteralPath，避免方括号动态路由被通配符吞掉');
+    assert.match(ps1, /Copy-Item -LiteralPath \$f\.FullName -Destination \$target -Force/, 'Copy-Item 源路径必须是 -LiteralPath，否则 [eventId] 复制仍被当通配符失败');
+    assert.match(ps1, /\[IO\.Directory\]::CreateDirectory\(\$targetDir\)/, '目标目录创建不得经 PowerShell 通配符路径');
     assert.match(ps1, /\$dirs = @\([^\r\n]*'components'/, '同步目录必须包含 components');
     assert.match(ps1, /'server-3803\.js', 'server\.js'/, '根文件同步必须包含 server.js');
   });
