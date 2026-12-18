@@ -126,7 +126,7 @@ function escapeRegExp(text) {
         const file = path.join(publicDir, rel);
         if (!fs.existsSync(file)) fail('missing report source for group ' + group + ': ' + rel);
         const source = fs.readFileSync(file, 'utf8');
-        const transformed = await transform(source, { loader: 'js', minify: true, target: 'es2020', legalComments: 'none' });
+        const transformed = await transform(source, { loader: 'js', charset: 'utf8', minify: true, target: 'es2020', legalComments: 'none' });
         rows.push({ file: rel, sourceBytes: Buffer.byteLength(source), minifiedBytes: Buffer.byteLength(transformed.code) });
       }
       rows.sort((a, b) => b.minifiedBytes - a.minifiedBytes);
@@ -135,7 +135,7 @@ function escapeRegExp(text) {
     const qaFile = path.join(publicDir, 'qa', 'qa-card.js');
     if (fs.existsSync(qaFile)) {
       const source = fs.readFileSync(qaFile, 'utf8');
-      const transformed = await transform(source, { loader: 'js', minify: true, target: 'es2020', legalComments: 'none' });
+      const transformed = await transform(source, { loader: 'js', charset: 'utf8', minify: true, target: 'es2020', legalComments: 'none' });
       report.groups.qa = { files: [{ file: 'qa/qa-card.js', sourceBytes: Buffer.byteLength(source), minifiedBytes: Buffer.byteLength(transformed.code) }], minifiedBytes: Buffer.byteLength(transformed.code) };
     }
     const cssFiles = ['tomorrow-core.css', 'tomorrow-lite.css', 'css/tomorrow.css', 'tomorrow-night.css'];
@@ -188,6 +188,7 @@ for (const [group, files] of Object.entries(ALL_GROUPS)) {
   }
   const transformed = await transform(source, {
     loader: 'js',
+    charset: 'utf8',
     minify: true,
     target: 'es2020',
     legalComments: 'none',

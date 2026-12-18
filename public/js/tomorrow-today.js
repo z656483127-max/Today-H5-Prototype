@@ -1505,7 +1505,14 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     return out;
   }
 
+  /* Phase 1.5B：range 发生视图带所属事件 version（正整数）；旧缓存数据可能没有 —— 不猜版本，删除前先 GET 当前事件。 */
+  function schedPositiveVersion(value){
+    var n = typeof value === "number" ? value : (typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : NaN);
+    return Number.isSafeInteger(n) && n >= 1 ? n : null;
+  }
+
   function schedEventRow(ev){
+    var schedVer = schedPositiveVersion(ev && ev.version);
     var parts = ['<div class="sched-item" data-event-id="' + esc(ev.eventId || "") + '">',
       '<span class="sched-time">' + esc(schedTimeLabel(ev)) + '</span>',
       '<span class="sched-title">' + esc(ev.title || "") + '</span>'];
@@ -1514,7 +1521,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     (Array.isArray(ev.reminders) ? ev.reminders : []).forEach(function(n){
       parts.push('<span class="tag">' + esc(schedReminderLabel(n)) + '</span>');
     });
-    parts.push('<button class="btn btn-ghost sched-del" type="button" data-sched-del="' + esc(ev.eventId || "") + '">删除</button>');
+    parts.push('<button class="btn btn-ghost sched-del" type="button" data-sched-del="' + esc(ev.eventId || "") + '" data-sched-ver="' + esc(schedVer === null ? "" : String(schedVer)) + '">删除</button>');
     parts.push('</div>');
     return parts.join("");
   }
@@ -1658,11 +1665,37 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
     });
   }
 
-  function deleteSchedEvent(id){
+  /* Phase 1.5B：删除必须带 expectedVersion（CAS）。409 → 明确提示被别处修改并刷新 range，不谎称已删除。
+     旧缓存行没有 version：不猜版本、不省略参数，先 GET /api/tomorrow/events/{id} 取当前 version 再 DELETE（只写一次）。 */
+  function deleteSchedEvent(id, version){
     if(!id){ return; }
-    TomorrowAPI.del("/api/tomorrow/events/" + encodeURIComponent(id)).then(function(ok){
-      showToast(ok ? "已删除" : "删除失败，稍后重试");
-      if(ok){ fetchSchedRange(); }
+    var ver = schedPositiveVersion(version);
+    function schedSendDelete(v){
+      return apiSend("DELETE", "/api/tomorrow/events/" + encodeURIComponent(id) + "?expectedVersion=" + encodeURIComponent(String(v))).then(function(res){
+        if(res && res.ok){
+          showToast("已删除");
+          try { TomorrowAPI.invalidate(); } catch(_){}
+          fetchSchedRange();
+          return;
+        }
+        if(res && res.status === 409){
+          showToast("日程已被别处修改，请刷新后再试");
+          try { TomorrowAPI.invalidate(); } catch(_){}
+          fetchSchedRange();
+          return;
+        }
+        showToast("删除失败，稍后重试");
+      });
+    }
+    if(ver !== null){ schedSendDelete(ver); return; }
+    try { TomorrowAPI.invalidate(); } catch(_){}
+    apiSend("GET", "/api/tomorrow/events/" + encodeURIComponent(id)).then(function(res){
+      var ev = res && res.ok && res.data && res.data.object === "event" ? res.data.event : null;
+      var cur = ev ? schedPositiveVersion(ev.version) : null;
+      if(cur === null){ showToast("删除失败，稍后重试"); return; }
+      return schedSendDelete(cur);
+    }, function(){
+      showToast("删除失败，稍后重试");
     });
   }
 
@@ -1706,7 +1739,7 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
         while(node && node !== body){
           if(node.getAttribute){
             var del = node.getAttribute("data-sched-del");
-            if(del){ deleteSchedEvent(del); return; }
+            if(del){ deleteSchedEvent(del, node.getAttribute("data-sched-ver")); return; }
             var open = node.getAttribute("data-sched-open");
             if(open){ openSchedDay(open); return; }
           }

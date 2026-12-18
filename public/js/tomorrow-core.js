@@ -1050,10 +1050,21 @@
     }).catch(function(){ sum.innerHTML = '<p class="small" style="margin:0">暂时读不到用量。</p>'; });
     TomorrowAPI.get("/api/tomorrow/quota").then(function(d){
       if(!d || d.object !== "quota"){ quota.innerHTML = '<p class="small" style="margin:0">暂时读不到节奏状态。</p>'; return; }
-      var label = d.state === "exhausted" ? "已用完（接下来只说真话）" : (d.state === "nearing" ? "快到上限（多问少附和）" : "正常");
-      quota.innerHTML = '<p class="small" style="margin:0"><b>' + label + '</b></p>' +
-        (d.note ? '<p class="small" style="margin:4px 0 0">' + d.note + '</p>' : '') +
-        (d.rule ? '<p class="small" style="margin:4px 0 0;opacity:.7">' + d.rule + '</p>' : '');
+      var label = d.state === "exhausted" ? "更主动地提出不同意见" : (d.state === "nearing" ? "更多追问，减少附和" : "正常交流");
+      quota.textContent = label;
+      if(d.rule || d.note){
+        var details = document.createElement("details");
+        var title = document.createElement("summary");
+        title.textContent = "查看对话规则";
+        details.appendChild(title);
+        [d.note,d.rule].forEach(function(text){
+          if(!text) return;
+          var line = document.createElement("p");
+          line.className = "small"; line.textContent = text;
+          details.appendChild(line);
+        });
+        quota.appendChild(details);
+      }
     }).catch(function(){ quota.innerHTML = '<p class="small" style="margin:0">暂时读不到节奏状态。</p>'; });
     TomorrowAPI.get("/api/tomorrow/timing/feedback").then(function(d){
       if(!d || !Array.isArray(d.buckets)){ timing.innerHTML = '<p class="small" style="margin:0">暂时读不到时机反馈。</p>'; return; }
@@ -1065,11 +1076,52 @@
       timing.innerHTML = '<p class="small" style="margin:0">已收到 ' + total + ' 条反馈' + (avoid ? ' · 要避开的时段：' + avoid : '') + '</p>' + buckets;
     }).catch(function(){ timing.innerHTML = '<p class="small" style="margin:0">暂时读不到时机反馈。</p>'; });
   }
-  function openSub(name){
+  // 复用 review-card 的原始挂载点、切换状态和生成锁。
+  var reviewHome = null;
+  function showReview(){
+    var card = $("#reviewCard"), notice = $("#reviewNotice"), retry = $("#reviewRetry");
+    if(!card || typeof window.__reviewCardReload !== "function"){
+      notice.hidden = false; notice.textContent = "复盘暂时不可用，请稍后重试。"; retry.hidden = false; return;
+    }
+    if(!reviewHome){
+      reviewHome = document.createComment("review");
+      card.before(reviewHome);
+      notice.before(card);
+    }
+    notice.hidden = !card.hidden;
+    notice.textContent = "正在读取复盘…"; retry.hidden = true;
+    window.__reviewCardReload().then(function(){
+      notice.hidden = !card.hidden;
+      retry.hidden = !card.hidden;
+      if(card.hidden) notice.textContent = "没有读到复盘，请检查网络或确认是否已开通。";
+    });
+  }
+  $("#reviewRetry").addEventListener("click", showReview);
+  // 旧聊天回执和通知仍通过这个日期定位入口打开日历。
+  document.addEventListener("DOMContentLoaded", function(){
+    var locate = window.__tmOpenSchedDay;
+    if(typeof locate !== "function") return;
+    window.__tmOpenSchedDay = function(start){
+      if($("#page-calendar").hidden) openSub("calendar", true);
+      locate(start);
+    };
+  });
+  var subOrigin = null;
+  function openSub(name, locatingDay){
     var el = document.getElementById("page-" + name);
     if(!el){ return; }
+    var origin = subOrigin || document.activeElement;
+    // 登录版使用原始 section 标签定位账号入口，读屏名称跟随可见标题。
+    if(name === "insight") el.setAttribute("aria-labelledby","insightTitle");
     closeSubs();
+    subOrigin = origin;
     el.hidden = false;
+    var body = $(".sp-body",el);
+    if(body) body.scrollTop = 0;
+    var backButton = $(".back-btn",el);
+    if(backButton) backButton.focus({preventScroll:true});
+    if(name === "review") showReview();
+    if(name === "calendar" && !locatingDay && window.__tmRefreshSched) window.__tmRefreshSched();
     document.querySelectorAll("[data-nav]").forEach(function (button) {
       var selected = button.getAttribute("data-nav") === name;
       button.classList.toggle("active", selected);
@@ -1077,18 +1129,30 @@
     });
     if(name === "insight"){ if(typeof renderInsights === "function"){ renderInsights(); } if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-insight", "page-insight"); } } else if(name === "relations"){ if(typeof renderRelations === "function"){ renderRelations(); } if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-relations", "page-relations"); } } else if(name === "system"){ if(typeof renderSystem === "function"){ renderSystem(); } if(typeof mainChainOnOpen === "function"){ mainChainOnOpen("page-system", "page-system"); } }
     else if(name === "activity"){ renderActivity(); var fp = $("#feedPromptBtn"); if(fp && !fp._bound){ fp._bound = true; fp.addEventListener("click", openFeedPrompt); } } else if(name === "ideas"){ renderIdeas(); } else if(name === "library"){ x9Fetch(); renderLibrary(); }
-    else if(name === "search"){ var gi = $("#gsInput"); renderSearch(gi ? gi.value : ""); if(gi){ setTimeout(function(){ gi.focus(); }, 60); } }
+    else if(name === "search"){ var gi = $("#gsInput"); renderSearch(gi ? gi.value : ""); if(gi){ gi.focus({preventScroll:true}); } }
     else if(name === "viz"){ renderViz(); } else if(name === "guardian"){ renderGuardian(); } else if(name === "usage"){ renderUsage(); }
-    window.scrollTo(0,0);
+  }
+  function returnFromSub(){
+    var origin = subOrigin;
+    closeSubs();
+    var tab = document.documentElement.getAttribute("data-tab");
+    $$("[data-nav]").forEach(function(button){
+      var selected = button.getAttribute("data-nav") === tab;
+      button.classList.toggle("active",selected);
+      if(selected) button.setAttribute("aria-current","page"); else button.removeAttribute("aria-current");
+    });
+    if(origin && origin.isConnected && origin.getClientRects().length) origin.focus({preventScroll:true});
   }
   function closeSubs(){
-    ["page-insight","page-relations","page-system","page-rel-detail","page-search","page-activity","page-ideas","page-library","page-viz","page-guardian","page-usage","page-profile","page-account-security"].forEach(function(id){ var el = document.getElementById(id); if(el){ el.hidden = true; } });
+    subOrigin = null;
+    if(reviewHome){ reviewHome.replaceWith($("#reviewCard")); reviewHome = null; }
+    ["page-calendar","page-review","page-insight","page-relations","page-system","page-rel-detail","page-search","page-activity","page-ideas","page-library","page-viz","page-guardian","page-usage","page-profile","page-account-security"].forEach(function(id){ var el = document.getElementById(id); if(el){ el.hidden = true; } });
   }
   document.addEventListener("click", function(e){
     var sub = e.target && e.target.closest ? e.target.closest("[data-sub]") : null;
     if(sub){ openSub(sub.getAttribute("data-sub")); return; }
     var back = e.target && e.target.closest ? e.target.closest("[data-sub-back]") : null;
-    if(back){ closeSubs(); }
+    if(back){ returnFromSub(); }
   });
   /* 开关整行可点：点行内文字/空白也切换（开关本身、按钮、链接、输入框除外，避免重复触发） */
   document.addEventListener("click", function(e){
@@ -1101,7 +1165,7 @@
   $$("[data-nav]").forEach(function(t){ t.addEventListener("click", function(){ goTab(t.getAttribute("data-nav")); }); });
   var sbAp = $("#sbAppearance");
   if(sbAp){ sbAp.addEventListener("click", function(){ var b = $("#appearanceOpen"); if(b){ b.click(); } }); }
-  $$("[data-goto]").forEach(function(b){ b.addEventListener("click", function(){ goTab(b.getAttribute("data-goto")); }); });
+  $$("[data-goto]:not([data-nav])").forEach(function(b){ b.addEventListener("click", function(){ goTab(b.getAttribute("data-goto")); }); });
 
   /* ---------- 大标题随滚动收起（iOS Large Title：任务 / 记忆页头） ---------- */
   var pageHeads = $$(".page-head");

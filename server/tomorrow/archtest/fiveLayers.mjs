@@ -510,9 +510,12 @@ additions.set('app/api/tomorrow/tasks/board/route.js', 5);
 //   · 三个新增 HTTP 端点由下方统一规则强制 L5，不继承域层。
 additions.set('server/tomorrow/calendar/rrule.js', 'shared-contract');
 additions.set('server/tomorrow/calendar/reminders.js', 'shared-contract');
-additions.set('server/tomorrow/calendar/eventContract.js', 'shared-contract');
-additions.set('server/tomorrow/calendar/eventStore.js', 3);
-additions.set('server/tomorrow/application/scheduleEvents.js', 4);
+  additions.set('server/tomorrow/calendar/eventContract.js', 'shared-contract');
+  additions.set('server/tomorrow/calendar/eventStore.js', 3);
+  additions.set('server/tomorrow/calendar/timeContract.js', 'shared-contract');
+  additions.set('server/tomorrow/execution/operationLedger.js', 3);
+  additions.set('server/tomorrow/execution/calendarKernel.js', 4);
+  additions.set('server/tomorrow/application/scheduleEvents.js', 4);
 additions.set('server/tomorrow/application/injectionAudit.js', 4); // P1-5 注入审计读口门面（2026-12-13）：L5 health 经此读 L3 事件，只读只查本人
 additions.set('server/tomorrow/memory/tuning.js', 'shared-contract'); // 动态调配底座（2026-12-13）：注入阈值运行时配置（纯函数零 IO，只被 L2 inject 读）
 additions.set('server/tomorrow/memory/memoryTools.js', 2); // 批次 C 模型写工具（2026-12-13）：update/forget 逐字 quote + 版本 CAS，复用 L2 记忆 store
@@ -577,6 +580,13 @@ additions.set('app/api/admin/config/route.js', 5);
 // 只读 intentRouter（shared-contract）与 memory/autoCommit（shared-contract）的判定信号，被 chat/reply(L2)
 // 与 chat/admission(L3) 消费；不落盘、不调模型、不新增跨级边。
 additions.set('server/tomorrow/responsePlan.js', 'shared-contract');
+// Phase2A read-only Turn Engine: state read model L3; tool allowlist and native tool-call loop L4 (same-layer loop->tools; injected deps, no writes).
+additions.set('server/tomorrow/readModels/turnState.js', 3);
+additions.set('server/tomorrow/turnEngine/taskState.js', 4);
+additions.set('server/tomorrow/turnEngine/tools.js', 4);
+additions.set('server/tomorrow/turnEngine/loop.js', 4);
+// Phase2B-1: shadow readonly wrapper (loop only), same L4 layer. claimGuard was withdrawn from release.
+additions.set('server/tomorrow/turnEngine/shadow.js', 4);
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

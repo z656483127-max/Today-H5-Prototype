@@ -1,0 +1,17 @@
+-- Phase 1.5B 收口（2026-12-17，phase0-1-stability）：日程时区持久化。
+--
+-- 用途：tomorrow_schedule_events.time_zone 记录该日程 start/end/allDay 语义所依据的 IANA 时区
+--       （默认 Asia/Shanghai），供 calendarKernel 后续 update（未显式传 timeZone 时沿用当前事件时区）
+--       与 eventView / range 读取使用；非默认时间（如 America/New_York 的 naive/纯日期/allDay）不再只停留在请求级。
+--
+-- 语义：
+--   · NOT NULL DEFAULT 'Asia/Shanghai'：旧行/未显式写时区的 legacy 插入自动取默认值；eventView 对 NULL/空/非法值
+--     仍回落 'Asia/Shanghai'（兼容手工旧表没有本列 / 旧库脏数据）。
+--   · 仅新增带默认值的列：不改既有列 / 索引；060 的 AFTER INSERT / AFTER UPDATE OF operation_id 触发器只引用
+--     NEW.version / NEW.operation_id / NEW.operation_action，不依赖 time_zone，因此无需重建触发器；
+--     061 down 可直接 DROP COLUMN time_zone（整体回滚顺序由 Lead 文档写：061 → 060 → 059 → 058）。
+--   · 写入校验（有效 IANA 时区、缺列兼容策略）在 eventContract.normalizeEventTimeZone / eventStore 中处理。
+-- 兼容：旧库（只应用过 001–060）升级时由 migrate() 自动补本迁移；旧行自动取 'Asia/Shanghai'。
+-- 注意：SQLite 的 ALTER TABLE ADD COLUMN 不支持 IF NOT EXISTS；本文件只在 schema_migrations 未登记本版本时执行一次。
+-- 回滚见 server/data/migrations/down/061_schedule_event_timezone.down.sql（手工执行；migrate 只前滚）。
+ALTER TABLE tomorrow_schedule_events ADD COLUMN time_zone TEXT NOT NULL DEFAULT 'Asia/Shanghai';

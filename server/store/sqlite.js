@@ -4,6 +4,7 @@ import { normalizeBundleRow, normalizeThresholdRow, mapBundleRow, mapThresholdRo
 // 说明：同步 API（DatabaseSync），挂 globalThis 单例；WAL + busy_timeout 处理并发。
 import fs from 'node:fs';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'node:crypto';
 import { backfillSources, ingestEvents } from '../pipeline/collect.js';
 
@@ -18,32 +19,177 @@ try { DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync; } cat
 
 export function sqliteAvailable() { return !!DatabaseSync; }
 
-function connect() {
+// task-98：多进程冷启动争锁；task-103：ensure 全阶段共享单调时钟总预算。
+// · busy_timeout 必须在任何会取写锁的 PRAGMA / DDL 之前设置（WAL 切换本身需要排他锁）；
+// · busy handler 并非对每种锁竞争都会等待（如 WAL 模式切换、锁升级），因此对幂等的
+//   PRAGMA / 事务入口再做有界重试；
+// · 每次 ensure/启动只创建一个 budget（默认 15s，单调时钟 performance.now()，不依赖可回拨的 Date.now）：
+//   connect/ensureWalMode → migrate → 列补齐 → seed → backfill/ingest 全部共享同一 deadline，
+//   各阶段不再各自重置 15s；budget 耗尽时抛明确 budget 错误（带 busy 语义/最后 busy cause）。
+//   直接把 migrate / seedIfEmpty 等导出 API 单独调用时各自默认新 budget（保持行为）。
+// · 预算边界（如实说明，P2-4）：单次 attempt 的 busy_timeout=3000 可能越过 deadline（允许一次等待超时）；
+//   默认 15000ms 下，外部持续持锁且只走到一个阻塞写阶段时，最坏仍约 budget + 一次 busy_timeout ≈ 16.8s，
+//   并非硬性 ≤15s。共享预算解决的是：多阶段不再各自重置 15s 累加；到期后不再开启新阶段（事务在 COMMIT 前回滚）；
+//   已提交成功不再被事后误报失败。
+const SQLITE_BUSY_TIMEOUT_MS = 3000;
+const BUSY_RETRY_MAX_ATTEMPTS = 100;
+const BUSY_RETRY_BASE_DELAY_MS = 25;
+const BUSY_RETRY_MAX_DELAY_MS = 250;
+const STARTUP_BUDGET_MS = 15000;
+
+function isBusyError(error) {
+  if (!error) return false;
+  const code = Number(error.errcode ?? error.errno ?? NaN);
+  if (code === 5 || code === 6) return true; // SQLITE_BUSY / SQLITE_LOCKED
+  return /SQLITE_BUSY|SQLITE_LOCKED|database is locked|database table is locked/i.test(String(error.message || error));
+}
+
+function sleepSync(ms) {
+  try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* ignore */ }
+}
+
+// 一次 ensure/启动共享的单调时钟预算。可选 limitMs 仅用于服务端/测试注入较短预算；
+// 未传/非法一律回落默认 15000ms，不降低生产值。
+function createBudget(limitMs) {
+  const budgetMs = Number.isFinite(limitMs) && limitMs > 0 ? limitMs : STARTUP_BUDGET_MS;
+  const deadline = performance.now() + budgetMs;
+  return { budgetMs, deadline, lastBusyError: null, expired: () => performance.now() >= deadline };
+}
+
+function resolveBudget(budget) {
+  return budget && typeof budget.expired === 'function' ? budget : createBudget();
+}
+
+// budget 耗尽：始终返回明确 budget 错误，并保留 busy 语义以便 operationLedger.isBusyError 归为 storage_busy：
+// code=SQLITE_STARTUP_BUDGET_EXCEEDED、errcode=errno=5、message 含 database is locked（有 last/current busy 时作为 cause/文本）。
+function budgetFailure(budget, error) {
+  const ms = budget && Number.isFinite(budget.budgetMs) ? budget.budgetMs : STARTUP_BUDGET_MS;
+  const cause = error || (budget && budget.lastBusyError) || null;
+  const suffix = cause && cause.message ? '; last error: ' + cause.message : '; database is locked';
+  const failure = new Error('sqlite startup budget exceeded (' + ms + 'ms)' + suffix);
+  failure.code = 'SQLITE_STARTUP_BUDGET_EXCEEDED';
+  failure.errcode = 5;
+  failure.errno = 5;
+  if (cause) failure.cause = cause;
+  return failure;
+}
+
+// 有界 busy 重试：仅用于可安全重放的幂等操作（exec 单语句 / 整个 IMMEDIATE 事务 / 幂等 step）。
+// budget 可选：传入则共享 deadline；未传则本次调用默认新 budget。attempt 前检查 deadline（事务另在 COMMIT 前检查）；
+// 普通成功返回后不再事后抛预算失败（P1）；非 busy 错误原样抛出，绝不重试/吞掉。
+function retryBusy(work, budget) {
+  const b = resolveBudget(budget);
+  let lastError = null;
+  for (let attempt = 1; ; attempt += 1) {
+    if (b.expired()) throw budgetFailure(b, lastError);
+    let value;
+    try { value = work(); } catch (error) {
+      // 事务内 COMMIT 前检查抛出的预算错：原样传播，不当作 busy 重试/不吞 code/cause。
+      if (error && error.code === 'SQLITE_STARTUP_BUDGET_EXCEEDED') throw error;
+      if (!isBusyError(error)) throw error;
+      lastError = error;
+      b.lastBusyError = error;
+      if (attempt >= BUSY_RETRY_MAX_ATTEMPTS) throw error;
+      if (b.expired()) throw budgetFailure(b, error);
+      sleepSync(Math.min(BUSY_RETRY_BASE_DELAY_MS * attempt, BUSY_RETRY_MAX_DELAY_MS));
+      continue;
+    }
+    // P1：普通成功返回后不再事后抛预算失败（已提交/已完成的成功不得报错；后续阶段入口会做预算检查）。
+    return value;
+  }
+}
+
+function execWithBusyRetry(db, sql, budget) { return retryBusy(() => db.exec(sql), budget); }
+
+// BEGIN IMMEDIATE 写事务：取得写锁后 work 内读到的即最新已提交状态（用于 re-check）；
+// 异常回滚；busy 时回滚整个事务并有界重试（work 只做 DB 读写/纯计算，重试安全）。
+function withImmediateTx(db, work, budget) {
+  const b = resolveBudget(budget);
+  return retryBusy(() => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const value = work();
+      // P1：预算检查必须在 COMMIT 前；已过期则回滚整个事务并抛预算错（迁移/seed 不得落盘）。
+      // COMMIT 一旦成功即返回成功，绝不在提交后误报失败。
+      if (b.expired()) throw budgetFailure(b, null);
+      db.exec('COMMIT');
+      return value;
+    } catch (error) {
+      try { db.exec('ROLLBACK'); } catch { /* 回滚失败不掩盖原始错误 */ }
+      throw error;
+    }
+  }, b);
+}
+
+// WAL 切换：拿到锁后确认 journal_mode 确为 wal；busy 或未切成功时有界重试；与 connect/migrate 共享 budget。
+function ensureWalMode(db, budget) {
+  const b = resolveBudget(budget);
+  let lastError = null;
+  for (let attempt = 1; ; attempt += 1) {
+    if (b.expired()) throw budgetFailure(b, lastError);
+    let mode = '';
+    try {
+      db.exec('PRAGMA journal_mode = WAL');
+      mode = String(db.prepare('PRAGMA journal_mode').get()?.journal_mode || '').toLowerCase();
+    } catch (error) {
+      if (error && error.code === 'SQLITE_STARTUP_BUDGET_EXCEEDED') throw error;
+      if (!isBusyError(error)) throw error;
+      lastError = error;
+      b.lastBusyError = error;
+      if (attempt >= BUSY_RETRY_MAX_ATTEMPTS) throw error;
+      if (b.expired()) throw budgetFailure(b, error);
+      sleepSync(Math.min(BUSY_RETRY_BASE_DELAY_MS * attempt, BUSY_RETRY_MAX_DELAY_MS));
+      continue;
+    }
+    // P1：WAL 已切成功就返回成功（不在成功后抛预算）；预算耗尽时由下一个阶段入口 fail-closed。
+    if (mode === 'wal') return;
+    lastError = new Error('journal_mode not wal: ' + mode);
+    if (attempt >= BUSY_RETRY_MAX_ATTEMPTS) throw lastError;
+    if (b.expired()) throw lastError; // 非 busy 错误原样保留，不改写成 budget/busy
+    sleepSync(Math.min(BUSY_RETRY_BASE_DELAY_MS * attempt, BUSY_RETRY_MAX_DELAY_MS));
+  }
+}
+
+function connect(budget) {
   if (globalThis.__todaySqlite) return globalThis.__todaySqlite;
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const db = new DatabaseSync(DB_PATH);
-  db.exec('PRAGMA journal_mode = WAL');
-  db.exec('PRAGMA synchronous = NORMAL'); // K4：WAL 下 NORMAL——崩溃安全由 WAL 保证，写事务不再逐次 fsync
-  db.exec('PRAGMA busy_timeout = 3000');
-  db.exec('PRAGMA foreign_keys = ON');
+  try {
+    // busy_timeout 必须最先设置：并发冷启动时 WAL 切换争锁，旧顺序会直接抛 database is locked。
+    db.exec('PRAGMA busy_timeout = ' + SQLITE_BUSY_TIMEOUT_MS);
+    ensureWalMode(db, budget);
+    db.exec('PRAGMA synchronous = NORMAL'); // K4：WAL 下 NORMAL——崩溃安全由 WAL 保证，写事务不再逐次 fsync
+    db.exec('PRAGMA foreign_keys = ON');
+  } catch (error) {
+    try { db.close(); } catch { /* ignore */ }
+    throw error;
+  }
   globalThis.__todaySqlite = db;
   return db;
 }
 
-export function migrate(db) {
-  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
-  const applied = new Set(db.prepare('SELECT version FROM schema_migrations').all().map((r) => r.version));
+export function migrate(db, budget) {
+  // 共享 budget：未传（外部直接调用导出 migrate）时默认新 budget；ensure 传入贯穿全阶段的同一个 budget。
+  const b = resolveBudget(budget);
+  // 建表本身取写锁：busy_timeout 已先行设置，这里再用有界重试兜底。
+  execWithBusyRetry(db, 'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)', b);
   const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
   for (const f of files) {
-    if (applied.has(f)) continue;
+    const appliedNow = () => !!db.prepare('SELECT 1 AS ok FROM schema_migrations WHERE version = ?').get(f);
+    // 快路径：已应用则跳过（避免已迁移库每次 ensure 都逐条去抢写锁）。
+    if (retryBusy(appliedNow, b)) continue;
     const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
-    db.exec('BEGIN');
     try {
-      db.exec(sql);
-      db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)').run(f, new Date().toISOString());
-      db.exec('COMMIT');
+      // 并发安全：BEGIN IMMEDIATE 先取写锁，再在事务内重新检查 applied；其他进程已应用同一迁移
+      // 则直接跳过（不再重复执行 SQL，避免 duplicate column / UNIQUE 半状态错误）。
+      withImmediateTx(db, () => {
+        if (appliedNow()) return;
+        db.exec(sql);
+        db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)').run(f, new Date().toISOString());
+      }, b);
     } catch (e) {
-      db.exec('ROLLBACK');
+      // P1：预算错误不吞、不改包成 migration failed；保留 code/errcode/cause，交上游按 busy 识别。
+      if (e && e.code === 'SQLITE_STARTUP_BUDGET_EXCEEDED') throw e;
       throw new Error('migration failed: ' + f + ' :: ' + e.message);
     }
   }
@@ -56,10 +202,17 @@ function readFixture(name) {
 // 接缝③+①：任务内容权威版本列。migrations 不在本批写域，故在 ensure 里幂等补列：
 // version=内容权威版本（create 默认 1；name/description 变化、result/checkpoint 内容写入时 +1），
 // updated_at=最近一次修改时间（只作元数据，不参与版本语义；读取/心跳不触碰）。
-function ensureTaskVersionColumns(db) {
-  const cols = new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
-  if (!cols.has('version')) db.exec('ALTER TABLE tasks ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
-  if (!cols.has('updated_at')) db.exec('ALTER TABLE tasks ADD COLUMN updated_at TEXT');
+function ensureTaskVersionColumns(db, budget) {
+  // 快路径只读：已补齐则直接返回，不把已初始化库的首次 ensure 变成写路径。
+  const present = () => new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
+  const cols = present();
+  if (cols.has('version') && cols.has('updated_at')) return;
+  // 检查与 ALTER 在同一 BEGIN IMMEDIATE 事务内（事务内 re-check）：并发首次 ensure 不会两边同时 ADD COLUMN（duplicate column）。
+  withImmediateTx(db, () => {
+    const latest = present();
+    if (!latest.has('version')) db.exec('ALTER TABLE tasks ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+    if (!latest.has('updated_at')) db.exec('ALTER TABLE tasks ADD COLUMN updated_at TEXT');
+  }, budget);
 }
 
 // P0-2：initiator 审计列。migrations 不在本批写域，故同样在 ensure 里幂等补列：
@@ -89,24 +242,36 @@ function backlogCounts(db, ownerId) {
   for (const r of rows) { if (r.status === 'queued') queued = r.c; else if (r.status === 'running') running = r.c; }
   return { queued, running, backlog: queued + running };
 }
-function ensureTaskSourceKindColumns(db) {
-  const taskCols = new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
-  if (!taskCols.has('source_kind')) db.exec('ALTER TABLE tasks ADD COLUMN source_kind TEXT');
-  // 任务到期时间精度列（精度轴见 taskStatus.TASK_DUE_PRECISIONS）：与 due_at 同写同读；
-  // 只在建任务/改期时写入（用户改期=准时到分），旧行缺失即 NULL（读端不猜精度）。
-  if (!taskCols.has('due_precision')) db.exec('ALTER TABLE tasks ADD COLUMN due_precision TEXT');
-  const rcptCols = new Set(db.prepare("SELECT name FROM pragma_table_info('receipts')").all().map((r) => r.name));
-  if (!rcptCols.has('source_kind')) db.exec('ALTER TABLE receipts ADD COLUMN source_kind TEXT');
+function ensureTaskSourceKindColumns(db, budget) {
+  // 快路径只读：三列都已在则直接返回；缺列才进入 BEGIN IMMEDIATE 并事务内 re-check。
+  const taskColNames = () => new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
+  const rcptColNames = () => new Set(db.prepare("SELECT name FROM pragma_table_info('receipts')").all().map((r) => r.name));
+  const existingTaskCols = taskColNames();
+  if (existingTaskCols.has('source_kind') && existingTaskCols.has('due_precision') && rcptColNames().has('source_kind')) return;
+  withImmediateTx(db, () => {
+    const taskCols = taskColNames();
+    if (!taskCols.has('source_kind')) db.exec('ALTER TABLE tasks ADD COLUMN source_kind TEXT');
+    // 任务到期时间精度列（精度轴见 taskStatus.TASK_DUE_PRECISIONS）：与 due_at 同写同读；
+    // 只在建任务/改期时写入（用户改期=准时到分），旧行缺失即 NULL（读端不猜精度）。
+    if (!taskCols.has('due_precision')) db.exec('ALTER TABLE tasks ADD COLUMN due_precision TEXT');
+    const rcptCols = rcptColNames();
+    if (!rcptCols.has('source_kind')) db.exec('ALTER TABLE receipts ADD COLUMN source_kind TEXT');
+  }, budget);
 }
 
-export function seedIfEmpty(db) {
-  const n = db.prepare('SELECT COUNT(*) AS c FROM batches').get().c;
-  if (n > 0) return;
-  const batches = readFixture('batches.json');
-  const insB = db.prepare('INSERT OR REPLACE INTO batches(id,kind,pushed_at,is_read,is_debug,debug_run_id,show_in_feed,title) VALUES (?,?,?,?,?,?,?,?)');
-  const insW = db.prepare('INSERT OR REPLACE INTO widgets(id,batch_id,ord,source,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?,?)');
-  db.exec('BEGIN');
-  try {
+export function seedIfEmpty(db, budget) {
+  // 未传 budget（外部单独调用导出 seedIfEmpty）时默认新 budget；ensure 传入全阶段共享 budget。
+  const b = resolveBudget(budget);
+  // 快路径只读：已 seed 的库直接返回（保持原有“非空不 BEGIN”的语义）。
+  if (retryBusy(() => db.prepare('SELECT COUNT(*) AS c FROM batches').get().c > 0, b)) return;
+  // 计数检查与 seed 写入在同一 BEGIN IMMEDIATE 事务内（事务内 re-check）：并发首次启动只有一个进程真正 seed，
+  // 其余进程拿到写锁后看到 batches 非空直接跳过，不重复写入。
+  withImmediateTx(db, () => {
+    const n = db.prepare('SELECT COUNT(*) AS c FROM batches').get().c;
+    if (n > 0) return;
+    const batches = readFixture('batches.json');
+    const insB = db.prepare('INSERT OR REPLACE INTO batches(id,kind,pushed_at,is_read,is_debug,debug_run_id,show_in_feed,title) VALUES (?,?,?,?,?,?,?,?)');
+    const insW = db.prepare('INSERT OR REPLACE INTO widgets(id,batch_id,ord,source,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?,?)');
     for (const b of batches?.batches || []) {
       insB.run(b.id, b.kind, b.pushedAt, b.isRead ? 1 : 0, b.isDebug ? 1 : 0, b.debugRunId || null, b.showInFeed ? 1 : 0, b.title || null);
       (b.widgets || []).forEach((w, i) => insW.run(w.id, b.id, w.order ?? i, 'history', JSON.stringify(w.manifest || {}), w.bundle?.hash || null, w.bundle?.bytes || 0));
@@ -129,18 +294,17 @@ export function seedIfEmpty(db) {
     for (const f of flags?.data?.items || []) {
       insF.run(f.key, JSON.stringify(f.value), f.valueType, f.source, JSON.stringify(f.defaultValue));
     }
-    db.exec('COMMIT');
-  } catch (e) {
-    db.exec('ROLLBACK');
-    throw e;
-  }
+  }, b);
 }
 
-function seedContent(db) {
-  // 内容表 seed（幂等：按表计数判断）
+function seedContent(db, budget) {
+  const b = resolveBudget(budget);
+  // 快路径只读：三张内容表都非空则直接返回，不把已初始化库的首次 ensure 变成写路径。
   const has = (t) => db.prepare('SELECT COUNT(*) AS c FROM ' + t).get().c > 0;
-  db.exec('BEGIN');
-  try {
+  if (retryBusy(() => has('tasks') && has('diaries') && has('memories'), b)) return;
+  // 内容表 seed（幂等：按表计数判断；检查与写入同一 BEGIN IMMEDIATE 事务，并发首次启动不会重复 seed，
+  // 也不会把 memories.updated_at 覆盖成第二个进程的时间）。
+  withImmediateTx(db, () => {
     if (!has('tasks')) {
       const tasks = readFixture('tasks.json')?.data || [];
       const ins = db.prepare('INSERT OR REPLACE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
@@ -156,8 +320,7 @@ function seedContent(db) {
       const ins = db.prepare('INSERT OR REPLACE INTO memories(kind,state,full_content,plain_content,updated_at) VALUES (?,?,?,?,?)');
       for (const m of items) ins.run(m.type, m.state || null, m.fullContent || '', m.plainContent || '', new Date().toISOString());
     }
-    db.exec('COMMIT');
-  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }, b);
 }
 
 // K4：ensure 幂等化——进程内首次调用执行全套（migrate/seedIfEmpty/seedContent/backfill/ingest），
@@ -166,17 +329,22 @@ function seedContent(db) {
 // （schema_migrations applied 检查；seed 按 COUNT 守卫；backfill=UPDATE；ingest=INSERT OR IGNORE 确定性 id）。
 let initializedDb = null;
 
-function ensure() {
+// options.startupBudgetMs：可选的服务端/测试注入点（仅用于缩短测试预算；默认 STARTUP_BUDGET_MS=15000，不降低生产值）。
+function ensure(options) {
   if (!DatabaseSync) throw new Error('node:sqlite unavailable');
-  const db = connect();
+  // 一次 ensure/启动只创建一个单调时钟 budget：connect/WAL → migrate → 列补齐 → seed → backfill/ingest 全阶段共享。
+  const budget = createBudget(options && typeof options === 'object' ? options.startupBudgetMs : undefined);
+  const db = connect(budget);
   if (initializedDb !== db) {
-    migrate(db);
-    ensureTaskVersionColumns(db);
-    ensureTaskSourceKindColumns(db);
-    seedIfEmpty(db);
-    seedContent(db);
-    backfillSources(db);
-    ingestEvents(db);
+    migrate(db, budget);
+    ensureTaskVersionColumns(db, budget);
+    ensureTaskSourceKindColumns(db, budget);
+    seedIfEmpty(db, budget);
+    seedContent(db, budget);
+    // collect.js 的 backfill（UPDATE 同值）与 ingest（INSERT OR IGNORE 确定性 id）本身幂等，但未自行取 IMMEDIATE 锁：
+    // busy 时整步有界重试；重跑安全，不产生重复数据。
+    retryBusy(() => backfillSources(db), budget);
+    retryBusy(() => ingestEvents(db), budget);
     stmtCache.clear();
     initializedDb = db;
   }

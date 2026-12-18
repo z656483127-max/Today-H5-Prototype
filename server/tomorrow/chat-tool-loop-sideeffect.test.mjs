@@ -20,7 +20,7 @@ Object.assign(process.env, {
 delete process.env.TOMORROW_CHAT_HANDOFF;
 delete process.env.TOMORROW_CHAT_MAX_TOOL_TURNS;
 const { generateReply } = await import('./chat/reply.js');
-const { TOOLS, isSideEffectTool } = await import('../../lib/tools.js');
+const { TOOLS, isSideEffectTool, executeTool } = await import('../../lib/tools.js');
 const realFetch = globalThis.fetch;
 after(() => { globalThis.fetch = realFetch; delete process.env.TOMORROW_CHAT_TOOL_LOOP; });
 beforeEach(() => { process.env.TOMORROW_CHAT_TOOL_LOOP = '1'; delete process.env.TOMORROW_CHAT_HANDOFF; delete process.env.TOMORROW_CHAT_MAX_TOOL_TURNS; });
@@ -46,7 +46,7 @@ function scripted(t, script) {
   return calls;
 }
 
-async function run({ text, toolNames, counter }) {
+async function run({ text, toolNames, counter, createTask }) {
   const events = [];
   const reply = {
     messages: [
@@ -59,10 +59,10 @@ async function run({ text, toolNames, counter }) {
     included: [], questions: [],
     toolContext: {
       actor: 'loop-sideeffect-eval',
-      createTask: async (input) => {
+      createTask: createTask || (async (input) => {
         counter.tasks.push(String((input && input.title) || '未命名任务'));
         return { ok: true, task: { id: 'task-' + counter.tasks.length, title: counter.tasks[counter.tasks.length - 1] } };
-      },
+      }),
       generateDocument: async (input) => {
         counter.docs.push(String((input && input.title) || '文档'));
         return { ok: true, filename: 'doc-' + counter.docs.length + '.md', mime: 'text/markdown', buffer: Buffer.from('x'), size: 1 };
@@ -165,4 +165,108 @@ test('根因：SIDE_EFFECT_TOOLS 当前为空，task_create / generate_document 
   assert.equal(isSideEffectTool('generate_document'), false);
   assert.equal(isSideEffectTool('agent_task_create'), false);
   assert.equal(isSideEffectTool('weather_get'), false);
+});
+
+// ==================================================================================
+// Phase1.5B（task-51）：createTask 部分成功（任务已落库、截止时间等没写入）→ 不得说“没建成”、不得诱导重试/重复创建
+// 响应形状：{ ok:false, created:true, task:{ id, taskId, title, status }, message:'任务已创建，但截止时间…' }，
+// 或只带 task.id / task.taskId / 顶层 taskId 证据。lib/tools.js 消费者必须视为“已创建（部分信息未写入）”。
+// ==================================================================================
+test('task-51 task_create 部分成功（created/task.id/taskId 证据）：不称没建成、不诱导重试；ok:true+partial+created，只调一次 createTask', async () => {
+  const partialShapes = [
+    ['created:true+task', { ok: false, created: true, task: { id: 'task-p1', taskId: 'task-p1', title: '买牛奶', status: 'queued' }, message: '任务已创建，但截止时间没写进任务：写入失败' }, 'task-p1'],
+    ['仅 task.id', { ok: false, task: { id: 'task-p2', title: '买牛奶' } }, 'task-p2'],
+    ['仅 task.taskId', { ok: false, task: { taskId: 'task-p3', title: '买牛奶' } }, 'task-p3'],
+    ['仅顶层 taskId', { ok: false, taskId: 'task-p4' }, 'task-p4'],
+    ['仅 created:true', { ok: false, created: true }, null],
+  ];
+  for (const [label, response, id] of partialShapes) {
+    let calls = 0;
+    const r = await executeTool('task_create', { title: '买牛奶', dueAt: '2026-12-19T01:00:00.000Z' }, { createTask: async () => { calls++; return response; } });
+    assert.equal(calls, 1, label + '：executeTool 只调用一次 createTask（不自动重试/不走第二写入入口）');
+    // 兼容 reply.js runTools：只有 ok:true 的 task_create 才计入 tasksMade；否则收尾 taskUnbackedClaim 会把
+    // 模型正常的“已创建”回执误更正成“没把待办记上——要我现在重新记一次吗”。故 ok:true + partial:true。
+    assert.equal(r.ok, true, label + '：ok:true 兼容工具回填/收尾对账，不再被当成未创建');
+    assert.equal(r.partial, true, label + '：结构化 partial:true（上层知道不是完整成功）');
+    assert.equal(r.created, true, label + '：结构化 created:true');
+    if (id) {
+      assert.equal(r.data && r.data.id, id, label + '：data 保留任务证据（id）');
+      assert.equal(r.data && r.data.taskId, id, label + '：data 保留任务证据（taskId）');
+    } else assert.equal(r.data, null, label + '：无 task 对象时 data:null（仍不伪造任务）');
+    assert.match(r.text, /任务已创建：「买牛奶」/, label + '：说明已创建');
+    assert.match(r.text, /部分信息（如截止时间）没有写入/, label + '：说明部分信息未写入');
+    assert.match(r.text, /任务页核对或补写/, label + '：指向任务页核对/补写');
+    assert.match(r.text, /不要重复创建/, label + '：text 明确不要再建');
+    assert.match(r.text, /不用再建一次/, label + '：text 明确无需重试');
+    assert.ok(!/任务没建成|没记上|再试一次|要我现在再试|重试/.test(r.text), label + '：绝不称没建成/不诱导重试：' + r.text);
+    assert.ok(typeof r.hint === 'string' && /绝对不要再次调用 task_create/.test(r.hint), label + '：hint（只给模型）明确禁止重复创建');
+    assert.ok(!/没建成/.test(r.hint), label);
+  }
+  // 无 created 证据的失败保持原文案（仍如实说没建成、可再试；不误报已创建）
+  let failCalls = 0;
+  const fail = await executeTool('task_create', { title: '买牛奶' }, { createTask: async () => { failCalls++; return { ok: false, created: false, task: { title: '只有标题不算证据' }, code: 'task.queue_capacity_exceeded', message: '任务队列已满' }; } });
+  assert.equal(failCalls, 1);
+  assert.equal(fail.ok, false); assert.equal(fail.created, undefined); assert.equal(fail.partial, undefined);
+  assert.equal(fail.code, 'task.create_failed');
+  assert.equal(fail.text, '任务没建成：任务队列已满');
+  assert.equal(fail.hint, undefined);
+  // 真成功保持原文案与结构（不出现 partial/created 额外字段）
+  const full = await executeTool('task_create', { title: '买牛奶' }, { createTask: async () => ({ ok: true, task: { id: 'task-full', title: '买牛奶' } }) });
+  assert.equal(full.ok, true); assert.equal(full.partial, undefined); assert.equal(full.created, undefined);
+  assert.equal(full.text, '已创建任务：买牛奶（在任务页能看到）');
+  assert.equal(full.data.id, 'task-full');
+  assert.match(full.hint, /已经真实创建/);
+});
+
+test('task-51 工具循环 task_create 部分成功：模型收到“已创建但不完整/不要再建”回填；只调一次 createTask、不追加“没记上”误更正', async (t) => {
+  const input = { title: '买牛奶', dueAt: '2026-12-10T01:00:00.000Z' };
+  const calls = scripted(t, (i) => {
+    if (i === 1) return completion({ content: '', tool_calls: [toolCall('p1', 'task_create', input)] });
+    return completion({ content: '任务已经创建好了：「买牛奶」已经建好，但截止时间没写进去。请到任务页核对或补写，不要重复创建。' });
+  });
+  const counter = { tasks: [], docs: [] };
+  let createCalls = 0;
+  const { r, events, warns, hardStops } = await run({
+    text: '把「买牛奶」建成任务', toolNames: ['task_create'], counter,
+    createTask: async (a) => { createCalls++; counter.tasks.push(String(a.title)); return { ok: false, created: true, task: { id: 'task-partial-loop', taskId: 'task-partial-loop', title: '买牛奶', status: 'queued' }, message: '任务已创建，但截止时间没写进任务：写入失败' }; },
+  });
+  assert.equal(createCalls, 1, '只调用一次 createTask，不自动重试/不走第二写入入口');
+  assert.equal(calls.length, 2, '一轮工具 + 最终决策 = 2 次模型请求');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.tools, ['task_create'], '已落库的 task_create 仍计入本轮工具（与成功路径同形）');
+  assert.equal(warns.filter((w) => w.reason === 'same_tool_repeat').length, 0);
+  assert.equal(hardStops.length, 0);
+  // 回填给模型的工具结果：已创建 + 部分信息没写入 + 不要再建（hint 只给模型）
+  const toolMsg = (calls[1].messages || []).find((m) => m.role === 'tool');
+  assert.ok(toolMsg, '第二轮请求应带 role:tool 回填');
+  assert.match(toolMsg.content, /任务已创建：「买牛奶」/);
+  assert.match(toolMsg.content, /部分信息（如截止时间）没有写入/);
+  assert.match(toolMsg.content, /不要重复创建/);
+  assert.match(toolMsg.content, /绝对不要再次调用 task_create/);
+  assert.match(toolMsg.content, /只给你看的提示/);
+  // 收尾不误更正：r.text 原样保留模型最终答复，不追加“没把待办记上/要我现在重新记一次吗”
+  assert.equal(r.text, '任务已经创建好了：「买牛奶」已经建好，但截止时间没写进去。请到任务页核对或补写，不要重复创建。');
+  assert.ok(!/没把待办记上|没记上|重新记一次|更正/.test(r.text || ''), '不得追加“没记上/要我现在再试”更正：' + r.text);
+  const claims = events.filter((e) => e.name === 'chat.claim').map((e) => e.data);
+  assert.equal(claims.length, 0, '任务已落库 → 不触发 task_create_receipt_unbacked 误更正：' + JSON.stringify(claims));
+});
+
+test('task-51 部分成功后模型若再调同参 task_create：复用上次结果、不再调用 createTask（不重复建）', async (t) => {
+  scripted(t, (i) => {
+    if (i <= 2) return completion({ content: '', tool_calls: [toolCall('q' + i, 'task_create', { title: '买牛奶' })] });
+    return completion({ content: '任务已经创建好了：「买牛奶」，截止时间没写入，请到任务页核对补写，不要重复创建。' });
+  });
+  const counter = { tasks: [], docs: [] };
+  let createCalls = 0;
+  const { r, warns, hardStops } = await run({
+    text: '把「买牛奶」建成任务（为了保险，同一件事多建一次也行）', toolNames: ['task_create'], counter,
+    createTask: async (a) => { createCalls++; counter.tasks.push(String(a.title)); return { ok: false, task: { taskId: 'task-partial-repeat', title: '买牛奶' } }; },
+  });
+  assert.equal(createCalls, 1, '同参重复调用复用上次结果，只写一次');
+  assert.equal(counter.tasks.length, 1);
+  const repeatWarns = warns.filter((w) => w.reason === 'same_tool_repeat');
+  assert.equal(repeatWarns.length, 1); assert.equal(repeatWarns[0].action, 'reused');
+  assert.equal(hardStops.length, 0);
+  assert.equal(r.ok, true);
+  assert.ok(!/没把待办记上|没记上|重新记一次|更正/.test(r.text || ''), '仍不追加“没记上”更正：' + r.text);
 });

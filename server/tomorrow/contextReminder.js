@@ -216,13 +216,14 @@ function deriveTitleFromAssistant(aText) {
 }
 
 // 从助手消息里找「建议提前办的日期」：如「把时间放在 12 月 25 日前」「最好在 12 月 24 日之前去约」
-function adviceDeadlineIn(aText, baseMs, eventDayMs, today) {
+function adviceDeadlineIn(aText, baseMs, eventDayMs, nowMs = Date.now()) {
   const s = safeText(aText);
   const cands = dateCandidatesIn(s, baseMs);
   let best = null;
   for (const c of cands) {
     const near = s.slice(Math.max(0, c.index - 14), Math.min(s.length, c.index + c.raw.length + 14));
     if (!/(?:前|之前|以前|提前|截止|放在|最好|建议|赶在)/.test(near)) continue;
+    const today = parts(nowMs);
     if (c.dayMs <= msAt(today.y, today.m, today.d, 0, 0)) continue;
     if (eventDayMs !== null && c.dayMs >= eventDayMs) continue;
     if (!best || c.dayMs > best.dayMs) best = c;
@@ -317,7 +318,7 @@ export function resolveContextualReminder({ text, history = [], nowMs = Date.now
       if (m.role !== 'assistant' || m.ts === null || primary.msg.ts === null || m.ts < primary.msg.ts) continue;
       if (Math.abs(m.ts - primary.msg.ts) > 20 * 60e3) continue;
       if (PLAN_ECHO_RE.test(m.text) || SKIP_HISTORY_RE.test(m.text)) continue;
-      const rec = adviceDeadlineIn(m.text, m.ts, eventDayMs + 24 * 3600e3, parts(now));
+      const rec = adviceDeadlineIn(m.text, m.ts, eventDayMs + 24 * 3600e3, now);
       if (rec && rec.dayMs < eventDayMs) {
         const diff = Math.round((eventDayMs - rec.dayMs) / DAY_MS);
         if (diff >= 1 && diff <= 30) {

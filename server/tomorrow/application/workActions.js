@@ -7,6 +7,7 @@
 // 这里只编排既有领域服务，不新建平行存储；时间解析纯函数在 workTime.js（shared-contract）。
 import { createEventFor, listEventsFor, getEventFor, updateEventFor } from './scheduleEvents.js';
 import { createRoutine, listRoutines } from '../routines/service.js';
+import { REMINDER_MAX_COUNT } from '../calendar/reminders.js';
 import { errorBody } from '../errorEnvelope.js';
 import { parseWorkTime, humanWhen, parseFollowupReply, defaultLeadMinutes, parsePastStatement } from '../workTime.js';
 import { getPendingFollowup, savePendingFollowup, clearPendingFollowup } from '../workFollowupStore.js';
@@ -81,6 +82,33 @@ function eventReceipt(event, { reminders = [], allDay = false, hasReminderWord =
   return '已记到日程：' + whenText + ' ' + label + '。要提前提醒吗？';
 }
 
+// Phase 1.5B：规则链的日程写入口全部走 expectedVersion CAS。
+// 版本缺失/非法 → 不写、如实失败；409（被别处改过）→ 明确提示刷新，绝不覆盖别人结果，也不谎称成功。
+const VERSION_CONFLICT_TEXT = '日程已被别处修改，请刷新后再试';
+
+function eventVersionOf(event) {
+  const version = event && event.version;
+  return Number.isSafeInteger(version) && version >= 1 ? version : null;
+}
+
+function eventPatchFailed(patched, { duplicate = false } = {}) {
+  const status = patched && typeof patched.status === 'number' ? patched.status : 0;
+  const body = (patched && patched.body) || {};
+  if (status === 409) {
+    return {
+      ok: false, ...(duplicate ? { duplicate: true } : {}),
+      code: 'event.version_conflict', status: 409,
+      ...(Number.isSafeInteger(body.currentVersion) ? { currentVersion: body.currentVersion } : {}),
+      message: VERSION_CONFLICT_TEXT,
+    };
+  }
+  return {
+    ok: false, ...(duplicate ? { duplicate: true } : {}),
+    code: 'event.update_failed', status,
+    message: body.message || '日程没改成，稍后再试。',
+  };
+}
+
 // ① Event（含一次性提醒）：parse → 幂等查重 → createEventFor → 回执 + SSE 事件
 export function performEvent({ actor, text, nowMs = Date.now(), conversationId = null, turnId = null } = {}) {
   const parsed = parseWorkTime(text, { nowMs });
@@ -101,27 +129,39 @@ export function performEvent({ actor, text, nowMs = Date.now(), conversationId =
     const existing = items.find((e) => e && e.title === title && Date.parse(e.start) === startMs);
     if (existing) {
       // 第二轮：同 title+start 已存在 → 不新建，但把新说出来的信息补齐（区间 end / 提醒 reminders），不静默丢
-      let ev2 = existing;
-      const dupeEvents = [];
+      // Phase 1.5B（复审 B2）：需要改的 end / reminders 合并成「一个 patch」单次 updateEventFor 原子提交（expectedVersion=existing.version）。
+      //   校验失败（如合并后 reminders 超过上限 / end<start）→ 一次都不写（不会出现 end 已落、reminders 失败的部分写）；
+      //   成功用返回的 event（含新 version）构造 reminder.created / fireAt / 回执。只改一种字段也照常单次提交。
+      const patch = {};
       const wantEnd = end ? Date.parse(end) : null;
       const curEnd = existing.end ? Date.parse(existing.end) : null;
-      if (wantEnd && wantEnd !== curEnd) {
-        const patched = updateEventFor(actor, existing.id, { end });
-        if (patched && patched.status === 200 && patched.body && patched.body.event) ev2 = patched.body.event;
-      }
+      if (wantEnd && wantEnd !== curEnd) patch.end = end;
+      const cur = Array.isArray(existing.reminders) ? existing.reminders.map((x) => (typeof x === 'number' ? x : Number(x && x.minutesBefore))) : [];
+      let next = cur;
       if (reminders.length) {
-        const cur = Array.isArray(ev2.reminders) ? ev2.reminders.map((x) => (typeof x === 'number' ? x : Number(x && x.minutesBefore))) : [];
         const want = reminders.map((x) => (typeof x === 'number' ? x : Number(x && x.minutesBefore)));
-        const next = [...new Set([...cur, ...want])].sort((a, b) => a - b);
-        if (JSON.stringify(next) !== JSON.stringify(cur)) {
-          const patched = updateEventFor(actor, existing.id, { reminders: next });
-          if (patched && patched.status === 200 && patched.body && patched.body.event) {
-            ev2 = patched.body.event;
-            for (const m of next) {
-              if (cur.includes(m)) continue;
-              const fireMs = Date.parse(ev2.start) - m * 60000;
-              dupeEvents.push({ event: 'reminder.created', data: { object: 'reminder', eventId: ev2.id, title: ev2.title, minutesBefore: m, fireAt: new Date(fireMs).toISOString() } });
-            }
+        next = [...new Set([...cur, ...want])].sort((a, b) => a - b);
+        if (next.length > REMINDER_MAX_COUNT) {
+          return {
+            ok: false, duplicate: true, code: 'event.reminder_limit', status: 400,
+            message: '一条日程最多设 ' + REMINDER_MAX_COUNT + ' 条提醒，这条已有 ' + cur.length + ' 条；这次没加，日程其它内容也没改，请先到日程里删掉一条再试。',
+          };
+        }
+        if (JSON.stringify(next) !== JSON.stringify(cur)) patch.reminders = next;
+      }
+      let ev2 = existing;
+      const dupeEvents = [];
+      if (Object.keys(patch).length) {
+        const baseVersion = eventVersionOf(ev2);
+        if (baseVersion === null) return { ok: false, duplicate: true, code: 'event.version_unavailable', message: '这条日程缺少版本信息，请刷新后再试。' };
+        const patched = updateEventFor(actor, existing.id, { ...patch, expectedVersion: baseVersion });
+        if (!patched || patched.status !== 200 || !patched.body || !patched.body.event) return eventPatchFailed(patched, { duplicate: true });
+        ev2 = patched.body.event;
+        if (patch.reminders) {
+          for (const m of next) {
+            if (cur.includes(m)) continue;
+            const fireMs = Date.parse(ev2.start) - m * 60000;
+            dupeEvents.push({ event: 'reminder.created', data: { object: 'reminder', eventId: ev2.id, title: ev2.title, minutesBefore: m, fireAt: new Date(fireMs).toISOString(), version: ev2.version } });
           }
         }
       }
@@ -275,8 +315,15 @@ export function applyFollowupReply({ actor, text = '', followup = null, eventId 
   const same = existing.length === 1 && existingMins[0] === Number(minutesBefore);
   let event = ev;
   if (!same) {
-    const patched = updateEventFor(actor, targetId, { reminders: desired });
+    const baseVersion = eventVersionOf(ev);
+    if (baseVersion === null) {
+      return { ok: false, code: 'followup.version_unavailable', message: '这个日程缺少版本信息，请刷新后再试。' };
+    }
+    const patched = updateEventFor(actor, targetId, { reminders: desired, expectedVersion: baseVersion });
     if (!patched || patched.status >= 400 || !patched.body || !patched.body.event) {
+      if (patched && patched.status === 409) {
+        return { ok: false, code: 'followup.version_conflict', status: 409, message: VERSION_CONFLICT_TEXT };
+      }
       return { ok: false, code: 'followup.patch_failed', message: '提醒没设上，稍后再试一次。' };
     }
     event = patched.body.event;

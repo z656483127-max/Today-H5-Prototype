@@ -986,7 +986,7 @@
     save();
     if(apiOn()){ renderToday(); showToast("已按当前数据重新生成今日简报"); goTab("today"); return; }
     renderToday();
-    showToast("早报已按当前数据生成，去明天页看");
+    showToast("早报已按当前数据生成，去今日页看");
     goTab("today");
   }); }
 

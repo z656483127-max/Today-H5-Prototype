@@ -10,13 +10,14 @@
     var discovery = document.createElement('details');
     discovery.className = 'sb-discovery';
     discovery.innerHTML = '<summary>发现与资料</summary>';
-    ['activity', 'insight', 'relations', 'ideas', 'library', 'system', 'guardian'].forEach(function (key) {
+    ['activity', 'insight', 'relations', 'ideas', 'library'].forEach(function (key) {
       if (buttons[key]) discovery.appendChild(buttons[key]);
     });
     sidebar.appendChild(discovery);
     if (buttons.mine) sidebar.appendChild(buttons.mine);
     var appearance = document.getElementById('sbAppearance');
-    if (appearance) discovery.appendChild(appearance);
+    if (appearance) sidebar.appendChild(appearance);
+    ['system', 'guardian'].forEach(function (key) { if (buttons[key]) sidebar.appendChild(buttons[key]); });
   }
   var cards = document.getElementById('todayCards');
   var ask = document.getElementById('askHost');

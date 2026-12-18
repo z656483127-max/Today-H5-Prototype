@@ -982,15 +982,15 @@
     "file": "server/tomorrow/calendar/eventContract.js",
     "layer": "shared-contract",
     "responsibility": "P0 日程实体契约：入参归一/校验（title/start/end/allDay/location/repeat/reminders）、存储行→事件视图、时间冲突判定（纯函数零 IO）",
-    "evidenceLine": 5,
+    "evidenceLine": 8,
     "evidence": "import { parseRRule, dayKeyOf, SHANGHAI_OFFSET_MS } from './rrule.js';"
   },
   {
     "file": "server/tomorrow/calendar/eventStore.js",
     "layer": 3,
     "responsibility": "日程存储（tomorrow_schedule_events）：owner 分区 CRUD + 软删 + 按开始时间列表；不做业务裁决，SQLite 真实落库",
-    "evidenceLine": 5,
-    "evidence": "import { randomUUID } from 'node:crypto';"
+    "evidenceLine": 33,
+    "evidence": "export const SCHEDULE_EVENT_LIMIT = 500;"
   },
   {
     "file": "server/tomorrow/calendar/reminders.js",
@@ -2565,7 +2565,7 @@
     "file": "server/tomorrow/application/workActions.js",
     "layer": 4,
     "responsibility": "工作域动作应用服务（L4）：Event/Reminder（含 end 区间与同 title+start 补齐合并）、Routine、显式禁忌、追问跟进执行 applyFollowupReply（只改上一条 Event reminders，不新建事件/不叠加）、past 说明、生成意图→产物入口。",
-    "evidenceLine": 85,
+    "evidenceLine": 113,
     "evidence": "export function performEvent({ actor, text, nowMs = Date.now(), conversationId = null, turnId = null } = {}) {"
   },
   {
@@ -2698,7 +2698,7 @@
     "file": "server/tomorrow/application/chatTasks.js",
     "layer": 4,
     "responsibility": "第五轮 P0-R1 显式待办句确定性建任务（L4）：deriveChatTaskDraft 剥命令壳/时间短语取标题 + duePlan 单一口径；performDeterministicChatTask 幂等查重（同会话+同标题+未关闭）/复用入口 createTask 落库/回执=落库/失败诚实；被 app/api/chat/route.js runWorkAction(kind=task) 与 chat/reply.js 确定性分支调用。",
-    "evidenceLine": 78,
+    "evidenceLine": 103,
     "evidence": "export async function performDeterministicChatTask({ actor, text, nowMs = Date.now(), conversationId = 'main', turnId = null, createTask, listTasksFn = listTasks } = {}) {"
   },
   {
@@ -2838,7 +2838,7 @@
     "file": "server/tomorrow/contextReminder.js",
     "layer": "shared-contract",
     "responsibility": "R10.0 上下文提醒/例程改时间指代解析：纯函数零 IO，从同会话历史还原日期/标题/提前量；只产出解析结果，不读写存储。",
-    "evidenceLine": 255,
+    "evidenceLine": 256,
     "evidence": "export function resolveContextualReminder({ text, history = [], nowMs = Date.now() } = {}) {"
   },
   {
@@ -2868,5 +2868,61 @@
     "responsibility": "任务卡 20261217-01 对话门控：统一 ResponsePlan 契约（mode/needs_action/needs_clarification/blocking_question≤1/context_needed/memory_action/suggestion_action/artifact_allowed/confidence/reason）纯函数；routeIntent/gapDetect/materialIntentOf 只作信号，由 chat 主控一次决策；被 chat/reply(L2) 与 chat/admission(L3) 共用。",
     "evidenceLine": 15,
     "evidence": "export const RESPONSE_PLAN_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/calendar/timeContract.js",
+    "layer": "shared-contract",
+    "responsibility": "Phase 1 确定性日程时间契约：新建/局部更新的时间、全天与提醒偏移校验（纯函数零 IO，显式 Asia/Shanghai 时区，不解析自然语言、不调模型）",
+    "evidenceLine": 17,
+    "evidence": "export const DEFAULT_TIME_ZONE = 'Asia/Shanghai';"
+  },
+  {
+    "file": "server/tomorrow/execution/operationLedger.js",
+    "layer": 3,
+    "responsibility": "Phase 1 持久化执行账本：owner 隔离的幂等/重放/冲突、终态状态机和 UNKNOWN 保持，基于 SQLite",
+    "evidenceLine": 56,
+    "evidence": "export const OPERATION_LEDGER_TABLE = 'tomorrow_operation_ledger';"
+  },
+  {
+    "file": "server/tomorrow/execution/calendarKernel.js",
+    "layer": 4,
+    "responsibility": "Phase 1 日历/提醒确定性执行内核：幂等、版本 CAS、写后回读、UNKNOWN、部分成功、owner 隔离，复用 registry 以外的领域服务；待 Phase 2 接入主链",
+    "evidenceLine": 115,
+    "evidence": "export const CALENDAR_KERNEL_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/readModels/turnState.js",
+    "layer": 3,
+    "responsibility": "Phase2A Turn Engine 只读日程状态读取模型（L3）：每次调用经真实 calendar/eventStore.listScheduleEvents 新鲜读取 actor 未软删日程，按 start ASC 输出紧凑白名单字段与 hasMore/returned/limit/readAt；不缓存、不写库，非法入参显式抛错、读取异常不吞。",
+    "evidenceLine": 31,
+    "evidence": "export function readTurnScheduleState(actor, { nowMs = Date.now(), limit = 50 } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/turnEngine/tools.js",
+    "layer": 4,
+    "responsibility": "turnEngine 只读工具层（L4）：两个只读工具 get_calendar_state / get_task_state 的 function schema、同口径严格参数校验、events/tasks 白名单投影；写/未知工具 fail-closed；注入 readScheduleState/readTaskState 每次新鲜读取，actor/nowMs 不可由模型覆盖；无任何写函数、零模块依赖。",
+    "evidenceLine": 281,
+    "evidence": "export async function executeReadOnlyTurnTool(name, rawArgs, context = {}) {"
+  },
+  {
+    "file": "server/tomorrow/turnEngine/loop.js",
+    "layer": 4,
+    "responsibility": "turnEngine 最小只读 tool-call 循环（L4；最终回答不做内容检测；Phase2C-3 两域完整快照覆盖）：任何最终回答前 get_calendar_state 与 get_task_state 必须各至少一次成功且为完整快照读（无有效 query：缺失/空串/纯空白，trim 后为空；且生效 limit===50；缺省 20 或更小 limit 不算）；仅完整快照成功调用置 scheduleRead/taskRead 覆盖，带 query/较小 limit 的成功调用仍执行并计 reads/审计但不置覆盖（重复/别名/query 不可绕过）；limit:50 且 hasMore:true 仍算覆盖（不猜缺失内容）；只读一域或仅局部读就 final→TURN_REQUIRED_READ_MISSING；首轮 toolChoice required，之后按缺失域强制对象 toolChoice（缺任务→{name:\"get_task_state\"}、缺日程→{name:\"get_calendar_state\"}；两域都缺完整覆盖时：一域仅局部读过→强制另一域，两域都只局部读过→先强制 get_calendar_state，都未读过→required）；两域完整覆盖后 auto（每轮重算；忽略强制工具 fail-closed，触顶→TURN_MAX_TOOL_ROUNDS）；assistant.tool_calls 原文回填（出站深拷贝）、只信两工具 allowlist；6 失败码、上限、历史 12 条 user/assistant、严格 actor/ok/nowMs、validateReadOnlyTurnInput 导出、两 reader 必填依赖注入不变；prompt 明确完整快照（无 query + limit:50）才满足、局部查询可额外使用、hasMore 不猜。",
+    "evidenceLine": 310,
+    "evidence": "export async function runReadOnlyTurn(options = {}) {"
+  },
+  {
+    "file": "server/tomorrow/turnEngine/shadow.js",
+    "layer": 4,
+    "responsibility": "turnEngine shadow 只读薄入口（L4，仅 import ./loop.js）：先 validateReadOnlyTurnInput 再只转调 runReadOnlyTurn（callModel/readScheduleState 全注入），不自行调真实 LLM/不读写 DB/不接生产/不返回用户路径；返回 {...turn, mode:TURN_SHADOW_MODE(\"shadow\"), readOnly:true}；仅入口参数校验失败 SHADOW_INVALID_INPUT，其它运行时异常固定 SHADOW_FAILED（不回显原始错误、不宣称未调用模型）。",
+    "evidenceLine": 34,
+    "evidence": "export async function runShadowReadOnlyTurn(options = {}) {"
+  },
+  {
+    "file": "server/tomorrow/turnEngine/taskState.js",
+    "layer": 4,
+    "responsibility": "turnEngine 只读任务状态读取模型（L4）：readTurnTaskState(actor,{nowMs,limit}) 每次新鲜经 application/tasks.js listTasks(actor,limit+1) 读当前 actor 全部任务（含 done/cancelled，最新在前），仅投影 10 键白名单（id,title,status,disposition,dueAt,completedAt,updatedAt,createdAt,projectId,version；无 description/result/checkpoint/owner 等）；hasMore 用 limit+1；actor 非空 string、limit 1..50、nowMs 有限校验；读取异常原样上抛不吞；不写任务、无缓存。",
+    "evidenceLine": 69,
+    "evidence": "export function readTurnTaskState(actor, { nowMs = Date.now(), limit = 50 } = {}) {"
   }
 ]

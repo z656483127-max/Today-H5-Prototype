@@ -72,7 +72,7 @@
       if (v === 'closed') { return false; }
       if (v === 'open') { return true; }
     } catch (e) {}
-    return true; /* 首次进来展开；收起后记住，下次保持收起 */
+    return false; /* 首次收起，之后尊重用户的展开选择。 */
   }
   function saveOpen(open) {
     try { localStorage.setItem(STORE_KEY, open ? 'open' : 'closed'); } catch (e) {}
@@ -244,6 +244,12 @@
     more.textContent = state.loading ? '换一批…' : '换一批';
     more.disabled = !!state.loading;
     more.setAttribute('aria-label', '换一批动态建议');
+    var library = document.createElement('button');
+    library.type = 'button';
+    library.className = 'tmn-insp-more';
+    library.setAttribute('data-sub', 'ideas');
+    library.textContent = '更多点子';
+    head.appendChild(library);
     head.appendChild(more);
     panel.appendChild(head);
 
@@ -304,6 +310,24 @@
         : state.mode === 'mixed' ? '部分按你的安排 · 点一下填进输入框'
         : '按你现在的安排 · 点一下填进输入框';
     }
+    // 点子库复用对话中的这一批建议，不再发起第二次建议请求。
+    var quick = document.getElementById('ideaQuick');
+    var list = document.getElementById('ideaQuickList');
+    if (quick && list) {
+      list.replaceChildren();
+      state.items.forEach(function(it) {
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'mine-row';
+        row.textContent = it.text;
+        row.addEventListener('click', function() {
+          document.querySelector('.tab[data-tab="chat"]').click();
+          pick(it.text, it.id);
+        });
+        list.appendChild(row);
+      });
+      quick.hidden = !list.childElementCount;
+    }
     applyComposerPlaceholder();
   }
 
@@ -317,6 +341,7 @@
     }
     if (!usable) { toast('输入框暂时不可用，稍后再试'); return; }
     if (id) { coolAdd(id); } /* 点过 → 当日冷却 */
+    if (input.value.trim()) text = input.value + '\n' + text;
     input.value = text;
     try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {} /* 触发原 autoGrow / 发送按钮态 */
     try { input.focus({ preventScroll: false }); } catch (e2) { try { input.focus(); } catch (e3) {} }
@@ -355,9 +380,9 @@
     bar.className = 'tmn-insp';
     bar.setAttribute('data-tmn-insp', '1');
     bar.innerHTML = '<button type="button" class="tmn-insp-toggle" id="tmInspToggle" aria-expanded="false" aria-controls="tmInspPanel">' +
-        '<span class="tmn-insp-ic">' + ICON_SPARK + '</span><span class="tmn-insp-name">灵感</span>' +
+        '<span class="tmn-insp-ic">' + ICON_SPARK + '</span><span class="tmn-insp-name">点子库</span>' +
         '<span class="tmn-insp-hint">按你现在的安排，点一下填进输入框</span>' + ICON_CHEV + '</button>' +
-      '<div class="tmn-insp-panel" id="tmInspPanel" role="group" aria-label="此刻可做：根据你的数据生成的灵感建议" hidden></div>';
+      '<div class="tmn-insp-panel" id="tmInspPanel" role="group" aria-label="点子库快捷建议" hidden></div>';
     panel = bar.querySelector('#tmInspPanel');
     toggle = bar.querySelector('#tmInspToggle');
     hintEl = bar.querySelector('.tmn-insp-hint');
@@ -418,6 +443,8 @@
   function fillQuickChips(container, items, surface, error) {
     while (container.firstChild) { container.removeChild(container.firstChild); }
     items.forEach(function (it) {
+      // 通用能力提问与技能清单重复，保留直接打开清单的操作。
+      if (surface === 'chat' && container.closest('#chatBody .chips') && it.starter && it.text === '我还能做什么') return;
       var b = document.createElement('button');
       b.type = 'button';
       b.className = surface === 'today' ? 'btn btn-quiet' : 'chip';
@@ -439,6 +466,7 @@
     if (surface === 'today') { try { if (typeof window.goTab === 'function') { window.goTab('chat'); } } catch (e) {} }
     var input = document.getElementById('composerInput');
     if (!input) { return; }
+    if (input.value.trim()) text = input.value + '\n' + text;
     input.value = text;
     try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (e2) {}
     var focus = function () {

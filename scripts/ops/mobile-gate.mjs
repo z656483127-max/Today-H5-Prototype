@@ -77,26 +77,51 @@ try {
   await page.goto(base+'/tomorrow.html');
   await page.locator('#page-today').waitFor({state:'attached'});
   await wait(4500);
-  const metrics = await page.evaluate(() => ({
-    boxes:[...document.querySelectorAll("#page-chat > *,#tmInspPanel")].filter(e=>e.offsetHeight).map(e=>[e.id,e.className,e.offsetHeight]),shifts:window.shifts, cls: window.gateCls, overflow: document.documentElement.scrollWidth - innerWidth,
-    js: performance.getEntriesByType('resource').filter(e => e.initiatorType==='script')
-      .reduce((total,e)=>total+e.decodedBodySize,0)
-  }));
+  const metrics = await page.evaluate(() => {
+    // 双预算：初始静态脚本（early/main/chat/defer/tm-core/qa）与全部已加载脚本（含 defer-lazy 等）分开统计。
+    // 延迟模块的 URL 来自仍在 DOM 中的占位节点，避免把 DOMContentLoaded 后立即加载的 lazy 误算成初始脚本。
+    const lazyPaths = new Set([...document.querySelectorAll('script[data-tm-lazy][data-src]')]
+      .map(n => new URL(n.getAttribute('data-src'), location.href).pathname));
+    const scripts = performance.getEntriesByType('resource').filter(e => e.initiatorType==='script');
+    const js = scripts.reduce((total,e)=>total+e.decodedBodySize,0);
+    const lazyJs = scripts.filter(e => lazyPaths.has(new URL(e.name, location.href).pathname))
+      .reduce((total,e)=>total+e.decodedBodySize,0);
+    return {
+      boxes:[...document.querySelectorAll("#page-chat > *,#tmInspPanel")].filter(e=>e.offsetHeight).map(e=>[e.id,e.className,e.offsetHeight]),shifts:window.shifts, cls: window.gateCls, overflow: document.documentElement.scrollWidth - innerWidth,
+      js, initialJs: js - lazyJs, lazyJs, lazyPaths: [...lazyPaths]
+    };
+  });
   const duplicates = [...requests].filter(([,n])=>n>1).map(([url,n])=>[new URL(url).pathname,n]);
   console.log(JSON.stringify({metrics,errors,duplicates}));
   assert.deepEqual(errors, []);
   assert.deepEqual(duplicates, []);
   assert.equal(requests.get(base+'/api/tomorrow/session'),1);
   assert.equal(requests.get(base+'/api/tomorrow/ui-manifest'),1);
-  assert.ok(metrics.js > 0 && metrics.js <= 900*1024);
+  assert.ok(metrics.initialJs > 0 && metrics.initialJs <= 800*1024, 'classic 初始静态脚本超过 800 KiB 预算');
+  assert.ok(metrics.js > 0 && metrics.js <= 900*1024, 'classic 全部脚本超过 900 KiB 预算');
+  assert.ok(metrics.lazyJs > 0, 'defer-lazy 应在 DOMContentLoaded 后加载并计入总 JS 而非初始脚本');
   assert.ok(metrics.cls <= 0.022);
   assert.ok(metrics.overflow <= 0);
   assert.equal(await page.locator('#tmnQuizOpen').count(),0);
+  assert.ok(await page.locator('#tmInspPanel').isHidden());
+  await page.locator('#chatBody [data-v4-skills]').first().waitFor({timeout:5000});
+  assert.equal(await page.locator('#chatBody .chips button:text-is("我还能做什么")').count(),0);
   for (const tab of ['tasks','memory','today']) {
     await page.locator('.tab[data-tab="'+tab+'"]').click();
     await page.locator('#page-'+tab).waitFor({state:'visible'});
+    if (tab === 'tasks') {
+      const routine = page.locator('#v4Routines summary');
+      await routine.waitFor({timeout:5000});
+      const form = page.locator('#v4Routines form');
+      assert.ok(await form.isHidden());
+      await routine.press('Enter');
+      assert.ok(await form.isVisible());
+      await routine.press('Enter');
+    }
     if(tab==='memory') await page.locator('#tmnQuizOpen').waitFor({state:'visible',timeout:5000});
   }
+  await page.locator('#briefCard').waitFor({timeout:5000});
+  await page.waitForFunction(() => document.querySelector('#briefEntry')?.hidden, null, {timeout:5000});
   const diagnostics = await page.evaluate(() => {
     const t = window.TM.telemetry;
     const before = t.daily();
@@ -145,6 +170,51 @@ try {
   assert.deepEqual(results,[[403,401,503],'3',1,1]);
   assert.equal(calls,4);
   await page.setViewportSize({width:320,height:568});
+  const backFrom = async id => {
+    const panel = page.locator('#page-'+id);
+    assert.ok(await panel.isVisible());
+    assert.ok(await panel.locator('.sp-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    await panel.locator('[data-sub-back]').click({timeout:5000});
+    assert.ok(await panel.isHidden());
+  };
+  await page.locator('#todaySched [data-sub=calendar]').click();
+  await page.locator('#schedAdd').waitFor({timeout:5000});
+  await backFrom('calendar');
+  await page.locator('#todaySched [data-sub=review]').click();
+  await page.locator('#page-review #reviewCard [data-review-kind=month]').waitFor({timeout:5000});
+  await backFrom('review');
+  assert.ok(await page.locator('#page-today').isVisible());
+  await page.locator('.tab[data-tab=tasks]').click();
+  await page.locator('[data-task-view=board]').click();
+  await page.locator('#taskSchedEntry').click();
+  await backFrom('calendar');
+  assert.equal(await page.locator('[data-task-view=board]').getAttribute('aria-selected'),'true');
+  await page.locator('.tab[data-tab=mine]').click();
+  assert.ok(await page.locator('#page-mine #reviewCard').isHidden());
+  await page.evaluate(() => window.__tmOpenSchedDay('2026-12-11T05:00:00Z'));
+  await backFrom('calendar');
+  const menuButton = page.locator('#page-mine .page-menu-btn');
+  await menuButton.click({timeout:5000});
+  assert.equal(await page.locator(".ntf-entry:visible").count(),0);
+  assert.ok(await page.locator('#drawerClose').evaluate(e=>e===document.activeElement));
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await page.locator('#drawerNew').evaluate(e=>e===document.activeElement));
+  await page.locator('#drawerSearch').fill('点子库');
+  await page.locator('#drawer [data-dsub=ideas]').click({timeout:5000});
+  await page.locator('#page-ideas .back-btn').waitFor({timeout:5000});
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#page-ideas').isHidden());
+  assert.ok(await menuButton.evaluate(e=>e===document.activeElement));
+  await page.locator('#drawerWrap').waitFor({state:'hidden',timeout:3000});
+  await page.locator('#personalSettings > summary').press('Enter');
+  await page.locator('#personalSettings [data-sub=profile] b').click({timeout:5000});
+  await page.locator('#page-profile .back-btn').click({timeout:5000});
+  assert.ok(await page.locator('#page-profile').isHidden());
+  await page.locator('#personalSettings > summary').press('Enter');
+  await page.locator('.tab[data-tab=memory]').click();
+  await page.locator('#reviewMemory').click({timeout:5000});
+  await page.locator('#memoryReview').waitFor({state:'visible',timeout:5000});
+  await page.keyboard.press('Escape');
   await page.locator('.tab[data-tab=chat]').click();
   await page.locator('#composer').waitFor({state:'visible'});
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth &&
@@ -176,6 +246,54 @@ try {
     return box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom <= innerHeight &&
       box.left >= 0 && box.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
   }), '恢复后草稿框完整可见');
+  // 两个独立资源分别模拟持续失败和第二次成功。重复扫描不能重置重试预算。
+  const attemptsById = {broken:0, recovered:0};
+  await page.route('**/fixture-lazy-*.js', route => {
+    const id = route.request().url().split('-').pop().slice(0,-3);
+    if (++attemptsById[id] === 1 || id === 'broken') return route.abort();
+    return route.fulfill({contentType:'text/javascript',body:'void 0'});
+  });
+  await page.evaluate(() => {
+    window.lazyEvents = [];
+    for (const type of ['tm:lazy-loaded','tm:lazy-load-failed']) {
+      document.addEventListener(type, e => {
+        if (['broken','recovered'].includes(e.detail.id)) window.lazyEvents.push(type + '/' + e.detail.id);
+      });
+    }
+    for (const id of ['broken','recovered']) {
+      const node = document.createElement('script');
+      node.dataset.tmLazy = id;
+      node.dataset.src = '/fixture-lazy-' + id + '.js';
+      document.head.appendChild(node);
+    }
+    window.__tmLoadLazy();
+    window.__tmLoadLazy();
+  });
+  await page.waitForFunction(() => window.lazyEvents.length >= 2, null, {timeout:6000});
+  await page.evaluate(() => window.__tmLoadLazy());
+  await wait(1000);
+  assert.deepEqual(attemptsById, {broken:2, recovered:2});
+  assert.deepEqual(await page.evaluate(() => window.lazyEvents.sort()),
+    ['tm:lazy-load-failed/broken','tm:lazy-loaded/recovered']);
+  // 同一份草稿跨页保留，点子只追加、不发送。
+  await input.blur();
+  await page.locator('.tab[data-tab=mine]').click();
+  assert.equal(await page.locator('#page-mine #exportMyData').count(), 1);
+  assert.equal(await page.locator('#notifySettings #v4TimingRow').count(), 1);
+  await page.locator('#personalSettings > summary').press('Enter');
+  await page.locator('#profileOpen').click();
+  await page.locator('#profileName').waitFor({state:'visible',timeout:5000});
+  assert.equal(await page.locator('#personalSettings #dimList > *').count(), 6);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.locator('.tab[data-tab=chat]').click();
+  const library = page.locator('#tmInspPanel [data-sub=ideas]');
+  if (!await library.isVisible()) await page.locator('#tmInspToggle').click();
+  await library.click({timeout:5000});
+  const suggestion = page.locator('#ideaQuickList button').first();
+  const ideaText = await suggestion.innerText({timeout:5000});
+  await suggestion.click();
+  assert.equal(await input.inputValue(), draft + '\n' + ideaText);
+  assert.ok(await input.isVisible());
   await page.goto(base+'/health-mock.html');
   await page.locator('#metrics > *').first().waitFor({timeout:10000});
   assert.deepEqual(errors, []);

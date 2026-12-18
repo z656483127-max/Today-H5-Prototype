@@ -256,6 +256,198 @@ test('P0-1 已有提醒的日程（adjust 模式）：提前15分钟 → 改成�
   assert.deepEqual(se.getEventFor(actor, ev.event.id).body.event.reminders, [15]);
 });
 
+// ============ Phase 1.5B：规则链日程写入口强制 expectedVersion CAS ============
+
+test('Phase1.5B workActions CAS：重复补齐 end+reminders 合并成一个 patch 单次提交（version 1→2，字段同次生效）', () => {
+  const actor = 'u-cas-seq';
+  const first = wa.performEvent({ actor, text: '明天9点CAS串行对齐会', nowMs: NOW });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.duplicate, false);
+  assert.equal(first.event.version, 1, '新建 version=1');
+  assert.equal(first.event.end, null);
+  assert.deepEqual(first.event.reminders, []);
+
+  // 同 title+start 第二次：补齐 end 与 reminders → 合并成一个 patch，仅一次 CAS 更新（v1→v2）。
+  // 不能拆成两次 update（否则第二段失败时 end 已落库，出现部分写）；version=2 即证明只提交了一次。
+  const second = wa.performEvent({ actor, text: '明天9点到10点CAS串行对齐会，提前15分钟提醒我', nowMs: NOW });
+  assert.equal(second.ok, true, JSON.stringify(second));
+  assert.equal(second.duplicate, true);
+  assert.equal(second.event.id, first.event.id, '仍是同一条日程');
+  assert.equal(second.event.end, '2026-12-15T02:00:00.000Z');
+  assert.deepEqual(second.event.reminders, [15]);
+  assert.equal(second.event.version, 2, 'end 与 reminders 一次原子提交：version 1→2（不是 3）');
+  assert.match(second.receiptText, /已设提醒：.*9:00–10:00.*CAS串行对齐会/);
+  const remEvent = second.events.find((e) => e.event === 'reminder.created');
+  assert.ok(remEvent, '新提醒事件照常产生');
+  assert.equal(remEvent.data.eventId, first.event.id);
+  assert.equal(remEvent.data.minutesBefore, 15);
+  assert.equal(remEvent.data.fireAt, '2026-12-15T00:45:00.000Z', 'fireAt 用返回 event 的 start 反推（09:00 - 15min）');
+  assert.equal(remEvent.data.version, 2, 'reminder.created 用返回 event 的新 version=2');
+  const stored = se.getEventFor(actor, first.event.id).body.event;
+  assert.equal(stored.version, 2, 'stored version 只推进一次');
+  assert.equal(stored.end, '2026-12-15T02:00:00.000Z');
+  assert.deepEqual(stored.reminders, [15]);
+  assert.equal(se.listEventsFor(actor, { limit: 50 }).body.items.filter((e) => e.title === 'CAS串行对齐会').length, 1, '不新建第二条日程');
+});
+
+test('Phase1.5B workActions CAS：只改一种字段（只补 end / 只补 reminders）也照常单次提交（1→2）', () => {
+  // 只补 end：reminders 为空，patch 只有 end；一次更新 v1→v2。
+  const endActor = 'u-cas-end-only';
+  const a1 = wa.performEvent({ actor: endActor, text: '明天9点CAS只补时长会', nowMs: NOW });
+  assert.equal(a1.ok, true, JSON.stringify(a1));
+  assert.equal(a1.event.version, 1);
+  assert.equal(a1.event.end, null);
+  const a2 = wa.performEvent({ actor: endActor, text: '明天9点到10点CAS只补时长会', nowMs: NOW });
+  assert.equal(a2.ok, true, JSON.stringify(a2));
+  assert.equal(a2.duplicate, true);
+  assert.equal(a2.event.id, a1.event.id);
+  assert.equal(a2.event.version, 2, '只补 end 也是单次更新 1→2');
+  assert.equal(a2.event.end, '2026-12-15T02:00:00.000Z');
+  assert.deepEqual(a2.event.reminders, []);
+  assert.equal((a2.events || []).length, 0, '没有新增提醒就不产生 reminder.created');
+  const aStored = se.getEventFor(endActor, a1.event.id).body.event;
+  assert.equal(aStored.version, 2);
+  assert.equal(aStored.end, '2026-12-15T02:00:00.000Z');
+
+  // 只补 reminders：end 不变，patch 只有 reminders；一次更新 v1→v2。
+  const remActor = 'u-cas-rem-only';
+  const b1 = wa.performEvent({ actor: remActor, text: '明天9点CAS只补闹钟会', nowMs: NOW });
+  assert.equal(b1.ok, true, JSON.stringify(b1));
+  assert.equal(b1.event.version, 1);
+  assert.deepEqual(b1.event.reminders, []);
+  const b2 = wa.performEvent({ actor: remActor, text: '明天9点CAS只补闹钟会，提前15分钟提醒我', nowMs: NOW });
+  assert.equal(b2.ok, true, JSON.stringify(b2));
+  assert.equal(b2.duplicate, true);
+  assert.equal(b2.event.id, b1.event.id);
+  assert.equal(b2.event.version, 2, '只补 reminders 也是单次更新 1→2');
+  assert.equal(b2.event.end, null);
+  assert.deepEqual(b2.event.reminders, [15]);
+  assert.deepEqual(b2.events.map((e) => e.event), ['reminder.created']);
+  assert.equal(b2.events[0].data.fireAt, '2026-12-15T00:45:00.000Z');
+  assert.equal(b2.events[0].data.version, 2, '单补 reminders：reminder.created 也带返回 event 的新 version=2');
+  const bStored = se.getEventFor(remActor, b1.event.id).body.event;
+  assert.equal(bStored.version, 2);
+  assert.deepEqual(bStored.reminders, [15]);
+});
+
+test('Phase1.5B workActions CAS：5 条提醒 + 新增第 6 条（同时补 end）→ 校验失败零写入，stored end/version/reminders 均不变', () => {
+  const actor = 'u-cas-limit';
+  const title = 'CAS上限边界会';
+  const created = se.createEventFor(actor, {
+    title, start: '2026-12-15T09:00:00+08:00', end: '2026-12-15T09:30:00+08:00', reminders: [0, 5, 10, 15, 30],
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = created.body.event.id;
+  assert.equal(created.body.event.version, 1);
+  assert.equal(created.body.event.end, '2026-12-15T01:30:00.000Z');
+  assert.deepEqual(created.body.event.reminders, [0, 5, 10, 15, 30], '已有 5 条提醒（上限）');
+
+  // 重复补齐：想同时把 end 改到 10:00 并新增第 6 条提醒（提前 60 分钟）。
+  // 单次合并 patch 在 L4 校验阶段被拒（reminders 6 条 > 上限 5）→ end 也不能落库。
+  const out = wa.performEvent({ actor, text: '明天9点到10点CAS上限边界会，提前60分钟提醒我', nowMs: NOW });
+  assert.equal(out.ok, false, '超上限必须失败：' + JSON.stringify(out));
+  assert.equal(out.duplicate, true);
+  assert.equal(out.status, 400);
+  assert.equal(out.code, 'event.reminder_limit');
+  assert.match(out.message, /最多设 5 条提醒/);
+  assert.match(out.message, /已有 5 条/);
+  assert.equal(out.event, undefined, '失败不返回伪成功 event');
+  const stored = se.getEventFor(actor, id).body.event;
+  assert.equal(stored.version, 1, '校验失败零写入：version 不变');
+  assert.equal(stored.end, '2026-12-15T01:30:00.000Z', '校验失败零写入：end 保持原值（不被改成 10:00）');
+  assert.deepEqual(stored.reminders, [0, 5, 10, 15, 30], '校验失败零写入：reminders 保持原 5 条');
+  assert.equal(stored.title, title, 'title 不变');
+  assert.equal(se.listEventsFor(actor, { limit: 50 }).body.items.filter((e) => e.title === title).length, 1, '不新建第二条日程');
+});
+
+test('Phase1.5B workActions CAS：重复补齐读到旧 version 后被别处修改 → 409 如实失败、不覆盖、不新建', () => {
+  const actor = 'u-cas-conflict';
+  const first = wa.performEvent({ actor, text: '明天9点CAS并发评审会', nowMs: NOW });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const id = first.event.id;
+  assert.equal(first.event.version, 1);
+
+  // 模拟并发：performEvent 的查重读出 existing（v1）之后、落库之前，别处已把它改成 v2。
+  // 通过在查重那一处 Array.prototype.find 返回前推进版本，确定性复现「读-改-写之间被并发修改」。
+  const origFind = Array.prototype.find;
+  let bumped = null;
+  Array.prototype.find = function(cb, thisArg){
+    const found = origFind.call(this, cb, thisArg);
+    if(bumped === null && found && found.id === id){
+      bumped = 'bumping';
+      bumped = se.updateEventFor(actor, id, { title: '别处改的标题', expectedVersion: first.event.version });
+    }
+    return found;
+  };
+  let conflicted;
+  try {
+    conflicted = wa.performEvent({ actor, text: '明天9点到10点CAS并发评审会，提前15分钟提醒我', nowMs: NOW });
+  } finally {
+    Array.prototype.find = origFind;
+  }
+
+  assert.ok(bumped && bumped.status === 200, '并发写入应成功推进版本：' + JSON.stringify(bumped && bumped.body));
+  assert.equal(bumped.body.event.version, 2);
+  assert.equal(conflicted.ok, false, '陈旧版本必须如实失败：' + JSON.stringify(conflicted));
+  assert.equal(conflicted.status, 409);
+  assert.equal(conflicted.code, 'event.version_conflict');
+  assert.match(conflicted.message, /日程已被别处修改，请刷新后再试/);
+  const stored = se.getEventFor(actor, id).body.event;
+  assert.equal(stored.title, '别处改的标题', '不得覆盖别处的修改');
+  assert.equal(stored.end, null, '冲突时 end 未写入');
+  assert.deepEqual(stored.reminders, [], '冲突时 reminders 未写入');
+  assert.equal(stored.version, 2, 'version 停在别处写入的 2（本次单次 CAS 零写）');
+  assert.equal(se.listEventsFor(actor, { limit: 50 }).body.items.filter((e) => e.id === id).length, 1, '不新建第二条日程');
+  assert.equal(se.listEventsFor(actor, { limit: 50 }).body.items.filter((e) => e.title === 'CAS并发评审会').length, 0, '原日程标题已被别处改掉，未新建同名日程');
+});
+
+test('Phase1.5B workActions CAS：追问改提醒读到旧 version 后被别处修改 → 409 如实失败、不覆盖提醒', () => {
+  const actor = 'u-cas-fu-conflict';
+  const created = wa.performEvent({ actor, text: '明天9点提醒我CAS追问答辩', nowMs: NOW, conversationId: 'c1', turnId: 't' });
+  assert.equal(created.ok, true, JSON.stringify(created));
+  const id = created.event.id;
+  assert.deepEqual(created.event.reminders, [0]);
+  assert.equal(created.event.version, 1);
+
+  // applyFollowupReply 先 getEventFor 读 ev（v1），再解析 followup 才写。用 getter 在解析时推进版本，
+  // 确定性模拟「读取后被别处修改」，验证其 updateEventFor 确实带了 expectedVersion 且冲突如实失败。
+  let bumped = null;
+  const followup = {
+    get kind(){
+      if(bumped === null){
+        bumped = 'bumping';
+        bumped = se.updateEventFor(actor, id, { title: '别处改的标题', expectedVersion: 1 });
+      }
+      return 'lead';
+    },
+    minutesBefore: 15,
+  };
+  const out = wa.applyFollowupReply({ actor, text: '', followup, eventId: id, conversationId: 'c1', nowMs: NOW });
+  assert.ok(bumped && bumped.status === 200, '并发写入应成功推进版本：' + JSON.stringify(bumped && bumped.body));
+  assert.equal(bumped.body.event.version, 2);
+  assert.equal(out.ok, false, '陈旧版本必须如实失败：' + JSON.stringify(out));
+  assert.equal(out.status, 409);
+  assert.equal(out.code, 'followup.version_conflict');
+  assert.match(out.message, /日程已被别处修改，请刷新后再试/);
+  const stored = se.getEventFor(actor, id).body.event;
+  assert.equal(stored.title, '别处改的标题', '不得覆盖别处的修改');
+  assert.deepEqual(stored.reminders, [0], '冲突时提醒不得被覆盖为 15');
+  assert.equal(stored.version, 2);
+});
+
+test('Phase1.5B workActions 静态接线：两处 updateEventFor 都带 expectedVersion；重复补齐只调用一次 updateEventFor（合并 patch），无 allowLegacy 绕过', () => {
+  const src = fs.readFileSync(new URL('./application/workActions.js', import.meta.url), 'utf8');
+  const callSites = [...src.matchAll(/updateEventFor\(actor,[^;]*?expectedVersion:\s*baseVersion\s*\}\)/g)];
+  assert.equal(callSites.length, 2, '两处 updateEventFor（重复补齐 + 追问改提醒）都应显式传 expectedVersion: baseVersion');
+  assert.equal((src.match(/updateEventFor\(actor,/g) || []).length, 2, '不得存在不带 expectedVersion 的 updateEventFor 调用');
+  assert.equal((src.match(/updateEventFor\(actor, existing\.id/g) || []).length, 1, '重复补齐只能有一次 updateEventFor（end+reminders 合并成单次原子提交）');
+  assert.match(src, /\{ \.\.\.patch, expectedVersion: baseVersion \}/, '重复补齐用合并后的 patch + expectedVersion 单次提交');
+  assert.ok(!/updateEventFor\(actor, existing\.id, \{ end/.test(src), '不得先单独更新 end');
+  assert.ok(!/updateEventFor\(actor, existing\.id, \{ reminders: next/.test(src), '不得再单独更新 reminders');
+  assert.ok(!/allowLegacy|skipVersion|bypassCas/i.test(src), '不得加入绕过 CAS 的后门');
+  assert.match(src, /const VERSION_CONFLICT_TEXT = '日程已被别处修改，请刷新后再试'/, '冲突提示文案统一');
+});
+
 test('P0-3 到点投递：提醒记录/去重/错过补发一次/已读；例程到点也记通知', () => {
   const actor = 'u-deliver-' + Math.random().toString(36).slice(2, 6);
   const NOWD = Date.parse('2026-12-20T04:40:00-08:00'); // 2026-12-20 20:40 +08 → 明天=12-21（避开其它用例的事件时间）

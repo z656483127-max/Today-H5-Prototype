@@ -458,15 +458,17 @@ test('越权 · events：B 对 A 的事件 GET/PATCH/DELETE → 404，A 的事�
   assert.equal(created.status, 201, 'A 建事件: ' + created.raw);
   const id = created.json.event.id;
   assert.ok(id);
+  const version = created.json.event.version;
+  assert.equal(version, 1, '新建日程 version=1（CAS 起始版本）');
   const pathname = '/api/tomorrow/events/' + encodeURIComponent(id);
   const item = { eventId: id };
 
-  // B 改（带提醒）→ 404，且响应不回显 A 的标题
-  let r = await call(eventItemRoute.PATCH, { method: 'PATCH', session: authB, pathname, params: item, body: { title: 'B 篡改', reminders: [{ minutesBefore: 5 }] } });
+  // B 改（带提醒 + 合法 expectedVersion）→ 404，且响应不回显 A 的标题
+  let r = await call(eventItemRoute.PATCH, { method: 'PATCH', session: authB, pathname, params: item, body: { title: 'B 篡改', reminders: [{ minutesBefore: 5 }], expectedVersion: version } });
   assert.equal(r.status, 404, '他人 PATCH 必须 404: ' + r.raw);
   assert.equal(r.raw.includes('A 的评审会'), false, '404 不回显他人事件内容');
-  // B 删 → 404
-  r = await call(eventItemRoute.DELETE, { method: 'DELETE', session: authB, pathname, params: item });
+  // B 删（带合法 expectedVersion）→ 404
+  r = await call(eventItemRoute.DELETE, { method: 'DELETE', session: authB, pathname: pathname + '?expectedVersion=' + version, params: item });
   assert.equal(r.status, 404, '他人 DELETE 必须 404: ' + r.raw);
   // B 读 → 404
   r = await call(eventItemRoute.GET, { session: authB, pathname, params: item });
@@ -477,20 +479,24 @@ test('越权 · events：B 对 A 的事件 GET/PATCH/DELETE → 404，A 的事�
   assert.equal(mine.status, 200, mine.raw);
   assert.equal(mine.json.event.title, 'A 的评审会');
   assert.deepEqual(mine.json.event.reminders, []);
+  assert.equal(mine.json.event.version, version, '他人失败写入不得推进 A 的 version');
 
-  // service 层同样按 owner 拒绝
-  assert.equal(scheduleEvents.updateEventFor(authB.actor, id, { title: 'B service 篡改' }).status, 404);
-  assert.equal(scheduleEvents.deleteEventFor(authB.actor, id).status, 404);
+  // service 层同样按 owner 拒绝（带合法 expectedVersion，不能因缺版本先撞 400）
+  assert.equal(scheduleEvents.updateEventFor(authB.actor, id, { title: 'B service 篡改', expectedVersion: version }).status, 404);
+  assert.equal(scheduleEvents.deleteEventFor(authB.actor, id, { expectedVersion: version }).status, 404);
   assert.equal(scheduleEvents.getEventFor(authB.actor, id).status, 404);
 
-  // 匿名 → 401
+  // 匿名 → 401（鉴权先于应用层版本校验；不因缺 expectedVersion 变 400）
   const anon = await call(eventItemRoute.DELETE, { method: 'DELETE', pathname, params: item });
   assert.equal(anon.status, 401);
+  const anonPatch = await call(eventItemRoute.PATCH, { method: 'PATCH', pathname, params: item, body: { title: '匿名篡改' } });
+  assert.equal(anonPatch.status, 401);
 
   const after = await call(eventItemRoute.GET, { session: authA, pathname, params: item });
   assert.equal(after.status, 200);
   assert.equal(after.json.event.title, 'A 的评审会');
   assert.deepEqual(after.json.event.reminders, []);
+  assert.equal(after.json.event.version, version);
 });
 
 test('PATCH /events/:id 支持 reminders（P0-1 依赖）：{minutesBefore:15} 落库；重复确认不叠加；非法值 400 不改原值', async () => {
@@ -503,36 +509,58 @@ test('PATCH /events/:id 支持 reminders（P0-1 依赖）：{minutesBefore:15} �
   assert.ok(id);
   const pathname = '/api/tomorrow/events/' + encodeURIComponent(id);
   const params = { eventId: id };
-  const patch = (body) => call(eventItemRoute.PATCH, { method: 'PATCH', session: authA, pathname, params, body });
+  let version = created.json.event.version;
+  assert.equal(version, 1);
+  // Phase 1.5B：PATCH 必须带 expectedVersion；每次成功后用返回的新 version 继续（旧版本会被 409 拒绝）。
+  const patch = (body, expectedVersion = version) => call(eventItemRoute.PATCH, { method: 'PATCH', session: authA, pathname, params, body: { ...body, expectedVersion } });
   const get = () => call(eventItemRoute.GET, { session: authA, pathname, params });
 
-  // P0-1 的确认形态：PATCH { reminders: [{minutesBefore:15}] }
+  // P0-1 的确认形态：PATCH { reminders: [{minutesBefore:15}], expectedVersion }
   let p = await patch({ reminders: [{ minutesBefore: 15 }] });
   assert.equal(p.status, 200, p.raw);
   assert.equal(p.json.object, 'event');
+  assert.equal(p.json.event.version, version + 1, 'PATCH reminders 推进 version');
+  version = p.json.event.version;
   assert.equal(p.json.event.title, 'P0-1 提醒事件', 'PATCH reminders 不动其他字段');
   assert.deepEqual(p.json.event.reminders, [15], 'reminders 归一为分钟数数组（sorted）');
   let g = await get();
   assert.equal(g.status, 200);
   assert.deepEqual(g.json.event.reminders, [15], 'GET 回读 reminders 已落库');
+  assert.equal(g.json.event.version, version);
 
   // 重复确认同一提醒：去重，不叠加
   p = await patch({ reminders: [{ minutesBefore: 15 }] });
   assert.equal(p.status, 200, p.raw);
+  assert.equal(p.json.event.version, version + 1, '重复确认仍是一次成功写入，version+1');
+  version = p.json.event.version;
   assert.deepEqual(p.json.event.reminders, [15], '重复确认同一提醒不叠加');
   p = await patch({ reminders: [{ minutesBefore: 15 }, { minutesBefore: 5 }, { minutesBefore: 15 }] });
   assert.equal(p.status, 200, p.raw);
+  assert.equal(p.json.event.version, version + 1);
+  version = p.json.event.version;
   assert.deepEqual(p.json.event.reminders, [5, 15], '多条提醒去重并升序');
   g = await get();
   assert.deepEqual(g.json.event.reminders, [5, 15]);
+  assert.equal(g.json.event.version, version);
 
-  // 非法提醒值（负分钟）→ 400，原提醒不被改坏
+  // 非法提醒值（负分钟）→ 400，原提醒不被改坏，version 不推进
   p = await patch({ reminders: [{ minutesBefore: -1 }] });
   assert.equal(p.status, 400, p.raw);
+  assert.equal(p.json.code, 'demo.invalid_input');
   g = await get();
   assert.equal(g.status, 200);
   assert.deepEqual(g.json.event.reminders, [5, 15], '非法 PATCH 后 reminders 保持原值');
   assert.equal(g.json.event.title, 'P0-1 提醒事件');
+  assert.equal(g.json.event.version, version, '400 不推进 version');
+
+  // 用旧版本再 PATCH → 409 version_conflict，不覆盖；带当前版本再 PATCH → 200。
+  p = await patch({ reminders: [{ minutesBefore: 30 }] }, version - 1);
+  assert.equal(p.status, 409, p.raw);
+  assert.equal(p.json.code, 'version_conflict');
+  assert.equal(p.json.currentVersion, version);
+  g = await get();
+  assert.deepEqual(g.json.event.reminders, [5, 15], '409 不覆盖 reminders');
+  assert.equal(g.json.event.version, version, '409 不推进 version');
 });
 
 // =====================================================================================
