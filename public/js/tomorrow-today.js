@@ -618,8 +618,9 @@
      行为：首次调用拉取批次（limit=5，每批 3–7 张）；成功则渲染批次流并隐藏旧 #todayCards；
      409/410 显示冲突横幅（点刷新重拉）；404/401/网络失败则静默回落到旧 #todayCards（页面行为与补丁前一致）；
      200 但 0 批显示空态。tab 切回来只重渲染缓存，不重复拉取；冲突横幅里的刷新强制重拉。
-     反馈走真实链路：卡片反馈按钮由渲染器直连 POST /api/tomorrow/manage（再 GET 确认操作状态），
-     成功显示“已生效”，失败不假装成功。 */
+     反馈走真实链路（task-115）：卡片反馈按钮由渲染器直连独立用户入口 POST /api/tomorrow/feedback/card
+     （不依赖管理开关；四类动作同步返回真实 applied/错误码），成功显示“已生效”，失败不假装成功；
+     生效后清 GET 缓存并重拉当前批次，让判定变化（不感兴趣/反馈问题/调整偏好）反映到今日页。 */
   var todayBatchesCursor = null;
   var todayBatchesHasMore = false;
   var todayBatchesLoading = false;
@@ -644,6 +645,17 @@ var todayBatchesLoadSeq = 0; /* 2026-12-14：防过期响应覆盖新结果（�
   function todayBatchesOnFeedback(p){
     var phase = p.done ? '已生效' : (p.accepted ? '已受理/未完成' : '未提交');
     showToast('反馈状态：' + phase);
+    /* task-115：反馈生效后清掉 GET 缓存，后续任何 feed/批次读取都拿到新判定与回读；report/adjust 再重拉当前批次反映呈现变化。
+       「不感兴趣」不强制重拉：今日浏览视图按设计保留当天历史卡（判定已改 skip，真实推送/默认 feed 不再给），
+       重拉会抹掉卡内「已生效」回执，故保留当前 DOM 回执，缓存已失效、切换/刷新即读新状态。 */
+    if(p && p.done){
+      try { if(window.TomorrowAPI && typeof TomorrowAPI.invalidate === 'function') { TomorrowAPI.invalidate(); } } catch(e){}
+      if(p.action === 'report' || p.action === 'adjust'){
+        setTimeout(function(){
+          try { if(typeof todayBatchesLoadFirst === 'function'){ todayBatchesLoadFirst(true); } } catch(e){}
+        }, 260);
+      }
+    }
   }
   function todayBatchesRenderCard(slot, item){
     if(!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function'){

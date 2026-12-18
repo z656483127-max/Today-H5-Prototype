@@ -475,6 +475,8 @@ export function buildInboxView({ items = [], total = null, unread = null, nowMs 
 }
 
 // 读 inbox-view：与 /api/tomorrow/notifications 同一来源——先惰性补收，再列当前账号通知。
+// 错误口径（task-117）：通知文件不存在 = 合法空（200 空列表）；文件存在但损坏/读失败/版本不支持 = 503
+// demo.storage_error 错误信封，绝不伪装成 200 空（否则铃铛会把「读不了」显示成「没有到点提醒」）。
 export function readInboxView(actor, { nowMs = Date.now(), limit = 50, since = null } = {}) {
   const ms = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
   const limitRaw = limit === null || limit === undefined || limit === '' ? 50 : Number(limit);
@@ -487,12 +489,13 @@ export function readInboxView(actor, { nowMs = Date.now(), limit = 50, since = n
       if (Number.isFinite(parsed)) sinceMs = parsed;
     }
   }
-  try { collectDueDeliveries(actor, { nowMs: ms }); } catch { /* 收集失败不阻断读取（与 notifications 路由同口径） */ }
+  // 惰性补收失败不阻断读取；若属存储损坏/读失败，下面的严格读取仍会抛错并统一走 503。
+  try { collectDueDeliveries(actor, { nowMs: ms }); } catch { /* 由下一行的严格读取兜底报错 */ }
   let listed;
   try {
     listed = notificationsForActor(actor, { sinceMs, limit: lim });
   } catch {
-    listed = { items: [], total: 0, unread: 0 };
+    return { status: 503, body: errorBody('demo.storage_error', '通知暂时无法读取，请重试') };
   }
   return {
     status: 200,

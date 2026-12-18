@@ -45,7 +45,14 @@ function readSettings(actor) {
     else if (label === '语音输入' && out.voice.asr === null) { out.voice.asr = normOnOff(value); }
     else if (label === '语音合成' && out.voice.tts === null) { out.voice.tts = normOnOff(value); }
   });
-  return { object: 'settings', theme: out.theme, fontSize: out.fontSize, voice: out.voice };
+  const result = { object: 'settings', theme: out.theme, fontSize: out.fontSize, voice: out.voice };
+  // 读回统一：附带当前管理快照版本/哈希，供客户端在 MANAGE_BYPASS=1（CAS 权威）时带版本写入；
+  // 关态下这些字段只是只读元数据，POST 仍走既有旧表语义。
+  try {
+    const r = storeForOwner(actor).managementPreferences.read(actor);
+    if (r && r.ok) { result.version = r.snapshot.version; result.contentHash = r.snapshot.contentHash; }
+  } catch { /* metadata unavailable: legacy readback still returns values */ }
+  return result;
 }
 
 export async function GET(request) {

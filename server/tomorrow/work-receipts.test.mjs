@@ -1,7 +1,7 @@
 // work-receipts.test.mjs —— 2026-12-14 工作域第二轮 P0-4：历史回执可重建（additive）
 // 契约：
 //   ① 聊天轮里 generateReply emit 的领域事件（event.created / reminder.created / routine.created /
-//      artifact.created / memory.updated via explicit）→ 收集成 receipts 数组，随本轮 assistant 消息落库；
+//      artifact.created / memory.updated via explicit|auto|agent_commitment）→ 收集成 receipts 数组，随本轮 assistant 消息落库；
 //      user 消息、普通聊天（无领域事件）不写 receipts 字段（既有消息键集不变）。
 //   ② GET /api/tomorrow/messages（历史接口）原样返回 receipts（旧消息缺省不报错，不补空数组）。
 //   ③ 旧消息（无 receipts 字段）照常可读；JSON 与 SQLite 两种存储都能落库/回读 receipts。
@@ -292,7 +292,7 @@ test('⑨ SQLite 落库回读：tm_messages.body 保留 receipts；非法 receip
   assert.equal(store.list({ actor: 'sqlite-owner' }).items.length, 2, '非法写入未落库');
 });
 
-test('⑩ 采集器：工具分支 payload / 多回执顺序 / 去重 / artifact kind2 按模板反推 / 非 explicit 记忆不采', () => {
+test('⑩ 采集器：工具分支 payload / 多回执顺序 / 去重 / artifact kind2 按模板反推 / auto 记忆也采并带 via、候选不采', () => {
   const c = createReceiptCollector();
   c.push('event.created', { object: 'event', event: { id: 'ev-tool', title: '评审', start: '2026-12-16T15:00:00+08:00', end: '2026-12-16T16:00:00+08:00', allDay: false, reminders: [15, 0] } });
   c.push('artifact.created', { object: 'artifact', hash: 'A'.repeat(64), template: 'proposal', title: '客户提案', downloadUrl: '/api/generate/v1/artifacts/' + 'A'.repeat(64) + '?dl=1', previewUrl: '/api/generate/v1/artifacts/' + 'A'.repeat(64), gaps: [{ sectionId: 'pricing', need: '报价' }] });
@@ -300,11 +300,15 @@ test('⑩ 采集器：工具分支 payload / 多回执顺序 / 去重 / artifact
   c.push('routine.created', { object: 'routine', routine: { id: 'rt-1', title: '上课', schedule: { type: 'weekly', at: '09:00', days: [1] }, action: { type: 'message' } } });
   c.push('memory.updated', { via: 'explicit', items: [{ factId: 'f-1', text: '别再提：年会', op: 'create', type: 'taboo' }] });
   c.push('memory.updated', { via: 'explicit', items: [{ factId: 'f-2', text: '我对花生过敏', op: 'create' }] });
-  c.push('memory.updated', { via: 'auto', items: [{ factId: 'f-3', text: '自动记住的事' }] });
+  c.push('memory.updated', { via: 'auto', items: [{ factId: 'f-3', text: '自动记住的事', op: 'create' }] });
+  c.push('memory.updated', { via: 'agent_commitment', items: [{ factId: 'f-4', text: '我答应过：以后先给结论', op: 'create' }] });
+  // 候选/待确认不是已存事实：memory.admission 与未知 via 都不得落成记忆回执。
+  c.push('memory.admission', { turnId: 't1', ok: true, added: 2 });
+  c.push('memory.updated', { via: 'candidate', items: [{ factId: 'f-candidate', text: '待确认的候选' }] });
   c.push('intent.route', { intent: 'event' });
   const out = c.finish();
   // 工具分支 event_create 只发 event.created（带 reminders）→ finish 时补出 reminder 回执，顺序稳定
-  assert.deepEqual(out.map((r) => r.kind), ['event', 'artifact', 'artifact', 'routine', 'taboo', 'memory', 'reminder', 'reminder']);
+  assert.deepEqual(out.map((r) => r.kind), ['event', 'artifact', 'artifact', 'routine', 'taboo', 'memory', 'memory', 'memory', 'reminder', 'reminder']);
   const ev = out[0];
   assert.deepEqual(Object.keys(ev).sort(), ['allDay', 'end', 'eventId', 'kind', 'start', 'title']);
   assert.equal(ev.eventId, 'ev-tool');
@@ -319,12 +323,16 @@ test('⑩ 采集器：工具分支 payload / 多回执顺序 / 去重 / artifact
   assert.equal(out[2].template, 'timeline');
   // routine：只取稳定字段（不带 action/时间戳等噪声）
   assert.deepEqual(out[3], { kind: 'routine', routineId: 'rt-1', title: '上课', schedule: { type: 'weekly', at: '09:00', days: [1] } });
-  // taboo + 普通 explicit memory；auto 记忆不采
+  // taboo + 普通 explicit memory：字段集保持原样（不带 via）
   assert.deepEqual(out[4], { kind: 'taboo', factId: 'f-1', text: '别再提：年会' });
   assert.deepEqual(out[5], { kind: 'memory', factId: 'f-2', text: '我对花生过敏', op: 'create' });
+  // task-116：auto / agent_commitment 成功落库的 memory.updated 同样进 receipts，并带 via 供 receiptStatus 区分说明
+  assert.deepEqual(out[6], { kind: 'memory', factId: 'f-3', text: '自动记住的事', op: 'create', via: 'auto' });
+  assert.deepEqual(out[7], { kind: 'memory', factId: 'f-4', text: '我答应过：以后先给结论', op: 'create', via: 'agent_commitment' });
+  assert.ok(!out.some((r) => r.factId === 'f-candidate' || /待确认/.test(r.text || '')), '候选/待确认不得进回执');
   // 事件视图 reminders 是分钟数字 [0,15]；补出的 reminder 与手指令同形（fireAt = start − minutesBefore，ISO UTC）
-  assert.deepEqual(out[6], { kind: 'reminder', eventId: 'ev-tool', title: '评审', minutesBefore: 0, fireAt: new Date(Date.parse('2026-12-16T15:00:00+08:00')).toISOString() });
-  assert.deepEqual(out[7], { kind: 'reminder', eventId: 'ev-tool', title: '评审', minutesBefore: 15, fireAt: new Date(Date.parse('2026-12-16T15:00:00+08:00') - 15 * 60000).toISOString() });
+  assert.deepEqual(out[8], { kind: 'reminder', eventId: 'ev-tool', title: '评审', minutesBefore: 0, fireAt: new Date(Date.parse('2026-12-16T15:00:00+08:00')).toISOString() });
+  assert.deepEqual(out[9], { kind: 'reminder', eventId: 'ev-tool', title: '评审', minutesBefore: 15, fireAt: new Date(Date.parse('2026-12-16T15:00:00+08:00') - 15 * 60000).toISOString() });
   // finish 幂等：重复调用不重复补 reminder
   assert.deepEqual(c.finish(), out);
   // 上游 reminder.created 丢了 minutesBefore（event 视图 reminders=[30] 时的旧形状）→ 用 event.start 反推，不写 undefined

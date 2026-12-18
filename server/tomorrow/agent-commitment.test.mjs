@@ -52,12 +52,20 @@ test('写入 + 下一个会话注入：subject=agent 进【关于我自己】；
   assert.ok(sys.indexOf('我答应过：以后我先给结论') > at, sys.slice(at, at + 200));
 });
 
-test('接线：runChat 在回复落盘后记承诺并发 memory.updated(via=agent_commitment)，规则档不记', () => {
+test('接线：runChat 在保存回复前记承诺并把 memory.updated(via=agent_commitment) 收进本轮 receipts，规则档不记', () => {
   const src = fs.readFileSync(new URL('./application/chat.js', import.meta.url), 'utf8');
-  const i = src.indexOf("emit('turn.completed', { turnId, messageId: assistant.item.id");
-  const j = src.indexOf('rememberCommitment(actor, turn.text, text)');
-  assert.ok(i > 0 && j > i, '在回复保存、turn.completed 之后');
-  assert.match(src.slice(i, j + 300), /mode !== 'rule'[\s\S]*via: 'agent_commitment'/);
+  const commitIdx = src.indexOf('rememberCommitment(actor, turn.text, text)');
+  const saveIdx = src.indexOf('const assistant = turn.saveReply(text, mode, generated.suite || null, receiptCollector.finish())');
+  const completedIdx = src.indexOf("emit('turn.completed', { turnId, messageId: assistant.item.id");
+  assert.ok(commitIdx > 0 && saveIdx > commitIdx, '先记承诺/收集回执（task-116），再 saveReply 把 receipts 一并落库');
+  const guardIdx = src.lastIndexOf("if (mode !== 'rule')", commitIdx);
+  assert.ok(guardIdx > 0 && guardIdx < commitIdx, '承诺只在非规则档记');
+  const preSave = src.slice(guardIdx, saveIdx);
+  assert.match(preSave, /mode !== 'rule'[\s\S]*via: 'agent_commitment'/, '只有真实/模拟回复档记承诺，规则档不记');
+  assert.match(preSave, /emitDeferred\(deferredBeforeEmotion\)\('memory\.updated'/, '回执先收进 collector（saveReply 前）');
+  assert.ok(completedIdx > saveIdx, 'turn.completed 仍在回复落盘之后');
+  const postComplete = src.slice(completedIdx, completedIdx + 1200);
+  assert.match(postComplete, /for \(const \[event, data\] of deferredBeforeEmotion\)/, '真实 SSE 仍在 turn.completed 之后补发（live 时序不变）');
 });
 
 test('M-1：同一承诺换个说法不重复堆积；不同承诺照常写', async () => {

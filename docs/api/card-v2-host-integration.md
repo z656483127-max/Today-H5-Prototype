@@ -72,13 +72,13 @@ renderCard(card, hostSlots, hostContext)       // 兼容旧 hostSlots 直传 + �
 renderCard(card, { taskId, taskVersion })      // 兼容误把 hostContext 当第二参：按 hostContext 处理并 console.warn 一次
 ```
 
-## 三、反馈提交（renderer 内部已接 manage API）
+## 三、反馈提交（renderer 内部已接独立用户入口 `/api/tomorrow/feedback/card`）
 
-- `POST /api/tomorrow/manage` `{action:'report'|'useful'|'not-interested'|'adjust', operationId, targetType:'task', targetId, targetVersion}`；
-- 202 = **已受理（queued）**，不是已生效；renderer 会 GET manage 按 operationId 查状态 + 一次 `process` 重试，
-  `applied` 才显示“已生效”，仍 queued 显示“尚未完成”，失败按 409/version_conflict/capability_denied 等如实展示；
-- `onFeedback({action, operationId, accepted, done, status, code})` 在受理/完成后回调，宿主可据此更新卡外 UI；
-- adjust 需要 `content.text`（≤2000 字）与 manage CAS 快照（`expectedVersion/expectedHash`，renderer 自动 GET 或由 `manageSnapshot` 提供）。
+- `GET /api/tomorrow/feedback/card` → `{snapshot:{version,contentHash}, preferenceText, capabilities:[{capabilityId:'preferences.edit',state,…}], operations}`；`POST` `{action:'report'|'useful'|'not-interested'|'adjust', operationId, targetType:'task', targetId, targetVersion}`。
+- 该入口**不依赖 `MANAGE_BYPASS`**：`MANAGE_BYPASS=0` 时四类反馈仍可用，管理端点保持关闭；`MANAGE_BYPASS=1` 时同样可用。成功同步返回 **200** `operationStatus:'applied'`（并带 `feedbackId`）；`onFeedback({action, operationId, accepted, done, status, code, feedbackId})` 在完成/失败时回调，宿主可据此更新卡外 UI。失败按 400/403/404/409/503 + `code` 如实展示，不静默、不假装成功。
+- adjust：先 GET 最新快照；若 `preferences.edit` 为 `unknown`，第一次点击「提交调整」只提示并切换按钮为「允许并提交」，用户再次明确点击才带 `consent:true` 调 `POST {action:'authorize-preferences',…}` 授予本人 self-scope 授权，再带 `expectedVersion/expectedHash` CAS 提交 `content:{text}`（服务端上限 500 字；renderer 上限仍为契约 2000 字，>500 时如实显示服务端拒绝）。`revoked` 的授权不能由该入口自助恢复，adjust 返回 403 `capability_denied`。
+- 下游：`useful`/`not-interested` 落反馈并触发 `feedback.given`/`card.dispositioned` 学习事件与慢回路（`qualityTopic`，`theme` 仍为 null，不扩主题禁提）；`not-interested` 使 feed 判定跳过当前卡；`report` 仅收窄本人×同任务×目标版本（`reportSource:'card-feedback'`），换版本/他人/撤回失效；`adjust` 写入管理偏好 `content.text`，GET preferences/settings 与 feed 简洁判断可读回。
+- 兼容：管理端仍可继续调用 `POST /api/tomorrow/manage`（仅 `MANAGE_BYPASS=1`，202 queued + GET operations + process 重试语义不变）。
 
 ## 四、evidence 展示
 
@@ -91,6 +91,6 @@ renderCard(card, { taskId, taskVersion })      // 兼容误把 hostContext 当�
 1. 渲染只消费信封 `{card, taskVersion}`；409 时有受控失败态（不渲染半张卡）。
 2. 反馈前断言 `CardV2Renderer.resolveFeedbackTarget(card, hostContext)` 非 null（或让 renderer 自动禁用并显示原因）。
 3. `taskVersion` 来自信封/任务权威读，不是 `card.version`。
-4. 202 不展示为成功；applied 才成功；失败带明确 code/status。
+4. `operationStatus:'applied'` 才展示成功；失败带明确 code/status；adjust 首次只提示授权、二次明确同意才提交。
 5. evidence 三区块可见（依据折叠/来源标签/不确定性）。
 6. 375/768/1280 无横向溢出、0 console error。

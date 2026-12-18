@@ -1,0 +1,732 @@
+// task-115 P0 回归：生产默认 MANAGE_BYPASS=0 下，今日批次卡四类反馈经独立用户入口真实可用、
+// 持久化且进入真实下游（学习事件 / feed 判定 / report 仅收窄本人同任务同版本 / adjust 授权+CAS+读回）。
+// 同时验证：管理端点仍整体关闭；MANAGE_BYPASS=1 时既有偏好/设置/主题/语音读回不回归。
+// 隔离：临时目录 + SQLite + 动态 import route handler；不联网、不读 .env、不写仓内数据。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import module from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'card-feedback-p0-'));
+process.env.STORE_BACKEND = 'sqlite';
+process.env.STORE_DATA_DIR = path.join(dir, 'store');
+process.env.LEGACY_STORE_DIR = path.join(dir, 'legacy');
+process.env.P5_STORE_PATH = path.join(dir, 'p5.sqlite');
+process.env.TOMORROW_STATE_PATH = path.join(dir, 'tomorrow-state.json');
+process.env.TOMORROW_MEMORY_PATH = path.join(dir, 'memory.json');
+process.env.TOMORROW_SCENE_PATH = path.join(dir, 'scene.json');
+process.env.TOMORROW_SUPPRESSION_PATH = path.join(dir, 'suppression.json');
+process.env.TOMORROW_WAKE_PATH = path.join(dir, 'wake.json');
+process.env.TOMORROW_BRAKE_PATH = path.join(dir, 'brake.json');
+process.env.TOMORROW_DYNAMICS_PATH = path.join(dir, 'dynamics-state.json');
+process.env.P5_SESSION_SECRET = 'card-feedback-p0-secret';
+process.env.TOMORROW_DEMO_SESSION = '1';
+process.env.TOMORROW_AUTHN_ENABLED = '0';
+process.env.MANAGE_BYPASS = '0';
+process.env.SCHEDULER_ENABLED = '0';
+process.env.FEED_BATCHES = '1';
+delete process.env.TOMORROW_DEMO_ACTOR;
+delete process.env.RATE_LIMIT_MAX;
+fs.mkdirSync(path.join(dir, 'store'), { recursive: true });
+fs.mkdirSync(path.join(dir, 'legacy'), { recursive: true });
+if (process.cwd() !== ROOT) process.chdir(ROOT);
+
+if (typeof module.registerHooks === 'function') {
+  module.registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === 'next/server') return { url: pathToFileURL(path.join(ROOT, 'node_modules', 'next', 'server.js')).href, shortCircuit: true };
+      if (specifier.startsWith('@/')) {
+        const base = path.join(ROOT, specifier.slice(2));
+        for (const cand of [base + '.js', path.join(base, 'index.js')]) if (fs.existsSync(cand)) return { url: pathToFileURL(cand).href, shortCircuit: true };
+        return { url: pathToFileURL(base).href, shortCircuit: true };
+      }
+      return nextResolve(specifier, context);
+    },
+  });
+}
+
+const imp = (...parts) => import(pathToFileURL(path.join(ROOT, ...parts)).href);
+const { ensureSqlite } = await imp('server', 'store', 'sqlite.js');
+ensureSqlite();
+const auth = await imp('server', 'p5', 'auth.js');
+const { store } = await imp('server', 'store', 'index.js');
+const { defaultFeedbackStore } = await imp('server', 'tomorrow', 'feedback.js');
+const { objectReportFor } = await imp('server', 'tomorrow', 'readModels', 'reportPolicy.js');
+const { slowLoopSignalsOf } = await imp('server', 'tomorrow', 'slowLoop.js');
+const { decideTask } = await imp('server', 'tomorrow', 'judge', 'decide.js');
+const { buildDecideContext } = await imp('server', 'tomorrow', 'judge', 'decide.js');
+const { storeForOwner } = await imp('server', 'tomorrow', 'authn', 'ownerStore.js');
+const { topicKey, topicTextOfTask } = await imp('server', 'tomorrow', 'feedbackShadow.js');
+const { reviewNotificationBrake } = await imp('server', 'tomorrow', 'brakePolicy.js');
+const { createBrakeStore } = await imp('server', 'tomorrow', 'brake.js');
+const { middleware } = await imp('middleware.js');
+
+const route = async (p) => imp('app', 'api', 'tomorrow', ...p.split('/'), 'route.js');
+const feedRoute = await route('feed');
+const cardRoute = await route('feedback/card');
+const manageRoute = await route('manage');
+const recoverRoute = await route('manage/recover');
+const legacyFeedbackRoute = await route('feedback');
+const settingsRoute = await route('settings');
+const prefsRoute = await route('preferences');
+const prefsIdRoute = await route('preferences/[id]');
+
+const ACTOR = 'demo-operator';
+const TOKEN = auth.issueSession(ACTOR);
+const NOW = Date.now();
+
+test.after(() => {
+  try { globalThis.__todaySqlite?.close?.(); } catch { /* ignore */ }
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+});
+
+function mk(method, url, { body, token = TOKEN, headers = {} } = {}) {
+  return new Request('http://local' + url, {
+    method,
+    headers: {
+      ...(token ? { 'x-p5-session': token } : {}),
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...headers,
+    },
+    body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)),
+  });
+}
+const call = async (res) => ({ status: res.status, body: await res.json().catch(() => null) });
+const p = (id) => ({ params: Promise.resolve({ id }) });
+
+let taskSeq = 0;
+function seedTask(text) {
+  const id = 'plan-card-feedback-' + (++taskSeq);
+  store.tasks.create({ id, name: text, description: text, status: 'queued', taskType: 'plan', labels: ['tomorrow-plan'] });
+  const claimed = store.tasks.claimQueued({ taskId: id, now: Date.now(), leaseMs: 60_000, workerId: 'card-feedback-p0' });
+  assert.ok(claimed, '夹具：任务应可被领取（' + id + '）');
+  const finished = store.tasks.finishRun({
+    taskId: id, leaseToken: claimed.lease_token, status: 'succeeded', now: Date.now(),
+    result: { title: text, items: [{ what: text }], uncertainties: [], evidence: { sourceText: text, quotes: [text], refs: ['item:0'] }, runId: 'run-card-feedback-p0', sourceText: text },
+  });
+  assert.ok(finished.ok, '夹具：任务应落成 succeeded（' + id + '）');
+  const task = store.tasks.get(id);
+  assert.ok(task && Number.isSafeInteger(task.version), '夹具：任务应有权威版本');
+  return task;
+}
+const feed = async () => {
+  const r = await call(await feedRoute.GET(mk('GET', '/api/tomorrow/feed')));
+  assert.equal(r.status, 200, 'GET /api/tomorrow/feed 应 200：' + JSON.stringify(r.body));
+  return r.body;
+};
+const feedCard = async (taskId) => (await feed()).items.find((it) => it.id === taskId) || null;
+const dynamics = () => {
+  try { return JSON.parse(fs.readFileSync(process.env.TOMORROW_DYNAMICS_PATH, 'utf8')); } catch { return { actors: {} }; }
+};
+const signals = () => (dynamics().actors[ACTOR]?.signals) || {};
+const getCardState = async () => {
+  const r = await call(await cardRoute.GET(mk('GET', '/api/tomorrow/feedback/card')));
+  assert.equal(r.status, 200, 'GET card-feedback：' + JSON.stringify(r.body));
+  return r.body;
+};
+const postCard = async (body, token = TOKEN) => call(await cardRoute.POST(mk('POST', '/api/tomorrow/feedback/card', { body, token })));
+const prefs = async () => {
+  const r = await call(await prefsRoute.GET(mk('GET', '/api/tomorrow/preferences')));
+  assert.equal(r.status, 200, 'GET preferences：' + JSON.stringify(r.body));
+  return r.body;
+};
+const settings = async () => {
+  const r = await call(await settingsRoute.GET(mk('GET', '/api/tomorrow/settings')));
+  assert.equal(r.status, 200, 'GET settings：' + JSON.stringify(r.body));
+  return r.body;
+};
+function decideCtx(extra = {}) {
+  const fb = defaultFeedbackStore();
+  const taskList = [extra.task].filter(Boolean);
+  return {
+    actor: ACTOR, now: NOW, fbS: fb, suppressionRules: [], concise: false,
+    state: { params: { capacity: 'ok', context: 'work', relation: null, timing: 'yes' }, source: { capacity: 'explicit', context: 'explicit', relation: 'default', timing: 'default' }, samples: {} },
+    wakes: new Map(), ...extra,
+  };
+}
+
+// ============================================================================
+// 1. 管理总开关保持关闭：管理端点 404、不读取会话；用户入口可用且只暴露用户能力。
+// ============================================================================
+test('MANAGE_BYPASS=0：管理端点仍 404 不暴露；card-feedback 独立可用且不提供管理写口', async () => {
+  assert.equal(process.env.MANAGE_BYPASS, '0');
+  const disabledGet = await call(await manageRoute.GET(mk('GET', '/api/tomorrow/manage')));
+  assert.equal(disabledGet.status, 404);
+  assert.equal(disabledGet.body.code, 'demo.feature_disabled');
+  const disabledPost = await call(await manageRoute.POST(mk('POST', '/api/tomorrow/manage', { body: { action: 'useful', operationId: 'x', targetType: 'task', targetId: 't', targetVersion: 1 } })));
+  assert.equal(disabledPost.status, 404);
+  assert.equal(disabledPost.body.code, 'demo.feature_disabled');
+  const disabledRecover = await call(await recoverRoute.POST(mk('POST', '/api/tomorrow/manage/recover', { body: {} })));
+  assert.equal(disabledRecover.status, 404);
+  // 无会话不能调用用户反馈入口
+  const anon = await call(await cardRoute.GET(mk('GET', '/api/tomorrow/feedback/card', { token: null })));
+  assert.equal(anon.status, 401);
+  const anonPost = await call(await cardRoute.POST(mk('POST', '/api/tomorrow/feedback/card', { token: null, body: { action: 'useful' } })));
+  assert.equal(anonPost.status, 401);
+  const cacheProbe = await cardRoute.GET(mk('GET', '/api/tomorrow/feedback/card'));
+  assert.equal(cacheProbe.headers.get('cache-control'), 'private, no-store');
+  await cacheProbe.json();
+  // 账号模式 middleware 放行：feedback 作用域已在 SCOPED_APIS；不能因新路由返回 authn.route_unavailable
+  const previousAuthn = process.env.TOMORROW_AUTHN_ENABLED;
+  process.env.TOMORROW_AUTHN_ENABLED = '1';
+  const originalBackend = process.env.STORE_BACKEND;
+  try {
+    const mw = await middleware(mk('GET', '/api/tomorrow/feedback/card'));
+    const mwText = await mw.text().catch(() => '');
+    assert.ok(mw.status !== 404 || !mwText.includes('authn.route_unavailable'), '账号模式新路由不得被 middleware 404：' + mw.status + ' ' + mwText);
+  } finally {
+    process.env.TOMORROW_AUTHN_ENABLED = previousAuthn;
+    process.env.STORE_BACKEND = originalBackend;
+  }
+  const initial = await getCardState();
+  assert.equal(initial.snapshot.version, 0);
+  assert.equal(initial.preferenceText, '');
+  assert.equal(initial.capabilities.length, 1);
+  assert.equal(initial.capabilities[0].capabilityId, 'preferences.edit');
+  assert.equal(initial.capabilities[0].state, 'unknown');
+  assert.deepEqual(initial.operations, []);
+  // 不能借用户入口执行管理写/读动作，也不能改到管理偏好
+  for (const body of [
+    { type: 'grant', operationId: 'mg-1', capabilityId: 'preferences.edit', state: 'granted', expectedVersion: 0, expectedHash: 'x', expectedCapabilityVersion: 0 },
+    { type: 'preferences', operationId: 'mg-2', content: { text: '篡改偏好' }, expectedVersion: 0, expectedHash: 'x' },
+    { action: 'grant', operationId: 'mg-3', capabilityId: 'preferences.edit', state: 'granted', expectedVersion: 0, expectedHash: 'x', expectedCapabilityVersion: 0 },
+    { action: 'authorize-preferences', operationId: 'mg-4', expectedVersion: 0, expectedHash: 'x', expectedCapabilityVersion: 0 }, // 缺 consent
+    { action: 'useful', operationId: 'mg-5', targetType: 'task', targetId: 't', targetVersion: 1, extra: 'x' },
+  ]) {
+    const r = await postCard(body);
+    assert.ok(r.status >= 400 && r.status < 500, '非法/管理型载荷应 4xx：' + JSON.stringify(body) + ' → ' + r.status + ' ' + JSON.stringify(r.body));
+    assert.equal(r.body.object, 'error');
+  }
+  const after = await getCardState();
+  assert.equal(after.snapshot.version, 0, '非法载荷不得改管理偏好');
+  assert.equal(after.capabilities[0].state, 'unknown');
+});
+
+// ============================================================================
+// 2. 有用：落反馈 + learning.feedback 增加 + 慢回路 ratedUp（主题）+ 重放不重复；feed 不误伤。
+// ============================================================================
+test('MANAGE_BYPASS=0 有用：真实落库、学习事件/慢回路下游、幂等重放、feed 不回退', async () => {
+  const task = seedTask('整理供应商报价');
+  const before = { ...signals() };
+  const baseCard = await feedCard(task.id);
+  assert.ok(baseCard, '基线：新任务应出现在 feed');
+  assert.equal(baseCard.decision, 'give_now', '基线：单任务容量足够应 give_now');
+  const r = await postCard({ action: 'useful', operationId: 'cf-useful-1', targetType: 'task', targetId: task.id, targetVersion: task.version });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.object, 'card-feedback');
+  assert.equal(r.body.operationStatus, 'applied');
+  assert.equal(r.body.action, 'useful');
+  assert.ok(r.body.feedbackId, '响应应带真实 feedbackId');
+  const rows = defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id });
+  assert.equal(rows.length, 1);
+  const row = rows[0];
+  assert.equal(row.kind, 'rating');
+  assert.equal(row.rating, 'up');
+  assert.equal(row.theme, null, '有用不得写主题禁提');
+  const expectedTopic = topicKey(topicTextOfTask(task));
+  assert.ok(expectedTopic, '夹具任务应可派生主题');
+  assert.equal(row.qualityTopic, expectedTopic, '有用进入慢回路需带任务主题');
+  const after = signals();
+  assert.equal((after['learning.feedback'] || 0) - (before['learning.feedback'] || 0), 1, 'learning.feedback 应 +1');
+  assert.equal((after['learning.disposition'] || 0) - (before['learning.disposition'] || 0), 0, '有用不计 disposition');
+  const slow = slowLoopSignalsOf({ actor: ACTOR, feedbacks: rows });
+  assert.equal(slow[expectedTopic]?.ratedUp, 1, '慢回路应看到该主题 ratedUp=1');
+  // feed 读回：仍给、未被有用误伤
+  assert.equal(await feedCard(task.id) !== null, true);
+  const replay = await postCard({ action: 'useful', operationId: 'cf-useful-1', targetType: 'task', targetId: task.id, targetVersion: task.version });
+  assert.equal(replay.status, 200, JSON.stringify(replay.body));
+  assert.equal(replay.body.operationStatus, 'applied');
+  assert.equal(replay.body.feedbackId, r.body.feedbackId, '重放返回同一反馈');
+  assert.equal(defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id }).length, 1, '重放不得重复落库');
+  assert.equal((signals()['learning.feedback'] || 0) - (before['learning.feedback'] || 0), 1, '重放不得重复计学习信号');
+  // 同 operationId 异载荷 → 冲突，不新增
+  const conflict = await postCard({ action: 'useful', operationId: 'cf-useful-1', targetType: 'task', targetId: task.id, targetVersion: task.version, content: { text: 'x' } });
+  assert.equal(conflict.status, 400, '非 adjust 带 content 应 400：' + JSON.stringify(conflict.body));
+  // 未知字段 / 不支持的动作
+  const unknown = await postCard({ action: 'useful', operationId: 'cf-unknown', targetType: 'task', targetId: task.id, targetVersion: task.version, actor: 'other' });
+  assert.equal(unknown.status, 400);
+  assert.equal(unknown.body.code, 'unknown_field');
+  const unsupported = await postCard({ action: 'dismiss', operationId: 'cf-dismiss', targetType: 'task', targetId: task.id, targetVersion: task.version });
+  assert.equal(unsupported.status, 400);
+  assert.equal(unsupported.body.code, 'unsupported_action');
+});
+
+// ============================================================================
+// 3. 调整偏好：显式同意授权(unknown→granted) → 快照 CAS → 写入管理偏好 → GET 读回 → feed 简洁生效；
+//    撤销后不得再改、不能自助恢复；撤销的授权不得被用户入口绕过。
+// ============================================================================
+test('MANAGE_BYPASS=0 调整偏好：显式同意授权+CAS+版本快照+回读+feed 生效；撤销边界', async () => {
+  const task = seedTask('整理季度复盘提纲');
+  assert.equal(await feedCard(task.id) !== null, true, '基线任务在 feed');
+  const baseCard = await feedCard(task.id);
+  assert.equal(baseCard.decision, 'give_now', '基线：调整前应 give_now；实际 ' + baseCard.decision);
+  const state0 = await getCardState();
+  assert.equal(state0.capabilities[0].state, 'unknown');
+  const beforeText = state0.preferenceText;
+  // 未授权先直接调整 → 403 capability_denied，不落偏好
+  const denied = await postCard({ action: 'adjust', operationId: 'cf-adj-denied', targetType: 'task', targetId: task.id, targetVersion: task.version, content: { text: '以后都简洁一点' }, expectedVersion: state0.snapshot.version, expectedHash: state0.snapshot.contentHash });
+  assert.equal(denied.status, 403, JSON.stringify(denied.body));
+  assert.equal(denied.body.code, 'capability_denied');
+  assert.equal((await getCardState()).preferenceText, beforeText, '未授权不得写入偏好');
+  // 缺 consent → 400
+  const noConsent = await postCard({ action: 'authorize-preferences', operationId: 'cf-auth-noconsent', expectedVersion: state0.snapshot.version, expectedHash: state0.snapshot.contentHash, expectedCapabilityVersion: 0 });
+  assert.equal(noConsent.status, 400);
+  assert.equal(noConsent.body.code, 'consent_required');
+  // 显式同意：unknown → granted（self scope）
+  const authOk = await postCard({ action: 'authorize-preferences', consent: true, operationId: 'cf-auth-1', expectedVersion: state0.snapshot.version, expectedHash: state0.snapshot.contentHash, expectedCapabilityVersion: 0 });
+  assert.equal(authOk.status, 200, JSON.stringify(authOk.body));
+  assert.equal(authOk.body.authorized, true);
+  assert.equal(authOk.body.capabilities[0].state, 'granted');
+  assert.equal(authOk.body.capabilities[0].scope, 'self');
+  assert.equal(authOk.body.snapshot.version, state0.snapshot.version + 1);
+  // 用旧快照（授权前）调整 → 409 version_conflict，不写入
+  const stale = await postCard({ action: 'adjust', operationId: 'cf-adj-stale', targetType: 'task', targetId: task.id, targetVersion: task.version, content: { text: '旧快照不应生效' }, expectedVersion: state0.snapshot.version, expectedHash: state0.snapshot.contentHash });
+  assert.equal(stale.status, 409, JSON.stringify(stale.body));
+  assert.equal(stale.body.code, 'version_conflict');
+  assert.equal((await getCardState()).preferenceText, beforeText, '旧快照失败不得写入');
+  // 用授权后的最新快照调整 → applied，返回新快照与文本
+  const fresh = await getCardState();
+  const adj = await postCard({ action: 'adjust', operationId: 'cf-adj-1', targetType: 'task', targetId: task.id, targetVersion: task.version, content: { text: '以后都简洁一点' }, expectedVersion: fresh.snapshot.version, expectedHash: fresh.snapshot.contentHash });
+  assert.equal(adj.status, 200, JSON.stringify(adj.body));
+  assert.equal(adj.body.operationStatus, 'applied');
+  assert.equal(adj.body.preferenceText, '以后都简洁一点');
+  assert.equal(adj.body.snapshot.version, fresh.snapshot.version + 1, '权威版本 +1');
+  assert.equal(adj.body.capabilities[0].state, 'granted');
+  // 读回：GET card-feedback 与 GET /preferences 都读到 manage-text；旧偏好读口/feed 输入也合并到
+  const stateAfter = await getCardState();
+  assert.equal(stateAfter.preferenceText, '以后都简洁一点');
+  const prefsAfter = await prefs();
+  const manageRow = prefsAfter.items.find((row) => row.id === 'manage-text');
+  assert.ok(manageRow, 'GET preferences 应读回 manage-text：' + JSON.stringify(prefsAfter.items));
+  assert.equal(manageRow.text, '以后都简洁一点');
+  assert.equal(prefsAfter.version, adj.body.snapshot.version, 'GET preferences 应返回当前快照版本');
+  assert.equal(prefsAfter.contentHash, adj.body.snapshot.contentHash);
+  const portRows = storeForOwner(ACTOR).explicitPrefs.listByOwner(ACTOR);
+  assert.equal(portRows.find((row) => row.id === 'manage-text')?.text, '以后都简洁一点', '旧偏好读口合并管理文本');
+  const ctxVals = buildDecideContext({ actor: ACTOR, tasks: [task], prefs: portRows, fbSnapshot: defaultFeedbackStore(), suppressionRules: [], now: NOW });
+  assert.equal(ctxVals.concise, true, 'feed 判断上下文应消费到简洁偏好');
+  const conciseDecision = decideTask(task, { ...decideCtx({ task }), concise: true });
+  assert.equal(conciseDecision.decision, 'give_brief', '简洁偏好应把 give_now 降为 give_brief');
+  assert.ok((conciseDecision.judgment?.reasons || []).some((r) => r.code === 'PREF_CONCISE'), '理由应含 PREF_CONCISE');
+  // 真实 feed route 读回：调整后同一任务呈现应被简洁偏好收窄
+  const feedAfter = await feedCard(task.id);
+  assert.ok(feedAfter, '调整后任务仍在 feed');
+  assert.ok(['give_brief', 'reform'].includes(feedAfter.decision) || feedAfter.decision === 'give_brief', '调整后 feed 应读取到偏好；实际 decision=' + feedAfter.decision);
+  assert.ok(decideCtx({ task }).concise === false && decideTask(task, decideCtx({ task })).decision === 'give_now', '未读偏好的对照上下文仍 give_now，证明变化来自读回');
+  // 重放同一 operationId 不重复应用（版本不变、文本不变）
+  const replay = await postCard({ action: 'adjust', operationId: 'cf-adj-1', targetType: 'task', targetId: task.id, targetVersion: task.version, content: { text: '以后都简洁一点' }, expectedVersion: fresh.snapshot.version, expectedHash: fresh.snapshot.contentHash });
+  assert.equal(replay.status, 200, JSON.stringify(replay.body));
+  assert.equal(replay.body.operationStatus, 'applied');
+  assert.equal((await getCardState()).snapshot.version, adj.body.snapshot.version, '重放不得再推进版本');
+  // 管理端撤销 preferences.edit 后：adjust 403，且用户入口不能自助恢复（必须管理端恢复）
+  const currentSnap = store.managementPreferences.read(ACTOR).snapshot;
+  const capVer = store.managementPreferences.read(ACTOR).state.capabilities['preferences.edit'].version;
+  const revoked = store.managementPreferences.compareAndSet({ actor: ACTOR, operationId: 'revoke-pref-edit-p0', expectedVersion: currentSnap.version, expectedHash: currentSnap.contentHash, payload: { type: 'grant', capabilityId: 'preferences.edit', state: 'revoked', expectedCapabilityVersion: capVer }, nowMs: Date.now() });
+  assert.equal(revoked.ok, true);
+  const revokedState = await getCardState();
+  assert.equal(revokedState.capabilities[0].state, 'revoked');
+  const afterRevoke = await postCard({ action: 'adjust', operationId: 'cf-adj-revoked', targetType: 'task', targetId: task.id, targetVersion: task.version, content: { text: '撤销后不应生效' }, expectedVersion: revokedState.snapshot.version, expectedHash: revokedState.snapshot.contentHash });
+  assert.equal(afterRevoke.status, 403, JSON.stringify(afterRevoke.body));
+  assert.equal(afterRevoke.body.code, 'capability_denied');
+  const selfRestore = await postCard({ action: 'authorize-preferences', consent: true, operationId: 'cf-auth-after-revoke', expectedVersion: revokedState.snapshot.version, expectedHash: revokedState.snapshot.contentHash, expectedCapabilityVersion: 0 });
+  assert.equal(selfRestore.status, 403, JSON.stringify(selfRestore.body));
+  assert.equal(selfRestore.body.code, 'capability_revoked', '撤销的授权不能由用户入口自助恢复');
+  assert.equal((await getCardState()).preferenceText, '以后都简洁一点', '撤销后偏好文本不变');
+  // 后面 env=1 回归需要 preferences.edit 处于 granted；恢复授权（模拟管理端/运维显式恢复）
+  const snapNow = store.managementPreferences.read(ACTOR).snapshot;
+  const capNow = store.managementPreferences.read(ACTOR).state.capabilities['preferences.edit'].version;
+  const restored = store.managementPreferences.compareAndSet({ actor: ACTOR, operationId: 'restore-pref-edit-p0', expectedVersion: snapNow.version, expectedHash: snapNow.contentHash, payload: { type: 'grant', capabilityId: 'preferences.edit', state: 'granted', expectedCapabilityVersion: capNow }, nowMs: Date.now() });
+  assert.equal(restored.ok, true);
+  // 清理本用例的「简洁」管理文本，避免影响后续 report/feed 判定基线（跨用例隔离）
+  const snapClean = store.managementPreferences.read(ACTOR).snapshot;
+  const cleaned = store.managementPreferences.compareAndSet({ actor: ACTOR, operationId: 'cleanup-manage-text-p0', expectedVersion: snapClean.version, expectedHash: snapClean.contentHash, payload: { type: 'preferenceEntry', id: 'manage-text', remove: true }, nowMs: Date.now() });
+  assert.equal(cleaned.ok, true);
+  assert.equal((await getCardState()).preferenceText, '', '清理后管理偏好文本为空');
+});
+
+// ============================================================================
+// 4. 不感兴趣：落 not_interested（任务级、不扩主题）+ learning.feedback/disposition + feed 判定 skip；
+//    重放不重复计数。
+// ============================================================================
+test('MANAGE_BYPASS=0 不感兴趣：落库、学习事件、feed 判定跳过当前卡且不扩主题禁提', async () => {
+  const task = seedTask('整理客户回访清单');
+  const before = { ...signals() };
+  const r = await postCard({ action: 'not-interested', operationId: 'cf-ni-1', targetType: 'task', targetId: task.id, targetVersion: task.version });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.operationStatus, 'applied');
+  assert.ok(r.body.feedbackId);
+  const rows = defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id });
+  assert.equal(rows.length, 1);
+  const row = rows[0];
+  assert.equal(row.kind, 'not_interested');
+  assert.equal(row.rating, undefined);
+  assert.equal(row.theme, null, '单条不感兴趣不得升级为主题禁提');
+  assert.equal(row.qualityTopic, topicKey(topicTextOfTask(task)), '带主题供学习聚合');
+  const after = signals();
+  assert.equal((after['learning.feedback'] || 0) - (before['learning.feedback'] || 0), 1);
+  assert.equal((after['learning.disposition'] || 0) - (before['learning.disposition'] || 0), 1);
+  // feed 判定：当前卡应被显式反馈跳过（不感兴趣）
+  const fb = defaultFeedbackStore();
+  assert.deepEqual(fb.feedbackKindsFor({ actor: ACTOR, taskId: task.id }), ['not_interested']);
+  const judged = decideTask(task, decideCtx({ task }));
+  assert.equal(judged.decision, 'skip', '不感兴趣后判定应为 skip');
+  assert.ok(JSON.stringify(judged.judgment?.reasons || judged.reason || '').includes('USER_NOT_INTERESTED') || String(judged.reason || '').includes('不感兴趣'), '判定理由应为 USER_NOT_INTERESTED：' + JSON.stringify({ reason: judged.reason, reasons: judged.judgment?.reasons }));
+  // 真实 feed：默认推送语义下该卡不再作为可给项出现（或被标 skip 且不给）
+  const card = await feedCard(task.id);
+  assert.ok(!card || card.decision === 'skip' || card.suppressed === true, 'feed 不应再把它当正常可给卡：' + JSON.stringify(card && { decision: card.decision, suppressed: card.suppressed }));
+  // 不扩主题：主题维度信号里没有该主题的 notInterested（theme 仍是 null）
+  const slow = slowLoopSignalsOf({ actor: ACTOR, feedbacks: rows });
+  assert.equal(slow[row.qualityTopic]?.notInterested, 1, '慢回路按 qualityTopic 聚合到 1');
+  const replay = await postCard({ action: 'not-interested', operationId: 'cf-ni-1', targetType: 'task', targetId: task.id, targetVersion: task.version });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.feedbackId, r.body.feedbackId);
+  assert.equal(defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id }).length, 1);
+  assert.equal((signals()['learning.feedback'] || 0) - (before['learning.feedback'] || 0), 1, '重放不重复计 learning.feedback');
+  assert.equal((signals()['learning.disposition'] || 0) - (before['learning.disposition'] || 0), 1, '重放不重复计 learning.disposition');
+});
+
+// ============================================================================
+// 5. 反馈问题(report)：只影响本人×同任务×该版本；换版本/他人/撤回恢复；幂等；不改偏好/阈值。
+// ============================================================================
+test('MANAGE_BYPASS=0 反馈问题：仅收窄正确对象版本、可撤回；不扩主题/不改偏好/不改算法', async () => {
+  const task = seedTask('整理差旅报销单');
+  const before = { ...signals() };
+  const prefBefore = await getCardState();
+  const baseCard = await feedCard(task.id);
+  assert.ok(baseCard, '基线：任务应在 feed');
+  const r = await postCard({ action: 'report', operationId: 'cf-report-1', targetType: 'task', targetId: task.id, targetVersion: task.version });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.operationStatus, 'applied');
+  assert.ok(r.body.feedbackId);
+  const op = r.body.operation || {};
+  assert.equal(op.negativeSample, true, 'report 保留负样本标记');
+  assert.equal(op.thresholdChanged, false, 'report 不得改阈值');
+  assert.equal(op.objectPolicy, 'narrow_current_version');
+  const rows = defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id });
+  assert.equal(rows.length, 1);
+  const row = rows[0];
+  assert.equal(row.kind, 'rating');
+  assert.equal(row.rating, 'down');
+  assert.equal(row.reportScope, 'task_version');
+  assert.equal(row.reportTargetVersion, task.version);
+  assert.equal(row.reportSource, 'card-feedback', '用户入口 report 必须带来源标记');
+  assert.equal(row.theme, null);
+  // 下游：对象级收窄判定，换版本 / 非本人 则不再命中
+  const hit = decideTask(task, decideCtx({ task }));
+  assert.equal(hit.decision, 'give_brief', '报告当前版本应把 keep 收窄为 give_brief');
+  assert.ok((hit.judgment?.reasons || []).some((x) => x.code === 'OBJECT_REPORT'), '理由应含 OBJECT_REPORT');
+  assert.equal(decideTask({ ...task, version: task.version + 1 }, decideCtx({ task: { ...task, version: task.version + 1 } })).decision, 'give_now', '换版本后重新判定为 give_now');
+  assert.equal(objectReportFor({ actor: ACTOR, task: { ...task, version: task.version + 1 }, feedback: defaultFeedbackStore() }).active, false, 'report 只匹配目标版本');
+  assert.equal(objectReportFor({ actor: 'someone-else', task, feedback: defaultFeedbackStore() }).active, false, 'report 只对本人');
+  // 下游：自动投递刹车只对「本人 × 同任务 × 同版本」生效；换版本即释放
+  const brakeCtx = (feedbackRows) => ({ actor: ACTOR, now: Date.now(), fbS: { listFeedback: () => feedbackRows, getTaskState: () => null, feedbackKindsFor: () => [] }, suppressionRules: [] });
+  const brakeStore = () => createBrakeStore({ filePath: path.join(dir, 'brake-p0.json'), now: () => Date.now() });
+  const held = reviewNotificationBrake(task, brakeCtx(rows), { store: brakeStore() });
+  assert.equal(held.hold, true, 'report 生效时自动投递应暂停');
+  assert.equal(held.blocked, true);
+  assert.equal(held.code, 'user_report');
+  assert.equal(reviewNotificationBrake({ ...task, version: task.version + 1 }, brakeCtx(rows), { store: brakeStore() }).hold, false, '换版本后 report 不再刹停');
+  // 真实 feed 读回：当前版本卡被收窄呈现；且不是整主题禁提
+  const card = await feedCard(task.id);
+  assert.ok(card, 'report 后默认 feed 仍应有该卡（收窄而非删除）');
+  assert.equal(card.decision, 'give_brief', '真实 feed 应读回收窄：' + JSON.stringify({ decision: card.decision, reasons: card.judgment?.reasons }));
+  assert.ok((card.judgment?.reasons || []).some((x) => x.code === 'OBJECT_REPORT'));
+  assert.equal(signals()['learning.feedback'] - (before['learning.feedback'] || 0), 1, 'report 计 feedback 学习信号');
+  assert.equal((signals()['learning.disposition'] || 0) - (before['learning.disposition'] || 0), 0, 'report 不计 disposition');
+  assert.equal((await getCardState()).preferenceText, prefBefore.preferenceText, 'report 不得改用户偏好');
+  // 重放不重复
+  const replay = await postCard({ action: 'report', operationId: 'cf-report-1', targetType: 'task', targetId: task.id, targetVersion: task.version });
+  assert.equal(replay.status, 200, JSON.stringify(replay.body));
+  assert.equal(replay.body.feedbackId, r.body.feedbackId);
+  assert.equal(defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id }).length, 1);
+  assert.equal(signals()['learning.feedback'] - (before['learning.feedback'] || 0), 1, '重放不重复计数');
+  // 目标版本已变化：用旧版本提交 report → 409 version_conflict（不落新反馈，不改变判定）
+  const beforeStaleRows = defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id }).length;
+  const stale = await postCard({ action: 'report', operationId: 'cf-report-stale', targetType: 'task', targetId: task.id, targetVersion: task.version - 1 });
+  assert.equal(stale.status, 409, JSON.stringify(stale.body));
+  assert.equal(stale.body.code, 'version_conflict');
+  assert.equal(stale.body.currentVersion, task.version);
+  assert.equal(defaultFeedbackStore().listFeedback({ actor: ACTOR, taskId: task.id }).length, beforeStaleRows, '版本冲突不得落反馈');
+  // 撤回（既有 DELETE /api/tomorrow/feedback）后重新判定恢复 give_now
+  const revoke = await call(await legacyFeedbackRoute.DELETE(mk('DELETE', '/api/tomorrow/feedback', { body: { id: r.body.feedbackId } })));
+  assert.equal(revoke.status, 200, JSON.stringify(revoke.body));
+  assert.equal(revoke.body.removed, true);
+  assert.equal(decideTask(task, decideCtx({ task })).decision, 'give_now', '撤回 report 后恢复默认判定');
+  const cardAfter = await feedCard(task.id);
+  assert.equal(cardAfter?.decision, 'give_now', '真实 feed 撤回后恢复');
+  assert.equal(objectReportFor({ actor: ACTOR, task, feedback: defaultFeedbackStore() }).active, false);
+  assert.equal(reviewNotificationBrake(task, brakeCtx([]), { store: brakeStore() }).hold, false, '撤回后自动投递恢复');
+});
+
+// ============================================================================
+// 6. MANAGE_BYPASS=1 不回归：偏好/设置/主题/语音 CAS 写入与 GET 回读一致；缺 CAS/旧版本仍拒绝；
+//    并在切回 0 时仍能读回（读取来源统一，不因开关切换丢数据）。
+// ============================================================================
+test('MANAGE_BYPASS=1 回归：主题/语音/偏好 CAS 写入→GET 回读一致；缺 CAS/旧版本拒绝；切回 0 仍可读', async () => {
+  const previous = process.env.MANAGE_BYPASS;
+  process.env.MANAGE_BYPASS = '1';
+  try {
+    // 确保 capability 已授权（如果前序 adjust 测试被单独运行/跳过）
+    let cap = store.managementPreferences.read(ACTOR).state.capabilities['preferences.edit'];
+    if (cap?.state !== 'granted') {
+      const snap = store.managementPreferences.read(ACTOR).snapshot;
+      const granted = store.managementPreferences.compareAndSet({ actor: ACTOR, operationId: 'env1-grant-pref-edit', expectedVersion: snap.version, expectedHash: snap.contentHash, payload: { type: 'grant', capabilityId: 'preferences.edit', state: 'granted', expectedCapabilityVersion: cap?.version ?? 0 }, nowMs: Date.now() });
+      assert.equal(granted.ok, true, JSON.stringify(granted));
+    }
+    // 缺 CAS 元数据：设置仍非 200，偏好仍 409（既有契约不弱化）
+    const missingSettings = await call(await settingsRoute.POST(mk('POST', '/api/tomorrow/settings', { body: { theme: 'dark' } })));
+    assert.ok(missingSettings.status >= 400, '环境=1 时设置缺 CAS 必须非 200：' + missingSettings.status);
+    const missingPrefs = await call(await prefsRoute.POST(mk('POST', '/api/tomorrow/preferences', { body: { text: '缺 CAS 的偏好' } })));
+    assert.equal(missingPrefs.status, 409);
+    assert.equal(missingPrefs.body.code, 'version_required');
+    // 主题 + 字号 + 语音原子 CAS 写入 → 读回
+    const g1 = await settings();
+    assert.equal(Number.isSafeInteger(g1.version), true, 'GET settings 应带管理快照版本');
+    assert.equal(typeof g1.contentHash, 'string');
+    const beforeTheme = { theme: g1.theme, fontSize: g1.fontSize, voice: { ...g1.voice } };
+    const body = { theme: 'dark', fontSize: 'large', voice: { asr: true, tts: false, read: true }, operationId: 'env1-settings-1', expectedVersion: g1.version, expectedHash: g1.contentHash };
+    const saved = await call(await settingsRoute.POST(mk('POST', '/api/tomorrow/settings', { body })));
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(saved.body.theme, 'dark');
+    assert.equal(saved.body.fontSize, 'large');
+    assert.equal(saved.body.voice.asr, true);
+    assert.equal(saved.body.voice.tts, false);
+    assert.equal(saved.body.voice.read, true);
+    assert.equal(saved.body.version, g1.version + 1);
+    const g2 = await settings();
+    assert.equal(g2.theme, 'dark');
+    assert.equal(g2.fontSize, 'large');
+    assert.deepEqual(g2.voice, { asr: true, tts: false, read: true }, '主题/字号/语音必须 GET 读回一致');
+    assert.equal(g2.version, saved.body.version);
+    assert.equal(g2.contentHash, saved.body.contentHash);
+    // 旧版本 CAS → 409 version_conflict，不覆盖
+    const stale = await call(await settingsRoute.POST(mk('POST', '/api/tomorrow/settings', { body: { ...body, theme: 'light', operationId: 'env1-settings-stale' } })));
+    assert.equal(stale.status, 409, JSON.stringify(stale.body));
+    assert.equal(stale.body.code, 'version_conflict');
+    const still = await settings();
+    assert.equal(still.theme, 'dark');
+    assert.equal(still.version, g2.version);
+    // 同 operationId 同载荷重放幂等
+    const replay = await call(await settingsRoute.POST(mk('POST', '/api/tomorrow/settings', { body })));
+    assert.equal(replay.status, 200);
+    assert.equal((await settings()).version, g2.version, '重放不推进版本');
+    // 在开态写一条管理内容偏好：供合并读口/开关切换回读验证
+    const sM = store.managementPreferences.read(ACTOR).snapshot;
+    const managedText = store.managementPreferences.compareAndSet({ actor: ACTOR, operationId: 'env1-managed-text', expectedVersion: sM.version, expectedHash: sM.contentHash, payload: { type: 'preferences', text: '环境=1 的管理偏好文本' }, nowMs: Date.now() });
+    assert.equal(managedText.ok, true, JSON.stringify(managedText));
+    // 偏好：带 CAS 创建 → GET 读回（含合并旧行/manage-text）；删除带 CAS → 消失
+    const p0 = await prefs();
+    assert.equal(p0.version, sM.version + 1);
+    const created = await call(await prefsRoute.POST(mk('POST', '/api/tomorrow/preferences', { body: { text: '环境=1 的偏好', operationId: 'env1-pref-create', expectedVersion: p0.version, expectedHash: p0.contentHash } })));
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    assert.equal(created.body.created, true);
+    assert.ok(created.body.preference && created.body.preference.id);
+    const p1 = await prefs();
+    assert.ok(p1.items.some((row) => row.text === '环境=1 的偏好'), 'GET preferences 应读回新偏好');
+    assert.ok(p1.items.some((row) => row.id === 'manage-text' && row.text === '环境=1 的管理偏好文本'), '合并读口应保留管理偏好文本');
+    assert.equal(p1.version, created.body.version);
+    // 旧 CAS 更新 → 409，不改写
+    const stalePref = await call(await prefsRoute.POST(mk('POST', '/api/tomorrow/preferences', { body: { id: created.body.preference.id, text: '旧版本覆盖', operationId: 'env1-pref-stale', expectedVersion: p0.version, expectedHash: p0.contentHash } })));
+    assert.equal(stalePref.status, 409, JSON.stringify(stalePref.body));
+    assert.ok((await prefs()).items.some((row) => row.id === created.body.preference.id && row.text === '环境=1 的偏好'));
+    // 删除（无 CAS → 409；带 CAS → 200，列表消失）
+    const delNoCas = await call(await prefsIdRoute.DELETE(mk('DELETE', '/api/tomorrow/preferences/' + created.body.preference.id, { body: {} }), p(created.body.preference.id)));
+    assert.equal(delNoCas.status, 409);
+    const p2 = await prefs();
+    const del = await call(await prefsIdRoute.DELETE(mk('DELETE', '/api/tomorrow/preferences/' + created.body.preference.id, { body: { operationId: 'env1-pref-delete', expectedVersion: p2.version, expectedHash: p2.contentHash } }), p(created.body.preference.id)));
+    assert.equal(del.status, 200, JSON.stringify(del.body));
+    assert.equal((await prefs()).items.some((row) => row.id === created.body.preference.id), false);
+    // 切回 MANAGE_BYPASS=0：同一份主题/语音/管理偏好仍读得回来（读取来源统一，不因开关切换变空）
+    process.env.MANAGE_BYPASS = '0';
+    const g0 = await settings();
+    assert.equal(g0.theme, 'dark', '切回 0 后 GET settings 仍读回已写入主题');
+    assert.equal(g0.fontSize, 'large');
+    assert.deepEqual(g0.voice, { asr: true, tts: false, read: true });
+    const pIn0 = await prefs();
+    assert.ok(pIn0.items.some((row) => row.id === 'manage-text' && row.text === '环境=1 的管理偏好文本'), '切回 0 后 GET preferences 仍读回管理偏好文本');
+    // 关态经典路径仍可写（旧表语义）+ 读回最新值，不破坏既有行为
+    const legacyWrite = await call(await settingsRoute.POST(mk('POST', '/api/tomorrow/settings', { body: { theme: 'light' } })));
+    assert.equal(legacyWrite.status, 200, JSON.stringify(legacyWrite.body));
+    assert.equal(legacyWrite.body.theme, 'light');
+    const gLegacy = await settings();
+    assert.equal(gLegacy.theme, 'light', '关态覆盖后 GET 读回最新值（同 id 以较新写入为准）');
+    assert.equal(gLegacy.voice.read, true, '其他未被覆盖的语音设置仍保留');
+    // 关态删除仅存在于管理权威的 manage-text（经典偏好列表可见它）：应成功并从 GET 列表消失
+    const delManaged = await call(await prefsIdRoute.DELETE(mk('DELETE', '/api/tomorrow/preferences/manage-text', { body: { operationId: 'env0-del-manage-text' } }), p('manage-text')));
+    assert.equal(delManaged.status, 200, JSON.stringify(delManaged.body));
+    const pAfterDel = await prefs();
+    assert.equal(pAfterDel.items.some((row) => row.id === 'manage-text'), false, '关态也可删除管理权威偏好（墓碑）');
+    assert.equal((await getCardState()).preferenceText, '', '删除后文本读回为空');
+  } finally {
+    process.env.MANAGE_BYPASS = previous;
+  }
+});
+
+// ============================================================================
+// 7. 前端接线（静态）：卡片反馈改走独立用户入口；主题/语音/偏好不再静默失败；批次反馈后刷新缓存；无管理开关依赖。
+// ============================================================================
+test('前端静态接线：卡片四类反馈走用户入口、adjust 显式同意、主题/语音/偏好失败不静默、反馈后刷新', () => {
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const renderer = read('public/card-v2-renderer.js');
+  assert.match(renderer, /\/api\/tomorrow\/feedback\/card/, '渲染器应调用独立用户卡片反馈入口');
+  assert.doesNotMatch(renderer, /['"`]\/api\/tomorrow\/manage['"`]/, '渲染器不得再直连管理端点');
+  assert.doesNotMatch(renderer, /MANAGE_BYPASS/, '面向用户的反馈失败文案不得提内部管理开关');
+  assert.match(renderer, /authorize-preferences/, 'adjust 首次应走显式授权动作');
+  assert.match(renderer, /consent\s*:\s*true/, '授权请求应带显式同意');
+  assert.match(renderer, /允许并提交/, '未授权时应向用户显示明确的二次确认按钮');
+  assert.doesNotMatch(renderer, /type:\s*'process'/, '新入口同步完成，不再调用管理 process 重试');
+  const chat = read('public/js/tomorrow-chat.js');
+  const memory = read('public/js/tomorrow-memory.js');
+  const core = read('public/js/tomorrow-core.js');
+  assert.doesNotMatch(chat, /TomorrowAPI\.post\("\/api\/tomorrow\/settings",\s*\{\s*theme:\s*AP_MODE\s*\}\)\.catch\(function\(\)\{\}\)/, '主题同步失败不得静默吞掉');
+  assert.doesNotMatch(memory, /TomorrowAPI\.post\("\/api\/tomorrow\/settings",\s*\{\s*voice:/, '语音同步不得继续用静默 post');
+  assert.match(core, /syncSettings\s*:/, '统一设置同步 helper 应在 core 提供（CAS+读回，失败可见）');
+  assert.match(chat, /TomorrowAPI\.syncSettings\(\{\s*theme:/, '主题同步应走 syncSettings');
+  assert.match(memory, /TomorrowAPI\.syncSettings\(\{\s*voice:/, '语音同步应走 syncSettings');
+  assert.match(chat, /偏好没存上|没存上：/, '偏好开关失败应有可见提示');
+  assert.match(chat, /expectedVersion/, '偏好开关在开态应带快照 CAS 元数据');
+  const today = read('public/js/tomorrow-today.js');
+  assert.match(today, /todayBatchesOnFeedback[\s\S]{0,700}invalidate\(\)[\s\S]{0,500}todayBatchesLoadFirst\(true\)/, '批次卡反馈生效后应失效 GET 缓存并重新拉取批次');
+});
+
+// ============================================================================
+// 8. 渲染器联动（结构 DOM harness + 真实 route handler）：四类按钮真实点击 → 独立用户入口 →
+//    落库/授权/CAS/读回；adjust 首次点击只提示并切换「允许并提交」，第二次明确同意才授予并生效。
+// ============================================================================
+test('渲染器联动：四类卡片按钮真实走 /api/tomorrow/feedback/card（含 adjust 二次同意）并读回', async () => {
+  const vm = await import('node:vm');
+  class El {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase(); this.children = []; this.attrs = {}; this.listeners = {};
+      this.style = { setProperty() {}, removeProperty() {} }; this.hidden = false; this.disabled = false; this.value = ''; this._text = '';
+      const set = new Set();
+      this.classList = { add: (...c) => c.forEach((x) => set.add(x)), remove: (...c) => c.forEach((x) => set.delete(x)), contains: (c) => set.has(c) };
+    }
+    set textContent(v) { this._text = String(v); }
+    get textContent() { return this._text; }
+    appendChild(c) { this.children.push(c); c.parentNode = this; return c; }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+    removeAttribute(k) { delete this.attrs[k]; }
+    addEventListener(ev, fn) { (this.listeners[ev] || (this.listeners[ev] = [])).push(fn); }
+    focus() {}
+    click() { (this.listeners.click || []).forEach((fn) => fn({ target: this, preventDefault() {}, stopPropagation() {} })); }
+  }
+  const document = { createElement: (t) => new El(t), getElementById: () => null, head: new El('head'), createTextNode: (t) => { const e = new El('#text'); e.textContent = t; return e; }, createDocumentFragment: () => new El('fragment') };
+  const RENDER_ACTOR = 'renderer-card-actor';
+  const renderToken = auth.issueSession(RENDER_ACTOR);
+  const previousActor = process.env.TOMORROW_DEMO_ACTOR;
+  process.env.TOMORROW_DEMO_ACTOR = RENDER_ACTOR;
+  const sandbox = {
+    document, console, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout,
+    fetch: async (url, init = {}) => {
+      const method = String(init.method || 'GET').toUpperCase();
+      const req = new Request('http://local' + url, { method, headers: { ...(init.headers || {}), 'x-p5-session': renderToken }, body: init.body });
+      if (url === '/api/tomorrow/feedback/card') return method === 'GET' ? cardRoute.GET(req) : cardRoute.POST(req);
+      return new Response(JSON.stringify({ object: 'error', code: 'fixture.not_found' }), { status: 404 });
+    },
+    };
+    sandbox.window = sandbox;
+    sandbox.TomorrowAPI = {
+      getResult: async (url) => {
+        const r = await sandbox.fetch(url, { method: 'GET' });
+        let data = null;
+        try { data = await r.json(); } catch (e) {}
+        return { ok: r.ok, status: r.status, data };
+      },
+      sendResult: async (method, url, body) => {
+        const init = { method, headers: { 'Content-Type': 'application/json' } };
+        if (body !== undefined) init.body = JSON.stringify(body);
+        const r = await sandbox.fetch(url, init);
+        let data = null;
+        try { data = await r.json(); } catch (e) {}
+        return { ok: r.ok, status: r.status, data };
+      },
+    };
+    sandbox.__tmSessionToken = () => Promise.resolve(renderToken);
+  try {
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'public/card-v2-renderer.js'), 'utf8'), sandbox);
+    const renderer = sandbox.CardV2Renderer;
+    assert.ok(renderer && typeof renderer.renderFeedback === 'function');
+    const findBy = (root, pred) => { if (!root || !root.children) return null; if (pred(root)) return root; for (const c of root.children) { const hit = findBy(c, pred); if (hit) return hit; } return null; };
+    const makeCtx = (task, events) => ({ reportTarget: { taskId: task.id, taskVersion: task.version }, reportTargetState: { target: { taskId: task.id, taskVersion: task.version }, reason: '' }, hostContext: { onFeedback: (p) => events.push(p) }, feedbackNoteEl: null, manageSnapshot: null });
+    const waitFor = async (fn, label, timeoutMs = 5000) => { const end = Date.now() + timeoutMs; while (Date.now() < end) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 10)); } throw Error('等待超时：' + label); };
+    const btn = (wrap, kind) => findBy(wrap, (e) => e.tagName === 'BUTTON' && e.getAttribute('data-feedback') === kind);
+    const actorSignals = () => (dynamics().actors[RENDER_ACTOR]?.signals) || {};
+    const fbList = (taskId) => defaultFeedbackStore().listFeedback({ actor: RENDER_ACTOR, taskId });
+    // --- 有用 ---
+    const tUseful = seedTask('渲染器有用任务');
+    let events = []; let ctx = makeCtx(tUseful, events); let wrap = renderer.renderFeedback({}, ctx);
+    btn(wrap, 'useful').click();
+    await waitFor(() => events.find((x) => x.done === true), 'useful 生效');
+    assert.equal(ctx.feedbackNoteEl.textContent, '已生效（applied）');
+    assert.equal(btn(wrap, 'useful').textContent, '已生效');
+    assert.equal(fbList(tUseful.id)[0].kind, 'rating');
+    assert.equal(fbList(tUseful.id)[0].rating, 'up');
+    assert.equal(actorSignals()['learning.feedback'], 1);
+    // --- 调整：首次点击只提示并切到「允许并提交」，第二次明确同意才授权 + CAS 写入 ---
+    const tAdjust = seedTask('渲染器调整任务');
+    events = []; ctx = makeCtx(tAdjust, events); wrap = renderer.renderFeedback({}, ctx);
+    btn(wrap, 'adjust').click();
+    const input = findBy(wrap, (e) => e.tagName === 'TEXTAREA');
+    const submit = findBy(wrap, (e) => e.tagName === 'BUTTON' && e.textContent === '提交调整');
+    assert.ok(input && submit, '调整表单应出现输入框和提交按钮');
+    input.value = '以后都简洁一点';
+    submit.click();
+    await waitFor(() => events.find((x) => x.code === 'consent_required'), 'adjust 首次提示授权');
+    assert.match(ctx.feedbackNoteEl.textContent, /允许并提交/);
+    assert.equal(submit.textContent, '允许并提交');
+    assert.equal(submit.getAttribute('data-consent'), '1');
+    assert.equal(store.managementPreferences.read(RENDER_ACTOR).state.capabilities['preferences.edit'], undefined, '首次点击不得静默授权');
+    assert.equal(fbList(tAdjust.id).length, 0);
+    submit.click();
+    await waitFor(() => events.find((x) => x.done === true), 'adjust 二次同意后生效');
+    assert.equal(ctx.feedbackNoteEl.textContent, '已生效（applied）');
+    assert.equal(submit.textContent, '已生效');
+    assert.equal(store.managementPreferences.read(RENDER_ACTOR).state.capabilities['preferences.edit']?.state, 'granted');
+    assert.equal(store.managementPreferences.read(RENDER_ACTOR).state.content.text, '以后都简洁一点');
+    const rPrefs = await call(await (async () => { const req = new Request('http://local/api/tomorrow/preferences', { headers: { 'x-p5-session': renderToken } }); return prefsRoute.GET(req); })());
+    assert.equal(rPrefs.status, 200);
+    assert.ok(rPrefs.body.items.some((row) => row.id === 'manage-text' && row.text === '以后都简洁一点'), '渲染器 adjust 写入后 GET preferences 应读回');
+    // --- 反馈问题 ---
+    const tReport = seedTask('渲染器反馈问题任务');
+    events = []; ctx = makeCtx(tReport, events); wrap = renderer.renderFeedback({}, ctx);
+    btn(wrap, 'report').click();
+    await waitFor(() => events.find((x) => x.done === true), 'report 生效');
+    assert.equal(ctx.feedbackNoteEl.textContent, '已生效（applied）');
+    const reportRow = fbList(tReport.id)[0];
+    assert.equal(reportRow.reportScope, 'task_version');
+    assert.equal(reportRow.reportTargetVersion, tReport.version);
+    assert.equal(reportRow.reportSource, 'card-feedback');
+    const judgedReport = decideTask(tReport, decideCtx({ actor: RENDER_ACTOR, task: tReport }));
+    assert.equal(judgedReport.decision, 'give_brief');
+    assert.ok((judgedReport.judgment?.reasons || []).some((x) => x.code === 'OBJECT_REPORT'));
+    // --- 不感兴趣 ---
+    const tNotInt = seedTask('渲染器不感兴趣任务');
+    const beforeSignals = { ...actorSignals() };
+    events = []; ctx = makeCtx(tNotInt, events); wrap = renderer.renderFeedback({}, ctx);
+    btn(wrap, 'not_interested').click();
+    await waitFor(() => events.find((x) => x.done === true), 'not-interested 生效');
+    assert.equal(ctx.feedbackNoteEl.textContent, '已生效（applied）');
+    assert.equal(fbList(tNotInt.id)[0].kind, 'not_interested');
+    assert.equal(fbList(tNotInt.id)[0].theme, null);
+    assert.equal((actorSignals()['learning.disposition'] || 0) - (beforeSignals['learning.disposition'] || 0), 1);
+    const judgedNotInt = decideTask(tNotInt, decideCtx({ actor: RENDER_ACTOR, task: tNotInt }));
+    assert.equal(judgedNotInt.decision, 'skip');
+    // --- 失败不静默：同 operationId 异载荷/409 类错误在 note 显示错误且按钮恢复可再试（此处用旧版本 report 触发 409） ---
+    const tStale = seedTask('渲染器版本冲突任务');
+    events = []; ctx = makeCtx({ ...tStale, version: tStale.version + 5 }, events); wrap = renderer.renderFeedback({}, ctx);
+    btn(wrap, 'not_interested').click();
+    await waitFor(() => events.find((x) => x.accepted === false), '版本冲突失败事件');
+    assert.match(ctx.feedbackNoteEl.textContent, /版本已变化|未提交|未生效/);
+    assert.ok(ctx.feedbackNoteEl.classList.contains('is-error'));
+    assert.equal(btn(wrap, 'not_interested').disabled, false, '失败后按钮应恢复可重试');
+    assert.equal(fbList(tStale.id).length, 0, '版本冲突不得落库');
+  } finally {
+    if (previousActor === undefined) delete process.env.TOMORROW_DEMO_ACTOR; else process.env.TOMORROW_DEMO_ACTOR = previousActor;
+  }
+});
