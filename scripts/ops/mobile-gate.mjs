@@ -294,6 +294,88 @@ try {
   await suggestion.click();
   assert.equal(await input.inputValue(), draft + '\n' + ideaText);
   assert.ok(await input.isVisible());
+  // ---------- P1 回归（task-112）：v4 sheet 关闭后 Esc 仍能返回；空焦点 Esc 生效；画像页可滚到底 ----------
+  // 打开一次 v4 sheet（#v4Skills）并点 × 关闭：wrap 创建后常驻 DOM，只摘 .show、没有 hidden 属性。
+  const v4SheetSel = page.locator('#v4Skills');
+  await page.locator('#chatBody [data-v4-skills]').first().click({timeout:5000});
+  await page.waitForFunction(() => document.querySelector('#v4Skills')?.classList.contains('show'));
+  assert.ok(await v4SheetSel.evaluate(e=>e.classList.contains('show') && !e.hidden));
+  await v4SheetSel.locator('.v4-x').click({timeout:5000});
+  await page.waitForFunction(() => !document.querySelector('#v4Skills.show'));
+  assert.ok(await v4SheetSel.evaluate(e=>!e.classList.contains('show') && !e.hidden),
+    '关闭后的 v4 sheet 仍常驻 DOM（无 hidden 属性），Esc 守卫不能用 :not([hidden])');
+  // a) 关闭过 v4 sheet 后，从今日入口打开日历，Esc 仍能关掉（旧实现被 :not([hidden]) 永久短路）。
+  await page.locator('.tab[data-tab=today]').click({timeout:5000});
+  await page.locator('#todaySched [data-sub=calendar]').click({timeout:5000});
+  await page.locator('#schedAdd').waitFor({state:'visible',timeout:5000});
+  await page.keyboard.press('Escape');
+  await page.locator('#page-calendar').waitFor({state:'hidden',timeout:3000});
+  // v4 sheet 打开时 Esc 只关 sheet、不误关底层二级页；再按一次才关日历。
+  await page.locator('#todaySched [data-sub=calendar]').click({timeout:5000});
+  await page.locator('#schedAdd').waitFor({state:'visible',timeout:5000});
+  await page.evaluate(() => window.__v4PushGuide());
+  await page.waitForFunction(() => document.querySelector('#v4Push')?.classList.contains('show'));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.v4-sheet-wrap.show'));
+  assert.ok(await page.locator('#page-calendar').isVisible(), 'Esc 先关打开的 v4 sheet，不应误关底层二级页');
+  await page.keyboard.press('Escape');
+  await page.locator('#page-calendar').waitFor({state:'hidden',timeout:3000});
+  // c) P2-1：点空白/失焦后 activeElement=BODY 时，Esc 仍能关二级页与外观页。
+  await page.locator('#todaySched [data-sub=calendar]').click({timeout:5000});
+  await page.locator('#schedAdd').waitFor({state:'visible',timeout:5000});
+  await page.evaluate(() => { const b = document.querySelector('#page-calendar .back-btn'); b.focus(); b.blur(); });
+  assert.ok(await page.evaluate(() => document.activeElement === document.body), '二级页焦点已落到 BODY');
+  await page.keyboard.press('Escape');
+  await page.locator('#page-calendar').waitFor({state:'hidden',timeout:3000});
+  await page.locator('.tab[data-tab=mine]').click({timeout:5000});
+  await page.locator('#appearanceOpen').click({timeout:5000});
+  await page.locator('#appearancePage').waitFor({state:'visible',timeout:5000});
+  await page.evaluate(() => { const b = document.querySelector('#apBack'); b.focus(); b.blur(); });
+  assert.ok(await page.evaluate(() => document.activeElement === document.body), '外观页焦点已落到 BODY');
+  await page.keyboard.press('Escape');
+  await page.locator('#appearancePage').waitFor({state:'hidden',timeout:3000});
+  // b) P1-2：画像页 .sp-body 可滚，滚到底后最后一个编辑控件在视口内且可点（390×844 与 320×568）。
+  const profileScrollCheck = async (width, height) => {
+    await page.setViewportSize({width, height});
+    await page.locator('.tab[data-tab=mine]').click({timeout:5000});
+    if (!await page.locator('#personalSettings').evaluate(d => d.open)) {
+      await page.locator('#personalSettings > summary').click({timeout:5000});
+    }
+    await page.locator('#personalSettings [data-sub=profile] b').click({timeout:5000});
+    const profile = page.locator('#page-profile');
+    await profile.waitFor({state:'visible',timeout:5000});
+    const spBody = profile.locator('.sp-body');
+    await spBody.waitFor({state:'visible',timeout:5000});
+    await page.waitForFunction(() => document.querySelectorAll('#page-profile .dim-edit').length > 0, null, {timeout:5000});
+    const dims = await spBody.evaluate(e => ({scrollHeight:e.scrollHeight, clientHeight:e.clientHeight, scrollTop:e.scrollTop}));
+    assert.ok(dims.scrollHeight > dims.clientHeight, width+'x'+height+' 画像页 .sp-body 应可滚动');
+    assert.equal(dims.scrollTop, 0, '打开画像页时 .sp-body 应回到顶部');
+    await spBody.evaluate(e => { e.scrollTop = e.scrollHeight; });
+    await page.waitForFunction(() => { const b = document.querySelector('#page-profile .sp-body'); return !!b && b.scrollTop > 0; }, null, {timeout:3000});
+    const lastEdit = profile.locator('.dim-edit').last();
+    const rect = await lastEdit.evaluate(el => {
+      const b = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + b.width/2, b.top + b.height/2);
+      return {top:b.top, bottom:b.bottom, left:b.left, right:b.right, hit:!!hit && (hit === el || el.contains(hit))};
+    });
+    assert.ok(rect.top >= 0 && rect.bottom <= height && rect.left >= 0 && rect.right <= width,
+      width+'x'+height+' 滚到底后最后一个编辑按钮应在视口内');
+    assert.ok(rect.hit, '最后一个编辑按钮中心不应被遮挡');
+    await lastEdit.evaluate(el => { window.__p1ProfileClick = 0; el.addEventListener('click', () => { window.__p1ProfileClick++; }, {capture:true, once:true}); });
+    await lastEdit.click({timeout:5000});
+    assert.equal(await page.evaluate(() => window.__p1ProfileClick), 1, '最后一个编辑按钮可点');
+    // 点「改」可能直接跳到记忆/关系页（画像已随 closeSubs 收起）；把残留二级页也收掉，复位到我的页。
+    await page.evaluate(() => {
+      const openSub = document.querySelector('.subpage:not([hidden])');
+      if (openSub) { const back = openSub.querySelector('.back-btn'); if (back) back.click(); }
+    });
+    await page.waitForFunction(() => !document.querySelector('.subpage:not([hidden])'), null, {timeout:3000});
+  };
+  await profileScrollCheck(390, 844);
+  await profileScrollCheck(320, 568);
+  await page.setViewportSize({width:320, height:568});
+  await page.locator('.tab[data-tab=chat]').click({timeout:5000});
+  await page.locator('#composer').waitFor({state:'visible',timeout:5000});
   await page.goto(base+'/health-mock.html');
   await page.locator('#metrics > *').first().waitFor({timeout:10000});
   assert.deepEqual(errors, []);
