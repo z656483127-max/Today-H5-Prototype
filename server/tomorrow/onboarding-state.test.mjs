@@ -72,13 +72,22 @@ if (typeof module.registerHooks === 'function') {
 }
 
 const authn = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'authn', 'index.js')).href);
+const authnStore = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'authn', 'store.js')).href);
+const p5Auth = await import(pathToFileURL(path.join(ROOT, 'server', 'p5', 'auth.js')).href);
 const persistence = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'application', 'persistence.js')).href);
 const settingsRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'settings', 'route.js')).href);
 
 const PASS = 'onboarding-state-pass-1';
-async function createOwner(username) {
+function setAccountCreatedAt(ownerId, createdAt) {
+  authnStore.withAuthDatabase(process.env, (db) => {
+    db.prepare('UPDATE accounts SET created_at = ? WHERE owner_id = ?').run(createdAt, ownerId);
+  });
+}
+// 默认把测试账号显式标成「cutoff 之后注册的新账号」，避免依赖运行机器时钟；老账号测试单独传 cutoff 之前/缺失。
+async function createOwner(username, createdAt = settingsRoute.ONBOARDING_ACCOUNT_EPOCH_MS + 3600_000) {
   const created = await authn.provisionAccount({ username, password: PASS });
   assert.equal(created.ok, true, 'provision ' + username + ': ' + JSON.stringify(created));
+  setAccountCreatedAt(created.ownerId, createdAt);
   const login = await authn.loginAccount({ username, password: PASS });
   assert.equal(login.ok, true, 'login ' + username + ': ' + JSON.stringify(login));
   return { username, ownerId: created.ownerId, cookie: 'tomorrow_session=' + login.token };
@@ -763,5 +772,163 @@ test('obComplete（完整引导完成）真实执行：写 tm-onboarded/tm-perm-
     assert.equal(h.storage.getItem('tm-perm-seen.owner-a'), '1');
     assert.deepEqual(h.goTabs, ['chat'], label + ' 同步失败仍正常进入对话');
     assert.equal(h.syncCalls.length, 1, label + ' 仍应尝试同步一次');
+  }
+});
+
+// ── 8. task-131：存量老账号按 authn accounts.created_at 自动认定为已完成引导 ──────────────────
+test('onboarding 老账号回填 helper/GET：created_at 早于 cutoff 或缺失且无 row → true；新账号/边界/无账号 row/authn disabled 不误判；显式行优先', async () => {
+  const cutoff = settingsRoute.ONBOARDING_ACCOUNT_EPOCH_MS;
+  assert.equal(cutoff, Date.parse('2026-12-18T17:55:42.000Z'), 'cutoff 必须是 2d6d7515 上线时刻 2026-12-18T17:55:42Z');
+  const legacy = await createOwner('legacy-old', cutoff - 86400_000);
+  const legacyMissing = await createOwner('legacy-created-null', null);
+  const boundary = await createOwner('new-exact-cutoff', cutoff);
+  const fresh = await createOwner('new-after-cutoff', cutoff + 60_000);
+  const freshB = await createOwner('new-after-cutoff-b', cutoff + 120_000);
+
+  // helper 纯判定
+  assert.equal(settingsRoute.onboardingDoneForActor(legacy.ownerId, null), true, '上线前创建 + 无 row → 老用户 true');
+  assert.equal(settingsRoute.onboardingDoneForActor(legacyMissing.ownerId, null), true, 'created_at 缺失 + 无 row → 老用户 true');
+  assert.equal(settingsRoute.onboardingDoneForActor(boundary.ownerId, null), null, 'created_at == cutoff 不属于早于 → 新账号 null');
+  assert.equal(settingsRoute.onboardingDoneForActor(fresh.ownerId, null), null, '上线后注册 + 无 row → null');
+  assert.equal(settingsRoute.onboardingDoneForActor('own-no-such-account', null), null, '无账号 row → 不自动跳过');
+  assert.equal(settingsRoute.onboardingDoneForActor(legacy.ownerId, false), false, '显式 row false 优先于老账号自动 true');
+  assert.equal(settingsRoute.onboardingDoneForActor(legacy.ownerId, true), true);
+  assert.equal(settingsRoute.onboardingDoneForActor(fresh.ownerId, true), true);
+  assert.equal(settingsRoute.onboardingDoneForActor(fresh.ownerId, false), false);
+  const demoEnv = { ...process.env, TOMORROW_AUTHN_ENABLED: '0' };
+  assert.equal(settingsRoute.onboardingDoneForActor(legacy.ownerId, null, { env: demoEnv }), null, 'authn disabled 不自动跳过老账号');
+  assert.equal(settingsRoute.onboardingDoneForActor('demo-operator', null, { env: demoEnv }), null);
+
+  // 真实 GET /api/tomorrow/settings
+  let r = await getSettings(legacy.cookie);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.object, 'settings');
+  assert.equal(r.body.onboardingDone, true, '真实 route GET：老账号无 row → true');
+  assert.equal(r.body.theme, null);
+  assert.deepEqual(r.body.voice, { asr: null, tts: null, read: null }, '旧字段形状兼容');
+  r = await getSettings(legacyMissing.cookie);
+  assert.equal(r.body.onboardingDone, true, 'created_at 缺失 → true');
+  r = await getSettings(boundary.cookie);
+  assert.equal(r.body.onboardingDone, null, '恰在 cutoff → null（不早于）');
+  r = await getSettings(fresh.cookie);
+  assert.equal(r.body.onboardingDone, null, '上线后新账号无 row → null');
+  r = await getSettings(freshB.cookie);
+  assert.equal(r.body.onboardingDone, null);
+
+  // 旧账号显式 row 优先：仅写 theme 时仍自动 true；显式 false → false；显式 true → true。
+  let w = await postSettings(legacy.cookie, { theme: 'dark' });
+  assert.equal(w.status, 200, JSON.stringify(w.body));
+  assert.equal(w.body.onboardingDone, true, '仅写 theme 时老账号仍自动 true');
+  assert.equal(w.body.theme, 'dark');
+  w = await postSettings(legacy.cookie, { onboardingDone: false });
+  assert.equal(w.status, 200, JSON.stringify(w.body));
+  assert.equal(w.body.onboardingDone, false, '旧账号显式 false 行优先于自动 true');
+  r = await getSettings(legacy.cookie);
+  assert.equal(r.body.onboardingDone, false);
+  assert.equal(r.body.theme, 'dark');
+  w = await postSettings(legacy.cookie, { onboardingDone: true });
+  assert.equal(w.body.onboardingDone, true);
+
+  // 新账号写 true/false 读回为准。
+  w = await postSettings(fresh.cookie, { onboardingDone: true });
+  assert.equal(w.status, 200, JSON.stringify(w.body));
+  assert.equal(w.body.onboardingDone, true);
+  r = await getSettings(fresh.cookie);
+  assert.equal(r.body.onboardingDone, true);
+  w = await postSettings(fresh.cookie, { onboardingDone: false });
+  assert.equal(w.body.onboardingDone, false);
+  r = await getSettings(fresh.cookie);
+  assert.equal(r.body.onboardingDone, false);
+
+  // owner 隔离：fresh 写 true/false 不影响 freshB 仍 null；legacy 写 false 不影响 legacyMissing 仍自动 true。
+  r = await getSettings(freshB.cookie);
+  assert.equal(r.body.onboardingDone, null);
+  r = await getSettings(legacyMissing.cookie);
+  assert.equal(r.body.onboardingDone, true);
+
+  // MANAGE_BYPASS=1（管理 CAS 权威）下，无显式行时老账号自动 true / 新账号 null 同样成立。
+  const oldBypass = process.env.MANAGE_BYPASS;
+  process.env.MANAGE_BYPASS = '1';
+  try {
+    const mOld = await getSettings(legacyMissing.cookie);
+    assert.equal(mOld.status, 200, JSON.stringify(mOld.body));
+    assert.equal(mOld.body.onboardingDone, true, 'MANAGE_BYPASS=1 无行老账号也自动 true');
+    const mNew = await getSettings(freshB.cookie);
+    assert.equal(mNew.status, 200, JSON.stringify(mNew.body));
+    assert.equal(mNew.body.onboardingDone, null, 'MANAGE_BYPASS=1 新账号无行仍 null');
+  } finally {
+    if (oldBypass === undefined) delete process.env.MANAGE_BYPASS;
+    else process.env.MANAGE_BYPASS = oldBypass;
+  }
+
+  // 注销重建：旧账号软删并释放用户名，重新 provision → 新 ownerId + 新 created_at，无 row → null（重新弹）。
+  const oldAcc = await createOwner('recycle-onboarding', cutoff - 5000);
+  const oldGet = await getSettings(oldAcc.cookie);
+  assert.equal(oldGet.body.onboardingDone, true, '注销前老账号仍自动 true');
+  authnStore.withAuthDatabase(process.env, (db) => {
+    db.prepare("UPDATE accounts SET status='deleted', username=? WHERE owner_id=?").run('recycle-onboarding-deleted', oldAcc.ownerId);
+  });
+  const reborn = await createOwner('recycle-onboarding', cutoff + 60_000);
+  assert.notEqual(reborn.ownerId, oldAcc.ownerId, '重建后应为新 owner_id');
+  const rebornGet = await getSettings(reborn.cookie);
+  assert.equal(rebornGet.body.onboardingDone, null, '注销重建的新 owner/created_at → 重新按未完成处理（会弹）');
+});
+
+test('onboarding 老账号回填 × boot：真实 GET settings 老账号 true → 跳过并写本地；新账号 null → 照常弹；demo/authn disabled 不自动跳过', async () => {
+  const cutoff = settingsRoute.ONBOARDING_ACCOUNT_EPOCH_MS;
+  const legacy = await createOwner('boot-legacy', cutoff - 3600_000);
+  const fresh = await createOwner('boot-fresh', cutoff + 3600_000);
+
+  // 真实 route GET 响应喂给 boot 的 apiSend（老账号无 row → onboardingDone:true → boot 应跳过并写本地）。
+  const bootLegacy = await runBoot({
+    seed: {}, S: { onboarded: false },
+    settingsResult: () => getSettings(legacy.cookie).then((x) => ({ ok: x.status === 200, status: x.status, data: x.body })),
+  });
+  assert.deepEqual(bootLegacy.apiCalls, ['GET /api/tomorrow/settings']);
+  assert.deepEqual(bootLegacy.obStartCalls, [], '老账号 server true → 跳过完整/权限引导');
+  assert.equal(bootLegacy.onboarding.hidden, true);
+  assert.equal(bootLegacy.storage.getItem('tm-onboarded.owner-a'), '1', 'boot 按 TM_OWNER 写本地完成标记');
+  assert.equal(bootLegacy.storage.getItem('tm-perm-seen.owner-a'), '1');
+  assert.equal(bootLegacy.S.onboarded, true);
+  assert.ok(bootLegacy.trace.includes('openReturnTab'));
+
+  // 新账号无 row → GET onboardingDone:null → boot 回退原本地完整引导（照常弹）。
+  const bootFresh = await runBoot({
+    seed: {}, S: { onboarded: false },
+    settingsResult: () => getSettings(fresh.cookie).then((x) => ({ ok: x.status === 200, status: x.status, data: x.body })),
+  });
+  assert.deepEqual(bootFresh.apiCalls, ['GET /api/tomorrow/settings']);
+  assert.deepEqual(bootFresh.obStartCalls, [false], '新账号无 row → 回退本地完整引导');
+  assert.equal(bootFresh.onboarding.hidden, false);
+  assert.equal(bootFresh.storage.getItem('tm-onboarded.owner-a'), null);
+  assert.equal(bootFresh.storage.getItem('tm-perm-seen.owner-a'), null);
+  assert.equal(bootFresh.S.onboarded, false);
+
+  // demo / authn disabled：真实 route 无 row 返回 null（不自动把 demo 全跳过）；显式写 true 后才 true。
+  const oldFlag = process.env.TOMORROW_AUTHN_ENABLED;
+  process.env.TOMORROW_AUTHN_ENABLED = '0';
+  try {
+    const demoToken = p5Auth.issueSession('demo-operator');
+    const demoReq = (method, body) => new Request('http://127.0.0.1:3912/api/tomorrow/settings', {
+      method,
+      headers: { ...(demoToken ? { 'x-p5-session': demoToken } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const callDemo = async (method, body) => {
+      const res = method === 'GET' ? await settingsRoute.GET(demoReq(method)) : await settingsRoute.POST(demoReq(method, body));
+      return { status: res.status, body: await res.json().catch(() => null) };
+    };
+    const d0 = await callDemo('GET');
+    assert.equal(d0.status, 200, JSON.stringify(d0.body));
+    assert.equal(d0.body.object, 'settings');
+    assert.equal(d0.body.onboardingDone, null, 'demo/authn disabled 无 row → null，不自动当老用户跳过');
+    const d1 = await callDemo('POST', { onboardingDone: true });
+    assert.equal(d1.status, 200, JSON.stringify(d1.body));
+    assert.equal(d1.body.onboardingDone, true);
+    const d2 = await callDemo('GET');
+    assert.equal(d2.body.onboardingDone, true, 'demo 显式 onboardingDone 行仍正常读写');
+  } finally {
+    if (oldFlag === undefined) delete process.env.TOMORROW_AUTHN_ENABLED;
+    else process.env.TOMORROW_AUTHN_ENABLED = oldFlag;
   }
 });

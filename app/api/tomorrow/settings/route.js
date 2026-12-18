@@ -2,7 +2,10 @@ import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/application/persistence';
+import { onboardingDoneForActor, ONBOARDING_ACCOUNT_EPOCH_MS } from '@/server/tomorrow/application/profile';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
+
+export { onboardingDoneForActor, ONBOARDING_ACCOUNT_EPOCH_MS };
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +58,7 @@ function readSettings(actor) {
     else if (label === '语音合成' && out.voice.tts === null) { out.voice.tts = normOnOff(value); }
     else if (label === '已引导' && out.onboardingDone === null) { out.onboardingDone = normOnboardingDone(value); }
   });
-  const result = { object: 'settings', theme: out.theme, fontSize: out.fontSize, voice: out.voice, onboardingDone: out.onboardingDone };
+  const result = { object: 'settings', theme: out.theme, fontSize: out.fontSize, voice: out.voice, onboardingDone: onboardingDoneForActor(actor, out.onboardingDone) };
   // 读回统一：附带当前管理快照版本/哈希，供客户端在 MANAGE_BYPASS=1（CAS 权威）时带版本写入；
   // 关态下这些字段只是只读元数据，POST 仍走既有旧表语义。
   try {

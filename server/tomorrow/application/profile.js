@@ -3,7 +3,51 @@ import { appendAtlasObservation, PROFILE_FIELDS, readOwnerAtlas, readProfileDeta
   saveAtlasStatement, writeManagedProfileFields, writeProfileFields } from '../readModels/profile.js';
 import { renderAtlas } from '../presentation/atlas.js';
 import { renderProfile } from '../presentation/profile.js';
+import { authnEnabled } from '../authn/config.js';
+import { withAuthDatabase } from '../authn/store.js';
 import { mergedTabooEntries } from './taboos.js';
+
+// task-131：老账号回填的时间分界 = 本轮引导账号化（2d6d7515）上线时刻 2026-12-18T17:55:42Z。
+// onboardingDone 行不存在时：authn accounts.created_at 早于该时刻（或 created_at 缺失）的存量账号自动视为老用户
+// （onboardingDone=true，换设备/换域名不重弹）；之后新注册的账号保持未完成（null），照常首次引导。
+export const ONBOARDING_ACCOUNT_EPOCH_MS = Date.parse('2026-12-18T17:55:42.000Z');
+
+// 只读 authn accounts.created_at：undefined=无账号行/读不到 authn DB（不自动认定）；
+// null=账号存在但 created_at 缺失（按老账号）；其他=原值。不建表、不 migration。
+function authnAccountCreatedAt(actor, env = process.env) {
+  if (typeof actor !== 'string' || !actor) return undefined;
+  try {
+    return withAuthDatabase(env, (db) => {
+      const exists = db.prepare('SELECT owner_id FROM accounts WHERE owner_id = ?').get(actor);
+      if (!exists) return undefined;
+      try {
+        const row = db.prepare('SELECT created_at FROM accounts WHERE owner_id = ?').get(actor);
+        return row && row.created_at !== undefined ? row.created_at : null;
+      } catch {
+        // 旧库尚未补 created_at 列：同样按「created_at 缺失的老账号」处理。
+        return null;
+      }
+    }, { readOnly: true });
+  } catch {
+    return undefined;
+  }
+}
+
+// task-131：解析 owner 的 onboardingDone。
+//   1) 显式 setting-onboarding 行（true/false）永远优先；
+//   2) 无行时仅在 authn 启用且 accounts 有该 owner 行时按 created_at 回填；
+//      authn 未启用（demo）/ 无账号行 / authn DB 读不到 → 保持既有 row 行为（null，不把 demo 全跳过）。
+export function onboardingDoneForActor(actor, rowValue = null, { env = process.env } = {}) {
+  if (rowValue === true || rowValue === false) return rowValue;
+  if (!authnEnabled(env)) return null;
+  const createdAt = authnAccountCreatedAt(actor, env);
+  if (createdAt === undefined) return null;
+  if (createdAt === null || createdAt === '') return true;
+  const raw = typeof createdAt === 'string' ? createdAt.trim() : createdAt;
+  const createdMs = typeof raw === 'number' ? raw : (/^-?\d+$/.test(String(raw)) ? Number(raw) : Date.parse(String(raw)));
+  if (!Number.isFinite(createdMs)) return true; // 损坏/不可解析按缺失（老账号）
+  return createdMs < ONBOARDING_ACCOUNT_EPOCH_MS ? true : null;
+}
 
 // 管理旁路写口的错误文案（code 与偏好写口/管理契约保持同一套语义 code，不新造）。
 const MANAGED_PROFILE_ERRORS = {
