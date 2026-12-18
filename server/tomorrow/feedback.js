@@ -327,7 +327,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       return h.ok ? { ok: true, degraded: false } : { ok: false, degraded: true, code: h.code, message: h.message };
     },
 
-    recordFeedback({ reportTargetVersion, feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, reasonCode, qualityTags, qualityTopic = null,
+    recordFeedback({ reportTargetVersion, reportSource = null, feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, reasonCode, qualityTags, qualityTopic = null,
       reactionCode, conversationId = 'main', ...axisInput }, { project, quality: vote } = {}) {
       if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
       if (!kind || !FEEDBACK_KINDS.includes(kind)) return { ok: false, ...err('invalid_input', 'kind invalid') };
@@ -360,7 +360,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       if (!quality.ok) return quality;
       const id = feedbackId || 'fb-' + randomUUID().slice(0, 12);
       const rec = { feedbackId: id, taskId: tid, theme: th, kind, actor, createdAt: new Date(ts(now)).toISOString(), ...axes };
-      if(reportTargetVersion!==undefined){if(kind!=='rating'||rating!=='down'||!tid||!['string','number'].includes(typeof reportTargetVersion))return {ok:false,code:'invalid_input'};rec.reportTargetVersion=reportTargetVersion;rec.reportScope='task_version';}
+      if(reportTargetVersion!==undefined){if(kind!=='rating'||rating!=='down'||!tid||!['string','number'].includes(typeof reportTargetVersion))return {ok:false,code:'invalid_input'};rec.reportTargetVersion=reportTargetVersion;rec.reportScope='task_version';if(reportSource!==null){if(reportSource!=='card-feedback')return {ok:false,code:'invalid_input'};rec.reportSource='card-feedback';}}
       if (reasonCode !== undefined) rec.reasonCode = reasonCode;
       if (mid) rec.msgId = mid;
       if (target) rec.target = String(target);

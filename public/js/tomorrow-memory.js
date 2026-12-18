@@ -903,7 +903,13 @@
       S.prefs[key] = !S.prefs[key];
       sw.setAttribute("aria-checked", S.prefs[key] ? "true" : "false");
       save();
-      TomorrowAPI.post("/api/tomorrow/settings", { voice: { asr: !!S.prefs.voiceCaps, tts: !!S.prefs.typeRead, read: !!S.prefs.voiceRead } }).catch(function(){}); /* O8+J2 后端同步·失败静默：asr=语音显示字幕 / tts=打字回复朗读 / read=语音朗读回复 */
+      /* task-115：asr=语音显示字幕 / tts=打字回复朗读 / read=语音朗读回复；本机立即生效，账号同步带快照 CAS，失败明确提示不静默。 */
+      TomorrowAPI.syncSettings({ voice: { asr: !!S.prefs.voiceCaps, tts: !!S.prefs.typeRead, read: !!S.prefs.voiceRead } }).then(function(r){
+        if(!r || !r.ok){
+          var d = (r && r.data) || {};
+          showToast("语音设置已在本机生效，但没同步到账号：" + (d.message || d.code || ("HTTP " + (r ? r.status : "?"))));
+        }
+      });
       if(key === "voiceCaps"){ vsTranscript.hidden = !S.prefs.voiceCaps; vsCaps.setAttribute("aria-pressed", S.prefs.voiceCaps ? "true" : "false"); }
       showToast("「" + sw.getAttribute("data-pref") + "」已" + (S.prefs[key] ? "打开" : "关闭"));
     });

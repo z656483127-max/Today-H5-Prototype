@@ -2405,7 +2405,17 @@
   var rootEl = document.documentElement;
   var THEME_HEX = "#008aff";
   var AP_MODE = (S.appearanceMode === "light" || S.appearanceMode === "dark" || S.appearanceMode === "system") ? S.appearanceMode : "system";
-  function persistMode(){ S.appearanceMode = AP_MODE; save(); TomorrowAPI.post("/api/tomorrow/settings", { theme: AP_MODE }).catch(function(){}); /* O8+J2 后端同步·失败静默 */ }
+  function persistMode(){
+    S.appearanceMode = AP_MODE; save();
+    /* task-115：本机立即生效；账号同步带快照 CAS，失败必须让用户知道「本机已生效但没同步上」，不再静默吞掉。 */
+    var pendingMode = AP_MODE;
+    TomorrowAPI.syncSettings({ theme: pendingMode }).then(function(r){
+      if(!r || !r.ok){
+        var d = (r && r.data) || {};
+        showToast("外观已在本机生效，但没同步到账号：" + (d.message || d.code || ("HTTP " + (r ? r.status : "?"))) + "（换设备可能不一致）");
+      }
+    });
+  }
   rootEl.setAttribute("data-avsize", "medium");
   var mqDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function hxRgb(h){ h = h.replace("#", ""); return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]; }
@@ -5681,11 +5691,12 @@
     if(want === "reform"){
       /* P0 修复（GAP 实测）：说短点≠不感兴趣。之前发 not_interested 会把卡片收走（用户以为按钮坏了）。
          正确语义：① 记下「这类说短点」的偏好（简报简洁）② 本卡当场变简短形态、留在原地。 */
-      return apiSend("POST", "/api/tomorrow/preferences", { text: PREF_TEXT.brief3 }).then(function(r){
+      return apiSend("POST", "/api/tomorrow/preferences", Object.assign({ text: PREF_TEXT.brief3 }, prefsCasFields())).then(function(r){
         c.decision = "reform";
         c.timeLabel = "以后这类我说短点";
         save();
         afterWrite(r, DISPO_DONE.reform || "好，这类以后说短点", ["page-today"]);
+        if(r && r.ok){ syncPrefsFromServer(); }
         return true;
       }).catch(function(){
         /* 偏好没写上也要让卡片变短（本机生效），并如实告知没存上 */
@@ -5802,9 +5813,18 @@
   window.addEventListener("focus", mainPollTick);
   /* 偏好：四个开关 ↔ 后端显式偏好（文本）。规则版 feed 目前只用到含「简洁」的那条，其余如实说明 */
   var PREF_TEXT = { quietNight:"晚上 10 点后不推新卡（急事除外）", defer9:"明天的事明天 9 点再推", brief3:"简报简洁：不超过 3 句", askFirst:"没把握的事先问我再发" };
+  /* task-115：偏好写口在 MANAGE_BYPASS=1 时需要 operationId+快照 CAS；GET 已附带版本/哈希，关态服务端忽略这些字段。 */
+  var prefSnapshot = null;
+  function prefsCasFields(){
+    if(prefSnapshot && Number.isSafeInteger(prefSnapshot.version) && typeof prefSnapshot.contentHash === "string"){
+      return { operationId: "pref-toggle-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10), expectedVersion: prefSnapshot.version, expectedHash: prefSnapshot.contentHash };
+    }
+    return {};
+  }
   function syncPrefsFromServer(){
     return apiSend("GET", "/api/tomorrow/preferences").then(function(r){
       if(!r.ok || !Array.isArray(r.data.items)){ return; }
+      prefSnapshot = (Number.isSafeInteger(r.data.version) && typeof r.data.contentHash === "string") ? { version: r.data.version, contentHash: r.data.contentHash } : null;
       S.prefIds = {};
       Object.keys(PREF_TEXT).forEach(function(k){
         var hit = r.data.items.filter(function(p){ return p.text === PREF_TEXT[k]; })[0];
@@ -5815,16 +5835,30 @@
   }
   function remoteTogglePref(d){
     var on = !S.prefs[d.key]; S.prefIds = S.prefIds || {};
-    var req = on ? apiSend("POST", "/api/tomorrow/preferences", { text: PREF_TEXT[d.key] })
-      : (S.prefIds[d.key] ? apiSend("DELETE", "/api/tomorrow/preferences/" + encodeURIComponent(S.prefIds[d.key])) : Promise.resolve({ ok:true, status:200, data:{} }));
-    req.then(function(r){
-      if(!r.ok){ showToast("没存上：" + apiErr(r) + "（开关没变）"); return; }
-      S.prefs[d.key] = on;
-      if(on && r.data.preference){ S.prefIds[d.key] = r.data.preference.id; } else if(!on){ delete S.prefIds[d.key]; }
-      save(); renderPrefs(); renderToday();
-      showToast("「" + d.label + "」已" + (on ? "打开" : "关闭") + (d.key === "brief3" ? "，今日页的判断跟着变了" : "，已存到你的偏好"));
-      refreshMain(["page-today"]);
-    });
+    function send(attempt){
+      var cas = prefsCasFields();
+      var req = on ? apiSend("POST", "/api/tomorrow/preferences", Object.assign({ text: PREF_TEXT[d.key] }, cas))
+        : (S.prefIds[d.key] ? apiSend("DELETE", "/api/tomorrow/preferences/" + encodeURIComponent(S.prefIds[d.key]), cas) : Promise.resolve({ ok:true, status:200, data:{} }));
+      req.then(function(r){
+        if(!r.ok){
+          /* 并发改偏好（多端/连续快速点击）：读回最新快照后按用户本次意图只重试一次；仍失败则读回真实状态并明确提示 */
+          if(attempt === 0 && r.status === 409 && r.data && r.data.code === "version_conflict"){
+            return syncPrefsFromServer().then(function(){ send(1); });
+          }
+          showToast("没存上：" + apiErr(r) + "（开关没变）");
+          syncPrefsFromServer();
+          return;
+        }
+        S.prefs[d.key] = on;
+        if(on && r.data.preference){ S.prefIds[d.key] = r.data.preference.id; } else if(!on){ delete S.prefIds[d.key]; }
+        if(Number.isSafeInteger(r.data.version) && typeof r.data.contentHash === "string"){ prefSnapshot = { version: r.data.version, contentHash: r.data.contentHash }; }
+        save(); renderPrefs(); renderToday();
+        showToast("「" + d.label + "」已" + (on ? "打开" : "关闭") + (d.key === "brief3" ? "，今日页的判断跟着变了" : "，已存到你的偏好"));
+        refreshMain(["page-today"]);
+        syncPrefsFromServer();
+      });
+    }
+    send(0);
   }
   function relKind(role, fallback){
     var m = { "事实":"fact", "意图":"intent", "动态":"dynamic", fact:"fact", intent:"intent", dynamic:"dynamic" };

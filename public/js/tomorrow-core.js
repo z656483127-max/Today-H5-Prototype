@@ -382,6 +382,59 @@
             .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return false; });
         } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(false); }
       });
+    },
+    /* 带状态码的写/读结果（task-115）：用于设置同步/偏好开关等需要区分 200/409/403 的场景；非 2xx 不抛异常、不伪装成功。 */
+    sendResult: function(method, path, body){
+      __apiGetClear();
+      var b = this.base();
+      if(b === null || typeof fetch !== "function"){ return Promise.resolve({ ok:false, status:0, data:{ code:"offline", message:"本地模式，没有连接服务" } }); }
+      return apiSessionToken().then(function(token){
+        var ctl = null, timer = null;
+        try {
+          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
+          var opts = { method: method, headers: apiSessionHeader(token, method, path), credentials: "include" };
+          if(body !== undefined){ opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+          if(ctl){ opts.signal = ctl.signal; }
+          return fetch(b + path, opts).then(function(r){
+            if(timer){ clearTimeout(timer); }
+            return r.json().catch(function(){ return {}; }).then(function(j){
+              if(!r.ok && r.status >= 500){ __tmNetIssue(path, r.status); }
+              if(r.ok){ __tmNetOk(); }
+              return { ok:r.ok, status:r.status, data:j || {} };
+            });
+          }).catch(function(){
+            if(timer){ clearTimeout(timer); }
+            __tmNetIssue(path, 0);
+            return { ok:false, status:0, data:{ code:"network", message: ctl && ctl.signal.aborted ? "服务超时" : "网络不通" } };
+          });
+        } catch(e){ __tmNetIssue(path, 0); return Promise.resolve({ ok:false, status:0, data:{ code:"network", message:"网络不通" } }); }
+      });
+    },
+    /* 主题/字号/语音同步（task-115）：先读最新设置快照，带 CAS 元数据写入；
+       MANAGE_BYPASS=1 时满足管理偏好 CAS，=0 时服务端忽略 CAS 元数据走旧表；409 只重读重试一次；失败明确返回给调用方提示。 */
+    syncSettings: function(fields){
+      var self = this;
+      if(self.base() === null){ return Promise.resolve({ ok:true, skipped:true, status:0, data:{ skipped:"local" } }); }
+      function post(snapshot){
+        var body = {};
+        Object.keys(fields || {}).forEach(function(k){ body[k] = fields[k]; });
+        if(snapshot && Number.isSafeInteger(snapshot.version) && typeof snapshot.contentHash === "string"){
+          body.operationId = "setting-sync-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+          body.expectedVersion = snapshot.version;
+          body.expectedHash = snapshot.contentHash;
+        }
+        return self.sendResult("POST", "/api/tomorrow/settings", body);
+      }
+      return self.sendResult("GET", "/api/tomorrow/settings").then(function(g){
+        if(!g || !g.ok || !g.data){ return g || { ok:false, status:0, data:{ code:"offline", message:"设置状态不可读" } }; }
+        return post(g.data).then(function(r){
+          if(r && r.ok){ return r; }
+          if(r && r.status === 409 && r.data && r.data.code === "version_conflict"){
+            return self.sendResult("GET", "/api/tomorrow/settings").then(function(g2){ return g2 && g2.ok && g2.data ? post(g2.data) : r; });
+          }
+          return r;
+        });
+      });
     }
   };
   window.TomorrowAPI = TomorrowAPI; /* 记忆删除小文件（tomorrow-memory-delete.js）用的本机钩子：读写本机会话缓存、刷新页面 */ window.TomorrowLocal = { convs: function(){ return S.convs || []; }, active: function(){ return S.activeConv; }, live: function(id){ return id === S.activeConv ? chatBody : (convFrags[id] || null); }, save: function(){ save(); }, refresh: function(pages){ refreshMain(pages); } }; window.__tmRefreshMain = function(pages){ refreshMain(pages); }; /* PF-01：TCK 今天卡写入后同步主链今天页（today-tck.js 调用） */

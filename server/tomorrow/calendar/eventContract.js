@@ -152,6 +152,14 @@ function unknownKeys(body, allowed) {
   return Object.keys(body).filter((key) => !allowed.includes(key));
 }
 
+// 可选 end 的「空」口径（create 契约）：缺省 / null / 纯空白串都表示「不设结束时间」，不是非法时间。
+// 显式给了非空值（包括非字符串、格式非法、早于 start）仍走 parseTime / 大小比较拒绝，不放宽任何非法值。
+// 注意：执行内核仍先由 timeContract.validateNewSchedule 裁决原始入参（它对空串的严格口径不受这里影响）；
+//       规则链/工具链在无 end 时不带该键，这里同时兜住 HTTP/Gateway 传 end:null 的历史请求形状。
+function isAbsentEnd(value) {
+  return value === undefined || value === null || (typeof value === 'string' && !value.trim());
+}
+
 // 新建：title/start 必填；end/allDay/timeZone/location/repeat/reminders 可选。
 // timeZone 缺省 → 'Asia/Shanghai'；显式提供（合法 IANA）时：无偏移 start/end 按该时区解析，allDay 校验当地 00:00。
 export function normalizeEventInput(body) {
@@ -171,8 +179,13 @@ export function normalizeEventInput(body) {
   if (!title.ok) return title;
   const start = parseTime(startRaw, { label: 'start' });
   if (!start.ok) return start;
-  const end = parseTime(body.end !== undefined ? body.end : body.endAt, { label: 'end' });
-  if (body.end !== undefined || body.endAt !== undefined) {
+  // end 可选：显式 null / 空串按「未提供」处理；只有真正的非法值才拒。
+  // 别名优先级：end 非空用 end；end 缺省/为空再回落到 endAt（任一个显式非法非空值都会进入 parseTime 被拒）。
+  const endRaw = isAbsentEnd(body.end) ? body.endAt : body.end;
+  const endProvided = !isAbsentEnd(endRaw);
+  let end = { ok: true, ms: null, iso: null };
+  if (endProvided) {
+    end = parseTime(endRaw, { label: 'end' });
     if (!end.ok) return end;
     if (end.ms < start.ms) return { ok: false, message: 'end 不得早于 start' };
   }
@@ -197,8 +210,8 @@ export function normalizeEventInput(body) {
       title: title.value,
       start: start.iso,
       startMs: start.ms,
-      end: end.ok && (body.end !== undefined || body.endAt !== undefined) ? end.iso : null,
-      endMs: end.ok && (body.end !== undefined || body.endAt !== undefined) ? end.ms : null,
+      end: endProvided ? end.iso : null,
+      endMs: endProvided ? end.ms : null,
       allDay: body.allDay === true,
       timeZone,
       location: location.value === undefined ? null : location.value,

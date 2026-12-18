@@ -89,19 +89,29 @@ export function collectDueDeliveries(actor, { nowMs = Date.now(), lookbackMs = n
     }
   } catch { /* 单个来源失败不阻断 */ }
 
+  // recordNotifications 在读/校验失败时 fail-closed（ok:false，不覆盖原文件）；这里原样把 code 传给调用方。
   const rec = recordNotifications(entries, { nowMs: now, env });
-  return { ok: rec.ok, added: rec.added, skipped: rec.skipped, items: rec.items, ...(rec.message ? { message: rec.message } : {}) };
+  return {
+    ok: rec.ok, added: rec.added, skipped: rec.skipped, items: rec.items,
+    ...(rec.code ? { code: rec.code } : {}),
+    ...(rec.message ? { message: rec.message } : {}),
+  };
 }
 
 // 全量 tick（loopScheduler work_delivery 作业调用）：扫所有 owner（pushGuardian.listActors 同源）
 export function runWorkDeliveryTick({ now = Date.now(), env = process.env, actors = null, all = true } = {}) {
   let owners = Array.isArray(actors) ? actors.slice() : null;
+  let ownerLookupError = null;
   if (!owners) {
     try {
       owners = all ? listActors(env).slice(0, 500) : [];
-    } catch { owners = []; }
+    } catch (error) {
+      // 枚举 owner 失败不能伪装成「0 个 owner、ok:true」：计入 errors 并让调用方看到失败原因。
+      owners = [];
+      ownerLookupError = String((error && error.message) || error).slice(0, 200);
+    }
   }
-  let added = 0; let skipped = 0; let errors = 0;
+  let added = 0; let skipped = 0; let errors = ownerLookupError ? 1 : 0;
   for (const owner of owners) {
     try {
       const r = collectDueDeliveries(owner, { nowMs: now, env });
@@ -109,9 +119,14 @@ export function runWorkDeliveryTick({ now = Date.now(), env = process.env, actor
       if (!r.ok) errors += 1;
     } catch { errors += 1; }
   }
-  return { ok: errors === 0, owners: owners.length, added, skipped, errors };
+  return {
+    ok: errors === 0, owners: owners.length, added, skipped, errors,
+    ...(ownerLookupError ? { code: 'work_delivery.owners_unavailable', message: ownerLookupError } : {}),
+  };
 }
 
+// 读通知列表：文件不存在/从未创建 → 合法空；损坏/读失败/版本不支持 → 抛 WorkNotificationsStoreError。
+// 调用方（inbox/旧 notifications/推送）不得把异常当空列表静默吞掉。
 export function notificationsForActor(actor, opts = {}) {
   return listNotifications(actor, opts);
 }
@@ -126,7 +141,17 @@ export function markSeenForActor(actor, ids = null, opts = {}) {
 // event reminder 通知用现有 pushService 发出（consent/订阅/去重/端点失效清理沿用 deliver；dedupKey 每人每事件一次）。
 export async function pushDueReminders({ now = Date.now(), env = process.env, actors = null } = {}) {
   let owners = Array.isArray(actors) ? actors.slice() : null;
-  if (!owners) { try { owners = listActors(env).slice(0, 500); } catch { owners = []; } }
+  if (!owners) {
+    try {
+      owners = listActors(env).slice(0, 500);
+    } catch (error) {
+      // 枚举 owner 失败是真实错误：不得当成「没有要推的」返回 ok:true。
+      return {
+        ok: false, attempted: 0, sent: 0, skipped: 0, errors: 1,
+        code: 'work_delivery.owners_unavailable', message: String((error && error.message) || error).slice(0, 200),
+      };
+    }
+  }
   let svc; try { svc = createDefaultPushService(); } catch { return { ok: false, attempted: 0, sent: 0, skipped: 0, errors: 1 }; }
   let vapid; try { vapid = svc.ensureConfigured(); } catch { vapid = { ok: false }; }
   if (!vapid || !vapid.ok) return { ok: false, code: (vapid && vapid.code) || 'push.unconfigured', attempted: 0, sent: 0, skipped: 0, errors: 0 };

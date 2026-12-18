@@ -2593,7 +2593,7 @@
     "file": "server/tomorrow/workDeliveryStore.js",
     "layer": 3,
     "responsibility": "工作域到点投递记录存储（2026-12-14 第二轮 P0-3，L3）：STORE_DATA_DIR/work-notifications.json，去重键 owner|kind|refId|fireAt；每 owner 200 条/全局 2000/14 天保留；标记已读；health stats。",
-    "evidenceLine": 34,
+    "evidenceLine": 89,
     "evidence": "export function recordNotifications(entries = [], { nowMs = Date.now(), env = process.env } = {}) {"
   },
   {

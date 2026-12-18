@@ -13,8 +13,8 @@
   var MAX_JSON_BYTES = 256 * 1024;
   var MAX_ACTIONS = 20;
   var MAX_CHART_POINTS = 1000;
-  // 反馈唯一入口（docs/api/report-entry.md）：旧 /api/tomorrow/manage/feedback 路由不存在，禁止再调。
-  var MANAGE_URL = '/api/tomorrow/manage';
+  // 反馈唯一入口（task-115）：独立用户卡片反馈路由，不依赖管理总开关；管理端点保持关闭、此文件禁止再调。
+  var CARD_FEEDBACK_URL = '/api/tomorrow/feedback/card';
   var ADJUST_MAX_LENGTH = 2000; // CARD-SCHEMA feedback.adjustMaxLength（契约上限；服务端写口另有更严实现，失败时如实展示）
   var hostContextWarned = false; // 第二参误传 hostContext 时只 warn 一次
   // [结束] 常量 VERSION
@@ -69,12 +69,12 @@
   async function apiPost(path, body) { try { const headers = await withSessionHeaders({ 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }); const r = await fetch(path, { method: 'POST', credentials: 'include', headers: headers, body: JSON.stringify(body) }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); } catch (e) { return null; } }
   // [结束] 函数 apiPost
 
-  // [开始] 函数 apiManage（manage API 请求：保留 HTTP status 与 JSON，用于区分 202/200/409）
-  async function apiManage(method, body) {
+  // [开始] 函数 apiCardFeedback（独立用户反馈 API 请求：保留 HTTP status 与 JSON，用于区分 applied/409/403）
+  async function apiCardFeedback(method, body) {
     try {
       var init = { method: method, credentials: 'include', headers: await withSessionHeaders({ 'X-Requested-With': 'fetch' }) };
       if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
-      var response = await fetch(MANAGE_URL, init);
+      var response = await fetch(CARD_FEEDBACK_URL, init);
       var data = null;
       try { data = await response.json(); } catch (e) { data = null; }
       return { status: response.status, ok: response.ok, data: data };
@@ -82,7 +82,7 @@
       return { status: 0, ok: false, data: null, error: error && error.message ? error.message : 'network_error' };
     }
   }
-  // [结束] 函数 apiManage
+  // [结束] 函数 apiCardFeedback
 
   // [开始] 函数 isPlainObject（判断纯对象）
   function isPlainObject(value) {
@@ -984,48 +984,23 @@
   // [开始] 函数 feedbackFailureText（错误码 → 明确文案，不装成功）
   function feedbackFailureText(result) {
     if (result && result.status === 0) { return '网络不可用，反馈未提交（' + (result.error || 'network_error') + '）'; }
-    if (result && result.status === 404) { return '管理接口未启用（需 MANAGE_BYPASS=1），反馈未提交'; }
     if (result && result.status === 401) { return '未登录或会话失效，反馈未提交'; }
     var code = result && result.data && result.data.code ? result.data.code : '';
-    if (code === 'version_conflict') { return '目标版本已变化，请刷新后重试（本次未生效）'; }
-    if (code === 'capability_denied') { return '缺少 preferences.edit 授权，调整未生效'; }
+    if (code === 'consent_required') { return '需要先允许「偏好编辑」授权，调整未提交'; }
+    if (code === 'capability_denied') { return '缺少偏好编辑授权（可能已被撤销），调整未生效'; }
+    if (code === 'capability_revoked') { return '偏好编辑授权已被撤销，请先在管理设置恢复授权后再调整'; }
+    if (code === 'version_conflict') { return '内容或偏好版本已变化，请刷新后重试（本次未生效）'; }
+    if (code === 'target_version_unavailable') { return '任务版本缺失或不可用，请刷新后重试（本次未生效）'; }
     if (code === 'unsupported_target' || code === 'target_not_found') { return '目标任务不可用，反馈未提交'; }
-    if (code === 'invalid_content') { return '调整文本不合法（服务端拒绝），反馈未提交'; }
+    if (code === 'invalid_content') { return '调整文本不合法（需 1–500 字，服务端拒绝），反馈未提交'; }
     if (code === 'operation_conflict') { return '同一 operationId 载荷冲突，反馈未提交'; }
+    if (result && result.status === 404) { return '反馈入口不可用或目标不存在（HTTP 404），反馈未提交'; }
     if (code) { return '反馈失败：' + code + '（未生效）'; }
     return '反馈失败：HTTP ' + (result ? result.status : 'unknown') + '（未生效）';
   }
   // [结束] 函数 feedbackFailureText
 
-  // [开始] 函数 readOperationStatus（GET manage 按 operationId 查真实状态；未知返回 operation:null）
-  async function readOperationStatus(operationId) {
-    var res = await apiManage('GET');
-    if (!res.ok || !res.data || !Array.isArray(res.data.operations)) { return { ok: false, operation: null, result: res }; }
-    for (var i = 0; i < res.data.operations.length; i++) {
-      if (res.data.operations[i] && res.data.operations[i].operationId === operationId) { return { ok: true, operation: res.data.operations[i], result: res }; }
-    }
-    return { ok: true, operation: null, result: res };
-  }
-  // [结束] 函数 readOperationStatus
-
-  // [开始] 函数 finishFeedback（202 已受理 ≠ 实际完成：查状态 + 一次 process 重试，明确区分）
-  async function finishFeedback(operationId) {
-    var poll = await readOperationStatus(operationId);
-    var op = poll.operation;
-    if (op && op.status === 'applied') { return { accepted: true, done: true, status: 'applied' }; }
-    if (op && op.status && op.status !== 'queued') { return { accepted: true, done: false, status: op.status }; }
-    var retry = await apiManage('POST', { type: 'process', operationId: operationId });
-    if (retry.ok) {
-      var again = await readOperationStatus(operationId);
-      var op2 = again.operation;
-      if (op2 && op2.status === 'applied') { return { accepted: true, done: true, status: 'applied' }; }
-      if (op2 && op2.status && op2.status !== 'queued') { return { accepted: true, done: false, status: op2.status }; }
-    }
-    return { accepted: true, done: false, status: 'queued' };
-  }
-  // [结束] 函数 finishFeedback
-
-  // [开始] 函数 postFeedback（P1-4：report/useful/not_interested/adjust 统一走 POST /api/tomorrow/manage）
+  // [开始] 函数 postFeedback（task-115：report/useful/not_interested/adjust 统一走独立用户入口 POST /api/tomorrow/feedback/card）
   async function postFeedback(action, extra, ctx, button) {
     var target = ctx.reportTarget;
     if (!target) {
@@ -1034,6 +1009,24 @@
       notifyHost(ctx, { action: action, accepted: false, done: false, reason: reason });
       return false;
     }
+    var baseLabel = button ? (button.getAttribute('data-label') || button.textContent) : '';
+    if (button) { button.disabled = true; button.textContent = '提交中…'; }
+    markFeedback(ctx, '', false);
+    function restore() {
+      if (button) { button.disabled = false; button.textContent = baseLabel; button.removeAttribute('data-consent'); }
+    }
+    function fail(result) {
+      markFeedback(ctx, feedbackFailureText(result), true);
+      restore();
+      notifyHost(ctx, { action: action, accepted: false, done: false, status: result ? result.status : 0, code: result && result.data && result.data.code ? result.data.code : null });
+      return false;
+    }
+    // 每次提交先取最新快照与偏好编辑授权状态：开态/关态都由服务端决定是否用 CAS；前端不猜开关值。
+    var state = await apiCardFeedback('GET');
+    if (!state.ok || !state.data || !state.data.snapshot) { return fail(state); }
+    ctx.manageSnapshot = state.data.snapshot;
+    var capabilities = Array.isArray(state.data.capabilities) ? state.data.capabilities : [];
+    var editCap = capabilities.filter(function (capability) { return capability && capability.capabilityId === 'preferences.edit'; })[0];
     var body = {
       action: action,
       operationId: newOperationId(),
@@ -1041,62 +1034,73 @@
       targetId: target.taskId,
       targetVersion: target.taskVersion
     };
-    var baseLabel = button ? (button.getAttribute('data-label') || button.textContent) : '';
-    if (button) { button.disabled = true; button.textContent = '提交中…'; }
-    markFeedback(ctx, '', false);
     if (action === 'adjust') {
       var rawText = extra && extra.text !== undefined ? String(extra.text) : '';
       var text = rawText.trim();
       var chars = Array.from(text).length;
       if (!chars || chars > ADJUST_MAX_LENGTH) {
         markFeedback(ctx, '调整文本需 1–' + ADJUST_MAX_LENGTH + ' 字，未提交', true);
-        if (button) { button.disabled = false; button.textContent = baseLabel; }
+        restore();
         return false;
       }
-      var snapshot = ctx.manageSnapshot;
-      if (!snapshot) {
-        var state = await apiManage('GET');
-        if (!state.ok || !state.data || !state.data.snapshot) {
-          markFeedback(ctx, feedbackFailureText(state), true);
-          if (button) { button.disabled = false; button.textContent = baseLabel; }
+      if (!editCap || editCap.state !== 'granted') {
+        if (editCap && editCap.state === 'revoked') {
+          markFeedback(ctx, '偏好编辑授权已被撤销，调整未生效（未提交）', true);
+          restore();
+          notifyHost(ctx, { action: action, accepted: false, done: false, status: 403, code: 'capability_revoked' });
           return false;
         }
-        var capabilities = Array.isArray(state.data.capabilities) ? state.data.capabilities : [];
-        var editCap = capabilities.filter(function (capability) { return capability && capability.capabilityId === 'preferences.edit'; })[0];
-        if (!editCap || editCap.state !== 'granted') {
-          markFeedback(ctx, '缺少 preferences.edit 授权，调整未生效（未提交）', true);
-          if (button) { button.disabled = false; button.textContent = baseLabel; }
+        if (!extra || extra.consent !== true) {
+          markFeedback(ctx, '「调整」会把说明保存为你的偏好，需要你允许「偏好编辑」：请再点一次「允许并提交」', false);
+          if (button) { button.disabled = false; button.textContent = '允许并提交'; button.setAttribute('data-consent', '1'); }
+          notifyHost(ctx, { action: action, accepted: false, done: false, status: 0, code: 'consent_required' });
           return false;
         }
+        // 显式同意：只为本人授予 preferences.edit（self scope）；被撤销的授权不能自助恢复，上面已拦截。
+        var authBody = {
+          action: 'authorize-preferences',
+          consent: true,
+          operationId: newOperationId(),
+          expectedVersion: state.data.snapshot.version,
+          expectedHash: state.data.snapshot.contentHash,
+          expectedCapabilityVersion: (editCap && editCap.version) || 0
+        };
+        var auth = await apiCardFeedback('POST', authBody);
+        if (!auth.ok) { return fail(auth); }
+        state = await apiCardFeedback('GET');
+        if (!state.ok || !state.data || !state.data.snapshot) { return fail(state); }
         ctx.manageSnapshot = state.data.snapshot;
-        snapshot = ctx.manageSnapshot;
+        var caps2 = Array.isArray(state.data.capabilities) ? state.data.capabilities : [];
+        editCap = caps2.filter(function (capability) { return capability && capability.capabilityId === 'preferences.edit'; })[0];
+        if (!editCap || editCap.state !== 'granted') {
+          markFeedback(ctx, '偏好编辑授权未生效，调整未提交', true);
+          restore();
+          notifyHost(ctx, { action: action, accepted: false, done: false, status: 403, code: 'capability_denied' });
+          return false;
+        }
       }
       body.content = { text: text };
-      body.expectedVersion = snapshot.version;
-      body.expectedHash = snapshot.contentHash;
+      body.expectedVersion = state.data.snapshot.version;
+      body.expectedHash = state.data.snapshot.contentHash;
     }
-    var result = await apiManage('POST', body);
-    notifyHost(ctx, { action: action, operationId: body.operationId, accepted: result.ok, done: false, status: result.status, code: result.data && result.data.code ? result.data.code : null });
-    if (!result.ok) {
-      markFeedback(ctx, feedbackFailureText(result), true);
-      if (button) { button.disabled = false; button.textContent = baseLabel; }
-      return false;
-    }
-    if (result.status === 202) { markFeedback(ctx, '已受理（queued），正在确认是否生效…', false); }
-    else { markFeedback(ctx, '接口已响应，正在确认操作状态…', false); }
-    var finish = await finishFeedback(body.operationId);
+    var result = await apiCardFeedback('POST', body);
+    if (!result.ok) { return fail(result); }
+    var data = result.data || {};
+    var applied = data.operationStatus === 'applied';
+    var queued = data.operationStatus === 'queued' || result.status === 202;
     var statusText;
-    if (finish.done) { statusText = '已生效（applied）'; }
-    else if (finish.status === 'queued') { statusText = '已受理（queued），尚未完成——202 不等于已生效，可稍后重试'; }
-    else { statusText = '处理失败：' + finish.status + '（未生效）'; }
-    markFeedback(ctx, statusText, !finish.done);
-    if (button) { button.textContent = finish.done ? '已生效' : '已受理'; }
-    notifyHost(ctx, { action: action, operationId: body.operationId, accepted: true, done: finish.done, status: finish.status });
-    return finish.done;
+    if (applied) { statusText = '已生效（applied）'; }
+    else if (queued) { statusText = '已受理（queued），尚未完成——202 不等于已生效，可稍后重试'; }
+    else { statusText = '接口已响应，尚未确认生效，请刷新核对'; }
+    markFeedback(ctx, statusText, !applied);
+    if (button) { button.textContent = applied ? '已生效' : '已受理'; button.removeAttribute('data-consent'); }
+    if (data.snapshot) { ctx.manageSnapshot = data.snapshot; }
+    notifyHost(ctx, { action: action, operationId: body.operationId, accepted: true, done: applied, status: applied ? 'applied' : (queued ? 'queued' : 'pending'), feedbackId: data.feedbackId || null });
+    return applied;
   }
   // [结束] 函数 postFeedback
 
-  // [开始] 函数 renderFeedback（四类反馈按钮；report 入口为 manage API，版本未知时全部灰掉并提示）
+  // [开始] 函数 renderFeedback（四类反馈按钮；走独立用户反馈入口，版本未知时全部灰掉并提示）
   function renderFeedback(card, ctx) {
     var wrap = makeEl('div', 'card-v2-feedback');
     var note = makeEl('p', 'card-v2-feedback-note', '');
@@ -1128,19 +1132,25 @@
           input.rows = 2;
           input.placeholder = '说明希望如何调整（1–' + ADJUST_MAX_LENGTH + ' 字）';
           var quick = makeEl('div', 'card-v2-actions');
+          var submit = makeEl('button', 'card-v2-feedback-btn', '提交调整');
+          submit.type = 'button';
+          function resetAdjustConsent() {
+            if (submit.getAttribute('data-consent') === '1') { submit.removeAttribute('data-consent'); submit.textContent = '提交调整'; }
+          }
           [['继续跟进', '保持当前方向继续跟进'], ['优先展示', '这类内容优先展示']].forEach(function (pair) {
             var opt = makeEl('button', 'card-v2-feedback-btn', pair[0]);
             opt.type = 'button';
-            opt.addEventListener('click', function () { input.value = pair[1]; input.focus(); });
+            opt.addEventListener('click', function () { input.value = pair[1]; input.focus(); resetAdjustConsent(); });
             quick.appendChild(opt);
           });
-          var submit = makeEl('button', 'card-v2-feedback-btn', '提交调整');
-          submit.type = 'button';
+          input.addEventListener('input', resetAdjustConsent);
           submit.addEventListener('click', function () {
             var text = input.value.trim();
             if (!text) { markFeedback(ctx, '调整文本不能为空，未提交', true); input.focus(); return; }
             if (Array.from(text).length > ADJUST_MAX_LENGTH) { markFeedback(ctx, '调整文本超过 ' + ADJUST_MAX_LENGTH + ' 字，未提交', true); return; }
-            postFeedback('adjust', { text: text }, ctx, submit);
+            // 首次提交未授权时只提示并切换为「允许并提交」；用户再次明确点击才带 consent=true 授予本人偏好编辑。
+            var consent = submit.getAttribute('data-consent') === '1';
+            postFeedback('adjust', { text: text, consent: consent }, ctx, submit);
           });
           form.appendChild(quick);
           form.appendChild(input);

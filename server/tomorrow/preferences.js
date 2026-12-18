@@ -1,17 +1,23 @@
 // 批次B：显式偏好（持久化查看/修改/删除）。owner 由服务端 context 提供，body 不得授予。
 import { randomUUID } from 'node:crypto';
 
-export function mergeManagedPreferences(rows,state){
+export function mergeManagedPreferences(rows,state,{preferNewest=false}={}){
  const values=new Map((rows||[]).map(row=>[row.id,row]));
- for(const [id,row] of Object.entries(state.content.preferenceEntries||{})){if(row===null)values.delete(id);else values.set(id,row);}
+ for(const [id,row] of Object.entries(state.content.preferenceEntries||{})){
+  if(row===null){values.delete(id);continue;}
+  if(preferNewest){const prev=values.get(id);if(prev){const prevAt=Date.parse(prev.updatedAt||'');const rowAt=Date.parse(row.updatedAt||'');if(Number.isFinite(prevAt)&&Number.isFinite(rowAt)&&prevAt>rowAt)continue;}}
+  values.set(id,row);
+ }
  if(state.content.text)values.set('manage-text',{id:'manage-text',ownerId:state.owner,text:state.content.text,updatedAt:state.updatedAt});
  return [...values.values()];
 }
 export function listPrefs(taskStore, actor) {
-  const rows=taskStore.explicitPrefs.listByOwner(actor);
-  if(process.env.MANAGE_BYPASS!=='1')return rows;
-  const r=taskStore.managementPreferences.read(actor);if(!r.ok)throw Error(r.code);
-  return mergeManagedPreferences(rows,r.state);
+ const rows=taskStore.explicitPrefs.listByOwner(actor);
+  if(process.env.MANAGE_BYPASS==='1'){const r=taskStore.managementPreferences.read(actor);if(!r.ok)throw Error(r.code);return mergeManagedPreferences(rows,r.state);}
+  // 读回统一：即使管理总开关关闭，旧偏好读口也合并同一 owner 的管理偏好条目（如新用户入口的 adjust 文本），
+  // 避免「写入成功但 GET 读不回」。同 id 冲突以较新的 updatedAt 为准；读失败时保留旧表可读（不伪造空数据）。
+  try{const r=taskStore.managementPreferences.read(actor);if(r.ok)return mergeManagedPreferences(rows,r.state,{preferNewest:true});}catch{/* legacy read stays available */}
+  return rows;
 }
 
 export function upsertPref(taskStore, { id, text, actor, expectedVersion, expectedHash, operationId }) {
@@ -60,8 +66,32 @@ export function deletePref(taskStore, { id, actor, expectedVersion, expectedHash
   }
   if (!actor || !id) return { ok: false, error: 'id/actor required', status: 400 };
   const r = taskStore.explicitPrefs.remove({ id, ownerId: actor });
-  if (!r.removed) return { ok: false, error: 'preference not found', status: 404 };
-  return { ok: true, removed: true };
+  if (r.removed) return { ok: true, removed: true };
+  // 关态兼容删除：该条目只存在于管理偏好权威（例如开关曾打开时写入，或卡片 adjust 写入的偏好）时，
+  // 合并读口仍会显示它；旧客户端删除同一 id 不应得到 404。凭可选 CAS 元数据走同一管理权威写墓碑；
+  // 未带 CAS 的旧客户端以当前快照为基线（仅限删除本人已可见的偏好），有并发写时由 CAS 返回版本冲突。
+  if (typeof taskStore.managementPreferences?.read === 'function') {
+    try {
+      const cur = taskStore.managementPreferences.read(actor);
+      if (cur.ok) {
+        const entries = cur.state.content?.preferenceEntries || {};
+        const inManaged = Object.hasOwn(entries, id) ? entries[id] !== null : (id === 'manage-text' && !!cur.state.content?.text);
+        if (inManaged) {
+          const opId = operationId || ('pref-del-' + randomUUID().slice(0, 12));
+          const snap = cur.snapshot;
+          const cas = taskStore.managementPreferences.compareAndSet({
+            actor, operationId: opId,
+            expectedVersion: expectedVersion ?? snap.version,
+            expectedHash: expectedHash ?? snap.contentHash,
+            payload: { type: 'preferenceEntry', id, remove: true }, nowMs: Date.now(),
+          });
+          if (cas.ok) return { ok: true, removed: true, snapshot: cas.snapshot };
+          return { ...cas, error: cas.code || 'preference delete failed', status: cas.status || (cas.code === 'version_conflict' ? 409 : 503) };
+        }
+      }
+    } catch { /* fall through to the legacy 404 below */ }
+  }
+  return { ok: false, error: 'preference not found', status: 404 };
 }
 
 // OWN 规则：偏好对后续呈现生效的机制（纯函数）。当前唯一规则：偏好文本含「简洁」→ give_now 降级为 give_brief。

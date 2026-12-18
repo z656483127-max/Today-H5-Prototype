@@ -135,11 +135,18 @@ export function createReceiptCollector() {
       });
       return;
     }
-    if (event === 'memory.updated' && data.via === 'explicit' && Array.isArray(data.items)) {
+    if (event === 'memory.updated' && Array.isArray(data.items)) {
+      // task-116：持久回执不再只收 explicit。auto（自动直写）与 agent_commitment（它答应过的做法）在真实落库后
+      // 也会 emit memory.updated；它们同样必须进 assistant.receipts，否则刷新/下一轮历史丢失「记忆已更新」与事实锚点。
+      // 只认这三种已确认写入的通道：候选/待确认走 memory.admission（或其它 via），不是已存事实，绝不落成记忆回执。
+      const via = data.via === 'explicit' ? 'explicit'
+        : data.via === 'auto' ? 'auto'
+        : data.via === 'agent_commitment' ? 'agent_commitment' : null;
+      if (!via) return;
       const first = data.items[0];
       if (first && first.type === 'taboo') {
         const factId = first.factId !== undefined && first.factId !== null && String(first.factId) ? String(first.factId) : null;
-        receipts.push({ kind: 'taboo', ...(factId ? { factId } : {}), text: typeof first.text === 'string' ? first.text : '' });
+        receipts.push({ kind: 'taboo', ...(factId ? { factId } : {}), text: typeof first.text === 'string' ? first.text : '', ...(via !== 'explicit' ? { via } : {}) });
         return;
       }
       // 普通 explicit 记忆（记一下：…）：additive 的 memory 回执，历史消息也能重建「记忆已更新」行。
@@ -147,7 +154,9 @@ export function createReceiptCollector() {
         if (receipts.length >= RECEIPT_MAX) break;
         if (!item || typeof item.text !== 'string' || !item.text.trim()) continue;
         const factId = item.factId !== undefined && item.factId !== null && String(item.factId) ? String(item.factId) : null;
-        receipts.push({ kind: 'memory', ...(factId ? { factId } : {}), text: item.text, ...(item.op ? { op: String(item.op) } : {}) });
+        // explicit 回执保持原字段集（kind/factId/text/op）；auto/commitment 额外带 via，供 receiptStatus 区分说明，
+        // 前端 rcRenderHistoryReceipts 按 kind=memory + text 重建，与 live 的 memory.updated 同一行长相一致。
+        receipts.push({ kind: 'memory', ...(factId ? { factId } : {}), text: item.text, ...(item.op ? { op: String(item.op) } : {}), ...(via !== 'explicit' ? { via } : {}) });
       }
     }
   };
@@ -390,9 +399,39 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
       emit('turn.failed', { ok: false, turnId, code: 'chat.empty_reply', message: '回复为空，请重试', retryable: !dispatch?.hasDispatched() });
       return;
     }
+    /* task-116：agent_commitment / 自动记忆的 memory.updated 原先在 saveReply(receiptCollector.finish()) 之后才 emit，
+       只进了 live SSE，没进本轮 assistant.receipts → 刷新/下一轮丢「记忆已更新」与 factId 锚点。
+       这里先完成这两类「成功真实落库」的记忆写入并把 memory.updated 收进 collector，再一次性 saveReply 落 receipts；
+       真正的 SSE 仍按原顺序补发（turn.completed → commitment memory.updated → emotion.updated → auto memory.updated/
+       memory.admission），前端 live 看到的时序/行内容与历史重建保持同一口径。候选/待确认走 memory.admission，不进回执。 */
+    const deferredBeforeEmotion = [];
+    const deferredAfterEmotion = [];
+    const emitDeferred = (bucket) => (event, data) => {
+      try { receiptCollector.push(event, data); } catch { /* 回执收集失败不阻断事件/回复 */ }
+      bucket.push([event, data]);
+    };
+    // 双向记忆：它在这轮答应了"以后怎么做" → 记进【关于我自己】，换个对话也还记得（失败只少一行回执）
+    if (mode !== 'rule') {
+      let promised = null;
+      try { promised = turn.noMemory ? null : rememberCommitment(actor, turn.text, text); } catch { promised = null; }
+      const promisedItems = memoryReceiptItems([promised]);
+      if (promisedItems.length) {
+        try { emitDeferred(deferredBeforeEmotion)('memory.updated', { turnId, conversationId, via: 'agent_commitment', items: promisedItems }); } catch {}
+      }
+    }
+    // 自动记忆（TOMORROW_MEMORY_AUTO_COMMIT=1）：直写成功且非 duplicate 的 committed 项才 emit memory.updated；
+    // 等待其落库回执后再保存 assistant，保证同一轮 receipts 含这些记忆回执（超时/失败/候选待确认不产生回执）。
+    // 只在 auto 直写模式前置等待：候选管线/默认模式的 memory.admission 无持久回执需求，仍在回复落盘后按原时序走，
+    // 不改变它们的回复保存时机/延迟。autoCommitEnabled() 在候选管线开启时本身为 false（两开关同开不生效）。
+    const preAdmitAuto = autoCommitEnabled() && model.requestMode !== 'rule';
+    if (preAdmitAuto) {
+      try { await admitMemory(turn, signal, emitDeferred(deferredAfterEmotion), text); } catch { /* 记忆收尾失败不阻断回复保存 */ }
+    }
     // P0-4：保存回复时把本轮回执一并落库（没有回执时不写 receipts 字段，既有消息键集不变）。
     const assistant = turn.saveReply(text, mode, generated.suite || null, receiptCollector.finish());
     if (!assistant.ok) {
+      // 记忆写入已是真实副作用：回复虽未落盘，live 回执仍如实补发（只是没有可持久化的 assistant.receipts）。
+      for (const [event, data] of [...deferredBeforeEmotion, ...deferredAfterEmotion]) { try { baseEmit(event, data); } catch { /* 观察事件失败不阻断收尾 */ } }
       const details = dispatch?.hasDispatched()
         ? { ok: false, code: 'billing.reconciliation_required', message: '模型已响应，但回复保存失败。请核对本轮记录再发起新请求。', retryable: false }
         : { ...assistant, retryable: true };
@@ -401,15 +440,11 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     }
     emit('turn.completed', { turnId, messageId: assistant.item.id, model: { ...model, requestMode: mode }, chars: text.length, tools });
     completed = true;
-    // 双向记忆：它在这轮答应了"以后怎么做" → 记进【关于我自己】，换个对话也还记得（失败只少一行回执）
-    if (mode !== 'rule') {
-      let promised = null;
-      try { promised = turn.noMemory ? null : rememberCommitment(actor, turn.text, text); } catch { promised = null; }
-      const promisedItems = memoryReceiptItems([promised]);
-      if (promisedItems.length) { try { emit('memory.updated', { turnId, conversationId, via: 'agent_commitment', items: promisedItems }); } catch {} }
-    }
+    for (const [event, data] of deferredBeforeEmotion) { try { baseEmit(event, data); } catch { /* 观察事件失败不阻断 */ } }
     emitEmotion(turn, signal, emit);
-      if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit, text);
+    for (const [event, data] of deferredAfterEmotion) { try { baseEmit(event, data); } catch { /* 观察事件失败不阻断 */ } }
+    // 非 auto 直写模式：收尾记忆（候选待确认/普通抽取）保持原行为——回复落盘、emotion 之后再跑；不产生持久记忆回执。
+    if (!preAdmitAuto && model.requestMode !== 'rule') await admitMemory(turn, signal, emit, text);
   } catch (error) {
     if (signal.aborted) return cancelled();
     // 超时（含流式读取阶段）不是取消：显式 provider_timeout + 可重试，别落成不可读的 upstream_error。

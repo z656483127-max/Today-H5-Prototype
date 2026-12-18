@@ -411,9 +411,14 @@ export function createEventFromTool({ actor, input, context = null } = {}) {
   const startMs = Date.parse(String(i.start || ''));
   if (!Number.isFinite(startMs)) return { ok: false, code: 'event.invalid_time', message: 'start 需要 ISO 时间（如 2026-12-15T09:00:00+08:00）' };
   const start = new Date(startMs).toISOString();
+  // end 是可选区间终点：缺省 / null / 空白串 = 不设 end（不再把 null 传给 createEventFor）；只有显式非法值才拒。
+  // 非字符串（数字/对象/布尔）属于显式非法；空串与纯空白视为「没填」，与模型 schema「end 可选」一致。
+  const endRaw = i.end;
+  const hasEnd = endRaw !== undefined && endRaw !== null && !(typeof endRaw === 'string' && !endRaw.trim());
   let end = null;
-  if (i.end !== undefined && i.end !== null && i.end !== '') {
-    const endMs = Date.parse(String(i.end));
+  if (hasEnd) {
+    if (typeof endRaw !== 'string') return { ok: false, code: 'event.invalid_time', message: 'end 不合法或早于 start' };
+    const endMs = Date.parse(endRaw);
     if (!Number.isFinite(endMs) || endMs < startMs) return { ok: false, code: 'event.invalid_time', message: 'end 不合法或早于 start' };
     end = new Date(endMs).toISOString();
   }
@@ -429,7 +434,7 @@ export function createEventFromTool({ actor, input, context = null } = {}) {
     }
   } catch { /* 查重失败继续创建 */ }
   const ctx = context && typeof context === 'object' ? context : {};
-  const created = createEventFor(actor, { title, start, end, allDay, location: typeof i.location === 'string' ? i.location.slice(0, 200) : null, repeat: null, reminders,
+  const created = createEventFor(actor, { title, start, ...(end ? { end } : {}), allDay, location: typeof i.location === 'string' ? i.location.slice(0, 200) : null, repeat: null, reminders,
     sourceKind: 'tool', sourceBasis: 'chat_event',
     ...(ctx.sourceConversationId || ctx.conversationId ? { sourceConversationId: ctx.sourceConversationId || ctx.conversationId } : {}),
     ...(ctx.sourceMessageId ? { sourceMessageId: ctx.sourceMessageId } : {}),

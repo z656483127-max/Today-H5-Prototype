@@ -1,16 +1,18 @@
-# 对象级 report 的唯一前端入口
+# 对象级 report 的唯一前端入口（task-115 更新）
 
-选择复用新 manage API，不扩旧 /api/tomorrow/feedback 的 rating/down 语义。旧负评分不是举报，不得补猜 targetVersion。需要 MANAGE_BYPASS=1、登录会话和同源写请求。
+今日批次卡的「反馈问题」由渲染器调用**独立用户入口** `POST /api/tomorrow/feedback/card`，不依赖管理总开关（生产默认 `MANAGE_BYPASS=0` 下可用）。`GET /api/tomorrow/feedback/card` 返回当前偏好快照、`preferences.edit` 授权状态与本人卡片反馈操作。
 
-POST /api/tomorrow/manage，JSON：
+POST `/api/tomorrow/feedback/card`，JSON：
 ```json
 {"action":"report","operationId":"client-unique-request-id","targetType":"task","targetId":"task-id","targetVersion":7}
 ```
-owner 只来自服务端会话。targetVersion 必须取当前任务权威版本（task.version，否则 updatedAt，否则 createdAt，保持原类型），未知版本不提交。仅任务目标已支持，卡片artifact hash不能充当taskId/version。
+owner 只来自服务端会话；未知字段整体拒绝。`targetVersion` 必须取当前任务权威版本（`task.version`，缺版本时返回 409 `target_version_unavailable`，旧时间戳不得冒充版本）；版本失配返回 409 `version_conflict` + `currentVersion`，需刷新后重新确认。仅支持任务目标，卡片 artifact hash 不能充当 taskId/version。
 
-202表示queued不是已生效。GET /api/tomorrow/manage 的operations按operationId查状态；queued后可用同账号POST {"type":"process","operationId":"..."}重试。applied才表明处理完成；version_conflict需刷新目标并由用户重新确认，用新operationId；其他失败明确展示。相同operationId同载荷幂等，异载荷冲突。
+响应：成功 **200 同步完成**，`{"ok":true,"object":"card-feedback","operationStatus":"applied","action":"report","operationId":"…","feedbackId":"…","operation":{…}}`；`operation.negativeSample=true`、`thresholdChanged=false`、`objectPolicy='narrow_current_version'`。失败为明确非 2xx + `{object:'error',code,message}`（400 参数、403 授权、404 目标、409 版本、503 存储）；`operationId` 同载荷重放幂等（返回同一 `feedbackId`，不重复落库/计学习信号），异载荷冲突。
 
-生效范围：仅本人、该目标、该版本；Feed完整呈现收窄为简版，自动推送暂停；不扩主题、不修改算法阈值。不绕过原有禁提/屏蔽。换版本重新判定。
-撤回：applied操作中的feedbackId送既有DELETE /api/tomorrow/feedback，body {"id":"feedbackId"}，同源登录；撤回后下次读取恢复report限制之外的正常规则，不保证本来被禁提的项重新出现。
+生效范围：仅本人、该目标、该版本；Feed 完整呈现收窄为简版，自动推送暂停；不扩主题、不修改算法阈值。不绕过原有禁提/屏蔽。换版本重新判定。report 行带 `reportSource:'card-feedback'`：该来源在 `MANAGE_BYPASS=0` 下也参与对象级判定；旧 manage 入口写入的行保持仅在 `MANAGE_BYPASS=1` 生效的原口径。
+撤回：响应中的 `feedbackId` 送既有 `DELETE /api/tomorrow/feedback`，body `{"id":"feedbackId"}`，同源登录；撤回后下次读取恢复 report 限制之外的正常规则，不保证本来被禁提的项重新出现。
 
-旧feedback接口继续用于旧反馈；前端report按钮必须调本文manage入口，不能用rating=down冒充。现有report不接受自由新增reportType字段，未定义字段会拒绝。真实浏览器联调由DSH执行。
+## 兼容：旧 manage 入口（仅 MANAGE_BYPASS=1）
+
+`POST /api/tomorrow/manage` 的 `{action:'report'|'useful'|'not-interested'|'adjust',...}` 及其 202/GET operations/`process` 语义保留供管理端与历史兼容；管理端点仍受 `MANAGE_BYPASS=1` 门禁，生产默认不暴露。旧 `POST /api/tomorrow/feedback` 继续用于旧反馈（rating/down 不算 report）。前端四类卡片按钮不再调用 manage，也不能用普通 downvote 冒充 report。

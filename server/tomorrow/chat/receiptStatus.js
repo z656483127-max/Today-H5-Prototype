@@ -103,7 +103,15 @@ export function receiptStatusNote(actor, receipts, { live = true, nowMs = Date.n
     if (!r) continue;
     if (r.kind === 'routine') parts.push('定时任务' + quote(r.title, '定时任务') + '当时已经建好（有系统回执）');
     else if (r.kind === 'artifact') parts.push((r.kind2 === 'visual' ? '页面' : '文件') + quote(r.title, '文件') + '当时已经生成（有系统回执）');
-    else if (r.kind === 'memory' || r.kind === 'taboo') { if (!parts.includes('记忆当时已经写入（有系统回执）')) parts.push('记忆当时已经写入（有系统回执）'); }
+    else if (r.kind === 'memory' || r.kind === 'taboo') {
+      // task-116：auto（自动直写）/ agent_commitment（它答应过的做法）现在也随 assistant.receipts 落库；
+      // 下一轮系统执行记录要明确告诉模型「这些记忆确实已写入」，而不是只覆盖 explicit/禁忌。
+      // explicit 保持原句不变；三种来源各说一次、不复述记忆原文。
+      const line = r.via === 'auto' ? '系统已写入记忆（自动直写，有系统回执）'
+        : r.via === 'agent_commitment' ? '系统已写入记忆（我答应过的做法，有系统回执）'
+        : '记忆当时已经写入（有系统回执）';
+      if (!parts.includes(line)) parts.push(line);
+    }
   }
   if (!parts.length) return '';
   return RECEIPT_NOTE_HEAD + parts.join('；') + '。他没问起就照常接话、不用主动提；提到时以这条记录为准，别和它矛盾：记录说建好了就别说没建成或不会响' +

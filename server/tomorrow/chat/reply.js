@@ -494,20 +494,29 @@ async function runTools(calls, emit, toolContext = null, handoff = null, memo = 
     /* 2026-12-14 工作闭环：工作域工具成功回执的领域事件（加性；前端旧版忽略未知事件，下一批接卡片/回执行）。 */
     if (result && result.ok) {
       try {
-        if (name === 'event_create' && result.data && result.data.event) {
-          emit('event.created', { object: 'event', event: result.data.event });
+        const d = result.data && typeof result.data === 'object' ? result.data : {};
+        // event_create / routine_create 统一返回 { event } / { routine }；同时兼容旧的直接实体形状（data 就是事件/例程本身）。
+        // duplicate=true 是幂等命中（已存在同 title+start / 同 title+schedule）：已有实体不是本轮新建，不重复发 created/回执。
+        const createdEvent = name === 'event_create'
+          ? (d.event && typeof d.event === 'object' ? d.event : (d.event === undefined && d.id !== undefined && d.start !== undefined ? d : null))
+          : null;
+        if (createdEvent && d.duplicate !== true) {
+          emit('event.created', { object: 'event', event: createdEvent });
           // 第二轮：工具建的 Event 若带 reminders，同步补 reminder.created（与规则分支同事件形状；receipts 可重建「提前提醒」）
-          const evRem = Array.isArray(result.data.event.reminders) ? result.data.event.reminders : [];
+          const evRem = Array.isArray(createdEvent.reminders) ? createdEvent.reminders : [];
           for (const mRaw of evRem) {
             const m = typeof mRaw === 'number' ? mRaw : Number(mRaw && mRaw.minutesBefore);
             if (!Number.isFinite(m)) continue;
             emit('reminder.created', {
-              object: 'reminder', eventId: result.data.event.id, title: result.data.event.title, minutesBefore: m,
-              fireAt: new Date(Date.parse(result.data.event.start) - m * 60000).toISOString(), via: 'tool',
+              object: 'reminder', eventId: createdEvent.id, title: createdEvent.title, minutesBefore: m,
+              fireAt: new Date(Date.parse(createdEvent.start) - m * 60000).toISOString(), via: 'tool',
             });
           }
         }
-        if (name === 'routine_create' && result.data && result.data.routine) emit('routine.created', { object: 'routine', routine: result.data.routine });
+        const createdRoutine = name === 'routine_create'
+          ? (d.routine && typeof d.routine === 'object' ? d.routine : (d.routine === undefined && d.id !== undefined && d.schedule ? d : null))
+          : null;
+        if (createdRoutine && d.duplicate !== true) emit('routine.created', { object: 'routine', routine: createdRoutine });
         if (name === 'artifact_generate' && result.data && result.data.hash) {
           emit('artifact.created', {
             object: 'artifact', hash: result.data.hash, template: result.data.template || null, title: result.data.title || null,
