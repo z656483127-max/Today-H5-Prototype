@@ -1,23 +1,23 @@
 # DSH P0 证据包（2026-12-17）
 
 > 交付方：DSH。审阅方：GPT / operator。
-> 分支：`phase0-1-stability`，本包落盘时 HEAD `9bb7c198`。
+> 分支：`phase0-1-stability`，代码证据截至提交 `97a2157e`；本包文档随后更新，最新 HEAD 以 git 为准。
 > `origin/master = 873770db`。本分支**未合 master、未部署、未动生产数据**。
 > 旧文档里的阶段/计数是历史时点；当前以 git SHA、测试与本包为准。
 
 ## 0. 结论与复跑入口
 
-本分支已为 GPT 提出的 P0 执行可靠性清单补齐真实文件/真实进程级证据，生产代码仅改了一处：SQLite 多进程冷启动争锁修复（`d6b6eac2`）。
+本分支已为 GPT 提出的 P0 执行可靠性清单补齐真实文件/真实进程级证据；生产代码只改 SQLite 多进程冷启动：争锁修复（`d6b6eac2`）与共享总预算（`97a2157e`）。
 
 当前验证（本地 Windows / Node v24.14.0，2026-12-17）：
 
 | 检查 | 结果 |
 |---|---|
-| 全量 P5（`npm run test:p5` / commit hook） | **5323 cases / 5322 pass / 0 fail / 1 skip**；known baseline 0 |
-| `node scripts/run-p5.cjs --check` | **626 files / 5323 cases / 632 patterns** |
+| 全量 P5（`npm run test:p5` / commit hook） | **5324 cases / 5323 pass / 0 fail / 1 skip**；known baseline 0 |
+| `node scripts/run-p5.cjs --check` | **626 files / 5324 cases / 632 patterns** |
 | `node scripts/run-p5.cjs --archtest` | **20/20** |
 | `node --test server/tomorrow/execution/calendarKernel-process-crash.test.mjs` | **8/8** |
-| `node --test server/store/sqlite-coldstart-concurrency.test.mjs` | **3/3** |
+| `node --test server/store/sqlite-coldstart-concurrency.test.mjs` | **4/4** |
 | `node --test server/store/sqlite-migration-copy-drill.test.mjs` | **12/12** |
 | 新执行测试 + `calendarKernel.test.mjs` + `operationLedger.test.mjs` | **82/82** |
 
@@ -140,8 +140,9 @@ npm run test:p5
 
 ## 8. 已知局限 / 未完成
 
-1. **冷启动修复的已知 P2**（`sqlite.js`）：
-   - busy 重试预算按 ensure 阶段重置；外部长事务持锁超过 busy_timeout 时仍会阻塞约十几秒后报错（实测 25s 锁 → 16.8s 后 `database is locked`），不是无限重试。
+1. **冷启动修复的已知边界**（`sqlite.js`）：
+   - 共享总预算已修复（`97a2157e`）：一次 `ensure()`/启动共享 15000ms 单调 deadline（`performance.now`），connect/ensureWalMode→migrate→列补齐→seed→backfill/ingest 不再各阶段重置 15s；事务在 COMMIT 前检查预算，过期则 ROLLBACK；已提交成功不事后报错；预算错保留 `code`/`errcode=5`/message `database is locked`（上游仍按 busy/503 处理）。test4 A–E 覆盖静默等锁、多阶段、冷 seed/迁移跨 deadline、非 busy 原样与重试恢复；负向（旧实现/阶段重置/COMMIT 后抛错/initializedDb 提前置位）均能被抓住。
+   - **默认尾延迟仍在**：15000ms 预算 + 最后一次 `busy_timeout=3000` 可让持续单阶段持锁拖到约 16.8s（实测 16.84s）后才报预算错，不是硬性 ≤15s，也不是无限重试；若线上 SLA 要求硬 ≤15s 还需另改最后一次等待策略。
    - 已初始化库的 fresh ensure 仍做幂等写（44 个 widget 同值 UPDATE、21 条 INSERT OR IGNORE）；值不变，但不是零写。
    - `ensureWalMode` 在非 WAL 文件系统上会 15s 后抛错（旧代码降级继续）；当前环境 WAL 正常。
 2. **TTL 竞态**：`confirmed_not_committed` 可被迟到提交改判；需要产品层确认 how to treat not_committed，当前不假成功/不自动重试同 key。
@@ -161,3 +162,4 @@ npm run test:p5
 | `1c2339f9` | 冷启动并发 seed-once 断言补强（负向 5/5 失败） |
 | `75ecd16b` | 058–061 历史副本升级/回退/再升级 12 tests |
 | `9bb7c198` | Batch 跨进程部分失败/乱序重试/单项修正场景 8；本包落盘前 HEAD |
+| `97a2157e` | SQLite 启动共享单调总预算（COMMIT 前检查、过期回滚、预算错保留 busy 语义）+ coldstart 测试 4 |
