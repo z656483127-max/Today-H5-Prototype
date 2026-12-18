@@ -202,9 +202,14 @@ test('⑥ sync-demo.ps1 接线冻结：rev-parse 取 SHA → fail-closed → doc
   assert.ok(releaseAt > restartAt, '重起后必须校验 [tomorrow-release] 的 version');
   const releaseBlock = ps1.slice(releaseAt, releaseAt + 2000);
   assert.match(releaseBlock, /exit 1/, 'release 校验失败必须 exit 1（不再"重启完就当成功"）');
-  assert.ok(ps1.lastIndexOf('deploy-manifest.json') > releaseAt, '部署清单必须落盘留痕（deploy-manifest.json）');
-  assert.match(ps1, /deploy-manifests\.jsonl/, '部署清单需追加历史（deploy-manifests.jsonl）');
-});
+    assert.ok(ps1.lastIndexOf('deploy-manifest.json') > releaseAt, '部署清单必须落盘留痕（deploy-manifest.json）');
+    assert.match(ps1, /deploy-manifests\.jsonl/, '部署清单需追加历史（deploy-manifests.jsonl）');
+    // 2026-12-18 真实事故：Get-ChildItem 的 -Path 把 [eventId]/[id] 当通配符，动态 API 路由从未同步到线上；
+    // components/ 与根 server.js 也不在复制清单，导致线上跑 12/11 旧代码。必须使用 -LiteralPath 且覆盖这些路径。
+    assert.match(ps1, /Get-ChildItem -LiteralPath \$srcDir -Recurse -File/, '源码递归复制必须用 -LiteralPath，避免方括号动态路由被通配符吞掉');
+    assert.match(ps1, /\$dirs = @\([^\r\n]*'components'/, '同步目录必须包含 components');
+    assert.match(ps1, /'server-3803\.js', 'server\.js'/, '根文件同步必须包含 server.js');
+  });
 
 // ---------------------------------------------------------------------------
 // P0-3 / H2（2026-12-15）：部署增量删除（仓库删除清单） + 同步快照
