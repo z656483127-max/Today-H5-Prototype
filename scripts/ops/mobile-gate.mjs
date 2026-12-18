@@ -77,19 +77,29 @@ try {
   await page.goto(base+'/tomorrow.html');
   await page.locator('#page-today').waitFor({state:'attached'});
   await wait(4500);
-  const metrics = await page.evaluate(() => ({
-    boxes:[...document.querySelectorAll("#page-chat > *,#tmInspPanel")].filter(e=>e.offsetHeight).map(e=>[e.id,e.className,e.offsetHeight]),shifts:window.shifts, cls: window.gateCls, overflow: document.documentElement.scrollWidth - innerWidth,
-    js: performance.getEntriesByType('resource').filter(e => e.initiatorType==='script')
-      .reduce((total,e)=>total+e.decodedBodySize,0)
-  }));
+  const metrics = await page.evaluate(() => {
+    // 双预算：初始静态脚本（early/main/chat/defer/tm-core/qa）与全部已加载脚本（含 defer-lazy 等）分开统计。
+    // 延迟模块的 URL 来自仍在 DOM 中的占位节点，避免把 DOMContentLoaded 后立即加载的 lazy 误算成初始脚本。
+    const lazyPaths = new Set([...document.querySelectorAll('script[data-tm-lazy][data-src]')]
+      .map(n => new URL(n.getAttribute('data-src'), location.href).pathname));
+    const scripts = performance.getEntriesByType('resource').filter(e => e.initiatorType==='script');
+    const js = scripts.reduce((total,e)=>total+e.decodedBodySize,0);
+    const lazyJs = scripts.filter(e => lazyPaths.has(new URL(e.name, location.href).pathname))
+      .reduce((total,e)=>total+e.decodedBodySize,0);
+    return {
+      boxes:[...document.querySelectorAll("#page-chat > *,#tmInspPanel")].filter(e=>e.offsetHeight).map(e=>[e.id,e.className,e.offsetHeight]),shifts:window.shifts, cls: window.gateCls, overflow: document.documentElement.scrollWidth - innerWidth,
+      js, initialJs: js - lazyJs, lazyJs, lazyPaths: [...lazyPaths]
+    };
+  });
   const duplicates = [...requests].filter(([,n])=>n>1).map(([url,n])=>[new URL(url).pathname,n]);
   console.log(JSON.stringify({metrics,errors,duplicates}));
   assert.deepEqual(errors, []);
   assert.deepEqual(duplicates, []);
   assert.equal(requests.get(base+'/api/tomorrow/session'),1);
   assert.equal(requests.get(base+'/api/tomorrow/ui-manifest'),1);
-  assert.ok(metrics.js > 0 && metrics.js <= 900*1024);
-  assert.ok(metrics.js <= 800*1024, 'classic 初始脚本超过 800 KiB 目标');
+  assert.ok(metrics.initialJs > 0 && metrics.initialJs <= 800*1024, 'classic 初始静态脚本超过 800 KiB 预算');
+  assert.ok(metrics.js > 0 && metrics.js <= 900*1024, 'classic 全部脚本超过 900 KiB 预算');
+  assert.ok(metrics.lazyJs > 0, 'defer-lazy 应在 DOMContentLoaded 后加载并计入总 JS 而非初始脚本');
   assert.ok(metrics.cls <= 0.022);
   assert.ok(metrics.overflow <= 0);
   assert.equal(await page.locator('#tmnQuizOpen').count(),0);
