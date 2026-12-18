@@ -36,8 +36,17 @@ const LEGACY_500 = {
   data: { object: 'error', code: 'internal_error', message: '内部错误 /srv/secret/owner=alice raw-body {"version":1,"items":[]} Error: stack' },
 };
 
-const ITEM_A = { id: 'ntf-a', kind: 'reminder', title: '晨会提醒', text: '提前 15 分钟提醒：晨会', fireAt: '2026-12-18T01:00:00.000Z', seenAt: null };
-const ITEM_B = { id: 'ntf-b', kind: 'task_due', title: '交房租', text: '到点提醒：交房租', fireAt: '2026-12-18T02:00:00.000Z', seenAt: null };
+const ITEM_A = {
+  id: 'ntf-a', kind: 'reminder', refId: 'ev-mid', title: '晨会提醒', text: '提前 15 分钟提醒：晨会',
+  fireAt: '2026-12-18T15:50:00.000Z', occurrenceStart: '2026-12-18T16:05:00.000Z', seenAt: null,
+  actionRoute: '/tomorrow.html?tab=mine&date=2026-12-19&eventId=ev-mid',
+  meta: { eventId: 'ev-mid', occurrenceStart: '2026-12-18T16:05:00.000Z', minutesBefore: 15 },
+};
+const ITEM_B = {
+  id: 'ntf-b', kind: 'task_due', refId: 'task-1', title: '交房租', text: '到点提醒：交房租',
+  fireAt: '2026-12-18T16:00:00.000Z', occurrenceStart: null, seenAt: null,
+  actionRoute: '/tomorrow.html?tab=tasks&taskId=task-1', meta: { taskId: 'task-1' },
+};
 const ITEM_C = { id: 'ntf-c', kind: 'routine', title: '吃药', text: '定时任务到点：吃药', fireAt: '2026-12-18T03:00:00.000Z', seenAt: '2026-12-18T03:05:00.000Z' };
 
 const inboxOk = (items) => ({
@@ -109,7 +118,7 @@ function findClass(root, cls) {
 }
 
 // 最小 DOM + 可控 API 的铃铛测试环境：getResult 走传入 handler；poll 的定时器完全由测试手动推进。
-function createHarness(handler) {
+function createHarness(handler, options = {}) {
   const calls = [];
   const timers = new Map();
   let timerSeq = 0;
@@ -124,7 +133,7 @@ function createHarness(handler) {
     activeElement: null,
     createElement: (tag) => makeNode(tag),
     getElementById: () => null,
-    querySelector: () => null,
+    querySelector: (sel) => (options.querySelector ? options.querySelector(sel) : null),
     addEventListener(type, fn) { (documentListeners[type] = documentListeners[type] || []).push(fn); },
     removeEventListener() {},
   };
@@ -146,14 +155,16 @@ function createHarness(handler) {
       removeItem: (k) => { storage.delete(k); },
     },
     console,
+    URLSearchParams,
     setTimeout(fn, ms) { const id = ++timerSeq; timers.set(id, { fn, ms }); return id; },
     clearTimeout(id) { timers.delete(id); },
-    fetch() { return Promise.reject(new Error('unit test: network disabled')); },
+    fetch(url, opt) { return options.fetch ? options.fetch(url, opt) : Promise.reject(new Error('unit test: network disabled')); },
     addEventListener(type, fn) { (windowListeners[type] = windowListeners[type] || []).push(fn); },
     removeEventListener() {},
     TomorrowAPI: api,
     __tmSessionToken: () => Promise.resolve(null),
   };
+  if (options.location) sandbox.location = options.location;
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(SOURCE, sandbox, { filename: SOURCE_PATH });
@@ -192,6 +203,16 @@ function createHarness(handler) {
       timers.delete(id);
       timer.fn();
       return timer.ms;
+    },
+    runDelay(ms) {
+      let ran = 0;
+      for (const [id, timer] of [...timers.entries()]) {
+        if (timer.ms !== ms) continue;
+        timers.delete(id);
+        timer.fn();
+        ran += 1;
+      }
+      return ran;
     },
   };
   return harness;
@@ -475,4 +496,87 @@ test('源码静态约束：保留 inbox 优先/旧读口兜底与既有跳转；
   assert.match(SOURCE, /提醒暂时读不到/);
   assert.match(SOURCE, /提醒同步失败/);
   assert.match(SOURCE, /提醒同步不完整/);
+});
+
+// ── task-126 深链：?notif= / ?task= / actionRoute 的 ?date= 在 classic 铃铛里被真实解析 ─────────────
+test('真机深链：?notif=<id> 用 occurrenceStart 定位跨午夜日期（不是 fireAt）；task_due 用 refId/__tmOpenTaskById 打开具体任务', async () => {
+  const openedDays = [];
+  const tasksOpened = [];
+  const tabsClicked = [];
+  const posts = [];
+  const makeTab = (name) => ({ click() { tabsClicked.push(name); } });
+  const location = { search: '?notif=ntf-a' };
+  const h = createHarness((apiPath) => (apiPath === INBOX_PATH ? inboxOk([ITEM_A, ITEM_B]) : legacyOk([])), {
+    location,
+    querySelector: (sel) => (sel === '.tab[data-tab="mine"]' ? makeTab('mine') : (sel === '.tab[data-tab="tasks"]' ? makeTab('tasks') : null)),
+    fetch: async (url, opt) => { posts.push({ url, body: opt && opt.body ? JSON.parse(opt.body) : null }); return { ok: true, status: 200, json: async () => ({ ok: true }) }; },
+  });
+  h.window.__tmOpenSchedDay = (iso) => openedDays.push(iso);
+  h.window.__tmOpenTaskById = (id) => { tasksOpened.push(id); return true; };
+  await flush();
+  await flush();
+  assert.deepEqual(tabsClicked, ['mine'], '?notif= 先切到「我的」');
+  assert.ok(posts.some((p) => p.url === '/api/tomorrow/notifications' && p.body && Array.isArray(p.body.ids) && p.body.ids.includes('ntf-a')), '点击式已读 POST 带通知 id');
+  h.runDelay(300);
+  assert.deepEqual(openedDays, ['2026-12-18T16:05:00.000Z'], '日历定位用 occurrenceStart（上海 12-19 00:05），不是 fireAt 的 15:50Z');
+  h.runDelay(120);
+
+  // task_due 通知：由 refId 打开具体任务详情（不再只滚列表顶部）
+  const h2 = createHarness((apiPath) => (apiPath === INBOX_PATH ? inboxOk([ITEM_A, ITEM_B]) : legacyOk([])), {
+    location: { search: '?notif=ntf-b' },
+    querySelector: (sel) => (sel === '.tab[data-tab="mine"]' ? makeTab('mine') : (sel === '.tab[data-tab="tasks"]' ? makeTab('tasks') : null)),
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) }),
+  });
+  h2.window.__tmOpenTaskById = (id) => { tasksOpened.push(id); return true; };
+  await flush();
+  await flush();
+  assert.deepEqual(tasksOpened, ['task-1'], 'task_due 通知定位到具体任务详情');
+});
+
+test('真机深链：?task=<id> 由铃铛兜底打开任务详情（chat 主入口缺席时）；?date= 定位到真实日历日；不存在的 ?notif= 打开通知中心而非假跳', async () => {
+  const tasksOpened = [];
+  const h = createHarness((apiPath) => (apiPath === INBOX_PATH ? inboxOk([]) : legacyOk([])), { location: { search: '?task=task-9' } });
+  h.window.__tmOpenTaskById = (id) => { tasksOpened.push(id); return true; };
+  await flush();
+  await flush();
+  assert.deepEqual(tasksOpened, ['task-9'], '?task= 落到具体任务详情');
+
+  const openedDays = [];
+  const tabsClicked = [];
+  const makeTab = (name) => ({ click() { tabsClicked.push(name); } });
+  const h2 = createHarness((apiPath) => (apiPath === INBOX_PATH ? inboxOk([]) : legacyOk([])), {
+    location: { search: '?tab=mine&date=2026-12-19&eventId=ev-mid' },
+    querySelector: (sel) => (sel === '.tab[data-tab="mine"]' ? makeTab('mine') : null),
+  });
+  h2.window.__tmOpenSchedDay = (iso) => openedDays.push(iso);
+  await flush();
+  await flush();
+  assert.deepEqual(tabsClicked, ['mine']);
+  h2.runDelay(300);
+  assert.deepEqual(openedDays, ['2026-12-19T00:00:00+08:00'], 'actionRoute 的 date=2026-12-19 落到该日历日');
+
+  // ?notif= 指向已被删除/作废的通知：不跳空页，打开通知中心看当前有效列表
+  const h3 = createHarness((apiPath) => (apiPath === INBOX_PATH ? inboxOk([ITEM_A]) : legacyOk([])), { location: { search: '?notif=ntf-gone' } });
+  await flush();
+  await flush();
+  assert.equal(h3.drawer().hidden, false, '找不到通知时打开通知中心');
+  assert.match(h3.drawerText(), /晨会提醒/, '展示当前有效提醒');
+  assert.doesNotMatch(h3.drawerText(), /ntf-gone/, '不把内部 id 暴露给用户');
+});
+
+test('源码静态：铃铛用 refId/occurrenceStart/actionRoute/__tmOpenTaskById，不再依赖被裁掉的 meta', () => {
+  assert.match(SOURCE, /itemOccurrenceStart\(/);
+  assert.match(SOURCE, /itemRefId\(/);
+  assert.match(SOURCE, /__tmOpenTaskById/);
+  assert.match(SOURCE, /routeParam\(item\.actionRoute/);
+  assert.match(SOURCE, /urlParam\('notif'\)/);
+  assert.match(SOURCE, /urlParam\('date'\)/);
+  assert.match(SOURCE, /urlParam\('routineId'\)/);
+  assert.match(SOURCE, /__tmOpenSchedDay/);
+  // classic 主入口（tomorrow-chat.js）：?task= 与 ?tab=tasks&taskId= 都进 openTaskById，并导出给铃铛；?notif= 不叠首屏引导。
+  const chatSource = fs.readFileSync(path.join(ROOT, 'public', 'js', 'tomorrow-chat.js'), 'utf8');
+  assert.match(chatSource, /params\.get\("taskId"\) \|\| params\.get\("task"\)/);
+  assert.match(chatSource, /window\.__tmOpenTaskById = openTaskById/);
+  assert.match(chatSource, /window\.__tmDeepLinkTaskHandled = true/);
+  assert.match(chatSource, /var fromNotifLink = !!\(returnParams\.get\("notif"\)/);
 });

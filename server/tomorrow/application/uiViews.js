@@ -168,8 +168,19 @@ export function buildTodayTimeline({ businessDate, events = [], routines = [], t
   return { rows, counts };
 }
 
+const TODAY_SOURCE_KEYS = Object.freeze(['events', 'routines', 'tasks']);
+
+// 只保留已知来源键、去重并按固定顺序输出（events → routines → tasks），避免把任意输入透传进响应。
+function normalizeTodayMissing(partial) {
+  const raw = Array.isArray(partial) ? partial : (partial && Array.isArray(partial.missing) ? partial.missing : []);
+  const seen = new Set(raw.map((key) => String(key)));
+  return TODAY_SOURCE_KEYS.filter((key) => seen.has(key));
+}
+
 // 纯函数：today-view 响应体（brief 投影 + timeline + counts + firstCard + dataVersion）。
-export function buildTodayView({ businessDate, timeZone = UI_VIEW_TIMEZONE, brief = null, events = [], routines = [], tasks = [], nowMs = Date.now() } = {}) {
+// partial 为可选 additive 字段：某个来源读失败/形状不对时传 { missing: ['events'|'routines'|'tasks'] }；
+// 全部成功时不带 partial，既有成功响应的形状与 dataVersion 口径不变。
+export function buildTodayView({ businessDate, timeZone = UI_VIEW_TIMEZONE, brief = null, events = [], routines = [], tasks = [], nowMs = Date.now(), partial = null } = {}) {
   const day = validDateString(String(businessDate || '')) ? String(businessDate) : businessDayKey(nowMs, timeZone);
   const { rows, counts } = buildTodayTimeline({ businessDate: day, events, routines, tasks });
   const briefCounts = brief && brief.counts && typeof brief.counts === 'object'
@@ -182,12 +193,14 @@ export function buildTodayView({ businessDate, timeZone = UI_VIEW_TIMEZONE, brie
     evening: typeof brief?.evening === 'string' ? brief.evening : '',
   };
   const firstCard = briefCounts.firstCard ?? null;
+  const missing = normalizeTodayMissing(partial);
   const fingerprint = [
     UI_VIEW_SCHEMA_VERSION, day, timeZone,
     typeof brief?.dataVersion === 'string' ? brief.dataVersion : '',
     briefOut.counts, briefOut.liveText, briefOut.morning, briefOut.evening,
     rows.map((row) => [row.id, row.kind, row.label, row.time, row.title, row.location, row.sortMs]),
     counts,
+    missing,
   ];
   const dataVersion = 'sha256:' + createHash('sha256').update(JSON.stringify(fingerprint)).digest('hex');
   return {
@@ -201,6 +214,7 @@ export function buildTodayView({ businessDate, timeZone = UI_VIEW_TIMEZONE, brie
     timeline: rows,
     counts,
     firstCard,
+    ...(missing.length ? { partial: { missing } } : {}),
   };
 }
 
@@ -233,30 +247,36 @@ export async function readTodayView(actor, { date = null, stateHeader = null, no
     };
   }
 
+  // P1-5：events/routines 读失败（抛错、非 200、形状不符）不得静默当空——记进 partial.missing，
+  // 成功响应仍为 200，前端据此显示「部分安排暂时没取到 + 重试」而不是错误的「今天没有安排」。
+  // tasks 同口径：brief 已独立读过一次 tasks；这里失败只标记缺失，让其它已读到的来源照常展示。
+  const missing = [];
   let events = [];
   try {
     const r = rangeFor(actor, { from: businessDate, to: businessDate });
     if (r && r.status === 200 && r.body && Array.isArray(r.body.events)) events = r.body.events;
-  } catch { events = []; }
+    else missing.push('events');
+  } catch { missing.push('events'); }
 
   let routines = [];
   try {
     const r = listRoutines(actor);
     if (r && r.status === 200 && r.body && Array.isArray(r.body.items)) routines = r.body.items;
-  } catch { routines = []; }
+    else missing.push('routines');
+  } catch { missing.push('routines'); }
 
-  let tasks;
+  let tasks = [];
   try {
-    tasks = listTasks(actor, -1);
-  } catch {
-    return { status: 503, body: errorBody('demo.storage_error', '任务暂时无法读取，请重试') };
-  }
-  if (!Array.isArray(tasks)) tasks = [];
+    const listed = listTasks(actor, -1);
+    if (Array.isArray(listed)) tasks = listed;
+    else missing.push('tasks');
+  } catch { missing.push('tasks'); }
 
   return {
     status: 200,
     body: buildTodayView({
       businessDate, timeZone, brief: briefResult.body, events, routines, tasks, nowMs: ms,
+      partial: missing.length ? { missing } : null,
     }),
   };
 }
@@ -433,26 +453,72 @@ export function readMemoryView(actor, { env = process.env } = {}) {
 }
 
 // ── views/inbox ────────────────────────────────────────────────────────────────
-// 通知跳转目标：沿用经典版真实深链（task_due 用已支持的 ?tab=tasks&taskId=；例程去任务页；日程去我的页）。
-export function inboxActionRoute(item) {
-  const kind = item && item.kind;
-  if (kind === 'task_due') {
-    const taskId = item && typeof item.refId === 'string' ? item.refId.trim() : '';
-    return taskId ? '/tomorrow.html?tab=tasks&taskId=' + encodeURIComponent(taskId) : '/tomorrow.html?tab=tasks';
+// 通知跳转目标（task-126 P1-4）：输出足够定位且安全的深链字段，不再裁掉 refId/occurrenceStart。
+//   · 日程提醒：?tab=mine&date=YYYY-MM-DD&eventId=… —— 日期按 occurrenceStart（真实发生日）换算，跨午夜提前提醒不跑偏；
+//     没有 occurrenceStart 的旧记录回退 fireAt；两者都不可解析时不带 date（仍去我的页）。
+//   · 任务到期：?tab=tasks&taskId=…（classic openTaskLink 直接打开该任务详情）；
+//   · 例程：?tab=tasks&routineId=…（classic 任务页展开并定位到该例程）。
+// 安全口径：只输出本人通知自己的标识与白名单定位字段；不带 owner / sourceObject / 任意 meta 其余键。
+const INBOX_META_STRING_KEYS = Object.freeze(['eventId', 'occurrenceStart', 'start', 'routineId', 'actionType', 'targetId', 'scheduleText', 'taskId']);
+const INBOX_META_NUMBER_KEYS = Object.freeze(['minutesBefore', 'dueAt']);
+
+function safeInboxMeta(item) {
+  const raw = item && item.meta && typeof item.meta === 'object' && !Array.isArray(item.meta) ? item.meta : null;
+  const out = {};
+  if (!raw) return out;
+  for (const key of INBOX_META_STRING_KEYS) {
+    if (typeof raw[key] === 'string' && raw[key]) out[key] = raw[key].slice(0, key === 'scheduleText' ? 120 : 200);
   }
-  if (kind === 'routine') return '/tomorrow.html?tab=tasks';
-  return '/tomorrow.html?tab=mine';
+  for (const key of INBOX_META_NUMBER_KEYS) {
+    if (typeof raw[key] === 'number' && Number.isFinite(raw[key])) out[key] = raw[key];
+  }
+  return out;
+}
+
+export function inboxOccurrenceStart(item) {
+  const raw = item && typeof item === 'object' ? item : {};
+  const meta = raw.meta && typeof raw.meta === 'object' && !Array.isArray(raw.meta) ? raw.meta : {};
+  const candidates = [meta.occurrenceStart, meta.start, raw.occurrenceStart, raw.startAt];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value && Number.isFinite(Date.parse(value))) return value;
+  }
+  return null;
+}
+
+export function inboxActionRoute(item) {
+  const raw = item && typeof item === 'object' ? item : {};
+  const kind = raw.kind;
+  const refId = typeof raw.refId === 'string' ? raw.refId.trim() : '';
+  if (kind === 'task_due') {
+    return refId ? '/tomorrow.html?tab=tasks&taskId=' + encodeURIComponent(refId) : '/tomorrow.html?tab=tasks';
+  }
+  if (kind === 'routine') {
+    return refId ? '/tomorrow.html?tab=tasks&routineId=' + encodeURIComponent(refId) : '/tomorrow.html?tab=tasks';
+  }
+  // 日程提醒（以及未知旧 kind 的兜底）：按发生时刻换算业务日（Asia/Shanghai），不是 fireAt 的 UTC 日。
+  const occurrence = inboxOccurrenceStart(raw);
+  const startForDay = occurrence || (typeof raw.fireAt === 'string' && Number.isFinite(Date.parse(raw.fireAt)) ? raw.fireAt : null);
+  const dayKey = startForDay ? businessDayKey(Date.parse(startForDay), UI_VIEW_TIMEZONE) : '';
+  const params = ['tab=mine'];
+  if (dayKey) params.push('date=' + encodeURIComponent(dayKey));
+  if (refId) params.push('eventId=' + encodeURIComponent(refId));
+  return '/tomorrow.html?' + params.join('&');
 }
 
 export function mapInboxItem(item) {
   const raw = item && typeof item === 'object' ? item : {};
   const seenAt = raw.seenAt ?? null;
+  const meta = safeInboxMeta(raw);
+  const occurrenceStart = inboxOccurrenceStart(raw) || (typeof meta.occurrenceStart === 'string' ? meta.occurrenceStart : null);
   return {
     id: String(raw.id || ''),
     kind: String(raw.kind || 'reminder'),
+    refId: String(raw.refId || ''),
     title: String(raw.title || ''),
     text: String(raw.text || ''),
     fireAt: raw.fireAt ?? null,
+    occurrenceStart,
+    meta,
     seenAt,
     unread: !seenAt,
     actionRoute: inboxActionRoute(raw),
@@ -498,7 +564,7 @@ export function readInboxView(actor, { nowMs = Date.now(), limit = 50, since = n
   } catch { collectFailed = true; }
   let listed;
   try {
-    listed = notificationsForActor(actor, { sinceMs, limit: lim });
+    listed = notificationsForActor(actor, { sinceMs, limit: lim, nowMs: ms });
   } catch {
     return { status: 503, body: errorBody('demo.storage_error', '通知暂时无法读取，请重试') };
   }

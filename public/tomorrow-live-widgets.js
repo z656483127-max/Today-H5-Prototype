@@ -1,7 +1,7 @@
 
 /* ============ 实时组件（Live Widget）：现在/接下来 + 今日进展 ============
    数据只读真实接口：任务/记忆优先读 B1 只读视图（GET /api/tomorrow/views/tasks、/views/memory，旧列表接口保留兜底），
-   日历仍走 /api/tomorrow/calendar；不发写请求。
+   日历走 /api/tomorrow/calendar（task-125 起该读口已统一为 SQLite 正式日程 + 旧 calendar.json 兼容条目）；不发写请求。
    - 「现在/接下来」每 30 秒原地更新（时钟 + 下一个日程/任务 + 距现在多久）
    - 「今日进展」随同一次拉取（约每 60 秒）更新轻量计数：今天完成 / 今天新增记忆 / 待处置
    - 不重建 DOM，只改 textContent，避免闪屏

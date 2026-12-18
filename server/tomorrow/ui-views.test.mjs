@@ -380,7 +380,7 @@ test('buildMemoryView：counts 口径 + 隐藏/禁忌过滤 + files/voiceNotes �
   assert.deepEqual(emptyOptional.counts, { facts: 0, topics: 0, goals: 0 });
 });
 
-// ── 5. inbox 映射/未读/actionRoute ──────────────────────────────────────────────
+// ── 5. inbox 映射/未读/actionRoute（task-126：保留 refId/occurrenceStart/安全 meta 与可定位深链） ──
 test('buildInboxView：白名单字段/unread/actionRoute；total、unread 透传或由 items 计算；空数据', () => {
   const raw = [
     { id: 'n1', kind: 'task_due', refId: 'task-1', title: '交房租', text: '到点提醒：交房租', fireAt: '2026-12-16T01:00:00.000Z', seenAt: null, owner: 'secret-owner', meta: { taskId: 'task-1' } },
@@ -396,16 +396,17 @@ test('buildInboxView：白名单字段/unread/actionRoute；total、unread 透�
   assert.equal(body.unread, 3);
   assert.equal(body.serverNow, '2026-12-16T02:00:00.000Z');
   for (const item of body.items) {
-    assert.deepEqual(Object.keys(item).sort(), ['actionRoute', 'fireAt', 'id', 'kind', 'seenAt', 'text', 'title', 'unread']);
-    assert.equal('refId' in item, false);
+    assert.deepEqual(Object.keys(item).sort(), ['actionRoute', 'fireAt', 'id', 'kind', 'meta', 'occurrenceStart', 'refId', 'seenAt', 'text', 'title', 'unread']);
     assert.equal('owner' in item, false);
-    assert.equal('meta' in item, false);
   }
+  assert.deepEqual(body.items.map((x) => x.refId), ['task-1', 'routine-1', 'ev-1', '']);
+  assert.deepEqual(body.items.map((x) => x.occurrenceStart), [null, null, null, null]);
+  assert.deepEqual(body.items.map((x) => x.meta), [{ taskId: 'task-1' }, {}, {}, {}]);
   assert.deepEqual(body.items.map((x) => x.unread), [true, false, true, true]);
   assert.deepEqual(body.items.map((x) => x.actionRoute), [
     '/tomorrow.html?tab=tasks&taskId=task-1',
-    '/tomorrow.html?tab=tasks',
-    '/tomorrow.html?tab=mine',
+    '/tomorrow.html?tab=tasks&routineId=routine-1',
+    '/tomorrow.html?tab=mine&date=2026-12-16&eventId=ev-1',
     '/tomorrow.html?tab=tasks',
   ]);
 
@@ -416,6 +417,28 @@ test('buildInboxView：白名单字段/unread/actionRoute；total、unread 透�
   assert.deepEqual(empty.items, []);
   assert.equal(empty.total, 0);
   assert.equal(empty.unread, 0);
+});
+
+test('task-126 inbox 深链：跨午夜提醒按 occurrenceStart 换算上海日期（不是 fireAt 的 UTC 日）；只输出安全定位字段', () => {
+  const body = views.buildInboxView({
+    items: [{
+      id: 'ntf-midnight', owner: 'secret-owner', kind: 'reminder', refId: 'ev-mid',
+      title: '零点复诊', text: '提前 15 分钟提醒：零点复诊',
+      fireAt: '2026-12-18T15:50:00.000Z', // 上海 12-18 23:50
+      seenAt: null,
+      meta: { eventId: 'ev-mid', occurrenceStart: '2026-12-18T16:05:00.000Z', start: '2026-12-18T16:05:00.000Z', minutesBefore: 15, owner: 'secret-owner', token: 'do-not-leak' },
+      sourceObject: { type: 'scheduleEvent', id: 'ev-mid' },
+    }],
+    nowMs: Date.UTC(2026, 11, 18, 15, 55, 0),
+  });
+  const item = body.items[0];
+  assert.equal(item.refId, 'ev-mid');
+  assert.equal(item.occurrenceStart, '2026-12-18T16:05:00.000Z');
+  assert.equal(item.actionRoute, '/tomorrow.html?tab=mine&date=2026-12-19&eventId=ev-mid', '跨午夜发生日必须是 12-19');
+  assert.deepEqual(item.meta, { eventId: 'ev-mid', occurrenceStart: '2026-12-18T16:05:00.000Z', start: '2026-12-18T16:05:00.000Z', minutesBefore: 15 });
+  assert.equal('owner' in item, false);
+  assert.equal(JSON.stringify(body).includes('secret-owner'), false);
+  assert.equal(JSON.stringify(body).includes('do-not-leak'), false);
 });
 
 // ── 6. 路由鉴权：401 / demo 403 / Cache-Control ─────────────────────────────────
@@ -508,8 +531,8 @@ test('路由 inbox：200 形状、未读计数、actionRoute（真实深链）�
   assert.deepEqual(r.body.items.map((x) => x.unread), [true, false, true]);
   assert.deepEqual(r.body.items.map((x) => x.actionRoute), [
     '/tomorrow.html?tab=tasks&taskId=task-inbox-1',
-    '/tomorrow.html?tab=tasks',
-    '/tomorrow.html?tab=mine',
+    '/tomorrow.html?tab=tasks&routineId=routine-inbox-1',
+    '/tomorrow.html?tab=mine&date=2026-12-16&eventId=ev-inbox-1',
   ]);
   assert.equal(r.body.items.find((x) => x.id === 'ntf-demo-routine').seenAt, '2026-12-16T00:35:00.000Z');
 

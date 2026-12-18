@@ -584,8 +584,8 @@
   /* ---------- N5 通知与提醒（本地四开关 + 安静/汇总回执 + 推送订阅状态行） ---------- */
   var NOTIFY_DEFS = [
     { key:"pushNow", label:"判断结果到了就推", short:"判断结果", desc:"现在给、改形态的卡片有新消息就推给你。" },
-    { key:"pushBrief", label:"早报按时推", short:"早报", desc:"每天的早报到了时间就推给你，不用打开才看到。" },
-    { key:"pushRemind", label:"任务到期提醒", short:"到期提醒", desc:"待处置的任务快到期、或有新结果时推你一下。" }
+    { key:"pushBrief", label:"早报按时推（暂未接入）", short:"早报（未接入）", desc:"早报目前只在今日页/我的页生成；系统推送暂未接入，这个开关先保留偏好，接入后按它生效。" },
+    { key:"pushRemind", label:"日程与任务到点提醒", short:"到点提醒", desc:"日程提醒、任务到期和定时例程到点时推你一下；铃铛里的站内提醒始终保留。" }
   ];
   var notifySub = { status:"idle" }; /* idle/checking/local/noconfig/unsupported/denied/ready/subscribing/subscribed */
   function renderNotify(){
@@ -773,7 +773,7 @@
     if(brief){ openViz(brief.id); }
     else { showToast("还没有简报可视化页——去对话里说「生成简报」"); }
   }); }
-  /* ---------- N5 今天的日程（对接 /api/tomorrow/calendar 今天桶；冲突只用后端 conflicts，不猜时长） ---------- */
+  /* ---------- N5 今天的日程（对接 /api/tomorrow/calendar 今天桶；task-125 起后端该读口统一为 SQLite 正式日程 + 旧 calendar.json 兼容条目；冲突只用后端 conflicts，不猜时长） ---------- */
   var calData = { items: [], source: "local" };
   function fmtCalTime(iso){
     try {
@@ -1088,7 +1088,7 @@
         }).then(function(sub){
           var json = sub && sub.toJSON ? sub.toJSON() : null;
           if(!json || !json.endpoint || !json.keys) return { fail:"订阅没建成，稍后再试。" };
-          /* 只打开当前真实有发送方的「判断结果到了就推」(pushNow)；早报/到期提醒发送器尚未接入，不改写它们原有的开关。 */
+          /* 只打开用户本次允许的「判断结果到了就推」(pushNow)；pushRemind 已按到点提醒分类生效，pushBrief 早报推送暂未接入；均不改写它们原有的开关。 */
           var next = Object.assign({ enabled:false, pushNow:false, pushBrief:false, pushRemind:false }, S.notify || {});
           next.enabled = true; next.pushNow = true;
           return TomorrowAPI.post(TomorrowAPI.endpoints.pushSubscribe, { endpoint:json.endpoint, keys:json.keys, consent:next }).then(function(ok){
@@ -1173,7 +1173,7 @@
       copy.textContent = "";
       status.textContent = "已保存到记忆。";
       accept.hidden = next.hidden = true;
-      window.__tmRefreshMain && window.__tmRefreshMain(["memory"]);
+      window.__tmRefreshMain && window.__tmRefreshMain(["page-memory"]);
     } catch(e){ status.textContent = "未能核实保存结果，请关闭后重新核对。"; }
     finally { lock(false); }
   };

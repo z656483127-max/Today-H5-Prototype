@@ -2480,17 +2480,24 @@
       "description": "第二轮 P0-3：到点投递「错过补发」回看窗口（分钟，默认 180=3 小时；只补窗口内到点的提醒/例程，且每条只记一次）",
       "documented": true
     },
-    {
-      "name": "TOMORROW_WORK_DELIVERY_TICK",
-      "category": "feature-flag",
+      {
+        "name": "TOMORROW_WORK_DELIVERY_OWNER_BUDGET",
+        "category": "tuning",
+        "default": "100",
+        "description": "到点投递无订阅 owner 枚举预算（默认 100、上限 500；超出按排序游标分页轮转，避免每 tick 全量扫描）",
+        "documented": true
+      },
+      {
+        "name": "TOMORROW_WORK_DELIVERY_TICK",
+        "category": "feature-flag",
       "default": "0",
       "stage": "beta",
       "owner": "dsh",
       "since": "2026-12-14",
       "reviewBy": "2027-03-14",
       "description": "第二轮 P0-3：单独开启到点投递定时作业（=1；与 MANAGE_BYPASS=1 / ROUTINES_TICK=1 同门控）；关闭时仍可在 GET /api/tomorrow/notifications 惰性补收",
-      "documented": true
-    },
+        "documented": true
+      },
     {
       "name": "TOMORROW_WORK_FOLLOWUPS_PATH",
       "category": "storage-path",
