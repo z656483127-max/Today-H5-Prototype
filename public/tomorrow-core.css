@@ -2098,3 +2098,8 @@ html .page-chat .chat-head:has(> #nomemBtn[hidden])::after {
 #page-today .today-sched-links{gap:0}
 #page-today .today-sched-all{min-width:44px}
 #page-calendar .sched-head{flex-wrap:wrap}
+/* 菜单打开时不让背景铃铛拦住关闭按钮或抢焦点。 */
+html.drawer-open .ntf-entry{visibility:hidden}
+#usageQuota summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--color-brand-solid)}
+#usageQuota summary::after{content:"＋";margin-inline-start:auto}
+#usageQuota details[open] summary::after{content:"−"}
