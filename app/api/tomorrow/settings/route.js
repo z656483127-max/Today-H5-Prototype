@@ -13,6 +13,9 @@ export const dynamic = 'force-dynamic';
 //   未设置一律 null（不猜默认值）；voice 布尔用文案「开/关」。
 // 协议：theme ∈ light|dark|system；fontSize ∈ small|medium|large；voice.{asr,tts,read} 为布尔。
 // 前端仍是本机 localStorage 为主、本端点为增强同步（写失败返回非 200 错误信封），映射见 tomorrow.html（O8+J2）。
+// CAS 覆盖范围（task-120 澄清）：仅 MANAGE_BYPASS=1 时 POST 走 managementPreferences.compareAndSet（需 operationId/
+//   expectedVersion/expectedHash + preferences.edit 授权）；MANAGE_BYPASS=0 时忽略这些快照字段，仍写旧 explicitPrefs 表，
+//   不做 managed CAS、不推进管理快照版本。GET 返回的 version/contentHash 只是读回元数据；关态读回会合并同 owner 管理条目。
 
 const THEME_VALUES = ['light', 'dark', 'system'];
 const THEME_ALIAS = { 深色: 'dark', 浅色: 'light', 系统: 'system', 跟随系统: 'system' };

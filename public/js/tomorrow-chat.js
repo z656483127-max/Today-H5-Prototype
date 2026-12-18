@@ -4118,6 +4118,8 @@
   function apiSend(method, path, body){
     if(!apiOn()){ return Promise.resolve({ ok:false, status:0, data:{ message:"本地模式，没有连接服务" } }); }
     if(method === "GET") return TomorrowAPI.getResult(path);
+    /* task-120 P2-3：非 GET 写入前后都清 GET 缓存/推进 epoch，避免写进行中启动的旧 GET 在写成功后回填 stale 缓存。 */
+    try { TomorrowAPI.invalidate(); } catch(e){}
     var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 15000);
     var once = function(){
       return apiStream(method, path, body, ctl.signal).then(function(r){
@@ -4126,7 +4128,7 @@
     };
     return once().then(function(res){ return res.status === 401 ? once() : res; })
       .catch(function(e){ return { ok:false, status:0, data:{ message: ctl.signal.aborted ? "服务超时" : ("网络不通：" + ((e && e.message) || e)) } }; })
-      .then(function(res){ clearTimeout(tm); return res; });
+      .then(function(res){ clearTimeout(tm); try { TomorrowAPI.invalidate(); } catch(e){} return res; });
   }
   var ERR_TEXT = { illegal_transition:"当前状态不能直接这样改（先恢复到待处置）", illegal_action:"不支持这个操作" };
   function apiErr(r){ var d = (r && r.data) || {}; var m = d.message || d.error || ("请求失败（" + (r ? r.status : "?") + "）"); return ERR_TEXT[m] || m; }
@@ -5813,7 +5815,8 @@
   window.addEventListener("focus", mainPollTick);
   /* 偏好：四个开关 ↔ 后端显式偏好（文本）。规则版 feed 目前只用到含「简洁」的那条，其余如实说明 */
   var PREF_TEXT = { quietNight:"晚上 10 点后不推新卡（急事除外）", defer9:"明天的事明天 9 点再推", brief3:"简报简洁：不超过 3 句", askFirst:"没把握的事先问我再发" };
-  /* task-115：偏好写口在 MANAGE_BYPASS=1 时需要 operationId+快照 CAS；GET 已附带版本/哈希，关态服务端忽略这些字段。 */
+  /* task-115/120：偏好写口在 MANAGE_BYPASS=1 时全部走管理 CAS；关态下旧表来源忽略这些字段，但合并列表里来自管理权威的
+     条目（如 manage-text）在关态旧改/旧删同样消费这些快照元数据做同源 CAS（未带时服务端以当前快照为基线）。 */
   var prefSnapshot = null;
   function prefsCasFields(){
     if(prefSnapshot && Number.isSafeInteger(prefSnapshot.version) && typeof prefSnapshot.contentHash === "string"){
@@ -5821,7 +5824,8 @@
     }
     return {};
   }
-  function syncPrefsFromServer(){
+  function syncPrefsFromServer(force){
+    if(force){ try { TomorrowAPI.invalidate(); } catch(e){} }
     return apiSend("GET", "/api/tomorrow/preferences").then(function(r){
       if(!r.ok || !Array.isArray(r.data.items)){ return; }
       prefSnapshot = (Number.isSafeInteger(r.data.version) && typeof r.data.contentHash === "string") ? { version: r.data.version, contentHash: r.data.contentHash } : null;
@@ -5843,10 +5847,10 @@
         if(!r.ok){
           /* 并发改偏好（多端/连续快速点击）：读回最新快照后按用户本次意图只重试一次；仍失败则读回真实状态并明确提示 */
           if(attempt === 0 && r.status === 409 && r.data && r.data.code === "version_conflict"){
-            return syncPrefsFromServer().then(function(){ send(1); });
+            return syncPrefsFromServer(true).then(function(){ send(1); });
           }
           showToast("没存上：" + apiErr(r) + "（开关没变）");
-          syncPrefsFromServer();
+          syncPrefsFromServer(true);
           return;
         }
         S.prefs[d.key] = on;

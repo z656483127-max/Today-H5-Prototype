@@ -964,6 +964,57 @@
   }
   // [结束] 函数 newOperationId
 
+  // [开始] task-120 P2-1：operationId 异常恢复工具（同 operationId 幂等重放 + 独立 recover，不依赖管理队列/开关）
+  var CARD_FEEDBACK_PENDING_KEY = 'tm-card-feedback-pending-v1';
+  var cardFeedbackPendingMemory = {};
+  function pendingFeedbackStorageKey() {
+    try { var owner = localStorage.getItem('tm-owner') || ''; return CARD_FEEDBACK_PENDING_KEY + (owner ? '.' + owner : ''); } catch (e) { return CARD_FEEDBACK_PENDING_KEY; }
+  }
+  function loadPendingFeedback() {
+    var out = {};
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var raw = localStorage.getItem(pendingFeedbackStorageKey());
+        if (raw) { var parsed = JSON.parse(raw); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) { Object.keys(parsed).forEach(function (k) { out[k] = parsed[k]; }); } }
+      }
+    } catch (e) { /* 本机存储不可用则只用内存 pending */ }
+    Object.keys(cardFeedbackPendingMemory).forEach(function (k) { out[k] = cardFeedbackPendingMemory[k]; });
+    return out;
+  }
+  function savePendingFeedback(map) {
+    var clean = {}; var cutoff = Date.now() - 24 * 3600 * 1000;
+    Object.keys(map || {}).forEach(function (k) { var row = map[k]; if (row && row.operationId && Number.isFinite(row.at) && row.at >= cutoff) { clean[k] = row; } });
+    cardFeedbackPendingMemory = clean;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (Object.keys(clean).length) { localStorage.setItem(pendingFeedbackStorageKey(), JSON.stringify(clean)); }
+        else { localStorage.removeItem(pendingFeedbackStorageKey()); }
+      }
+    } catch (e) { /* 配额/隐私模式：内存 pending 仍用于本页重试恢复 */ }
+  }
+  function rememberPendingFeedback(key, row) { var map = loadPendingFeedback(); map[key] = row; savePendingFeedback(map); }
+  function forgetPendingFeedback(key) { var map = loadPendingFeedback(); if (map[key]) { delete map[key]; savePendingFeedback(map); } }
+  function feedbackIntentKey(intent) {
+    if (!intent || !intent.action) { return ''; }
+    var text = intent.action === 'adjust' && intent.content && typeof intent.content.text === 'string' ? intent.content.text : '';
+    return [intent.action, intent.targetType || 'task', intent.targetId, intent.targetVersion, text].join('|');
+  }
+  function sameFeedbackIntent(op, intent) {
+    if (!op || !op.input || !intent) { return false; }
+    var i = op.input;
+    if (i.action !== intent.action) { return false; }
+    if ((i.targetType || 'task') !== (intent.targetType || 'task')) { return false; }
+    if (i.targetId !== intent.targetId || i.targetVersion !== intent.targetVersion) { return false; }
+    if (i.action === 'adjust') { return !!(i.content && intent.content && i.content.text === intent.content.text); }
+    return true;
+  }
+  function appliedFeedbackEnvelope(op, state) {
+    var data = { ok: true, object: 'card-feedback', operationStatus: 'applied', action: op.input.action, operationId: op.operationId, feedbackId: op.feedbackId || null, operation: op, recovered: true };
+    if (op.input.action === 'adjust' && state && state.data) { data.snapshot = state.data.snapshot; data.preferenceText = state.data.preferenceText; data.capabilities = state.data.capabilities; }
+    return { ok: true, status: 200, data: data };
+  }
+  // [结束] task-120 P2-1 工具
+
   // [开始] 函数 notifyHost（把受理/完成/失败真实状态交还宿主；回调异常不影响渲染）
   function notifyHost(ctx, payload) {
     if (ctx.hostContext && typeof ctx.hostContext.onFeedback === 'function') {
@@ -1001,7 +1052,8 @@
   }
   // [结束] 函数 feedbackFailureText
 
-  // [开始] 函数 postFeedback（task-115：report/useful/not_interested/adjust 统一走独立用户入口 POST /api/tomorrow/feedback/card）
+  // [开始] 函数 postFeedback（task-115：report/useful/not_interested/adjust 统一走独立用户入口 POST /api/tomorrow/feedback/card；
+  //   task-120 P2-1：异常/超时/重试按同 operationId 恢复，独立调用 card-feedback 的 recover 动作，不依赖管理队列/开关）
   async function postFeedback(action, extra, ctx, button) {
     var target = ctx.reportTarget;
     if (!target) {
@@ -1022,12 +1074,128 @@
       notifyHost(ctx, { action: action, accepted: false, done: false, status: result ? result.status : 0, code: result && result.data && result.data.code ? result.data.code : null });
       return false;
     }
-    // 每次提交先取最新快照与偏好编辑授权状态：开态/关态都由服务端决定是否用 CAS；前端不猜开关值。
+    async function handleResult(result, body) {
+      if (!result || !result.ok) { return fail(result); }
+      var data = result.data || {};
+      var applied = data.operationStatus === 'applied';
+      var queued = data.operationStatus === 'queued' || result.status === 202;
+      var statusText;
+      if (applied) { statusText = '已生效（applied）'; }
+      else if (queued) { statusText = '已受理（queued），尚未完成——202 不等于已生效，可稍后重试'; }
+      else { statusText = '接口已响应，尚未确认生效，请刷新核对'; }
+      markFeedback(ctx, statusText, !applied);
+      if (button) {
+        if (applied) { button.textContent = '已生效'; }
+        else { button.disabled = false; button.textContent = '重试确认'; }
+        button.removeAttribute('data-consent');
+      }
+      if (data.snapshot) { ctx.manageSnapshot = data.snapshot; }
+      notifyHost(ctx, { action: action, operationId: body.operationId, accepted: true, done: applied, status: applied ? 'applied' : (queued ? 'queued' : 'pending'), feedbackId: data.feedbackId || null, recovered: data.recovered === true });
+      return applied;
+    }
+    // adjust 文本先校验，避免无效输入触发恢复/网络请求
+    var adjustText = null;
+    if (action === 'adjust') {
+      var rawText = extra && extra.text !== undefined ? String(extra.text) : '';
+      adjustText = rawText.trim();
+      var chars = Array.from(adjustText).length;
+      if (!chars || chars > ADJUST_MAX_LENGTH) {
+        markFeedback(ctx, '调整文本需 1–' + ADJUST_MAX_LENGTH + ' 字，未提交', true);
+        restore();
+        return false;
+      }
+    }
+    // 每次提交先取最新快照/授权状态/本人操作（含 queued）：开态/关态都由服务端决定是否用 CAS；前端不猜开关值。
     var state = await apiCardFeedback('GET');
     if (!state.ok || !state.data || !state.data.snapshot) { return fail(state); }
+    // P2-1：先独立恢复本人遗留的 queued 卡片操作（走 card-feedback 的 recover 动作，不依赖 manage/recover 或管理开关）。
+    var queuedBefore = (Array.isArray(state.data.operations) ? state.data.operations : []).filter(function (op) { return op && op.status === 'queued' && op.input; });
+    var recoveryResults = {};
+    for (var qi = 0; qi < queuedBefore.length; qi++) {
+      var qid = queuedBefore[qi].operationId;
+      recoveryResults[qid] = await apiCardFeedback('POST', { action: 'recover', operationId: qid });
+    }
+    if (queuedBefore.length) {
+      state = await apiCardFeedback('GET');
+      if (!state.ok || !state.data || !state.data.snapshot) { return fail(state); }
+    }
     ctx.manageSnapshot = state.data.snapshot;
     var capabilities = Array.isArray(state.data.capabilities) ? state.data.capabilities : [];
     var editCap = capabilities.filter(function (capability) { return capability && capability.capabilityId === 'preferences.edit'; })[0];
+    var ops = Array.isArray(state.data.operations) ? state.data.operations : [];
+    var intent = { action: action, targetType: 'task', targetId: target.taskId, targetVersion: target.taskVersion };
+    if (action === 'adjust') { intent.content = { text: adjustText }; }
+    var intentKey = feedbackIntentKey(intent);
+    function findOp(operationId) {
+      for (var i = 0; i < ops.length; i++) { if (ops[i] && ops[i].operationId === operationId) { return ops[i]; } }
+      return null;
+    }
+    var pendingMap = loadPendingFeedback();
+    var pending = pendingMap[intentKey] || null;
+    // 1) 本次点击前 queued、经恢复已 applied 的同意图操作：直接回读，不重复落库/计学习信号。
+    var sweptMatch = null;
+    for (var si = 0; si < queuedBefore.length; si++) {
+      if (!sameFeedbackIntent(queuedBefore[si], intent)) { continue; }
+      var afterSweep = findOp(queuedBefore[si].operationId);
+      if (afterSweep && afterSweep.status === 'applied') { sweptMatch = afterSweep; break; }
+    }
+    if (sweptMatch) {
+      forgetPendingFeedback(intentKey);
+      return handleResult(appliedFeedbackEnvelope(sweptMatch, state), { action: action, operationId: sweptMatch.operationId });
+    }
+    // 2) 同意图 queued 操作恢复未成功（瞬时存储故障/版本冲突等）：如实交还结果，不重复新建。
+    for (var ri = 0; ri < queuedBefore.length; ri++) {
+      if (!sameFeedbackIntent(queuedBefore[ri], intent)) { continue; }
+      var afterRetry = findOp(queuedBefore[ri].operationId);
+      if (!afterRetry) { continue; }
+      if (afterRetry.status === 'queued') {
+        var rr = recoveryResults[queuedBefore[ri].operationId] || await apiCardFeedback('POST', { action: 'recover', operationId: queuedBefore[ri].operationId });
+        return handleResult(rr, { action: action, operationId: afterRetry.operationId });
+      }
+      if (afterRetry.status !== 'applied' && recoveryResults[queuedBefore[ri].operationId]) {
+        return handleResult(recoveryResults[queuedBefore[ri].operationId], { action: action, operationId: afterRetry.operationId });
+      }
+    }
+    // 3) 本机 pending 记录（前一次请求超时/断网/5xx 或 202 queued，响应不确定）：命中同一 operationId 恢复，不生成新 ID。
+    if (pending && pending.operationId) {
+      var pendingOp = findOp(pending.operationId);
+      if (pendingOp && pendingOp.status === 'applied') {
+        forgetPendingFeedback(intentKey);
+        return handleResult(appliedFeedbackEnvelope(pendingOp, state), { action: action, operationId: pendingOp.operationId });
+      }
+      if (pendingOp && pendingOp.status === 'queued') {
+        var rec = recoveryResults[pendingOp.operationId] || await apiCardFeedback('POST', { action: 'recover', operationId: pendingOp.operationId });
+        var recApplied = !!(rec && rec.ok && rec.data && rec.data.operationStatus === 'applied');
+        if (recApplied || (rec && rec.status >= 400 && rec.status < 500)) { forgetPendingFeedback(intentKey); }
+        return handleResult(rec, { action: action, operationId: pendingOp.operationId });
+      }
+      if (pendingOp) {
+        // 待恢复操作已终态但非 applied（失败）：清掉 pending，按当前最新状态重新提交本次点击。
+        forgetPendingFeedback(intentKey);
+        pending = null;
+      } else if (pending.request) {
+        // GET 未看到该 operationId：可能上次请求未达服务端。用同一 operationId 重放原载荷；
+        // 服务端同 operationId 同载荷幂等，若其实已落库会直接回放 applied，不会重复落反馈。
+        var replayRes = await apiCardFeedback('POST', pending.request);
+        if (replayRes && replayRes.ok) {
+          var replayApplied = !!(replayRes.data && replayRes.data.operationStatus === 'applied');
+          if (replayApplied || replayRes.status === 202) {
+            if (replayApplied) { forgetPendingFeedback(intentKey); }
+            return handleResult(replayRes, { action: action, operationId: pending.operationId });
+          }
+        }
+        if (replayRes && replayRes.status === 409 && replayRes.data && replayRes.data.code === 'version_conflict') {
+          // 旧快照确定未生效：清 pending，走下面按最新快照生成新 operationId。
+          forgetPendingFeedback(intentKey);
+        } else {
+          if (replayRes && replayRes.status >= 400 && replayRes.status < 500) { forgetPendingFeedback(intentKey); }
+          return handleResult(replayRes, { action: action, operationId: pending.operationId });
+        }
+      } else {
+        forgetPendingFeedback(intentKey);
+      }
+    }
+    // 4) 新建操作（新 operationId）；adjust 在此才做授权/同意与最新快照 CAS。
     var body = {
       action: action,
       operationId: newOperationId(),
@@ -1036,14 +1204,6 @@
       targetVersion: target.taskVersion
     };
     if (action === 'adjust') {
-      var rawText = extra && extra.text !== undefined ? String(extra.text) : '';
-      var text = rawText.trim();
-      var chars = Array.from(text).length;
-      if (!chars || chars > ADJUST_MAX_LENGTH) {
-        markFeedback(ctx, '调整文本需 1–' + ADJUST_MAX_LENGTH + ' 字，未提交', true);
-        restore();
-        return false;
-      }
       if (!editCap || editCap.state !== 'granted') {
         if (editCap && editCap.state === 'revoked') {
           markFeedback(ctx, '偏好编辑授权已被撤销，调整未生效（未提交）', true);
@@ -1080,24 +1240,15 @@
           return false;
         }
       }
-      body.content = { text: text };
+      body.content = { text: adjustText };
       body.expectedVersion = state.data.snapshot.version;
       body.expectedHash = state.data.snapshot.contentHash;
     }
+    // 先记 pending 再发：响应丢失/超时/5xx 时下次点击按同一 operationId 恢复；确定成功或 4xx 后清理。
+    rememberPendingFeedback(intentKey, { operationId: body.operationId, request: JSON.parse(JSON.stringify(body)), at: Date.now() });
     var result = await apiCardFeedback('POST', body);
-    if (!result.ok) { return fail(result); }
-    var data = result.data || {};
-    var applied = data.operationStatus === 'applied';
-    var queued = data.operationStatus === 'queued' || result.status === 202;
-    var statusText;
-    if (applied) { statusText = '已生效（applied）'; }
-    else if (queued) { statusText = '已受理（queued），尚未完成——202 不等于已生效，可稍后重试'; }
-    else { statusText = '接口已响应，尚未确认生效，请刷新核对'; }
-    markFeedback(ctx, statusText, !applied);
-    if (button) { button.textContent = applied ? '已生效' : '已受理'; button.removeAttribute('data-consent'); }
-    if (data.snapshot) { ctx.manageSnapshot = data.snapshot; }
-    notifyHost(ctx, { action: action, operationId: body.operationId, accepted: true, done: applied, status: applied ? 'applied' : (queued ? 'queued' : 'pending'), feedbackId: data.feedbackId || null });
-    return applied;
+    if (result && ((result.ok && result.data && result.data.operationStatus === 'applied') || (result.status >= 400 && result.status < 500))) { forgetPendingFeedback(intentKey); }
+    return handleResult(result, body);
   }
   // [结束] 函数 postFeedback
 

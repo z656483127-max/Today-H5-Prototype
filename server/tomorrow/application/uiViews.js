@@ -490,22 +490,26 @@ export function readInboxView(actor, { nowMs = Date.now(), limit = 50, since = n
     }
   }
   // 惰性补收失败不阻断读取；若属存储损坏/读失败，下面的严格读取仍会抛错并统一走 503。
-  try { collectDueDeliveries(actor, { nowMs: ms }); } catch { /* 由下一行的严格读取兜底报错 */ }
+  // 补收失败但读取成功 → 200 里额外带 degraded:true（仅安全布尔，不带内部错误），前端须提示「同步不完整/可能不是最新」并可重试。
+  let collectFailed = false;
+  try {
+    const collected = collectDueDeliveries(actor, { nowMs: ms });
+    if (collected && collected.ok === false) collectFailed = true;
+  } catch { collectFailed = true; }
   let listed;
   try {
     listed = notificationsForActor(actor, { sinceMs, limit: lim });
   } catch {
     return { status: 503, body: errorBody('demo.storage_error', '通知暂时无法读取，请重试') };
   }
-  return {
-    status: 200,
-    body: buildInboxView({
-      items: Array.isArray(listed?.items) ? listed.items : [],
-      total: listed?.total,
-      unread: listed?.unread,
-      nowMs: ms,
-    }),
-  };
+  const body = buildInboxView({
+    items: Array.isArray(listed?.items) ? listed.items : [],
+    total: listed?.total,
+    unread: listed?.unread,
+    nowMs: ms,
+  });
+  if (collectFailed) body.degraded = true;
+  return { status: 200, body };
 }
 
 export default {

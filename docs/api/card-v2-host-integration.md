@@ -75,10 +75,23 @@ renderCard(card, { taskId, taskVersion })      // 兼容误把 hostContext 当�
 ## 三、反馈提交（renderer 内部已接独立用户入口 `/api/tomorrow/feedback/card`）
 
 - `GET /api/tomorrow/feedback/card` → `{snapshot:{version,contentHash}, preferenceText, capabilities:[{capabilityId:'preferences.edit',state,…}], operations}`；`POST` `{action:'report'|'useful'|'not-interested'|'adjust', operationId, targetType:'task', targetId, targetVersion}`。
-- 该入口**不依赖 `MANAGE_BYPASS`**：`MANAGE_BYPASS=0` 时四类反馈仍可用，管理端点保持关闭；`MANAGE_BYPASS=1` 时同样可用。成功同步返回 **200** `operationStatus:'applied'`（并带 `feedbackId`）；`onFeedback({action, operationId, accepted, done, status, code, feedbackId})` 在完成/失败时回调，宿主可据此更新卡外 UI。失败按 400/403/404/409/503 + `code` 如实展示，不静默、不假装成功。
+- 该入口**不依赖 `MANAGE_BYPASS`**：`MANAGE_BYPASS=0` 时四类反馈仍可用，管理端点保持关闭；`MANAGE_BYPASS=1` 时同样可用。成功同步返回 **200** `operationStatus:'applied'`（并带 `feedbackId`）；`onFeedback({action, operationId, accepted, done, status, code, feedbackId, recovered})` 在完成/失败时回调，宿主可据此更新卡外 UI。失败按 400/403/404/409/503 + `code` 如实展示，不静默、不假装成功。
+- operationId 异常恢复（task-120）：`POST {action:'recover', operationId}` 是独立用户恢复动作，只处理本人已 `queued` 的四类卡片操作（内部复用同一 `manage.process` 的权限/目标版本重验与回执），**不调用 `/api/tomorrow/manage/recover`、不依赖管理开关**。渲染器在每次提交前会先 GET 本人 operations，把所有遗留 `queued` 操作经 `recover` 恢复；响应丢失/断网/5xx/202 时把 `{operationId, request}` 记为本机 pending，重试/刷新后复用同一 operationId 重放或恢复（同 operationId 同载荷幂等、异载荷 409 `operation_conflict`）；确定 applied 或 4xx 后清理 pending。`applied` 恢复回读标 `recovered:true`，不重复落库、不重复发学习事件。
 - adjust：先 GET 最新快照；若 `preferences.edit` 为 `unknown`，第一次点击「提交调整」只提示并切换按钮为「允许并提交」，用户再次明确点击才带 `consent:true` 调 `POST {action:'authorize-preferences',…}` 授予本人 self-scope 授权，再带 `expectedVersion/expectedHash` CAS 提交 `content:{text}`（服务端上限 500 字；renderer 上限仍为契约 2000 字，>500 时如实显示服务端拒绝）。`revoked` 的授权不能由该入口自助恢复，adjust 返回 403 `capability_denied`。
-- 下游：`useful`/`not-interested` 落反馈并触发 `feedback.given`/`card.dispositioned` 学习事件与慢回路（`qualityTopic`，`theme` 仍为 null，不扩主题禁提）；`not-interested` 使 feed 判定跳过当前卡；`report` 仅收窄本人×同任务×目标版本（`reportSource:'card-feedback'`），换版本/他人/撤回失效；`adjust` 写入管理偏好 `content.text`，GET preferences/settings 与 feed 简洁判断可读回。
+- 下游：`useful`/`not-interested` 落反馈并触发 `feedback.given`/`card.dispositioned` 学习事件与慢回路（`qualityTopic`，`theme` 仍为 null，不扩主题禁提）；`not-interested` 使 feed 判定跳过当前卡；`report` 仅收窄本人×同任务×目标版本（`reportSource:'card-feedback'`），换版本/他人/撤回失效；`adjust` 写入管理偏好 `content.text`，`GET /api/tomorrow/preferences`（含 `manage-text` 行）与 feed 简洁判断可读回；`GET /api/tomorrow/settings` 只解析主题/字号/语音并返回 `version/contentHash` 元数据，**不返回** adjust 的自由文本。
 - 兼容：管理端仍可继续调用 `POST /api/tomorrow/manage`（仅 `MANAGE_BYPASS=1`，202 queued + GET operations + process 重试语义不变）。
+
+### CAS / 写入权威覆盖范围（task-120 准确口径）
+
+| 入口 | `MANAGE_BYPASS=1` | `MANAGE_BYPASS=0`（生产默认） |
+| --- | --- | --- |
+| `POST /api/tomorrow/feedback/card` 四类卡片反馈 | 可用；`adjust` 走授权 + 管理偏好 CAS | 可用；`useful/not-interested/report` 落反馈权威；`adjust` 仍走 self-scope 显式同意授权 + 管理偏好 CAS（**不是**旧表写） |
+| `POST /api/tomorrow/feedback/card` `recover` | 可用；独立恢复 queued 操作 | 可用；独立恢复 queued 操作（不经 `manage/recover`） |
+| `POST /api/tomorrow/preferences`、`DELETE /api/tomorrow/preferences/:id` | 需 `operationId` + 快照 CAS + `preferences.edit`；写管理权威（旧表行经管理条目/墓碑覆写隐藏） | 旧表行：旧表直写/直删（无 CAS）。若合并视图里该 id 来自管理权威（如 `manage-text` 或开关曾开启写入），旧改/旧删同样走管理 CAS（可带 `operationId/expectedVersion/expectedHash`，缺省以当前快照为基线；仍受授权/版本冲突约束）；删除同时墓碑管理条目并删旧表同 id 行，防止「删了又出现」。同 id 两侧都存在时按读合并同一权重判定来源（关态 `updatedAt` 较新者胜，并列管理胜；开态管理优先） |
+| `POST /api/tomorrow/settings`（主题/字号/语音） | 需 `operationId/expectedVersion/expectedHash` + `preferences.edit`；走管理偏好 CAS | **仍写旧 `explicitPrefs` 表，不做 managed CAS、不推进管理快照版本**；请求里的快照字段被忽略 |
+| `GET /api/tomorrow/preferences` / `GET /api/tomorrow/settings` | 合并读：管理条目优先 + 旧表行；返回 `version/contentHash` | 合并读：同 owner 管理条目 + 旧表行；同 id 以较新 `updatedAt` 为准；返回 `version/contentHash` 仅作读回/开态写入元数据 |
+| 前端主题/语音 `TomorrowAPI.syncSettings` | 先 GET 快照，再带 CAS 写（409 重读重试一次） | 同上发请求，但由服务端忽略 CAS 字段写旧表；失败 toast 明示、不静默 |
+| `TomorrowAPI` GET 缓存 | 写（`post/patch/del/sendResult POST` 与 chat `apiSend` 非 GET）发送前与完成后各失效一次 epoch/缓存；写进行中的旧 GET 不得回填/命中 | 同左（与开关无关） |
 
 ## 四、evidence 展示
 

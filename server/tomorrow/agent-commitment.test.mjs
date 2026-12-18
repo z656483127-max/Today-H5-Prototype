@@ -63,6 +63,11 @@ test('接线：runChat 在保存回复前记承诺并把 memory.updated(via=agen
   const preSave = src.slice(guardIdx, saveIdx);
   assert.match(preSave, /mode !== 'rule'[\s\S]*via: 'agent_commitment'/, '只有真实/模拟回复档记承诺，规则档不记');
   assert.match(preSave, /emitDeferred\(deferredBeforeEmotion\)\('memory\.updated'/, '回执先收进 collector（saveReply 前）');
+  assert.match(preSave, /admitMemory\(turn, signal, emitDeferred\(deferredAfterEmotion\), text, \{ holdLock: true \}\)/, 'task-118：auto 直写等待必须在会话锁内完成（saveReply 前不放锁）');
+  const admitStart = src.indexOf('async function admitMemory(');
+  const admitBody = src.slice(admitStart, src.indexOf('function emitEmotion', admitStart));
+  assert.match(admitBody, /const holdLock = admitOptions\.holdLock === true/, 'admitMemory 支持 holdLock 选项（保留旧签名兼容）');
+  assert.match(admitBody, /if \(!holdLock\) \{\s*if \(autoCommitEnabled\(\)\) \{ try \{ turn\.release\(\); \}/, '提前放锁只保留在回复/回执已落盘后的收尾路径（非 holdLock）');
   assert.ok(completedIdx > saveIdx, 'turn.completed 仍在回复落盘之后');
   const postComplete = src.slice(completedIdx, completedIdx + 1200);
   assert.match(postComplete, /for \(const \[event, data\] of deferredBeforeEmotion\)/, '真实 SSE 仍在 turn.completed 之后补发（live 时序不变）');

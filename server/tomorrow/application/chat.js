@@ -265,12 +265,22 @@ export function beginChat(input, toolContext = null) {
 
 async function admitMemory(turn, signal, emit, assistantText = '') {
   if (turn.noMemory) return; // 「这次聊天不记」：不抽取、不直写、不进候选
+  // task-118：第 5 个参数 { holdLock } 经 arguments 读取，保持既有函数签名/源码断言（privacy-nomemory.test）兼容。
+  const admitOptions = arguments[4] && typeof arguments[4] === 'object' ? arguments[4] : {};
+  const holdLock = admitOptions.holdLock === true;
   const { actor, text, conversationId, turnId, user, replay } = turn;
   // 对话附件那一行「〔附件：…〕」不进自动记忆（文件要记走「读进记忆」）
   const pending = storeCompletedTurnMemory({ actor, requireReview: !explicitMemoryText(text), text: String(text || '').replace(/\n?〔附件：[^〔〕\n]{1,120}〕/g, '').trim() || text, conversationId, turnId, observedAt: user.ts, replay, signal, assistantText });
   if (pending) {
-    // 直写等回执的这几秒不占着本对话（回复已落盘）：他马上发下一句不会撞 409「该轮正在生成」（交叉验证抓到）
-    if (autoCommitEnabled()) { try { turn.release(); } catch { /* 收尾时还会再放一次 */ } }
+    /* task-118：恢复会话锁生命周期。
+       只有「assistant + receipts 已经持久化」之后的收尾路径（回复落盘后的 admit / replay 已有助手消息）才允许提前放锁，
+       这样他马上发下一句不会撞 409「该轮正在生成」（交叉验证抓到）。
+       auto 直写为把 memory.updated 收进本轮 receipts 被前置到 saveReply 之前（task-116），此时 holdLock=true：
+       等待记忆期间必须继续持有同会话锁，直到 runChatInner 保存 assistant（含 receipts）后由 finally 统一 release；
+       否则下一轮会在上一轮 assistant 尚未落盘时进入，读到缺历史/缺回执的会话并造成消息乱序。 */
+    if (!holdLock) {
+      if (autoCommitEnabled()) { try { turn.release(); } catch { /* 收尾时还会再放一次 */ } }
+    }
     const saved = await pending;
     if (!signal.aborted) {
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的已记下 → 与明说「记住」同一事件，前端在本轮消息下一行「记忆已更新：…」
@@ -425,7 +435,8 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     // 不改变它们的回复保存时机/延迟。autoCommitEnabled() 在候选管线开启时本身为 false（两开关同开不生效）。
     const preAdmitAuto = autoCommitEnabled() && model.requestMode !== 'rule';
     if (preAdmitAuto) {
-      try { await admitMemory(turn, signal, emitDeferred(deferredAfterEmotion), text); } catch { /* 记忆收尾失败不阻断回复保存 */ }
+      // holdLock=true：等待 auto 直写/回执期间不释放会话锁（下面 saveReply 成功落盘 assistant+receipts 后才在 finally release）。
+      try { await admitMemory(turn, signal, emitDeferred(deferredAfterEmotion), text, { holdLock: true }); } catch { /* 记忆收尾失败不阻断回复保存 */ }
     }
     // P0-4：保存回复时把本轮回执一并落库（没有回执时不写 receipts 字段，既有消息键集不变）。
     const assistant = turn.saveReply(text, mode, generated.suite || null, receiptCollector.finish());

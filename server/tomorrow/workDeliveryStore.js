@@ -2,9 +2,9 @@
 // 口径：提醒(event.reminders) 到点 / 例程(routine) 到点执行 → 服务端记一条通知（去重、错过补发一次、Asia/Shanghai）。
 // 去重键 = owner|kind|refId|fireAt；同一条提醒/同一次例程只记一次（重启/重复拉取不重复）。
 // 保留：每 owner 最近 200 条、全局 14 天；文件锁 + 原子写。
-// 读取口径（task-117）：文件不存在/从未创建 = 合法空；文件存在且内容合法 = 正常读；
-//   文件存在但损坏或读失败 = WorkNotificationsStoreError（fail-closed，禁止当空覆盖旧数据）；
-//   版本不受支持 = 同样拒绝读写并保留原文件。观测口 notificationStats 仍然不抛错，但会带 ok:false/code。
+// 读取口径（task-117/119）：文件不存在/从未创建 = 合法空；文件存在且逐条通过记录级 schema = 正常读；
+//   损坏（JSON/结构/记录字段/类型/非法 fireAt 等）或读失败 = WorkNotificationsStoreError（fail-closed，禁止当空覆盖旧数据）；
+//   版本不受支持 = 同样拒绝读写并保留原文件。观测口 notificationStats 不抛错，但带 ok:false/code。schema 见文件末。
 import fs from 'node:fs';
 import path from 'node:path';
 import { withFileLock } from './fileLock.js';
@@ -66,8 +66,8 @@ function readStore(file) {
   if (!Array.isArray(s.items)) {
     throw storeError(WORK_NOTIFICATIONS_ERROR_CODES.CORRUPT, '通知存储文件损坏（items 不是数组），未覆盖原文件');
   }
-  if (!s.items.every((it) => it && typeof it === 'object' && !Array.isArray(it))) {
-    throw storeError(WORK_NOTIFICATIONS_ERROR_CODES.CORRUPT, '通知存储文件损坏（存在非法条目），未覆盖原文件');
+  for (let i = 0; i < s.items.length; i += 1) {
+    const problem = notificationRecordProblem(s.items[i]); if (problem) throw storeError(WORK_NOTIFICATIONS_ERROR_CODES.CORRUPT, '通知存储文件损坏（第 ' + (i + 1) + ' 条记录：' + problem + '），未覆盖原文件');
   }
   return s;
 }
@@ -87,15 +87,20 @@ function digest(s) {
 // 幂等写入一批：已存在（同 key）跳过；返回 {ok, added, skipped, items:本次新增}。
 // 读取/校验失败时 fail-closed：返回 {ok:false, code, message}，不写文件；即使本批为空也会校验既有文件。
 export function recordNotifications(entries = [], { nowMs = Date.now(), env = process.env } = {}) {
-  const list = Array.isArray(entries) ? entries.filter((e) => e && e.owner && e.kind && e.refId && e.fireAt) : [];
+  const rawList = Array.isArray(entries) ? entries : [];
   const file = workNotificationsPath(env);
-  if (!list.length) {
+  if (!rawList.length) {
     try {
       readStore(file);
       return { ok: true, added: 0, skipped: 0, items: [] };
     } catch (error) {
       return { ok: false, added: 0, skipped: 0, items: [], ...failureOf(error) };
     }
+  }
+  // 待写入条目先过校验：非法字段/类型整批拒绝（corrupt），不写盘、不静默丢弃。
+  for (const e of rawList) {
+    const incomingProblem = incomingNotificationProblem(e);
+    if (incomingProblem) return { ok: false, added: 0, skipped: 0, items: [], code: WORK_NOTIFICATIONS_ERROR_CODES.CORRUPT, message: '待写入通知条目不合法（' + incomingProblem + '），未写入' };
   }
   try {
     let addedItems = [];
@@ -104,7 +109,7 @@ export function recordNotifications(entries = [], { nowMs = Date.now(), env = pr
       const s = readStore(file);
       const have = new Set(s.items.map(keyOf));
       const now = Number(nowMs) || Date.now();
-      for (const e of list) {
+      for (const e of rawList) {
         const item = {
           id: 'ntf-' + digest(keyOf(e)),
           owner: String(e.owner),
@@ -124,6 +129,8 @@ export function recordNotifications(entries = [], { nowMs = Date.now(), env = pr
           createdAt: new Date(now).toISOString(),
           seenAt: null,
         };
+        const recordProblem = notificationRecordProblem(item);
+        if (recordProblem) throw storeError(WORK_NOTIFICATIONS_ERROR_CODES.CORRUPT, '待写入通知记录不合法（' + recordProblem + '），未写入');
         const k = keyOf(item);
         if (have.has(k)) { skipped += 1; continue; }
         have.add(k);
@@ -202,4 +209,67 @@ export function notificationStats(env = process.env) {
   } catch (error) {
     return { ok: false, total: 0, failCount: 0, ...failureOf(error, WORK_NOTIFICATIONS_ERROR_CODES.READ_FAILED) };
   }
+}
+
+// ── 通知记录级 schema（task-119）──────────────────────────────────────────────
+// 必填五字段（去重键 keyOf / 排序 / 14 天清理 / 推送与回执都依赖，store 写入器始终产出）：
+//   id、owner、kind、refId：非空字符串；fireAt：可解析的时间字符串（ISO 日期时间会校验真实日历日）。
+// 可选字段（旧数据/其他域手工写入可能缺省，读取保持兼容；出现时类型必须正确）：
+//   title/text/sourceKind/sourceBasis/source/origin：字符串；
+//   meta/sourceObject：普通对象（sourceObject.type 字符串、sourceObject.id 非空字符串）；
+//   createdAt：时间字符串；seenAt：null 或时间字符串；failed：布尔。
+// 未知的额外字段忽略（允许后续 additive 扩展）。
+export const WORK_NOTIFICATION_REQUIRED_FIELDS = Object.freeze(['id', 'owner', 'kind', 'refId', 'fireAt']);
+export const WORK_NOTIFICATION_OPTIONAL_FIELDS = Object.freeze([
+  'title', 'text', 'meta', 'createdAt', 'seenAt', 'sourceKind', 'sourceBasis', 'sourceObject', 'source', 'origin', 'failed',
+]);
+const ISO_DATE_TIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|[+-]\d{2}:?\d{2})$/;
+const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const isNonEmptyString = (v) => typeof v === 'string' && v.trim().length > 0;
+
+function isNotificationDateString(value) {
+  if (typeof value !== 'string') return false;
+  const text = value.trim();
+  if (!text || !Number.isFinite(Date.parse(text))) return false;
+  const m = ISO_DATE_TIME_RE.exec(text);
+  if (!m) return true; // 非 ISO 形态的旧时间串交给 Date.parse 兼容判断
+  const year = Number(m[1]); const month = Number(m[2]); const day = Number(m[3]);
+  const hour = Number(m[4]); const minute = Number(m[5]); const second = Number(m[6]);
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return false;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day >= 1 && day <= daysInMonth;
+}
+
+// 返回 null 表示记录合法；否则返回安全的问题描述（只写字段名与规则，不回显字段值）。
+function notificationRecordProblem(record) {
+  if (!isPlainObject(record)) return '记录不是对象';
+  if (!isNonEmptyString(record.id)) return 'id 缺失或不是非空字符串';
+  if (!isNonEmptyString(record.owner)) return 'owner 缺失或不是非空字符串';
+  if (!isNonEmptyString(record.kind)) return 'kind 缺失或不是非空字符串';
+  if (!isNonEmptyString(record.refId)) return 'refId 缺失或不是非空字符串';
+  if (!isNotificationDateString(record.fireAt)) return 'fireAt 缺失或不是有效时间字符串';
+  for (const key of ['title', 'text', 'sourceKind', 'sourceBasis', 'source', 'origin']) {
+    if (Object.hasOwn(record, key) && typeof record[key] !== 'string') return key + ' 必须是字符串';
+  }
+  if (Object.hasOwn(record, 'meta') && !isPlainObject(record.meta)) return 'meta 必须是对象';
+  if (Object.hasOwn(record, 'createdAt') && !isNotificationDateString(record.createdAt)) return 'createdAt 必须是有效时间字符串';
+  if (Object.hasOwn(record, 'seenAt') && record.seenAt !== null && !isNotificationDateString(record.seenAt)) return 'seenAt 必须是 null 或有效时间字符串';
+  if (Object.hasOwn(record, 'failed') && typeof record.failed !== 'boolean') return 'failed 必须是布尔值';
+  if (Object.hasOwn(record, 'sourceObject')) {
+    const so = record.sourceObject;
+    if (!isPlainObject(so)) return 'sourceObject 必须是对象';
+    if (typeof so.type !== 'string') return 'sourceObject.type 必须是字符串';
+    if (!isNonEmptyString(so.id)) return 'sourceObject.id 必须是非空字符串';
+  }
+  return null;
+}
+
+// 待写入条目：必填五字段按「存储后类型」严格校验；可选字段由写入器归一化/截断后，再用 notificationRecordProblem 复核。
+function incomingNotificationProblem(e) {
+  if (!isPlainObject(e)) return '条目不是对象';
+  if (!isNonEmptyString(e.owner)) return 'owner 缺失或不是非空字符串';
+  if (!isNonEmptyString(e.kind)) return 'kind 缺失或不是非空字符串';
+  if (!isNonEmptyString(e.refId)) return 'refId 缺失或不是非空字符串';
+  if (!isNotificationDateString(e.fireAt)) return 'fireAt 缺失或不是有效时间字符串';
+  return null;
 }

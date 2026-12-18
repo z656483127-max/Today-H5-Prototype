@@ -8,7 +8,11 @@ import { annotateRelativeDays } from '../relativeDayNote.js';
 import { isTaskOp } from '../memory/episodes.js';
 import { receiptNotesFor } from './receiptStatus.js';
 
-const activeTurns = new Set();
+// 会话级互斥锁：turnKey → 本次 openChatTurn 独有的 token（不是 turnId 字符串）。
+// 用 token 校验所有权，release() 只能释放自己持有的那把锁；即使旧轮提前放过锁、后续重试/新一轮又拿到同 key 的锁，
+// 旧轮 finally 里再 release 也不会误删新轮的锁。锁的释放点在 application/chat.js（正常轮：assistant+receipts 落盘后
+// 的 finally；计划路径：交付落盘后；失败路径：finally），任何路径都不允许在回复/回执持久化之前释放。
+const activeTurns = new Map();
 
 // 任务草案占位（application/plans.js 写的「行动草案：X」）不是助手说过的话：原样进历史，真模型会照抄格式——
 // 交叉验证实测：建过两件任务后说「取消明天的面试」，模型回「行动草案：取消面试」，既没调工具也没回话（cc 2026-12-07）。
@@ -141,8 +145,8 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     } catch { earlier = null; }
   }
 
-  activeTurns.add(turnKey);
-  let released = false; // 只放一次：提前放过（直写等回执时）再收尾，不能把下一轮刚加的锁删掉
+  const lockToken = Symbol('turn:' + turnId);
+  activeTurns.set(turnKey, lockToken);
   return {
     ok: true, actor, conversationId, turnId, text, noMemory: noMemory === true || user.item?.private === true, history, taskTurns: read.taskTurns && [...(seq > 1 ? read.taskTurns : []), text], replay, user: user.item, earlier,
     generate(reply, { signal, dispatch, emit }) {
@@ -166,6 +170,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     markInterrupted(interrupted) {
       return store.setInterrupted({ ...scope, id: 'user-' + turnId, interrupted });
     },
-    release() { if (released) return; released = true; activeTurns.delete(turnKey); },
+    // 幂等 + 所有权校验：只删除本次 turn 自己加的锁（token 相等）。重复 release / 旧轮晚到的 finally 都是 no-op。
+    release() { if (activeTurns.get(turnKey) === lockToken) activeTurns.delete(turnKey); },
   };
 }

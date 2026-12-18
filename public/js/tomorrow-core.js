@@ -316,7 +316,8 @@
        其余一律 null——调用方据此决定队列里留还是标已同步，不假装成功。 */
       post: function(path, body, asResult){
       /* loop 心跳不修改任务/记忆/建议数据：不清 GET 缓存，避免刚拉完的建议/列表被心跳触发重复刷新；其它写仍立即失效。 */
-      if (String(path).split("?")[0] !== "/api/tomorrow/proactive/tick") { __apiGetClear(); }
+      var clearGetOnWrite = String(path).split("?")[0] !== "/api/tomorrow/proactive/tick";
+      if (clearGetOnWrite) { __apiGetClear(); }
       var b = this.base();
         if(b === null || typeof fetch !== "function"){ return Promise.resolve(asResult ? { ok:false, status:0, data:{ code:"offline", message:"本地模式，没有连接服务" } } : null); }
       return apiSessionToken().then(function(token){
@@ -345,6 +346,12 @@
             })
             .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return asResult ? { ok:false, status:0, data:{ code:ctl && ctl.signal.aborted ? "timeout" : "network", message:ctl && ctl.signal.aborted ? "服务超时" : "网络不通" } } : null; });
         } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(asResult ? { ok:false, status:0, data:{ code:"network", message:"网络不通" } } : null); }
+      }).then(function(value){
+        /* task-120 P2-3：写成功后再次递增 GET epoch 并清缓存。发送前清一次只能挡住写前旧 GET；
+           写进行中启动的 GET 可能用发送前的新 epoch 把旧值回填缓存——完成时再清一次，令这些旧 GET 无法入缓存/命中。
+           失败也清（超时/断网可能已提交，宁可重读）；proactive/tick 维持不触碰缓存。 */
+        if (clearGetOnWrite) { __apiGetClear(); }
+        return value;
       });
     },
     /* 撤回路径：DELETE（反馈撤回在用，端点 DELETE /api/feedback/{id} 后端已有）。
@@ -372,7 +379,7 @@
             })
             .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return null; });
         } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(null); }
-      });
+      }).then(function(value){ __apiGetClear(); return value; });
     },
     del: function(path){
       __apiGetClear();
@@ -388,7 +395,7 @@
             .then(function(r){ if(timer){ clearTimeout(timer); } if(r && r.ok){ __tmNetOk(); return true; } if(!r || r.status >= 500){ __tmNetIssue(path, r && r.status); } return false; })
             .catch(function(){ if(timer){ clearTimeout(timer); } __tmNetIssue(path, 0); return false; });
         } catch(e){ __tmNetIssue(path, 0); return Promise.resolve(false); }
-      });
+      }).then(function(value){ __apiGetClear(); return value; });
     },
     /* 带状态码的写/读结果（task-115）：用于设置同步/偏好开关等需要区分 200/409/403 的场景；非 2xx 不抛异常、不伪装成功。 */
     sendResult: function(method, path, body){
@@ -397,8 +404,10 @@
       if(method === "POST"){ return this.post(path, body, true); }
       return Promise.resolve({ ok:false, status:405, data:{ code:"unsupported_method", message:"不支持的请求方法" } });
     },
-    /* 主题/字号/语音同步（task-115）：先读最新设置快照，带 CAS 元数据写入；
-       MANAGE_BYPASS=1 时满足管理偏好 CAS，=0 时服务端忽略 CAS 元数据走旧表；409 只重读重试一次；失败明确返回给调用方提示。 */
+    /* 主题/字号/语音同步（task-115）：先读最新设置快照，带 operationId + expectedVersion/expectedHash 写入。
+       CAS 覆盖范围（task-120 澄清）：仅 MANAGE_BYPASS=1 时 POST /settings 走管理偏好 CAS 权威；
+       MANAGE_BYPASS=0 时服务端忽略这些快照字段，仍写旧 explicitPrefs 表（非 managed CAS），GET 读回只是合并视图。
+       409 只重读重试一次；失败明确返回给调用方提示，不静默。 */
     syncSettings: function(fields){
       var self = this;
       if(self.base() === null){ return Promise.resolve({ ok:true, skipped:true, status:0, data:{ skipped:"local" } }); }
