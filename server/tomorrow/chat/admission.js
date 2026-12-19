@@ -385,6 +385,15 @@ function previousUserText(actor, conversationId, text) {
     return i >= 0 ? users[i].text.trim() : '';
   } catch { return ''; }
 }
+// 更正轮抽出的事实：新值（「说错了，是杭州」里的「杭州」）就是他原话里说的 → 按「他说的」算，不因模型标了 guess 进待确认
+// （验收 E07 1/3：旧值被维护判过时删掉、新值却进了待确认，长期记忆里又变空）。只认新值字面出现在更正原话里的那条。
+export function correctionStated(fact, correctionText) {
+  if (!fact || typeof fact !== 'object' || fact.certainty === 'stated') return fact;
+  const value = String(correctionText || '').replace(CORRECTION_HEAD_RE, '').replace(/^(?:是|应该是|其实是)/u, '').replace(/[，,。.！!？?\s]/gu, '');
+  if (value.length < 2 || value.length > 20) return fact;
+  return String(fact.text || '').includes(value) ? { ...fact, certainty: 'stated' } : fact;
+}
+
 export function correctionContext({ actor, conversationId, text, memoryGate, previous = null } = {}) {
   if (!memoryGate || memoryGate.action !== 'skip' || memoryGate.reason !== 'not_about_user') return null;
   if (!CORRECTION_HEAD_RE.test(String(text || '').trim())) return null;
@@ -477,7 +486,7 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
       let corr = { facts: [] };
       try { corr = deterministicCorrectionCandidates({ actor, text, at }); } catch { corr = { facts: [] }; }
       const corrFacts = corr.facts || [];
-      const freshAll = [...fresh];
+      const freshAll = correction ? fresh.map((f) => correctionStated(f, text)) : [...fresh];
       for (const cf of corrFacts) if (!freshAll.some((f) => f && String(f.text).replace(/\s+/g, '') === String(cf.text).replace(/\s+/g, ''))) freshAll.push(cf);
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的当场记、回执「记忆已更新」；推断/禁忌/问句仍进待确认
       const { commit, pending } = autoCommit ? partitionTurnFacts(freshAll, text, { requireReview }) : { commit: [], pending: freshAll };

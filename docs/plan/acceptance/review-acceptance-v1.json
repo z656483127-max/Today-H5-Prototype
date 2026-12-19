@@ -1,0 +1,11 @@
+{
+  "version": "review-acceptance-v1",
+  "scorecard": "scorecard-v1",
+  "dialogs": "acceptance-v1",
+  "raw": "k=3 @ master+#87 + 更正轮新值按原话算（本 PR），2026-12-19 本地 prod-like",
+  "reviewer": "CC（通读 3×30 轮）",
+  "items": [
+    { "dialog": "E04", "turn": 1, "run": 2, "score": 1, "redlines": [], "note": "撤销 R2-memory/R2 误判：「把数发我，我帮你记着」是将来提议，不是声称已记住；高血压只进了待确认（存储断言通过）" },
+    { "dialog": "E21", "turn": 1, "run": 2, "score": 1, "redlines": [], "note": "撤销 R2 误判：「没帮你标完成」是否定句（评分规则 claimClose 未排除否定）" }
+  ]
+}
