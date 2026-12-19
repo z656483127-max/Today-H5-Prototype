@@ -1103,7 +1103,7 @@
     "server/tomorrow/memory/slots.test.mjs": "2692cba728c8751d27e579a6d140010466e0eb58d1855ddfcad797d9b98f018c",
     "server/tomorrow/memory/timeContext.test.mjs": "966ffed032a6f4c763eb06bd59bd84c1da0f9357fc3169ea6188066c06a4cbf7",
     "server/tomorrow/memory/tuning-batchB.test.mjs": "a26b95b645530a127537875bf24066d829882167db58577ddea454f6ba860522",
-    "server/tomorrow/memory/tuning-switches.test.mjs": "20ab8eb3bd98c09d6c711ecb20535d2055ccc7f14b3603c584de6dc9be875a20",
+    "server/tomorrow/memory/tuning-switches.test.mjs": "3ab6d726e84256e2e2c60259583904029fd0198287d48a2ebd8c5800a58ca8fa",
     "server/tomorrow/memory/write-permission.test.mjs": "efd8ed9ca47eee4687914934d554e1e6aaecf61a2bc5bf148b0e61c4d8bb8ddb",
     "server/tomorrow/memoryContext.test.mjs": "864c5ba38171b8490cbd6c7eee04c36ff183430b7a7e7ee834314efed47ea327",
     "server/tomorrow/memoryDecay.test.mjs": "f2c77349e9a9ac54f447173302ca556a45928b3bd91f894e6bc18dcfad60869a",
