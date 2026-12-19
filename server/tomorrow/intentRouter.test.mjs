@@ -35,11 +35,11 @@ const MEMORY_SAMPLES = [
   '我住在浦东',
 ];
 const DOC_SAMPLES = [
-  '生成一份PPT',
+  '生成一份项目PPT',
   '生成文档：本周总结',
   '帮我写个方案',
   '写一份周报',
-  '做个表格',
+  '做个本月开销表格',
 ];
 const CHAT_SAMPLES = [
   '今天天气怎么样',
@@ -157,8 +157,14 @@ test('A-K7 细节：格式推断、记忆类型、空输入与“要交”不误
   assert.equal(routeIntent('记住：我喜欢喝美式').memoryKind, 'fact');
   assert.equal(routeIntent('').intent, 'chat');
   assert.equal(routeIntent('明天要交报告').intent, 'task', '“要交报告”是到点动作，不是生成文档请求');
-  assert.equal(routeIntent('文档').intent, 'document');
-  assert.equal(routeIntent('文档').reasonCode, 'ak7-document-artifact-only');
+  // 2026-12-19（收敛 T1 / DSH V4.1 / RL7）：只说要一个容器（「文档」「生成一份PPT」「做个表格」）没给内容 → 先问内容，不硬生成；
+  // 格式推断照旧带出（上面 formatHint 断言不变）。给了内容或指代前文的照常走文档。
+  for (const t of ['文档', 'PDF', '生成一份PPT', '做个表格', '帮我生成一个 PDF']) {
+    const r = routeIntent(t);
+    assert.equal(r.decision, 'ask', t);
+    assert.equal(r.reasonCode, 'ak7-ask-artifact-content', t);
+  }
+  for (const t of ['把上面的做成PDF', '转成PDF给我', '生成文档：本周总结', '帮我写周报', '帮我做个三页PPT讲AI']) assert.equal(routeIntent(t).intent, 'document', t);
   // 超长输入截断后仍可判定（route.js 有 2000 字上限，这里只保证不抛错）。
   assert.equal(routeIntent('生成一份PPT' + '生'.repeat(3000)).intent, 'document');
 });
@@ -185,7 +191,7 @@ test('A-K7 接入聊天链路：意图影响工具开关与规则反问（prepar
     assert.equal(ev.model.requestMode, 'rule');
     assert.equal(ev.workAction.kind, 'event');
 
-    const doc = replyOf('生成一份PPT');
+    const doc = replyOf('生成一份项目PPT');
     assert.equal(doc.ok, true);
     assert.equal(doc.intent.intent, 'document');
     assert.ok(Array.isArray(doc.tools) && doc.tools.some((t) => t.function.name === 'generate_document'), '文档意图强制开工具');

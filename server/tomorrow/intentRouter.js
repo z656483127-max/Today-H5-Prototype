@@ -128,7 +128,23 @@ function routeMemory(s) {
     reason: '命中规则 ak7-memory-statement（自述事实/“记住：”模板）→ 路由记忆服务 memory.append（轮后候选管线，待确认落库）' });
 }
 
+// 12-19（收敛 T1，DSH 验收 V4.1）：只说要一个「容器」（PDF/Word/PPT/文档/表格/文件），没说内容、也没指代前文 →
+// 先问内容，不拿当天上下文硬生成（曾把「确诊高血压」写进可下载文件）。周报/简历/方案这类自带内容类型的不在此列。
+const ARTIFACT_CONTAINER = '(?:PDF|pdf|Word|word|docx|PPT|ppt|幻灯片|演示文稿|文档|文件|表格|Excel|excel)';
+const EMPTY_ARTIFACT_SHELL_RE = new RegExp('(?:帮我|给我|替我|请你?|麻烦你?|你)?(?:生成|做|写|出|整|弄|准备|搞|来|导出)?(?:一个|一份|一张|个|份|张|一下|下)?\\s*' + ARTIFACT_CONTAINER + '(?:吧|呗|啊|呀|嘛)?', 'gu');
+export function emptyArtifactRequest(text) {
+  const s = SAFE(text);
+  if (!s || !new RegExp(ARTIFACT_CONTAINER, 'u').test(s)) return false;
+  const rest = s.replace(EMPTY_ARTIFACT_SHELL_RE, '').replace(/[\s，,。.！!？?~～…：:]/gu, '');
+  return rest.length === 0;
+}
+
 function routeDocument(s) {
+  if (emptyArtifactRequest(s)) {
+    return { ok: true, intent: 'chat', decision: 'ask', target: null, reasonCode: 'ak7-ask-artifact-content',
+      reason: '命中规则 ak7-ask-artifact-content（只说了要 PDF/文档，没给内容也没指代前文 → 先问内容，不硬生成）',
+      confidence: 'high', asks: ['要做成什么内容？把要放进去的文字、要点或主题发我就行；要转前面聊过的内容，说「把上面的做成 PDF」。'], formatHint: formatOf(s), memoryKind: null };
+  }
   const code = ARTIFACT_ONLY_RE.test(s) ? 'ak7-document-artifact-only' : 'ak7-document-generate';
   return base({ intent: 'document', target: 'documents.generate', reasonCode: code, formatHint: formatOf(s),
     reason: '命中规则 ' + code + '（产出动词+文档制品词）→ 路由文档服务 documents.generate（generate_document 工具）' });
@@ -198,6 +214,13 @@ export function routeIntent(text) {
         reason: '命中规则 ak7-routine-create（每天/每周/每月 + 时间 → 建定时任务例程，不建 N 条任务）' });
     }
     if (!workSkip && work && work.ok && work.kind === 'event') {
+      // 12-19（收敛 T1 / B13，意图对齐 A08 3/3 复现）：「我想周末去爬山」是愿望，不是排日程指令——先问要不要记到日程，
+      // 不直接建（越界写是红线）。带「提醒我/记到日程/建…」等显式指令的照旧直接建。
+      if (WISH_EVENT_RE.test(s) && !work.hasReminderWord && !explicitCommand(s)) {
+        return { ok: true, intent: 'chat', decision: 'ask', target: null, reasonCode: 'ak7-ask-wish-event',
+          reason: '命中规则 ak7-ask-wish-event（愿望/想法 + 时间 → 先问要不要记到日程，不直接建）', confidence: 'high',
+          asks: ['要把这件事记到日程里吗？要的话我按你说的时间记上。'], formatHint: null, memoryKind: null };
+      }
       if (work.hasReminderWord) {
         return base({ intent: 'event', target: 'events.create', reasonCode: 'ak7-event-reminder',
           reason: '命中规则 ak7-event-reminder（提醒我 + 可解析时间 → 建日程并挂提醒）' });
@@ -501,9 +524,15 @@ const PAST_FIRST_CLAUSE_RE = /^(?:我|我们)?(?:今天|昨天|前天|刚才|刚
 const INTENT_WORD_RE = /要|想|打算|准备|计划|提醒|记得|别忘|待会|一会|回头|帮我|得去|该去|需要/u;
 // 12-19 DSH 验收 V1.6：整句就是一个「…了」分句（「我今天面试挂了」）也是在说已经发生的事——只用来挡「建日程/例程」，
 // 不并入 doneStatement（「下雨了」「我到家了」不是办完了某件待办，不能借此开 task_complete）。
-const PAST_WHOLE_CLAUSE_RE = /^(?:我|我们)?(?:今天|昨天|前天|刚才|刚刚|刚|早上|上午|中午|下午|晚上|今早|昨晚)?[^，,。？?！!]{1,14}了[。！!~～…]*$/u;
+// 愿望口吻（想/想要/很想/考虑/琢磨）：说的是想法，不是排日程指令。「打算/准备/要」是计划，不在此列。
+const WISH_EVENT_RE = /(?:^|[，,。；;\s])(?:我|我们|咱们?)?(?:也|还|真|好|一直|最近|有点|挺)?(?:想|想要|好想|很想|考虑|琢磨着?)(?!(?:起来|到|起|法|象|必))/u;
+const PAST_TIME_HEAD = '^(?:我|我们)?(?:今天|昨天|前天|刚才|刚刚|刚|早上|上午|中午|下午|晚上|今早|昨晚)?';
+const PAST_WHOLE_CLAUSE_RE = new RegExp(PAST_TIME_HEAD + '[^，,。？?！!]{1,14}了[。！!~～…]*$', 'u');
+// 12-19（收敛 T1）：「动词了＋宾语」整句（「我今天去看了牙医」「下午开了会」）同样是已发生的事。
+// 取舍：宁可把少见的「开完会了去接孩子」当聊天（用户再说一遍即可），也不把已发生的事建成任务/日程（越界写是红线）。
+const PAST_VERB_OBJECT_RE = new RegExp(PAST_TIME_HEAD + '[^，,。？?！!了]{1,8}了[^，,。？?！!了]{1,10}[。！!~～…]*$', 'u');
 function pastOutcome(s) {
-  return PAST_WHOLE_CLAUSE_RE.test(s) && !INTENT_WORD_RE.test(s) && !FUTURE_ADV_RE.test(s);
+  return (PAST_WHOLE_CLAUSE_RE.test(s) || PAST_VERB_OBJECT_RE.test(s)) && !INTENT_WORD_RE.test(s) && !FUTURE_ADV_RE.test(s) && !QUESTION_RE.test(s);
 }
 function pastReport(s) {
   return PAST_FIRST_CLAUSE_RE.test(s) && !INTENT_WORD_RE.test(s) && !FUTURE_ADV_RE.test(s);

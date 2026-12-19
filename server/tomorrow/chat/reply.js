@@ -9,7 +9,7 @@ import { buildGapAsks } from '../application/askUser.js';
 import { v2ToLegacyAsks } from '../contracts/askCardV2.js';
 import { trackTaskGaps, isTaskRequest } from '../application/gapDetect.js';
 // 任务卡 20261217-01：ResponsePlan 行为合约——规则层只给信号，本轮问/记/推/生成由 plan 统一决定（shared-contract 纯函数）。
-import { planResponse, planGuidance } from '../responsePlan.js';
+import { planResponse, planGuidance, memoryActionOf as planMemoryAction } from '../responsePlan.js';
 import { hasCurrentAttachment } from './materialAnalysis.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { autoCommitEnabled } from '../memory/autoCommit.js';
@@ -232,7 +232,13 @@ export function deterministicTaskEligible(text) {
   const s = String(text || '').trim();
   if (!s) return false;
   if (TASK_RULE_COMPOUND.test(s)) return false;
-  return TASK_RULE_MARKER.test(s);
+  if (!TASK_RULE_MARKER.test(s)) return false;
+  // 12-19（收敛 T1 / B13，意图对齐 B04 3/3 复现）：「帮我记一下：我的车牌是沪A12345」记的是关于他的事实，不是待办——
+  // 去掉「记一下」后剩下的是稳定自述（与记忆门同一判定）→ 不确定性建任务，交给记忆。
+  const rest = s.replace(TASK_RULE_MARKER, ' ').replace(/^[\s：:，,。]*(?:帮我|给我|替我|请)?[\s：:，,。]*/u, '').trim();
+  const restGate = rest ? planMemoryAction(rest) : null;
+  if (restGate && restGate.reason === 'stable_self_statement') return false;
+  return true;
 }
 export const TASK_RECEIPT_CLAIM_RE = /(?:已|已经|都)?(?:帮你|给你|替你)?(?:记进|记到|记在|放进|放到|加入|加到|写到|收进|存进)(?:了)?(?:待办|任务)(?:里|中|列表|清单|页)?(?:了)?|(?:已经|已|都)(?:帮你|给你|替你)?(?:建|创建|加|记)(?:了)?(?:一个|一条|个|条|件)?(?:待办|任务)(?:了)?|(?:已经|已|都)(?:帮你|给你|替你)?(?:记好|记上|记下|记了|建好|建了|建成|创建好|创建了|加好|加上|列好|安排好)(?:了)?|(?:帮你|给你|替你)(?:记好|记上|记下|建好|建了|建成|创建好|创建了|加好|加上)(?:了)?|(?:记好了|建好了|已经建好|已建好|已经记好|已记好|已经记进|已记进|已经记在|已记在|已经记下|已记下|已经记上|已记上)/gu;
 export const TASK_UNBACKED_CLAIM_NOTE = '\n（更正：这一轮其实没把待办记上——任务页里没有这条。要我现在重新记一次吗？直接说「帮我记一件待办：…」。）';

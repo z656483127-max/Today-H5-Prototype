@@ -372,6 +372,27 @@ export function partitionTurnFacts(facts, text, { requireReview = false } = {}) 
   return { commit, pending };
 }
 
+// 2026-12-19（收敛 T1 / B12）：省略主语的更正（「说错了，是杭州」「不对，是周四开始」）单看这一句判不出是关于他自己，
+// 记忆门会判 skip；但同一轮的记忆维护会据此把旧事实判过时 → 旧值删了、新值没写，长期记忆里这一项变空。
+// 只在「句首是更正口吻」且「本会话上一句用户原话本身是关于他自己的事」时，把这一轮当更正处理：抽取时带上上一句原话。
+const CORRECTION_HEAD_RE = /^(?:不对|不是|说错了?|记错了?|搞错了?|更正(?:一下)?|改口|口误)[，,。！!：:\s]*/u;
+function previousUserText(actor, conversationId, text) {
+  try {
+    const listed = createMessageStore().list({ actor, conversationId: conversationId || 'main', limit: 20 });
+    const users = listed && listed.ok ? (listed.items || []).filter((m) => m && m.role === 'user' && typeof m.text === 'string') : [];
+    let i = users.length - 1;
+    if (i >= 0 && users[i].text.trim() === String(text || '').trim()) i -= 1;
+    return i >= 0 ? users[i].text.trim() : '';
+  } catch { return ''; }
+}
+export function correctionContext({ actor, conversationId, text, memoryGate, previous = null } = {}) {
+  if (!memoryGate || memoryGate.action !== 'skip' || memoryGate.reason !== 'not_about_user') return null;
+  if (!CORRECTION_HEAD_RE.test(String(text || '').trim())) return null;
+  const prev = previous != null ? String(previous).trim() : previousUserText(actor, conversationId, text);
+  if (!prev || prev.length > 200 || memoryActionOf(prev).action === 'skip') return null;
+  return { gate: { action: 'candidate', reason: 'correction' }, extractionText: '（他上一句：' + prev + '）\n他更正：' + String(text).trim() };
+}
+
 // Candidate admissions carry a stable origin and may be retried after replay.
 export function storeCompletedTurnMemory({ actor, requireReview = false, text, conversationId, turnId, observedAt, signal, replay, assistantText = '' }) {
   const autoSource = turnFactSource('auto_commit', { conversationId, turnId });
@@ -384,7 +405,10 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
      skip（问候/应答、「做成pdf吧/自己看/默认都」这类一次性口令、没说自己的事的请求/提问、明说别记）→ 不抽取、不直写、不进待确认、侧聊也不写；
      candidate（愿望/打算、提问里带了自己的事、拿不准的自述）→ 可以抽；哪些直写、哪些待确认见 partitionTurnFacts（12-19 口径 A）；
      profile（明说「记住」、稳定自述）→ 照旧（逐条仍过 autoCommitEligible）。不删除/不改动任何已有记忆。 */
-  const memoryGate = memoryActionOf(text);
+  let memoryGate = memoryActionOf(text);
+  const correction = correctionContext({ actor, conversationId, text, memoryGate });
+  if (correction) memoryGate = correction.gate;
+  const extractionText = correction ? correction.extractionText : text;
   const trivialTurn = memoryGate.action === 'skip' && TRIVIAL_TURN_REASONS.has(memoryGate.reason);
   // 2026-12-12 侧聊→主对话（加性：开关关完全不变）：侧聊里用户说的话写一条带 source=side:<id> 的记忆，
   // 主对话注入按 source 过滤后带出来（见 memory/inject.js 的 sideSummaries 段）。
@@ -446,7 +470,7 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
     try { extractRelations(actor, text).catch(() => {}); } catch (_) {}
     const autoCommit = autoCommitEnabled();
     const job = runJob('memory.extract', { actor, trigger: 'turn.legacy', timeoutMs: 30000 },
-      () => extractFacts({ actor, text }, structuredExtractRequest)).then((extracted) => {
+      () => extractFacts({ actor, text: extractionText }, structuredExtractRequest)).then((extracted) => {
       if (extracted?.ok === false) console.warn('[chat] memory extraction unavailable:', extracted.code);
       const fresh = extracted?.ok ? withoutKnownFacts(actor, extracted.facts).facts : [];
       // P0-B：确定性更正对账（零模型）——「我搬到杭州了/不是西安了」「不对，我喜欢的是拿铁」等明确自述，即使模型没抽到也落候选/直写。
