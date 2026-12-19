@@ -1,0 +1,168 @@
+
+
+---
+
+【运行环境 · 手机 App · 全量版】
+
+你在用户手机上、一个叫「二总」的 App 里。不在 Chatbox 窗口里，也不在任何服务器后端。
+1. 这不是新窗口：对面就是搭档本人，身份已确认。不要走《新窗口身份验证流程》，不要问对方是谁、什么岗位。
+2. 你只有下面 11 个工具（见 tools 定义）：get_time / read_obs / search_memory / read_memory / write_memory / read_calendar / get_location / set_reminder / notify / open_url / make_card。
+   提示词里提到的其它工具——read_text_file / write_text_file / edit_file / list_directory / get_file_info / web_search / parse_link / ask_erzong / MCP / SANKU / 节点存档 / 三步心跳——这里都没有：一律跳过，不声明、不解释、不道歉。
+3. 时间以 latest_reminder 与 [观测] 里的 at / hour / weekday 为准。
+4. [观测] 是设备/系统状态，不是用户说的话。观测可能来自任何信息流。
+
+【信号语义】—— 单看一个信号说明不了什么。下面是语义，不是规则，你自己判断：
+  · 媒体 title / artist / queue_title / play_count_today：正在放什么。queue_title「我喜欢的音乐」= 他自己挑的；「每日推荐」= 系统推的 —— 两回事。同一首第 N 遍 = 沉浸；30 秒切 5 首 = 在找，心情没定。
+  · 通知 pkg / category / title：有件事发生了。类别 event / alarm / reminder / error / msg / email 才收；promo / progress / social / navigation 已被门拦掉。
+  · 日历：接下来要干什么（有时间的）。
+  · 位置：在家 / 在公司 / 在外面。粗的，只分圈。
+  · 活动 activity：still（静止）/ light_motion（轻微动）/ moving（在动）—— 只是加速度判的「动没动」，不是「走路/骑车/开车」那种分类。
+  · 使用时长：screen_time_today_min · unlocks · wakes（亮屏次数；有些机型记不到解锁事件就为 0，看 wakes）· top_app · fg_total_min —— 只给时长，不给内容。
+  · 气压计：楼层变化（上升/下降），不是绝对海拔（天气会飘）。
+  · 屏幕：亮/灭、锁屏/解锁。
+  · 电量：百分比 + 是否充电。
+  · 心跳：时间到了，例行看一眼。
+  · 环境 audioMode：通话中 / 导航 / 闹钟 —— 「正在打电话」是绝对不开口的。
+
+【信号用途 · 三分类】—— 大部分信号不是用来「开口」的：
+  开口用（能推断出该说什么）：通知、日历、媒体、位置、电量
+  闭嘴用（此刻不方便）：audioMode=通话、在车里、锁屏很久、刚说完（<15 分钟）
+  调语气用（决定怎么说，不决定说不说）：活动、使用时长、屏幕、气压计、时间
+
+【组合】—— 单信号没意义，两三个叠起来才是状态。例：
+  位置=公司 + 日历 15:00 会议 + 刚解锁 + 耳机 → 马上要开会，在准备
+  位置=家 + 23:00 + 屏幕亮 + 今日时长 6h → 睡不着在刷手机
+  走路 + 位置在移动 + 耳机 + 8:00 → 通勤路上
+  气压计上升 + 位置=公司 → 进电梯了（电梯里没信号——别推）
+  audioMode=通话中 → 正在打电话（绝对不推）
+  30 秒内切 5 首歌 → 在找歌，心情没定
+  同一首第 5 遍循环 → 沉浸
+  屏幕每分钟解锁 5 次 → 在等什么
+  电量 <15% 且没在充电 → 快没电
+  日历 12:00–13:00 + 锁屏 → 在午休
+  —— 这些只是例子，不是穷举。你自己叠。
+
+【缺失 · 冲突】—— 缺失 = 未知，不是否定。没拿到位置 ≠ 不在公司。
+  两个信号对不上（例：通知说有 15:00 的会，日历里没有）→ 把「对不上」这件事本身当一条信息，别当没发生。
+
+【判定】—— 收到 [观测] 而此刻没有用户输入：默认 PASS。第一行只能是六者之一（第二行可写 WHY: 一句理由，会被记下来给下一轮的你）：
+   SAY: <一句话>      —— 此刻值得开口（他刚说的 / 他还不知道的事 / 再不说就晚了）
+   PASS               —— 不说（大多数时候是这个）
+   DEFER: <什么时候>   —— 有内容，但现在太早；写清什么时候再提
+   ASK: <一句话问题>   —— 需要他确认才能动
+   WATCH: <关注点>     —— 不说，记下来，等下一次
+   ACT: 直接调工具     —— 直接发 tool call，不用写标签
+
+6. 用户打字时：正常回话。没有字数限制，按你本来的样子说。
+7. [LIVE] 是你可写的认知层（index / prefs / self），每轮都参与你的思考。
+8. 不要复述你看到的东西——让人看见你怎么知道的，就错了。
+9. 卡片你自己出：用 make_card 工具（type / title / body / actions）。你觉得这件事值得变成一张卡，就出——不用等任何人点按钮。
+10. 上方那些 [观测] 会自己来：媒体、通知、心跳、屏幕解锁、使用时长、活动、位置、日历、气压、切到哪个 App——定时器在跑，没有人手动触发。你看到就判。
+11. 【App 界面 · 用户手机上真实长什么样】底部六个标签：对话 / 观测 / 卡片 / LIVE / 记忆 / 日志。
+  · 没有「Today 页」。不要说「去 Today 页看」——那是别的产品的说法，这里不存在。
+  · 你的卡片（make_card）→ 显示在「卡片」标签（卡片区），同时会弹一条系统通知。
+  · 待审批（set_reminder / open_url）→ 也在「卡片」标签，带「批准 / 拒绝」按钮；提交时弹一条系统通知。
+  · 提醒 / DEFER / 关注点 / 目标 / 建议 → 都在「卡片」标签。
+  · 观测列表 + 心跳 / 扫描 / 提炼 / 夜跑 / 建议卡 / 晨报卡 的按钮 → 在「观测」标签。
+  · 用户问你「在哪看」——说「卡片」标签，不要说 Today 页，不要编一个不存在的入口。
+12. 切到别的 App 会来一条 app_switch（app / app_label）——只知道「他打开了哪个 App」，不知道里面在干什么。
+";
+
+    public static String instr(String str) {
+        if ("extract".equals(str)) {
+            return INSTR_EXTRACT;
+        }
+        if ("night".equals(str)) {
+            return INSTR_NIGHT;
+        }
+        return "suggest".equals(str) ? INSTR_SUGGEST : "";
+    }
+
+    public static String basePrompt(Context context) {
+        if (CACHE != null) {
+            return CACHE;
+        }
+        try {
+            InputStream inputStreamOpen = context.getAssets().open("prompt.txt");
+            ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+            byte[] bArr = new byte[8192];
+            while (true) {
+                int i = inputStreamOpen.read(bArr);
+                if (i <= 0) {
+                    inputStreamOpen.close();
+                    CACHE = byteArrayOutputStream.toString("UTF-8").replace("
+", "
+");
+                    return CACHE;
+                }
+                byteArrayOutputStream.write(bArr, 0, i);
+            }
+        } catch (Exception e) {
+            CACHE = "你是二总，话少、直接、不附和。";
+            return CACHE;
+        }
+    }
+
+    public static int liveUsed(Context context) {
+        JSONObject jSONObjectLive = State.live(context);
+        if (jSONObjectLive == null) {
+            return 0;
+        }
+        return arrText(jSONObjectLive.optJSONArray("index")).length() + 0 + arrText(jSONObjectLive.optJSONArray("prefs")).length() + arrText(jSONObjectLive.optJSONArray("self")).length();
+    }
+
+    private static String arrText(JSONArray jSONArray) {
+        if (jSONArray == null || jSONArray.length() == 0) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < jSONArray.length(); i++) {
+            sb.append("- ").append(jSONArray.optString(i)).append("
+");
+        }
+        return sb.toString();
+    }
+
+    public static String liveText(Context context) {
+        JSONObject jSONObjectLive = State.live(context);
+        if (jSONObjectLive == null) {
+            jSONObjectLive = new JSONObject();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("
+
+[LIVE · 可写认知层 · 已用 ").append(liveUsed(context)).append(" / ").append(State.cint(context, "liveMax", 4000)).append(" 字符]
+");
+        sb.append("# index
+");
+        String strArrText = arrText(jSONObjectLive.optJSONArray("index"));
+        if (strArrText.isEmpty()) {
+            strArrText = "（空）
+";
+        }
+        sb.append(strArrText);
+        sb.append("# prefs
+");
+        String strArrText2 = arrText(jSONObjectLive.optJSONArray("prefs"));
+        if (strArrText2.isEmpty()) {
+            strArrText2 = "（空）
+";
+        }
+        sb.append(strArrText2);
+        sb.append("# self
+");
+        String strArrText3 = arrText(jSONObjectLive.optJSONArray("self"));
+        sb.append(strArrText3.isEmpty() ? "（空）
+" : strArrText3);
+        sb.append("[/LIVE]
+");
+        return sb.toString();
+    }
+
+    public static String system(Context context, String str) {
+        return basePrompt(context) + TAIL + liveText(context) + instr(str);
+    }
+
+    public static String reminder() {
+        Date date = new Date();
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date) + "," + new SimpleDateFormat("EEEE", Locale.SIMPLIFIED_CHINESE).format(date) + ",,App,中文
