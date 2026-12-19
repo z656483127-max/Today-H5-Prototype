@@ -346,6 +346,32 @@ function turnFactSource(origin, { conversationId = null, turnId = null } = {}) {
   };
 }
 
+// 2026-12-19 记忆口径 A（用户拍板，回到 12-14「自动记忆，用户只负责改/删」）：直写模式下一轮抽出的事实怎么分「直写 / 待确认」。
+//   - 逐条先过 splitForCommit（autoCommitEligible：他说的 stated、非敏感、非推断、非问句、非一次性事件才直写，其余待确认）；
+//   - 调用方明确要求复核（requireReview），或整轮是「长期偏好口令 / 提问里带的自述」→ 整轮待确认；
+//   - 愿望/打算轮（「我想换辆车我喜欢法拉利」）逐条看原话锚点：锚点自己就是稳定自述（「我喜欢法拉利」）才直写，愿望那条待确认；
+//   - 拿不准的自述（「我搬到杭州了」「我在上海工作」）不再整轮压进待确认，逐条交给上面的口径。
+// 此前（12-16 起）聊天入口对非「记住…」句一律 requireReview，普通自述全部积压在待确认、从不进长期记忆。
+const TURN_REVIEW_REASONS = new Set(['long_term_preference', 'question_with_self_info']);
+function factAnchoredToStableSelf(fact) {
+  const evidence = String(fact && fact.evidence || '').trim();
+  if (!evidence) return false;
+  try { return memoryActionOf(evidence).action === 'profile'; } catch { return false; }
+}
+export function partitionTurnFacts(facts, text, { requireReview = false } = {}) {
+  if (noRecordTurn(text)) return { commit: [], pending: [] };
+  const { commit, pending } = splitForCommit(facts, text);
+  const gate = memoryActionOf(text);
+  if (requireReview || (gate.action === 'candidate' && TURN_REVIEW_REASONS.has(gate.reason))) {
+    pending.push(...commit.splice(0));
+  } else if (gate.action === 'candidate' && gate.reason === 'wish_or_plan') {
+    for (let i = commit.length - 1; i >= 0; i -= 1) {
+      if (!factAnchoredToStableSelf(commit[i])) pending.unshift(...commit.splice(i, 1));
+    }
+  }
+  return { commit, pending };
+}
+
 // Candidate admissions carry a stable origin and may be retried after replay.
 export function storeCompletedTurnMemory({ actor, requireReview = false, text, conversationId, turnId, observedAt, signal, replay, assistantText = '' }) {
   const autoSource = turnFactSource('auto_commit', { conversationId, turnId });
@@ -356,11 +382,10 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
   }
   /* 任务卡 20261217-01 记忆质量门（代码层）：先判本轮 memory_action，默认 skip。
      skip（问候/应答、「做成pdf吧/自己看/默认都」这类一次性口令、没说自己的事的请求/提问、明说别记）→ 不抽取、不直写、不进待确认、侧聊也不写；
-     candidate（愿望/打算、提问里带了自己的事、拿不准的自述）→ 可以抽，但只进待确认（requireReview）；
+     candidate（愿望/打算、提问里带了自己的事、拿不准的自述）→ 可以抽；哪些直写、哪些待确认见 partitionTurnFacts（12-19 口径 A）；
      profile（明说「记住」、稳定自述）→ 照旧（逐条仍过 autoCommitEligible）。不删除/不改动任何已有记忆。 */
   const memoryGate = memoryActionOf(text);
   const trivialTurn = memoryGate.action === 'skip' && TRIVIAL_TURN_REASONS.has(memoryGate.reason);
-  if (memoryGate.action === 'candidate') requireReview = true;
   // 2026-12-12 侧聊→主对话（加性：开关关完全不变）：侧聊里用户说的话写一条带 source=side:<id> 的记忆，
   // 主对话注入按 source 过滤后带出来（见 memory/inject.js 的 sideSummaries 段）。
   // 放在函数最前面：候选管线（admitChatMemory）与 legacy 分支都要覆盖，且不受「是否事实」提前 return 影响。
@@ -431,9 +456,7 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
       const freshAll = [...fresh];
       for (const cf of corrFacts) if (!freshAll.some((f) => f && String(f.text).replace(/\s+/g, '') === String(cf.text).replace(/\s+/g, ''))) freshAll.push(cf);
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的当场记、回执「记忆已更新」；推断/禁忌/问句仍进待确认
-      const { commit, pending } = autoCommit ? (noRecordTurn(text) ? { commit: [], pending: [] } : splitForCommit(freshAll, text)) : { commit: [], pending: freshAll };
-      // A chat observation alone does not authorize durable memory.
-      if (requireReview) pending.push(...commit.splice(0));
+      const { commit, pending } = autoCommit ? partitionTurnFacts(freshAll, text, { requireReview }) : { commit: [], pending: freshAll };
       const committed = commit.length ? commitStated(actor, commit, { source: autoSource }) : [];
       // 直写更正：带 conflictWith 的旧冲突事实失效（居住地槽位已自动 supersede 的会跳过——幂等、不删历史）。
       if (committed.length && corrFacts.length) {

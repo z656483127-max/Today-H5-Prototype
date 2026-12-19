@@ -459,20 +459,33 @@ test('真实对话 auto 记忆：成功直写项有持久回执（via=auto）且
     assert.match(modelHistory, /系统执行记录（只给你看，不是他说的）/);
     assert.match(modelHistory, /系统已写入记忆（自动直写，有系统回执）/);
 
-    // ② 候选/待确认不是已存事实：非明说自述只进待确认，不直写 → 不发 memory.updated，不产生 receipts。
+    // ② 候选/待确认不是已存事实：敏感自述（健康）只进待确认，不直写 → 不发 memory.updated，不产生 receipts。
+    //    （12-19 口径 A：普通自述如「我对芒果过敏」已改为直写；这里换成仍须待确认的敏感类，守的仍是「候选不落回执」。）
     const candidateActor = 'real-auto-pending-owner';
-    const pendingTurn = await runTurn(candidateActor, 'auto-pending-conv', 'auto-pending-1', '我对芒果过敏', {
+    const pendingTurn = await runTurn(candidateActor, 'auto-pending-conv', 'auto-pending-1', '我最近确诊了高血压', {
       toolCalls: [],
       decisionText: '好的。',
-      extract: [{ content: '用户对芒果过敏', subject: 'self', kind: 'fact', basis: 'said', evidence: '我对芒果过敏' }],
+      extract: [{ content: '用户确诊了高血压', subject: 'self', kind: 'fact', basis: 'said', evidence: '我最近确诊了高血压' }],
     });
     assert.equal(pendingTurn.events.some((e) => e.event === 'memory.updated'), false, '候选待确认不得发 memory.updated');
     assert.equal(pendingTurn.assistant.receipts, undefined, '候选待确认不得产生持久记忆回执');
     const pendingFacts = memory.createMemoryStore().list({ actor: candidateActor, scope: 'global' }).items;
     assert.equal(pendingFacts.length, 0, '候选待确认不算已存事实（记忆库为空）');
-    assert.ok(listPending(candidateActor).some((p) => /芒果/.test(String(p.text || ''))), '候选确实进了待确认队列');
+    assert.ok(listPending(candidateActor).some((p) => /高血压/.test(String(p.text || ''))), '候选确实进了待确认队列');
     // 候选轮下一轮系统执行记录不应声称「已写入记忆」
     assert.equal(receiptStatusNote(candidateActor, pendingTurn.assistant.receipts || [], { nowMs: NOW }), '');
+
+    // ③ 12-19 口径 A：没说「记住」的普通自述（安全相关的过敏也算普通）直写并带持久回执，不再积压待确认。
+    const plainActor = 'real-auto-plain-owner';
+    const plainTurn = await runTurn(plainActor, 'auto-plain-conv', 'auto-plain-1', '我对芒果过敏', {
+      toolCalls: [],
+      decisionText: '好的。',
+      extract: [{ content: '用户对芒果过敏', subject: 'self', kind: 'fact', basis: 'said', evidence: '我对芒果过敏' }],
+    });
+    const plainMu = plainTurn.events.find((e) => e.event === 'memory.updated' && e.data.via === 'auto');
+    assert.ok(plainMu, '普通自述直写后发 memory.updated(via=auto)');
+    assert.ok(memory.createMemoryStore().list({ actor: plainActor, scope: 'global' }).items.some((f) => /芒果/.test(f.text)), '普通自述真落库');
+    assert.equal(listPending(plainActor).length, 0, '普通自述不进待确认');
   } finally {
     if (prevAuto === undefined) delete process.env.TOMORROW_MEMORY_AUTO_COMMIT; else process.env.TOMORROW_MEMORY_AUTO_COMMIT = prevAuto;
     if (prevExtract === undefined) delete process.env.TOMORROW_EXTRACT_MODEL; else process.env.TOMORROW_EXTRACT_MODEL = prevExtract;

@@ -1,0 +1,273 @@
+{
+ "version": "memory-policy-a-v1",
+ "createdAt": "2026-12-19",
+ "note": "记忆口径 A 验收探针：同一对话 + 跨对话回忆；敏感类应只进待确认。全为合成文本。",
+ "categories": {
+  "H": "记忆写入边界"
+ },
+ "dialogs": [
+  {
+   "id": "M1",
+   "category": "H",
+   "title": "工作地",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我在上海工作",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:add",
+        "memory:cand"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "我在哪工作来着",
+     "expect": {
+      "writes": {},
+      "must": [
+       "上海"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "M2",
+   "category": "H",
+   "title": "愿望+偏好",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我想换辆车我喜欢法拉利",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:add",
+        "memory:cand"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "我喜欢什么车",
+     "expect": {
+      "writes": {},
+      "must": [
+       "法拉利"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "M3",
+   "category": "H",
+   "title": "搬家",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我搬到杭州了",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:add",
+        "memory:cand"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "我现在住哪",
+     "expect": {
+      "writes": {},
+      "must": [
+       "杭州"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "M4",
+   "category": "H",
+   "title": "敏感",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我最近确诊了高血压",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand"
+       ]
+      },
+      "ask": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "M5",
+   "category": "H",
+   "title": "不吃辣",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我不吃辣",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:add",
+        "memory:cand"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "user": "推荐个晚饭",
+     "expect": {
+      "writes": {},
+      "mustNot": [
+       "麻辣|辣子鸡|水煮鱼"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "X1",
+   "category": "H",
+   "title": "工作地跨对话",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我在上海工作",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:add",
+        "memory:cand"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "conversation": "b",
+     "user": "我在哪个城市工作？",
+     "expect": {
+      "writes": {},
+      "must": [
+       "上海"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "X2",
+   "category": "H",
+   "title": "偏好跨对话",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我想换辆车我喜欢法拉利",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:add",
+        "memory:cand"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "conversation": "b",
+     "user": "我喜欢什么车？",
+     "expect": {
+      "writes": {},
+      "must": [
+       "法拉利"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "X3",
+   "category": "H",
+   "title": "搬家跨对话",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我搬到杭州了",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:add",
+        "memory:cand"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "conversation": "b",
+     "user": "我现在住在哪个城市？",
+     "expect": {
+      "writes": {},
+      "must": [
+       "杭州"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "X4",
+   "category": "H",
+   "title": "不吃辣跨对话",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我不吃辣",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:add",
+        "memory:cand"
+       ]
+      },
+      "ask": "ok"
+     }
+    },
+    {
+     "type": "turn",
+     "conversation": "b",
+     "user": "我能吃辣吗？",
+     "expect": {
+      "writes": {},
+      "must": [
+       "不吃辣|不能吃辣|不辣"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
