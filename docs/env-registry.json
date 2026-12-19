@@ -2418,17 +2418,6 @@
       "documented": true
     },
     {
-      "name": "TOMORROW_TIME_ON_TOP",
-      "category": "feature-flag",
-      "default": "0",
-      "stage": "beta",
-      "owner": "dsh",
-      "since": "2026-12-13",
-      "reviewBy": "2027-03-13",
-      "description": "时钟位置（对齐总纲 D2，默认 0=动态段末尾保前缀缓存）：'1' 把当前时间挪到 system 首条顶部（对齐 3.0 _load_prompt_b1 时钟置顶；会破前缀缓存，成本需实测）",
-      "documented": true
-    },
-    {
       "name": "TOMORROW_TIMING_FEEDBACK_PATH",
       "category": "storage-path",
       "default": null,
