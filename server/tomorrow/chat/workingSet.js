@@ -49,7 +49,7 @@ export function buildWorkingSet({ facts = [], tasks = [], reminders = [], fired 
   const fs = (Array.isArray(facts) ? facts : []).filter((f) => f && (f.text || f.content));
   const prefs = fs.filter((f) => subjectOf(f) !== 'agent' && (f.type === 'preference' || f.type === 'taboo'));
   const identity = fs.filter((f) => f.type !== 'preference' && f.type !== 'taboo' && subjectOf(f) !== 'agent' &&
-    (subjectOf(f) !== 'self' || IDENTITY_THEMES.has(f.theme)));
+    (subjectOf(f) !== 'self' || IDENTITY_THEMES.has(f.theme || f.topic)));
   const agent = fs.filter((f) => subjectOf(f) === 'agent');
   const slots = {
     identity: factItems(identity),
