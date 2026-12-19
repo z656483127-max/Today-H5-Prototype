@@ -195,3 +195,13 @@ test('M4 主控超时：记 FALLBACK、模板原文不变（推送照模板发�
   assert.equal(it.text, '到点提醒：吃药');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('M4 铃铛读口（views/inbox）：SAY 才带出 voice，PASS/FALLBACK/没有 voice 键集不变', async () => {
+  const { mapInboxItem } = await import('./application/uiViews.js');
+  const base = { id: 'n1', kind: 'reminder', refId: 'e1', title: '接小满放学', text: '到点提醒：接小满放学', fireAt: new Date(NOW).toISOString(), seenAt: null };
+  assert.deepEqual(mapInboxItem({ ...base, voice: { decision: 'SAY', say: '游泳包别忘了', why: 'x', ms: 900 } }).voice, { decision: 'SAY', say: '游泳包别忘了' });
+  const plainKeys = Object.keys(mapInboxItem(base));
+  assert.ok(!plainKeys.includes('voice'));
+  assert.deepEqual(Object.keys(mapInboxItem({ ...base, voice: { decision: 'PASS', say: '' } })), plainKeys);
+  assert.deepEqual(Object.keys(mapInboxItem({ ...base, voice: { decision: 'FALLBACK', reason: 'timeout' } })), plainKeys);
+});

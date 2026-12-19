@@ -224,7 +224,10 @@ summary{min-height:44px}
 .ntf-badge[hidden]{display:none}
 .ntf-banner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);left:12px;right:12px;z-index:950;background:var(--color-surface);color:var(--color-ink);border:1px solid var(--color-border);border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.14);padding:10px 12px;display:flex;align-items:center;gap:8px}
 .ntf-banner[hidden]{display:none}
+.ntf-banner-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .ntf-banner-text{flex:1;font-size:15px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ntf-banner-say{font-size:14px;line-height:1.4;color:var(--color-ink-2,#555);overflow-wrap:anywhere}
+.ntf-say{display:block;margin-top:2px;color:var(--color-ink-2,#555)}
 .ntf-banner-btn{min-height:44px;padding:0 10px;border:0;background:none;color:var(--color-brand,#0071e3);font-size:15px;cursor:pointer}
 .ntf-scrim{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:1200;display:flex;align-items:flex-end;justify-content:center}
 .ntf-scrim[hidden]{display:none}

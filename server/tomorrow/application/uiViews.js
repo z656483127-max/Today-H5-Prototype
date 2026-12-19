@@ -522,6 +522,8 @@ export function mapInboxItem(item) {
     seenAt,
     unread: !seenAt,
     actionRoute: inboxActionRoute(raw),
+    // 二总融合 M4：主控补的一句只在 SAY 时带出（PASS/FALLBACK/没有 voice → 不加键，旧响应键集不变）
+    ...(raw.voice && raw.voice.decision === 'SAY' && typeof raw.voice.say === 'string' && raw.voice.say.trim() ? { voice: { decision: 'SAY', say: raw.voice.say.trim().slice(0, 80) } } : {}),
   };
 }
 
