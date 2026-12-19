@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildBatch } from '@/server/pipeline/generate';
-import { buildJudgedBatch } from '@/server/pipeline/judge';
 
 export const dynamic = 'force-dynamic';
 const FIX = path.join(process.cwd(), 'server', 'fixtures');
@@ -29,10 +28,9 @@ function truth() {
 }
 
 function generated(runs) {
-  const judged = process.env.FITTED_PIPELINE === '1';
   const perBatch = [], summaryLens = [], actionsPerCard = [], actionTypes = {}, dupWithin = [];
   for (let i = 0; i < runs; i++) {
-    const b = judged ? (buildJudgedBatch({ kind: 'morning_brief', seed: 1000 + i }) || buildBatch({ kind: 'morning_brief' })) : buildBatch({ kind: 'morning_brief' });
+    const b = buildBatch({ kind: 'morning_brief' });
     perBatch.push(b.widgets.length);
     const names = new Set();
     let dup = 0;
@@ -48,7 +46,7 @@ function generated(runs) {
   }
   const avgDupWithin = dupWithin.reduce((a, b) => a + b, 0) / dupWithin.length;
   return {
-    mode: judged ? 'judged' : 'projection',
+    mode: 'projection',
     runs,
     cardsPerBatch: stats(perBatch),
     batchSizes: [...new Set(perBatch)].sort((a, b) => a - b),
@@ -76,5 +74,5 @@ export async function GET() {
   const t = truth();
   const g = generated(20);
   const gaps = check(t, g);
-  return NextResponse.json({ truth: t, generated: g, gaps, pass: gaps.length === 0, judged: process.env.FITTED_PIPELINE === '1' });
+  return NextResponse.json({ truth: t, generated: g, gaps, pass: gaps.length === 0, judged: false });
 }

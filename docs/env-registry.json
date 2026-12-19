@@ -252,17 +252,6 @@
       "documented": true
     },
     {
-      "name": "FITTED_PIPELINE",
-      "category": "feature-flag",
-      "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
-      "description": "拟合管线（pipeline/judge 旁路）默认关，不参与主链",
-      "documented": true
-    },
-    {
       "name": "FOUR_SELF_MODEL",
       "category": "model",
       "default": null,
