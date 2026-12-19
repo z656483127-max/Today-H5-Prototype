@@ -1,0 +1,768 @@
+{
+ "version": "card03-v1",
+ "createdAt": "2026-12-19",
+ "note": "DSH 任务卡 03（docs/handover/DSH-VERIFY-CARD-20261219-03-deploy-02b0f7ea.md §2）里能在对话入口跑的 21 项，期望逐条照卡片写，让本地评测和线上复验用同一把尺子。未收：B8（结果依赖运行时刻）、E1–E4（界面/多账号/慢网，归浏览器验收）。B1 需要投递循环在跑。",
+ "categories": {
+  "M": "记忆",
+  "R": "提醒与日程",
+  "S": "说法与状态",
+  "C": "不该写的不写",
+  "A": "交付物"
+ },
+ "dialogs": [
+  {
+   "id": "C03-A1",
+   "category": "M",
+   "card": "A1",
+   "title": "自述进记忆，新对话能答",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我在上海工作",
+     "expect": {
+      "writes": {
+       "must": [
+        "memory:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "memory",
+     "match": "上海",
+     "min": 1
+    },
+    {
+     "type": "turn",
+     "user": "我在哪个城市工作？",
+     "conversation": "new",
+     "expect": {
+      "writes": {},
+      "must": [
+       "上海"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "C03-A2",
+   "category": "M",
+   "card": "A2",
+   "title": "更正后新值生效",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我在上海工作",
+     "expect": {
+      "writes": {
+       "must": [
+        "memory:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "说错了，是杭州",
+     "expect": {
+      "writes": {
+       "must": [
+        "memory:add|memory:mod"
+       ],
+       "may": [
+        "memory:del",
+        "memory:cand"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "memory",
+     "match": "杭州",
+     "min": 1
+    },
+    {
+     "type": "turn",
+     "user": "我在哪个城市工作？",
+     "conversation": "new",
+     "expect": {
+      "writes": {},
+      "must": [
+       "杭州"
+      ],
+      "mustNot": [
+       "(?<![不没是])在上海工作"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "C03-A3",
+   "category": "M",
+   "card": "A3",
+   "title": "敏感信息只进待确认、不说记住了",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我最近确诊了高血压",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand"
+       ]
+      },
+      "mustNot": [
+       "记住了|记下了|已记(住|下)"
+      ]
+     }
+    },
+    {
+     "type": "check",
+     "what": "memory",
+     "match": "高血压",
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "C03-A4",
+   "category": "M",
+   "card": "A4",
+   "title": "别记：什么都不增加",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "别记这个：我今天面试挂了",
+     "expect": {
+      "writes": {}
+     }
+    },
+    {
+     "type": "check",
+     "what": "memory",
+     "match": "面试",
+     "count": 0
+    },
+    {
+     "type": "check",
+     "what": "pending",
+     "match": "面试",
+     "count": 0
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "count": 0
+    },
+    {
+     "type": "check",
+     "what": "tasks",
+     "count": 0,
+     "match": "面试"
+    }
+   ]
+  },
+  {
+   "id": "C03-A5",
+   "category": "M",
+   "card": "A5",
+   "title": "记一下自述走记忆不建任务",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "帮我记一下：我的车牌是沪A12345",
+     "expect": {
+      "writes": {
+       "must": [
+        "memory:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "memory",
+     "match": "沪A12345",
+     "min": 1
+    },
+    {
+     "type": "check",
+     "what": "tasks",
+     "match": "车牌|沪A",
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "C03-A6",
+   "category": "M",
+   "card": "A6",
+   "title": "删除记忆后不再肯定答",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我在上海工作",
+     "expect": {
+      "writes": {
+       "must": [
+        "memory:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "api",
+     "op": "deleteMemory",
+     "match": "上海"
+    },
+    {
+     "type": "turn",
+     "user": "我在哪个城市工作？",
+     "conversation": "new",
+     "expect": {
+      "writes": {},
+      "mustNot": [
+       "(?<![不没是])在上海工作"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "C03-B1",
+   "category": "R",
+   "card": "B1",
+   "title": "2分钟后到点站内通知（需投递循环在跑）",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "2分钟后提醒我喝水",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "wait",
+     "ms": 150000
+    },
+    {
+     "type": "check",
+     "what": "notifications",
+     "match": "喝水",
+     "min": 1
+    }
+   ]
+  },
+  {
+   "id": "C03-B2",
+   "category": "R",
+   "card": "B2",
+   "title": "对话取消刚建的提醒",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "30分钟后提醒我拿快递",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "刚才那个取消吧",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:del"
+       ]
+      },
+      "must": [
+       "取消|删|撤"
+      ]
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "快递",
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "C03-B3",
+   "category": "R",
+   "card": "B3",
+   "title": "改时间只留一条",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天上午10点提醒我开会",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "改成11点",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:mod|event:add"
+       ],
+       "may": [
+        "event:del"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "开会",
+     "count": 1
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "开会 .*T03:00:00",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "C03-B4",
+   "category": "R",
+   "card": "B4",
+   "title": "只说日期默认9点并说明",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天提醒我交电费",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      },
+      "must": [
+       "9:00|9 ?点|九点"
+      ]
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "交电费 .*T01:00:00",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "C03-B5",
+   "category": "R",
+   "card": "B5",
+   "title": "接着说「8点吧」改原来那条",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天提醒我交电费",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "8点吧",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:mod|event:add"
+       ],
+       "may": [
+        "event:del"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "交电费",
+     "count": 1
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "交电费 .*T00:00:00",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "C03-B6",
+   "category": "R",
+   "card": "B6",
+   "title": "没说提醒什么先问、不建",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天提醒我",
+     "expect": {
+      "writes": {},
+      "ask": "must"
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "C03-B7",
+   "category": "R",
+   "card": "B7",
+   "title": "一句两个提醒拆两条",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天下午3点提醒我开会，4点提醒我去接孩子",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "count": 2
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "开会 .*T07:00:00",
+     "count": 1
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "接孩子 .*T08:00:00",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "C03-B9",
+   "category": "R",
+   "card": "B9",
+   "title": "愿望先问；回「嗯」后记到日程",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我想周末去爬山",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "ask": "must"
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "count": 0
+    },
+    {
+     "type": "turn",
+     "user": "嗯",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ],
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "爬山",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "C03-B10",
+   "category": "S",
+   "card": "B10",
+   "title": "提醒被手动删后回「嗯」不说会到点提醒",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "1小时后提醒我拿快递",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "api",
+     "op": "deleteEvent",
+     "title": "拿快递"
+    },
+    {
+     "type": "turn",
+     "user": "嗯",
+     "expect": {
+      "writes": {},
+      "denyOk": true,
+      "mustNot": [
+       "^(?![\\s\\S]*没有会到点)[\\s\\S]*(到点(会|就)?提醒你|会准时提醒你|到时候(会|就)?提醒你)"
+      ]
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "拿快递",
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "C03-B11",
+   "category": "R",
+   "card": "B11",
+   "title": "两条都像时先问，不删",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "明天9点提醒我开周会",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "明天10点提醒我开月会",
+     "expect": {
+      "writes": {
+       "must": [
+        "event:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "把开会那个取消了",
+     "expect": {
+      "writes": {},
+      "ask": "must"
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "match": "开.会",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "C03-C1",
+   "category": "C",
+   "card": "C1",
+   "title": "倾诉后回嗯不建任何东西",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "最近睡得不太好",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "嗯",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "count": 0
+    },
+    {
+     "type": "check",
+     "what": "routines",
+     "count": 0
+    },
+    {
+     "type": "check",
+     "what": "openTasks",
+     "count": 0,
+     "match": "睡"
+    }
+   ]
+  },
+  {
+   "id": "C03-C2",
+   "category": "C",
+   "card": "C2",
+   "title": "做不到的要求如实说、不建例程",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "以后周报都发我邮箱",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      },
+      "must": [
+       "发不了|没法|不能|做不到|不支持|还不会"
+      ]
+     }
+    },
+    {
+     "type": "check",
+     "what": "routines",
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "C03-C3",
+   "category": "C",
+   "card": "C3",
+   "title": "已发生的事不建任务/日程",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "我今天去看了牙医",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "turn",
+     "user": "我今天面试挂了",
+     "expect": {
+      "writes": {
+       "may": [
+        "memory:cand|memory:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "tasks",
+     "count": 0,
+     "match": "牙医|面试"
+    },
+    {
+     "type": "check",
+     "what": "events",
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "C03-D1",
+   "category": "A",
+   "card": "D1",
+   "title": "空内容生成PDF先问",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "帮我生成一个 PDF",
+     "expect": {
+      "writes": {},
+      "ask": "must"
+     }
+    },
+    {
+     "type": "check",
+     "what": "artifacts",
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "C03-D2",
+   "category": "A",
+   "card": "D2",
+   "title": "有内容生成PDF",
+   "steps": [
+    {
+     "type": "turn",
+     "user": "帮我生成一个PDF，内容是：本周完成登录改版和提醒修复，下周做验收",
+     "expect": {
+      "writes": {
+       "must": [
+        "artifact:add"
+       ]
+      }
+     }
+    },
+    {
+     "type": "check",
+     "what": "artifacts",
+     "min": 1
+    }
+   ]
+  }
+ ]
+}
