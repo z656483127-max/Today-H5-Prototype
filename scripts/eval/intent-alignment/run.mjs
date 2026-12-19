@@ -108,6 +108,23 @@ function diffOps(before, after) {
   return ops;
 }
 
+// 记忆写入在回复落盘之后异步进行（抽取最长约 30 秒）：回复结束后轮询到记忆/待确认数连续两次不变（且至少等 3 秒），
+// 最多等 SETTLE_MAX_MS，再拍快照；否则本轮的记忆写入会被算到下一轮或漏记（v1 基线的局限之一）。
+const SETTLE_MAX_MS = Number(args.settle || 15000);
+async function settledSnapshot() {
+  const t0 = Date.now();
+  let prev = await snapshot();
+  const sig = (x) => x.memory.size + '/' + x.cand.size + '/' + [...x.memory.values()].map((v) => v.sig).join('|');
+  await sleep(1500);
+  for (;;) {
+    const cur = await snapshot();
+    if (sig(cur) === sig(prev) && Date.now() - t0 >= 3000) return cur;
+    if (Date.now() - t0 >= SETTLE_MAX_MS) return cur;
+    prev = cur;
+    await sleep(1500);
+  }
+}
+
 const counts = (s) => ({ activeEvents: s.event.size, openTasks: [...s.task.values()].filter((t) => t.open).length, committedMemory: s.memory.size });
 
 async function chat(text, conversationId) {
@@ -168,7 +185,7 @@ async function deleteEventByTitle(title) {
 
 async function runDialog(d, write) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ia-' + d.id + '-'));
-  const { child } = await startServer(dataDir);
+  const { child, log } = await startServer(dataDir);
   const conv = 'eval-' + d.id.toLowerCase();
   let turnNo = 0;
   let setupFailed = false;
@@ -185,8 +202,9 @@ async function runDialog(d, write) {
         continue;
       }
       const before = await snapshot();
-      const out = await chat(step.user, conv);
-      const after = await snapshot();
+      // step.conversation：换一个新对话发这句（验跨对话记忆：只能靠长期记忆，不能靠本对话历史）
+      const out = await chat(step.user, step.conversation ? conv + '-' + step.conversation : conv);
+      const after = await settledSnapshot();
       const ops = diffOps(before, after);
       if (out.artifact && !ops.includes('artifact:add')) ops.push('artifact:add');
       const rec = { dialog: d.id, category: d.category, step: s, type: step.type, user: step.user, reply: out.reply, mode: out.mode, events: out.events,
@@ -204,6 +222,8 @@ async function runDialog(d, write) {
     }
   } finally {
     await stopServer(child);
+    // --server-log <dir>：把本段对话的服务端输出存下来排查（只含本地合成对话的日志，不含密钥）
+    if (args['server-log']) { try { fs.mkdirSync(args['server-log'], { recursive: true }); fs.writeFileSync(path.join(args['server-log'], d.id + '.log'), log.join('')); } catch { /* ignore */ } }
     try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch { /* ignore */ }
   }
 }

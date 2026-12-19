@@ -448,6 +448,7 @@
     "server/tomorrow/mem-candidate-content.test.mjs",
     "server/tomorrow/memory-anchors.test.mjs",
     "server/tomorrow/memory-auto-commit.test.mjs",
+    "server/tomorrow/memory-policy-a.test.mjs",
     "server/tomorrow/memory-changelog.test.mjs",
     "server/tomorrow/memory-changes.test.mjs",
     "server/tomorrow/memory-date-search.test.mjs",
