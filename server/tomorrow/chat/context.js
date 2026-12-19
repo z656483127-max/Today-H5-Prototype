@@ -377,7 +377,7 @@ export function ownerWorkingSetText(actor, { nowMs = Date.now() } = {}) {
   try { return loadOwnerWorkingSet(actor, { memory: loadOwnerMemories(actor, '', null), nowMs }).text || ''; } catch (_) { return ''; }
 }
 
-export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, turnId = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, turnId = null, spokenDone = null, earlier = null, remembered = null, retracted = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text, conversationId);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
   const learnedStyle = replay ? '' : readLearnedStyle(actor);
@@ -428,5 +428,5 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   const attachmentContext = withMaterialAnalysisGuide(toolContext && toolContext.attachments ? toolContext.attachments : null);
   let workingSet = null;
   if (!replay && workingSetEnabled()) { try { workingSet = loadOwnerWorkingSet(actor, { memory, remembered, spokenDone }); } catch (_) { workingSet = null; } }
-  return prepareReply({ workingSet, changesText, memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, workMeta: { turnId, conversationId, actor }, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+  return prepareReply({ workingSet, changesText, memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, workMeta: { turnId, conversationId, actor }, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered, retracted });
 }

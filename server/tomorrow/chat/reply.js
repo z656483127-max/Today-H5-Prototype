@@ -189,6 +189,17 @@ export const UNBACKED_CLAIM_NOTE = '\n（更正：这一轮我其实没动任务
 // 顺口自述被说成「记下了/我记着」：本轮没有显式记忆写入 → 如实补一句（cc 2026-12-07，真机 everyday 反复出现；Today：没写入就不能说记住了）
 export const UNBACKED_MEMORY_RE = /(?:记下了|记住了|已记住|我记着|记着了|帮你记上了)/u;
 // 只管"他刚顺口说了自己的事"这一轮（「我最近在减肥」）；回忆旧事、显式「帮我记住」、已说明候选、否定语境都不算。
+// S1 延伸（卡 05 复核：E04/S02/I01 真红线）：记忆记没记由系统说（消息下的「记忆已更新」回执 / 显式记住的回执），
+// 模型自己的「记下了 / 我记着」整句不发。单句判定：引号内、否定语境、「记着的…」（指已有记录）不算声明。
+export function memoryClaimSentence(sentence) {
+  const s = String(sentence || '').replace(/[「“"『][^」”"』]{0,20}[」”"』]/gu, '');
+  const m = s.match(UNBACKED_MEMORY_RE);
+  if (!m) return false;
+  // 否定只认紧挨着的（「没记住了」「不会记下了」）；「睡不好这件事我记着」里的「不」不是否定这句声明
+  if (/(?:不|没|别|还没|没有)(?:会|能|要|再)?$/u.test(s.slice(0, m.index))) return false;
+  if (s.slice(m.index + m[0].length).startsWith('的')) return false;
+  return true;
+}
 export function unbackedMemoryClaim(userText, replyText, remembered = false) {
   const u = String(userText || '').trim();
   const r = String(replyText || '');
@@ -1057,7 +1068,7 @@ export function responsePlanFor({ history, taskTurns = null, intent = null, last
   }
 }
 
-export function prepareReply({ workingSet = null, changesText = '', memoryTools = false, agentTools = false, calcTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, workMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareReply({ workingSet = null, changesText = '', memoryTools = false, agentTools = false, calcTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, workMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null, retracted = null }) {
   const model = modelStatus();
   /* P1-E：把真实的轮次上下文（owner + turnId + conversationId）随 reply 带回给 generateReply，
      仅用于判断留痕 refs 与同轮去重（不改变 SSE 事件字段/顺序，也不进前端载荷）。 */
@@ -1280,13 +1291,15 @@ export function prepareReply({ workingSet = null, changesText = '', memoryTools 
   const episodeText = typeof episodeContext === 'string' && !firstScopedTurn && !questions.length ? episodeContext.trim() : '';
   const rememberNotice = remembered && remembered.text ? '【刚刚已记住】他让你记住的「' + String(remembered.text).replace(/\s+/g, ' ').slice(0, 80) +
     '」系统已写进记忆（记忆页能看、能改、能删）。' + (Array.isArray(remembered.superseded) && remembered.superseded.length ? '旧的说法「' + remembered.superseded.map((t) => String(t).replace(/\s+/g, ' ').slice(0, 40)).join('」「') + '」已自动标成过时，以新的为准，不用再问他哪个是现在的。' : '') + '回执一句「记住了」即可，接着自然聊；不要说「先记成候选」「需要你确认」。' : '';
+  // 卡 05 复核 H05：「刚说的这个别记」→ 系统已在回复前撤回本对话上一轮的待确认候选（事实，只读）
+  const retractNotice = retracted && retracted.count > 0 ? '【刚撤回】他说别记：系统已经把刚才那句生成的' + retracted.count + ' 条待确认记录撤掉了，不会存进记忆。回一句「好，不记」即可；不要说「撤不回来 / 删不掉 / 去记忆页删」。' : '';
   // Q1（cc 2026-12-07）：候选提示一个会话只说一次——本会话助手已说过「候选/记忆页确认」，后面的顺口信息只自然接话。
   const candidateSaid = !autoCommitEnabled() && !rememberNotice && Array.isArray(history) && history.some((m) => m && m.role === 'assistant' && /候选|记忆页确认/.test(String(m.content || '')));
   const candidateOnce = candidateSaid ? '【候选已提过】本会话已经告诉过他"顺口说的先记成候选、去记忆页确认"，这次不要再提候选/记忆页/确认，直接自然接话；也别说「记下了/记着/记住了」（它还只是候选）。' : '';
   const changesBlock = typeof changesText === 'string' ? changesText.trim() : '';
   // 二总融合 M2：工作集排在动态尾段最前（核心→场景→工作集→本轮事实/引导）；开关关时 workingSet 为 null
   const wsText = workingSet && typeof workingSet.text === 'string' ? workingSet.text : '';
-  let guidanceText = [wsText, earlierText, changesBlock, guidance, materialBlock, askText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
+  let guidanceText = [wsText, earlierText, changesBlock, guidance, materialBlock, askText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, retractNotice, candidateOnce].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
   // Q2：「取消明天的面试 / 牛奶改到后天」且有任务清单 → 开工具，模型才能调 task_cancel / task_reschedule
@@ -1395,7 +1408,7 @@ export function prepareReply({ workingSet = null, changesText = '', memoryTools 
       // 真机交叉验证（2026-12-07，e2e-all 连跑）：长对话里整段引导被回退掉 → 任务清单没了、改任务引导没了，模型照旧说「去任务页」。
       // 退一步只保留这几条，宁可少带几轮旧消息（窗口外旧轮已有前情摘要）。
       // 前情摘要也是本轮事实：窗口外旧轮的唯一副本，丢了就等于忘了（cc 2026-12-07：提示词加一行后 16k 窗口下被回退丢掉，p5 抓到）
-      const essential = [wsText, earlierText, changesBlock, episodeText, taskText, materialBlock, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide, searchGuide, agentText, attachEarlier].filter(Boolean).join('\n\n');
+      const essential = [wsText, earlierText, changesBlock, episodeText, taskText, materialBlock, doneGuide, doneNotice, rememberNotice, retractNotice, candidateOnce, changeGuide, searchGuide, agentText, attachEarlier].filter(Boolean).join('\n\n');
       const kept = essential ? fitChatContext({ persona: personaBase, tail: essential, history, memory, tools }) : null;
       context = kept && kept.ok ? kept : baseline;
     }
@@ -1682,17 +1695,21 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   let temporalPending = '';
   let temporalClosed = false;
   const TEMPORAL_TRIGGER_RE = /[0-9０-９]|今天|今日|今晚|明天|明日|后天|周|星期|礼拜/;
+  // S1 延伸：系统回执开着、本轮不是显式记住 → 按整句放行，整句判定是不是模型自称记下了
+  const memClaimFilter = systemReceiptsEnabled() && !reply.remembered;
   const temporalSafeCut = (text) => {
     let lastBoundary = 0;
     for (let i = 0; i < text.length; i++) if ('。！？；\n'.includes(text[i])) lastBoundary = i + 1;
     const frag = text.slice(lastBoundary);
-    if (!TEMPORAL_TRIGGER_RE.test(frag)) return text.length; // 当前片段无时间词 → 全部可发（首字零延迟）
+    // 「记」可能在句子后半才出现（「睡不好这件事我记着」），所以开着时按整句放行（首字延迟到第一句结束）
+    if (!TEMPORAL_TRIGGER_RE.test(frag) && !memClaimFilter) return text.length; // 当前片段无时间词 → 全部可发（首字零延迟）
     if (frag.length > 80) return Math.max(lastBoundary, text.length - 32); // 超长无句号片段：兜底放行，留 32 字防跨片
     return lastBoundary; // 暂留当前句片段，等句末/收尾后整体过 guardTemporalLogic
   };
   const emitGuarded = (part) => {
     // 聊天正文只静默校正相对时间；绝对日期+星期若错仍由收尾 weekdayClaimCorrection 追加显式更正（避免吞掉更正记录）。
-    const clean = part ? guardTemporalLogic(part, Date.now(), { absolute: false }) : part;
+    const kept = part && memClaimFilter ? part.split(/(?<=[。！？；!?\n])/u).filter((sent) => !memoryClaimSentence(sent)).join('') : part;
+    const clean = kept ? guardTemporalLogic(kept, Date.now(), { absolute: false }) : kept;
     if (!clean) return;
     finalText += clean;
     emit('message.delta', { delta: clean });

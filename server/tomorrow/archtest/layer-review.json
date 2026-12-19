@@ -2025,7 +2025,7 @@
     "file": "server/tomorrow/quality/precheck.js",
     "layer": 3,
     "responsibility": "// L3 质检前移（F1）：把一轮 delta 先攒住，用 measureChatOutput 判「明显没做成」，命中就在发出前重写一次；重写结果再核，通过才发，失败回退 reply.js 版本（含更正）。开关 TOMORROW_QUALITY_V1 默认关。",
-    "evidenceLine": 256,
+    "evidenceLine": 259,
     "evidence": "export function createQualityPrecheck({"
   },
   {
