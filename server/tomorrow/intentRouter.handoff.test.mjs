@@ -45,7 +45,7 @@ test('A-K8 部署端盖戳：meta 存在时输出 routeId + handoff（路由目�
   assert.equal(ev.handoff.status, 'stamped');
   assert.equal(ev.routeId, routeIdOf(META(), 'events.create'));
 
-  const doc = routeIntentStamped('生成一份PPT', META({ hop: 2 }));
+  const doc = routeIntentStamped('生成一份项目PPT', META({ hop: 2 }));
   assert.equal(doc.target, 'documents.generate');
   assert.equal(doc.formatHint, 'pptx');
   assert.equal(doc.handoff.hop, 2);
@@ -72,12 +72,12 @@ test('A-K8 部署端盖戳：meta 存在时输出 routeId + handoff（路由目�
   assert.equal(chat.handoff.status, 'stamped');
 
   // 自定义 maxHops 由部署端决定：hop===maxHops 放行，hop>maxHops 拒绝。
-  assert.equal(routeIntentStamped('生成一份PPT', META({ maxHops: 2, hop: 2 })).ok, true);
-  assert.equal(routeIntentStamped('生成一份PPT', META({ maxHops: 2, hop: 3 })).ok, false);
+  assert.equal(routeIntentStamped('生成一份项目PPT', META({ maxHops: 2, hop: 2 })).ok, true);
+  assert.equal(routeIntentStamped('生成一份项目PPT', META({ maxHops: 2, hop: 3 })).ok, false);
 
   // 契约红线：无 meta 时与 A-K7 输出完全一致（shape/确定性不回退）。
   const A7_KEYS = ['ok', 'intent', 'decision', 'target', 'reasonCode', 'reason', 'confidence', 'asks', 'formatHint', 'memoryKind'];
-  for (const text of ['生成一份PPT', '明天下午三点提醒我开会', '我养了一只猫', '今天天气怎么样', '明天下午三点', '', '   ']) {
+  for (const text of ['生成一份项目PPT', '明天下午三点提醒我开会', '我养了一只猫', '今天天气怎么样', '明天下午三点', '', '   ']) {
     const plain = routeIntent(text);
     assert.deepEqual(Object.keys(plain).sort(), [...A7_KEYS].sort(), text);
     assert.equal(plain.routeId, undefined, text + '：无 meta 不得出现 routeId');
@@ -87,7 +87,7 @@ test('A-K8 部署端盖戳：meta 存在时输出 routeId + handoff（路由目�
 });
 
 test('A-K8 depth 防环·hop 上限：hop>maxHops → 显式 route_failed 回执（拒绝而非截断，不静默）', () => {
-  const r = routeIntentStamped('生成一份PPT', META({ hop: ROUTE_HANDOFF_LIMIT + 1 }));
+  const r = routeIntentStamped('生成一份项目PPT', META({ hop: ROUTE_HANDOFF_LIMIT + 1 }));
   assert.equal(r.ok, false, '超限路由必须失败');
   assert.equal(r.decision, 'route_failed');
   assert.equal(r.intent, null);
@@ -105,7 +105,7 @@ test('A-K8 depth 防环·hop 上限：hop>maxHops → 显式 route_failed 回执
   assert.match(r.routeId, /^rt-[0-9a-z]+$/, '失败回执也带 routeId，供 route.failed 事件关联');
 
   // hop === 上限仍放行（第 maxHops+1 跳才拒绝）。
-  const atLimit = routeIntentStamped('生成一份PPT', META({ hop: ROUTE_HANDOFF_LIMIT }));
+  const atLimit = routeIntentStamped('生成一份项目PPT', META({ hop: ROUTE_HANDOFF_LIMIT }));
   assert.equal(atLimit.ok, true);
   assert.equal(atLimit.decision, 'route');
   assert.equal(atLimit.handoff.status, 'stamped');
@@ -113,13 +113,13 @@ test('A-K8 depth 防环·hop 上限：hop>maxHops → 显式 route_failed 回执
   // 守卫先于分类：空输入 + hop 超限同样拒绝（不因“无意图”漏过链深封顶）。
   assert.equal(routeIntentStamped('', META({ hop: 5 })).reasonCode, 'ak7-hop-limit-exceeded');
   // maxHops 边界：hop 1 > maxHops 0 → 拒绝。
-  const zero = routeIntentStamped('生成一份PPT', META({ maxHops: 0, hop: 1 }));
+  const zero = routeIntentStamped('生成一份项目PPT', META({ maxHops: 0, hop: 1 }));
   assert.equal(zero.ok, false);
   assert.equal(zero.handoff.maxHops, 0);
 });
 
 test('A-K8 depth 防环·回环断言：目标已在本链 via → ak7-handoff-loop 拒绝，不形成 A→B→…→A', () => {
-  const doc = routeIntentStamped('生成一份PPT', META({ hop: 1, via: ['chat.plain', 'documents.generate'] }));
+  const doc = routeIntentStamped('生成一份项目PPT', META({ hop: 1, via: ['chat.plain', 'documents.generate'] }));
   assert.equal(doc.ok, false);
   assert.equal(doc.decision, 'route_failed');
   assert.equal(doc.reasonCode, 'ak7-handoff-loop');
@@ -149,7 +149,7 @@ test('A-K8 聊天流程：prepareReply 收到 hop 超上限/回环判定 → 显
   const base = { taskTurns: null, replay: null, memory: null, noTools: true, toolContext: null, thinking: undefined };
 
   // hop > 上限 → 显式“路由失败回执”，绝不静默（不调模型、不开工具）。
-  const r = prepareReply({ ...base, history: [{ role: 'user', content: '生成一份PPT' }],
+  const r = prepareReply({ ...base, history: [{ role: 'user', content: '生成一份项目PPT' }],
     routeMeta: { turnId: 't9', conversationId: 'c9', hop: 4, via: [], nowMs: FIXED } });
   assert.equal(r.ok, true);
   assert.equal(r.intent.ok, false);
@@ -172,7 +172,7 @@ test('A-K8 聊天流程：prepareReply 收到 hop 超上限/回环判定 → 显
   assert.match(r.routeReceipt.message, /路由失败回执/);
 
   // 回环判定同样显式回执。
-  const loop = prepareReply({ ...base, history: [{ role: 'user', content: '生成一份PPT' }],
+  const loop = prepareReply({ ...base, history: [{ role: 'user', content: '生成一份项目PPT' }],
     routeMeta: { hop: 1, via: ['documents.generate'], nowMs: FIXED } });
   assert.equal(loop.intent.decision, 'route_failed');
   assert.equal(loop.routeReceipt.reasonCode, 'ak7-handoff-loop');
@@ -189,7 +189,7 @@ test('A-K8 聊天流程：prepareReply 收到 hop 超上限/回环判定 → 显
   assert.ok(Array.isArray(normal.tools) && normal.tools.some((t) => t.function.name === 'task_create'));
 
   // 不传 routeMeta（生产默认路径）：仍默认盖戳（hop 0、部署端时间戳），不回退。
-  const prod = prepareReply({ ...base, history: [{ role: 'user', content: '生成一份PPT' }] });
+  const prod = prepareReply({ ...base, history: [{ role: 'user', content: '生成一份项目PPT' }] });
   assert.equal(prod.intent.intent, 'document');
   assert.equal(prod.intent.handoff.status, 'stamped');
   assert.equal(prod.intent.handoff.hop, 0);
@@ -202,7 +202,7 @@ test('A-K8 失败回执说出口：generateReply 透出 route.failed 事件 + �
   const { prepareReply, generateReply } = await import('./chat/reply.js');
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('路由失败回执不得调用模型'); });
   const reply = prepareReply({
-    history: [{ role: 'user', content: '生成一份PPT' }], taskTurns: null, replay: null, memory: null,
+    history: [{ role: 'user', content: '生成一份项目PPT' }], taskTurns: null, replay: null, memory: null,
     noTools: true, toolContext: null, thinking: undefined,
     routeMeta: { turnId: 't-fail', conversationId: 'c-fail', hop: 9, via: [], nowMs: FIXED },
   });
@@ -278,7 +278,7 @@ test('A-K8 执行结果回执：路由到任务/文档/记忆的执行回执带�
 
   // —— 文档：生成执行回执同样带 handoff ——
   const doc = prepareReply({
-    ...base, history: [{ role: 'user', content: '生成一份PPT' }],
+    ...base, history: [{ role: 'user', content: '生成一份项目PPT' }],
     toolContext: { generateDocument: async () => ({ ok: true, filename: 'a.pptx', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: Buffer.from('x') }) },
     routeMeta: { turnId: 't-doc', conversationId: 'c-doc', hop: 0, via: [], nowMs: FIXED },
   });
