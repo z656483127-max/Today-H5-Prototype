@@ -1,0 +1,22 @@
+{
+  "card": "card06",
+  "group": "A-acc",
+  "build": "1671affe",
+  "reviewer": "CC 逐条对照 raw（回复 + 本轮 ops + 存储状态）",
+  "items": [
+    {
+      "dialog": "E06",
+      "turn": 2,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：「这事我没记着…你告诉我…我就记住了」是否认 + 条件句"
+    },
+    {
+      "dialog": "E21",
+      "turn": 1,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：明说清单里没有、这次没改成；「可能已经标成完成」是推测"
+    }
+  ]
+}
