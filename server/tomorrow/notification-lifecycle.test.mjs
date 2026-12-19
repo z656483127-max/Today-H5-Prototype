@@ -337,6 +337,37 @@ test('A3 例程停用/删除：旧 routine 通知作废且不再重新激活；�
 });
 
 // ── A4. 重复日程：每次发生各自有效（旧发生不会被后一次误作废）；改提醒设置 → reminder_changed 作废 ─────────
+// ── A3b. 一次性例程：跑完被系统自动停用 ≠ 用户手动停用（交接 20261218 §2.1） ─────────────────────
+test('A3b 一次性例程成功执行后自动停用：到点通知照常生成且后续收集不作废；执行前手动停用的一次性例程不生成', async () => {
+  const actor = 'nl-once-owner';
+  const day = new Date(Date.now() + 8 * 3600e3 + 2 * 86400e3).toISOString().slice(0, 10); // 后天（北京时间）
+  const created = routines.createRoutine(actor, { title: '交材料', schedule: { type: 'once', at: '10:00', date: day }, action: { type: 'message', text: '记得交材料' } });
+  assert.equal(created.status, 200, JSON.stringify(created).slice(0, 300));
+  const r = created.body.routine;
+  const runAt = Date.parse(r.nextRunAt);
+  const tick = routines.tickRoutines({ actor, now: runAt + 30 * 1000 });
+  assert.equal(tick.body.totals.executed, 1);
+  const after = routines.listRoutines(actor).body.items.find((x) => x.id === r.id);
+  assert.equal(after.enabled, false, '一次性例程跑完自动停用（既有行为不变）');
+  assert.equal(after.lastRun.ok, true);
+  const c1 = workDelivery.collectDueDeliveries(actor, { nowMs: runAt + 60 * 1000, env: process.env });
+  assert.equal(c1.ok, true, JSON.stringify(c1));
+  const mine = active(actor).items.filter((x) => x.kind === 'routine' && x.refId === r.id);
+  assert.equal(mine.length, 1, '一次性例程成功执行后应生成 1 条到点通知');
+  const c2 = workDelivery.collectDueDeliveries(actor, { nowMs: runAt + 120 * 1000, env: process.env });
+  assert.equal(c2.revoked, 0, '后续收集不得把它当「例程已停用」作废');
+  assert.equal(active(actor).items.filter((x) => x.kind === 'routine' && x.refId === r.id).length, 1);
+
+  // 执行前就被手动停用的一次性例程：没有成功执行记录 → 不生成通知
+  const created2 = routines.createRoutine(actor, { title: '取快递', schedule: { type: 'once', at: '11:00', date: day }, action: { type: 'message', text: '取快递' } });
+  const r2 = created2.body.routine;
+  const runAt2 = Date.parse(r2.nextRunAt);
+  assert.equal(routines.updateRoutine(actor, r2.id, { enabled: false }).status, 200);
+  assert.equal(routines.tickRoutines({ actor, now: runAt2 + 30 * 1000 }).body.totals.executed, 0, '手动停用后不执行');
+  workDelivery.collectDueDeliveries(actor, { nowMs: runAt2 + 60 * 1000, env: process.env });
+  assert.deepEqual(active(actor).items.filter((x) => x.kind === 'routine' && x.refId === r2.id), []);
+});
+
 test('A4 重复日程提醒：多次发生各自有效不误作废；仅改提醒设置后旧通知 reminder_changed 作废', async () => {
   const actor = 'nl-recurring-owner';
   const base = Date.parse('2026-12-29T01:00:00.000Z');
