@@ -2959,5 +2959,12 @@
     "responsibility": "二总融合 M4 编排：投递 tick 后经内核 proactive.voice 问主控一次，结果只写通知 voice 字段（不改模板/去重/已读）",
     "evidenceLine": 23,
     "evidence": "export async function voiceDueNotifications({ now = Date.now(), env = process.env, actors = null, complete = undefined, reconcile = reconcileNotifications, workingSetText = ownerWorkingSetText, timeoutMs = VOICE_TIMEOUT_MS, limit = VOICE_MAX_PER_TICK } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/chat/decisionShadow.js",
+    "layer": "shared-contract",
+    "responsibility": "S2 影子对照：旧的多处判断与回复计划并排比较，只产出判定与原因码（不含原话），不改行为",
+    "evidenceLine": 36,
+    "evidence": "export function decisionShadowOf({ plan = null, intent = null, writeConsent = undefined, questions = 0, rule = false, tools = [], work = false } = {}) {"
   }
 ]

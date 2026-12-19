@@ -22,6 +22,7 @@ import { runWithModelFallback } from '../contracts/modelFallback.js';
 import { createModelFallbackRecorder } from './modelFallback.js';
 import { recordChatTurn, recordVoiceTurn, recordInjectionEvent, recordTurnSnapshotEvent } from '../../store/eventCommands.js';
 import { turnSnapshotOf, turnSnapshotEnabled } from '../events/turnSnapshot.js';
+import { decisionShadowOf, decisionShadowLine, decisionShadowEnabled } from '../chat/decisionShadow.js';
 import { injectionSnapshotOf } from '../memory/injectionSnapshot.js';
 import { prefetchSemanticRecall } from '../memory/semanticIndex.js';
 import { startSemanticShadow } from '../readModels/semanticShadow.js'; // 任务卡 20261217-02 P1：语义判断影子期（TOMORROW_SEMANTIC_JUDGE=shadow，默认关）
@@ -345,6 +346,14 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     if (!replay) { try { await prefetchSemanticRecall({ actor, query: turn.text }); } catch { /* fail-open：回退纯 FTS */ } }
     const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone, remembered });
     if (semanticShadow) { try { semanticShadow.settle(reply); } catch { /* 影子失败只少一条日志 */ } }
+    /* S2 影子对照（TOMORROW_DECISION_SHADOW=1，默认关）：旧的多处判断 vs 回复计划，只记一行（不含原话），不改任何行为 */
+    if (!replay && reply && reply.ok !== false && decisionShadowEnabled()) {
+      try {
+        const shadow = decisionShadowOf({ plan: reply.responsePlan, intent: reply.intent, writeConsent: reply.toolContext ? reply.toolContext.__writeConsent : undefined,
+          questions: Array.isArray(reply.questions) ? reply.questions.length : 0, rule: !!(reply.model && reply.model.requestMode === 'rule'), tools: reply.tools, work: !!reply.workAction });
+        if (shadow) { reply.decisionShadow = shadow; console.info(decisionShadowLine(shadow)); }
+      } catch { /* 影子失败只少一条日志 */ }
+    }
     if (!reply.ok) {
       emit('turn.failed', { turnId, ...reply });
       return;

@@ -1267,6 +1267,7 @@ export function prepareReply({ workingSet = null, changesText = '', memoryTools 
       asks: [],
       toolContext,
       thinking,
+      ...(plan ? { responsePlan: plan } : {}),
       workAction: {
         kind: waKind,
         text: contextReminder ? contextReminder.resolvedText : (messageText(lastUser && lastUser.content) || String((lastUser && lastUser.content) || '')),
