@@ -384,7 +384,7 @@ test('T6 默认关闭零回退：未开 TOMORROW_CHAT_TOOL_LOOP 时保持单次 
       }
       return toolCall('c1', 'task_create', '{}');
     });
-    const { events } = await chat('这条工具路径用合成数据', { noTools: false });
+    const { events } = await chat('帮我看看这条工具路径用合成数据', { noTools: false });
     assert.equal(calls.length, 2, '循环关闭 = 决策 + 单次流式跟进恰好 2 次请求');
     assert.equal(calls[0].stream, false);
     assert.equal(calls[1].stream, true);
@@ -410,7 +410,7 @@ test('T7 预算多轮预占：回填后超预算 → chat.tool_context_budget_ex
   // 估算改准后每条不再多算 512：用长参数把回填撑过 16k（cc 2026-12-07）
   const many = Array.from({ length: 200 }, (_, i) => ({ id: 'tc' + i, type: 'function', function: { name: 'task_create', arguments: JSON.stringify({ title: '任务' + i + '：' + '很长的标题'.repeat(40) }) } }));
   const calls = captureFetch(t, () => ({ choices: [{ message: { tool_calls: many } }] }));
-  const { events } = await chat('这条工具路径用合成数据', { noTools: false });
+  const { events } = await chat('帮我看看这条工具路径用合成数据', { noTools: false });
   assert.equal(calls.length, 1, '预算不足时不得发起下一轮决策');
   const failed = events.find((e) => e.event === 'turn.failed');
   assert.ok(failed, '❌ 缺少 turn.failed；序列=' + preview(events.map((e) => e.event)));

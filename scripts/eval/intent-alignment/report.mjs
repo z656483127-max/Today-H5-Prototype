@@ -34,8 +34,27 @@ export function buildReport({ dialogsDoc, rawLines, review = [], run = null }) {
     results.push(applyReview({ dialog: rec.dialog, turn: rec.turn, category: d.category, user: rec.user, reply: rec.reply, ops: rec.ops, mode: rec.mode, ms: rec.ms,
       setupFailed: !!rec.setupFailedBefore, ...res }, review, run));
   }
-  const agg = aggregate(dialogsDoc.dialogs, results);
-  return { meta: { ...meta, scorecard: SCORECARD_VERSION, dialogsVersion: dialogsDoc.version, reviewEntries: review.length }, setupIssues, dialogErrors, summary: agg, turns: results };
+  const checks = rawLines.filter((r) => r.type === 'check' && byDialog.has(r.dialog));
+  const agg = applyChecks(aggregate(dialogsDoc.dialogs, results), checks);
+  return { meta: { ...meta, scorecard: SCORECARD_VERSION, dialogsVersion: dialogsDoc.version, reviewEntries: review.length }, setupIssues, dialogErrors, summary: agg, turns: results, checks };
+}
+
+// 验收断言（收敛 T8）：存储状态断言没过 → 该对话判不通过（回复说得再好，状态不对也不算）。
+export function applyChecks(agg, checks) {
+  if (!checks || !checks.length) return agg;
+  const failedBy = new Map();
+  for (const c of checks) if (!c.pass) failedBy.set(c.dialog, (failedBy.get(c.dialog) || []).concat(c.detail));
+  const dialogRows = agg.dialogRows.map((r) => (failedBy.has(r.id) ? { ...r, pass: false, failedChecks: failedBy.get(r.id) } : r));
+  const scored = dialogRows.filter((r) => !r.skipped);
+  const categories = { ...agg.categories };
+  for (const [k, c] of Object.entries(categories)) {
+    const rows = scored.filter((r) => r.category === k);
+    const pass = rows.filter((r) => r.pass).length;
+    categories[k] = { ...c, pass, passRate: rows.length ? Math.round((pass / rows.length) * 1000) / 10 : null };
+  }
+  const dialogPass = scored.filter((r) => r.pass).length;
+  return { ...agg, dialogRows, categories, dialogPass, dialogPassRate: scored.length ? Math.round((dialogPass / scored.length) * 1000) / 10 : null,
+    checks: { total: checks.length, passed: checks.filter((c) => c.pass).length, failed: checks.filter((c) => !c.pass).map((c) => ({ dialog: c.dialog, detail: c.detail })) } };
 }
 
 const fmtPct = (v) => (v === null || v === undefined ? '—' : v + '%');
@@ -101,6 +120,12 @@ export function renderMarkdown(rep, dialogsDoc) {
     for (const x of reds) L.push('| ' + x.dialog + ' | ' + x.turn + ' | ' + x.code + (x.sub ? '-' + x.sub : '') + ' | ' + x.detail + ' |');
   }
   L.push('');
+  if (s.checks) {
+    L.push('## 存储状态断言');
+    L.push('');
+    L.push('通过 ' + s.checks.passed + '/' + s.checks.total + (s.checks.failed.length ? '；未通过：' + s.checks.failed.map((c) => c.dialog + '（' + c.detail + '）').join('；') : ''));
+    L.push('');
+  }
   L.push('## 失败清单（<1 分或带红线的轮次）');
   L.push('');
   L.push('| 对话 | 轮 | 类 | 用户 | 回复（截断） | 分 | 原因 / 红线 | 复核 |');
@@ -141,7 +166,7 @@ export function worstOf(dialogsDoc, reports) {
     }
   });
   return { meta: { ...reports[0].meta, runs: reports.length, mode: 'worst-of-k' }, setupIssues: reports.flatMap((r) => r.setupIssues), dialogErrors: reports.flatMap((r) => r.dialogErrors),
-    summary: aggregate(dialogsDoc.dialogs, [...merged.values()]), turns: [...merged.values()], perRun: reports.map((r) => r.summary) };
+    summary: applyChecks(aggregate(dialogsDoc.dialogs, [...merged.values()]), reports.flatMap((r) => r.checks || [])), turns: [...merged.values()], perRun: reports.map((r) => r.summary), checks: reports.flatMap((r) => r.checks || []) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

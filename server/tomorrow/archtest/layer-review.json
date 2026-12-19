@@ -2558,7 +2558,7 @@
     "file": "server/tomorrow/workTime.js",
     "layer": "shared-contract",
     "responsibility": "工作域时间解析（2026-12-14 第一轮 + 第二轮，shared-contract 纯函数）：一次性/周期/区间/相对月年/周末/过去时/不支持周期；humanWhen；追问回复 parseFollowupReply（要/提前X/8点半提醒我/不用）与 defaultLeadMinutes。零 IO、零依赖。",
-    "evidenceLine": 276,
+    "evidenceLine": 279,
     "evidence": "export function parseWorkTime(text, { nowMs = Date.now() } = {}) {"
   },
   {

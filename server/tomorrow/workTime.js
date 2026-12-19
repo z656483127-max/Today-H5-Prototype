@@ -273,6 +273,9 @@ export function parsePastStatement(text, { nowMs = Date.now() } = {}) {
   return { start, allDay: !clock, title, humanWhen: humanWhen(start, { allDay: !clock }) };
 }
 
+// 只说日期没说钟点的提醒默认几点响（收敛 T3）
+export const DEFAULT_REMINDER_HOUR = 9;
+
 export function parseWorkTime(text, { nowMs = Date.now() } = {}) {
   const s = String(text || '').trim();
   if (!s) return { ok: false, reason: 'no_time' };
@@ -385,9 +388,12 @@ export function parseWorkTime(text, { nowMs = Date.now() } = {}) {
   const hh = clock ? applyPeriod(period, hhRaw) : 0;
   const mm = clock ? clock.mm : 0;
   if (clock && hh > 23) return { ok: false, reason: 'bad_time' };
-  const start = isoOf(date.y, date.m, date.d, hh, mm);
+  // 2026-12-19 收敛 T3：只给了日期的提醒（「明天提醒我交电费」「周五提醒我交房租」）此前是全天日程 + 准点提醒 → 半夜 0:00 响。
+  // 改为当天早上 9:00 的定时提醒，并标 defaultClock，回执里说明「没说几点，先按早上 9 点」。纯日程（无提醒词）仍是全天。
+  const defaultClock = !clock && !endClock && hasReminderWord;
+  const start = defaultClock ? isoOf(date.y, date.m, date.d, DEFAULT_REMINDER_HOUR, 0) : isoOf(date.y, date.m, date.d, hh, mm);
   let end = null;
-  let allDay = !clock;
+  let allDay = !clock && !defaultClock;
   if (endClock) {
     const ehh = applyPeriod(period, endClock.hh);
     const emm = endClock.mm;
@@ -404,7 +410,7 @@ export function parseWorkTime(text, { nowMs = Date.now() } = {}) {
   }
   // 唯一时刻 + 时段但无具体钟点：dateOf 用的是 clock（已含默认时段钟点）→ 若 clock 为空且 allDay，则用上面 hh=0
   const title = stripTitle(s, { period }) || (hasReminderWord ? '提醒' : '日程');
-  return { ok: true, kind: 'event', title, start, ...(end ? { end } : {}), allDay, hasReminderWord, reminders };
+  return { ok: true, kind: 'event', title, start, ...(end ? { end } : {}), allDay, hasReminderWord, reminders, ...(defaultClock ? { defaultClock: true } : {}) };
 }
 
 // 给回执用的人话时间：2026-12-15 09:00 → 「12月15日（周二） 9:00」（全天 → 「…全天」）

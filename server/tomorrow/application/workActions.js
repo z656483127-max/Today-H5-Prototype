@@ -198,7 +198,8 @@ export function performEvent({ actor, text, nowMs = Date.now(), conversationId =
       data: { object: 'reminder', eventId: event.id, title: event.title, minutesBefore: rMin, fireAt: new Date(fireAtMs).toISOString() },
     });
   }
-  return { ok: true, duplicate: false, event, events, receiptText: eventReceipt(event, { reminders: rems, allDay: event.allDay === true, hasReminderWord }) };
+  const defaultNote = parsed.defaultClock ? '没说几点，先按早上 9 点提醒；要换时间直接说「改到X点」。' : '';
+  return { ok: true, duplicate: false, event, events, receiptText: eventReceipt(event, { reminders: rems, allDay: event.allDay === true, hasReminderWord }) + defaultNote };
 }
 
 // ② Routine：parse → 幂等查重 → createRoutine（action=message 提醒）→ 回执 + SSE 事件
@@ -238,9 +239,41 @@ export function performRoutine({ actor, text, nowMs = Date.now(), source = null 
   };
 }
 
+// 2026-12-19 收敛 T3：一句话里两个提醒（「明天下午3点提醒我开会，4点提醒我去接孩子」）此前合成一条「开会 去接孩子」15:00，16:00 那件丢了。
+// 按「，；。」切成分句；每个分句都有提醒词和钟点时才拆。后面的分句没写日期/时段的，沿用第一句的（「4点」接「明天下午」）。
+const DAY_WORD_RE = /(?:今天|明天|后天|大后天|今晚|明早|明晚|今早|(?:这|本|下下?)?(?:周|星期|礼拜)[一二三四五六日天]|\d{1,2}\s*月\s*\d{1,2}\s*[日号])/u;
+const PERIOD_WORD_RE = /(?:早上|上午|中午|下午|傍晚|晚上|凌晨|夜里)/u;
+const CLAUSE_CLOCK_RE = /\d{1,2}\s*(?:[点时:：])|[零一二两三四五六七八九十]{1,3}\s*[点时]/u;
+export function splitReminderClauses(text) {
+  const parts = String(text || '').split(/[，,；;。]/u).map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2 || !parts.every((p) => /(?:提醒|叫|喊)我/u.test(p) && CLAUSE_CLOCK_RE.test(p))) return [];
+  const day = (parts[0].match(DAY_WORD_RE) || [])[0] || '';
+  const period = (parts[0].match(PERIOD_WORD_RE) || [])[0] || '';
+  return parts.map((p, i) => {
+    if (i === 0) return p;
+    let out = p;
+    if (period && !PERIOD_WORD_RE.test(out) && !/(?:今晚|明早|明晚|今早)/u.test(out)) out = period + out;
+    if (day && !DAY_WORD_RE.test(out)) out = day + out;
+    return out;
+  });
+}
+function performEvents({ actor, clauses, nowMs, conversationId, turnId }) {
+  const results = clauses.map((clause) => performEvent({ actor, text: clause, nowMs, conversationId, turnId }));
+  const okOnes = results.filter((r) => r && r.ok);
+  if (!okOnes.length) return results[0];
+  const failed = results.filter((r) => !r || !r.ok);
+  const receiptText = okOnes.map((r) => r.receiptText).join('\n') + (failed.length ? '\n另外有 ' + failed.length + ' 条没建成：' + failed.map((r) => (r && r.message) || '').join('；') : '');
+  return { ok: true, duplicate: okOnes.every((r) => r.duplicate), event: okOnes[0].event, eventsCreated: okOnes.map((r) => r.event),
+    events: okOnes.flatMap((r) => r.events || []), receiptText };
+}
+
 export function performWorkAction({ actor, kind, text, nowMs = Date.now(), conversationId = null, turnId = null, source = null } = {}) {
   if (kind === 'routine') return performRoutine({ actor, text, nowMs, ...(source ? { source } : {}) });
-  if (kind === 'event') return performEvent({ actor, text, nowMs, conversationId, turnId });
+  if (kind === 'event') {
+    const clauses = splitReminderClauses(text);
+    if (clauses.length >= 2) return performEvents({ actor, clauses, nowMs, conversationId, turnId });
+    return performEvent({ actor, text, nowMs, conversationId, turnId });
+  }
   if (kind === 'past') return performPast({ actor, text, nowMs });
   return { ok: false, code: 'work.unknown_kind', message: '这类事我还不会直接办。' };
 }

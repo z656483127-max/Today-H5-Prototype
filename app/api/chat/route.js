@@ -14,6 +14,7 @@ import { selectRelevantMemoryRefs, resolveWorkLink, assignTaskProject, TASK_MEMO
 import { materialIntentOf } from '@/server/tomorrow/intentRouter.js';
 import { buildMaterialBrief, tidyMaterialMarkdown, tidyMaterialMarkdownWithGaps, correctShanghaiWeekdays } from '@/server/tomorrow/generate/workPipeline.js';
 import { chatSourceContext } from '@/server/tomorrow/application/tasks.js';
+import { pendingReminderSources } from '@/server/tomorrow/application/cardTaskSync';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -336,6 +337,8 @@ export async function POST(req) {
       return completeTaskByName(session.actor, input && input.name);
     },
     // Q2（cc 2026-12-07，按 Today）：聊天里取消 / 改时间，同样按名字唯一对上才动
+    // 收敛 T5（12-19）：回复说「到点会提醒你」时，收尾对账用（只读计数，同步；读失败返回 null 不下结论）
+    pendingReminders: () => pendingReminderSources(session.actor),
     // 收敛 T2（12-19）：任务清单对不上时再到日程提醒里对（「刚才那个提醒取消吧」「改成11点」）
     cancelTask: async (input) => {
       const { cancelByName } = await import('@/server/tomorrow/application/cardTaskSync');

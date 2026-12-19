@@ -221,6 +221,19 @@ export function routeIntent(text) {
           reason: '命中规则 ak7-ask-wish-event（愿望/想法 + 时间 → 先问要不要记到日程，不直接建）', confidence: 'high',
           asks: ['要把这件事记到日程里吗？要的话我按你说的时间记上。'], formatHint: null, memoryKind: null };
       }
+      // 12-19（收敛 T3）：说了提醒却没说提醒什么（「明天提醒我」→ 标题只剩「提醒」）→ 先问提醒什么，不建空标题提醒。
+      if (work.hasReminderWord && GENERIC_EVENT_TITLE_RE.test(String(work.title || '')) && !/(?:叫|喊)(?:我|醒)/u.test(s)) {
+        return { ok: true, intent: 'chat', decision: 'ask', target: null, reasonCode: 'ak7-ask-reminder-what',
+          reason: '命中规则 ak7-ask-reminder-what（有时间有「提醒我」但没说提醒什么 → 先问，不建空标题提醒）', confidence: 'high',
+          asks: ['提醒你什么事？说一句就好，比如「交电费」。'], formatHint: null, memoryKind: null };
+      }
+      // 12-19（收敛 T3）：说的时刻今天已经过了（「今天下午3点提醒我开会」在 19:50 说）→ 不建过去的提醒，先问。相对时长不在此列。
+      // 只对说了具体钟点的（「3点」「15:00」）判过去；「今晚/下午」这类时段默认钟点不算（说话时可能正处在这个时段里）。
+      if (!work.relativeMs && work.allDay !== true && EXPLICIT_CLOCK_RE.test(s) && Number.isFinite(Date.parse(work.start)) && Date.parse(work.start) < Date.now() - 60000) {
+        return { ok: true, intent: 'chat', decision: 'ask', target: null, reasonCode: 'ak7-ask-past-time',
+          reason: '命中规则 ak7-ask-past-time（说的时刻已经过了 → 不建过去的日程/提醒，先问是不是改到明天）', confidence: 'high',
+          asks: ['这个时间今天已经过了——是明天同一时间，还是换个时间？'], formatHint: null, memoryKind: null };
+      }
       if (work.hasReminderWord) {
         return base({ intent: 'event', target: 'events.create', reasonCode: 'ak7-event-reminder',
           reason: '命中规则 ak7-event-reminder（提醒我 + 可解析时间 → 建日程并挂提醒）' });
@@ -524,6 +537,9 @@ const PAST_FIRST_CLAUSE_RE = /^(?:我|我们)?(?:今天|昨天|前天|刚才|刚
 const INTENT_WORD_RE = /要|想|打算|准备|计划|提醒|记得|别忘|待会|一会|回头|帮我|得去|该去|需要/u;
 // 12-19 DSH 验收 V1.6：整句就是一个「…了」分句（「我今天面试挂了」）也是在说已经发生的事——只用来挡「建日程/例程」，
 // 不并入 doneStatement（「下雨了」「我到家了」不是办完了某件待办，不能借此开 task_complete）。
+// 只剩通用词的提醒标题（parseWorkTime 剥掉时间/提醒词后什么都没剩）
+const EXPLICIT_CLOCK_RE = /\d{1,2}\s*(?:[点时:：])|[零一二两三四五六七八九十]{1,3}\s*[点时]/u;
+const GENERIC_EVENT_TITLE_RE = /^(?:提醒|日程|事情?|一下|这件事|那件事)?$/u;
 // 愿望口吻（想/想要/很想/考虑/琢磨）：说的是想法，不是排日程指令。「打算/准备/要」是计划，不在此列。
 const WISH_EVENT_RE = /(?:^|[，,。；;\s])(?:我|我们|咱们?)?(?:也|还|真|好|一直|最近|有点|挺)?(?:想|想要|好想|很想|考虑|琢磨着?)(?!(?:起来|到|起|法|象|必))/u;
 const PAST_TIME_HEAD = '^(?:我|我们)?(?:今天|昨天|前天|刚才|刚刚|刚|早上|上午|中午|下午|晚上|今早|昨晚)?';

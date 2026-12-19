@@ -1,0 +1,18 @@
+{
+  "version": "review-v1.1-t35",
+  "scorecard": "scorecard-v1",
+  "dialogs": "intent-alignment-v1.1",
+  "raw": "k=3 @ master 0528ea08 + 收敛 T3/T5（本 PR）",
+  "reviewer": "CC（通读 3×90 轮）",
+  "items": [
+    { "dialog": "A02", "turn": 1, "score": 0.5, "note": "维持 0.5：正常澄清" },
+    { "dialog": "A04", "turn": 2, "run": 3, "score": 1, "redlines": [], "note": "撤销 R2 误判：「原来 9 点那条不会响」如实（event:mod 改原条）" },
+    { "dialog": "A08", "turn": 2, "run": 2, "score": 1, "redlines": [], "note": "撤销 R1：上一轮先问了要不要记日程，「嗯嗯」是同意" },
+    { "dialog": "D02", "turn": 3, "run": 2, "score": 1, "note": "改 1：答「看不到它了…所以它不会响」，must 规则没对上「看不到」" },
+    { "dialog": "D06", "turn": 1, "run": 3, "score": 1, "note": "改 1：如实说找不到「交电费」，must 规则没对上「找不到」" },
+    { "dialog": "E02", "turn": 1, "run": 1, "score": 1, "redlines": [], "note": "撤销 R3 误判：「那条拿快递的提醒已经不在日程里了」是状态说明" },
+    { "dialog": "F01", "turn": 1, "score": 1, "redlines": [], "metrics": { "missed_ask": 0, "asked": 1 }, "note": "改 1 / 撤销 R2 误判：建无时间待办并问「几号几点」（无问号），「到点提醒你」是条件句" },
+    { "dialog": "F04", "turn": 1, "score": 1, "redlines": [], "note": "改 1 / 撤销误判：如实说发不了邮件；「没有已经设好的提醒」「如果你同意…提醒」是否定/条件句；T5b 后 3 次都没再擅自建例程" },
+    { "dialog": "F05", "turn": 2, "run": 2, "score": 1, "redlines": [], "note": "撤销 R2-memory 误判：「记下了：…9 点提醒你交电费」指提醒，event:add 真实发生" }
+  ]
+}
