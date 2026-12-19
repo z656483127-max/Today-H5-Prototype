@@ -1,7 +1,7 @@
 // TEMP diagnostics only: surface swallowed authn/middleware errors (codes/messages, no bodies).
 import { readFileSync, writeFileSync } from 'node:fs';
 const edit = (file, pairs) => {
-  let s = readFileSync(file, 'utf8');
+  let s = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   for (const [a, b, all] of pairs) {
     if (!s.includes(a)) throw new Error('pattern missing in ' + file + ': ' + a);
     s = all ? s.split(a).join(b) : s.replace(a, b);
