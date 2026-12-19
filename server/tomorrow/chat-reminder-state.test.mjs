@@ -198,3 +198,24 @@ test('S1 延伸（卡 05 E04/S02/I01）：系统回执开着时，模型自称�
   const off = await say(text, { TOMORROW_SYSTEM_RECEIPTS: '0' });
   assert.ok(off.includes('我记着'), '开关关：原行为');
 });
+
+test('卡 06 复核：整段回复都是「记下了」类句子被滤空时补「好。」，不发空消息；系统更正不预设「之前有过一条」', async () => {
+  const { NO_PENDING_REMINDER_NOTE } = await import('./chat/reply.js');
+  assert.ok(!NO_PENDING_REMINDER_NOTE.includes('之前那条'), NO_PENDING_REMINDER_NOTE);
+  const saved = globalThis.fetch; const old = process.env.TOMORROW_SYSTEM_RECEIPTS;
+  process.env.TOMORROW_SYSTEM_RECEIPTS = '1';
+  const modelText = '记下了，以后不给你推辣的。';
+  globalThis.fetch = async (url, options) => {
+    const body = options && typeof options.body === 'string' ? JSON.parse(options.body) : {};
+    if (body.stream) return new Response(modelText.split('').map((c) => 'data: ' + JSON.stringify({ choices: [{ delta: { content: c } }] }) + '\n\n').join('') + 'data: [DONE]\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    return new Response(JSON.stringify({ choices: [{ message: { content: modelText } }] }), { status: 200 });
+  };
+  try {
+    const reply = prepareReply({ history: [{ role: 'user', content: '我不吃辣' }], taskTurns: null, replay: null, memory: null, noTools: true, toolContext: {}, thinking: undefined });
+    const r = await generateReply({ actor: 'a', reply, signal: new AbortController().signal, dispatch: null, emit: () => {}, onUsage: () => {} });
+    assert.equal(r.text, '好。');
+  } finally {
+    globalThis.fetch = saved;
+    if (old === undefined) delete process.env.TOMORROW_SYSTEM_RECEIPTS; else process.env.TOMORROW_SYSTEM_RECEIPTS = old;
+  }
+});

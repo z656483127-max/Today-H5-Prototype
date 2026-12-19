@@ -245,7 +245,8 @@ export function futureReminderClaim(text) {
   }
   return null;
 }
-export const NO_PENDING_REMINDER_NOTE = '\n（更正：我刚查了，现在系统里没有会到点的提醒——之前那条已经不在了，到点不会提醒你。要的话说一句「提醒我…」，我重新建。）';
+// 卡 06 复核：不能预设「之前有过一条」——很多轮里根本没建过（F04/F01），那样说本身就不实
+export const NO_PENDING_REMINDER_NOTE = '\n（更正：我刚查了，现在系统里没有会到点的提醒，到点不会提醒你。要的话说一句「提醒我…」，我来建。）';
 
 // ── 第五轮 P0-R1（2026-12-14）：显式待办句确定性路由 + 「已记进待办」假回执最终防线 ─────────────
 // 事故：长历史 main 里模型首轮不调 task_create，却回「…已经记进待办里了」→ 没有任务落库；
@@ -1697,6 +1698,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   const TEMPORAL_TRIGGER_RE = /[0-9０-９]|今天|今日|今晚|明天|明日|后天|周|星期|礼拜/;
   // S1 延伸：系统回执开着、本轮不是显式记住 → 按整句放行，整句判定是不是模型自称记下了
   const memClaimFilter = systemReceiptsEnabled() && !reply.remembered;
+  let memClaimDropped = 0;
   const temporalSafeCut = (text) => {
     let lastBoundary = 0;
     for (let i = 0; i < text.length; i++) if ('。！？；\n'.includes(text[i])) lastBoundary = i + 1;
@@ -1708,7 +1710,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   };
   const emitGuarded = (part) => {
     // 聊天正文只静默校正相对时间；绝对日期+星期若错仍由收尾 weekdayClaimCorrection 追加显式更正（避免吞掉更正记录）。
-    const kept = part && memClaimFilter ? part.split(/(?<=[。！？；!?\n])/u).filter((sent) => !memoryClaimSentence(sent)).join('') : part;
+    const kept = part && memClaimFilter ? part.split(/(?<=[。！？；!?\n])/u).filter((sent) => !(memoryClaimSentence(sent) && (memClaimDropped += 1))).join('') : part;
     const clean = kept ? guardTemporalLogic(kept, Date.now(), { absolute: false }) : kept;
     if (!clean) return;
     finalText += clean;
@@ -1731,6 +1733,8 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     if (rawTail) temporalPending += rawTail;
     const tail = temporalPending; temporalPending = '';
     emitGuarded(tail);
+    // 卡 06 复核（B 组 A06/C04 空回复）：整段回复都是「记下了」类句子被滤空时，不能发空消息——补一句中性的接话
+    if (memClaimDropped > 0 && !finalText.trim()) { finalText += '好。'; emit('message.delta', { delta: '好。' }); }
     temporalClosed = true;
     const summary = chatGuard.summary();
     if (!summary.filtered) return {};
