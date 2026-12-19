@@ -57,7 +57,9 @@ try {
   }
   console.log('health-ready-at',ts());
   const {chromium,devices}=await import('@playwright/test');
+  console.log('launch-at',ts());
   browser=await chromium.launch(process.argv.includes('--system-chromium') ? {executablePath:'/usr/bin/chromium'} : {});
+  console.log('launched-at',ts());
   let phase='admin-login';
   const pageErrors=[];
   try {
@@ -71,7 +73,7 @@ try {
   await page.click('#auth-login button');
   await page.waitForURL(url=>url.pathname==='/admin/config');
   await page.locator('#mfa-bind').waitFor({state:'attached'});
-  phase='activity';
+  phase='activity'; net.push(ts()+' PHASE activity');
   const summary=await ctx.request.get(base+'/api/tomorrow/memory/about-me');
   console.log('activity status',summary.status());
   assert.equal(summary.status(),200);
@@ -79,11 +81,11 @@ try {
   console.log('activity count',activity.items?.length);
   assert.equal(activity.items.length,1);
   assert.equal(activity.items[0].kind,'file_created');
-  phase='retired-entry';
+  phase='retired-entry'; net.push(ts()+' PHASE retired-entry');
   const legacy=await ctx.request.get(base+'/authenticated-muse?tab=tasks&next=invalid',{maxRedirects:0});
   assert.equal(legacy.status(),307);
   assert.equal(legacy.headers().location,'/tomorrow.html?tab=tasks');
-  phase='enrollment';
+  phase='enrollment'; net.push(ts()+' PHASE enrollment');
   await page.locator('details:has(#mfa-bind) summary').click();
   await page.fill('#mfa-password',user.password);
   await page.click('#mfa-bind');
@@ -98,14 +100,14 @@ try {
   assert.equal(recovery.length,8);
   await page.click('#mfa-clear');
   assert.equal((await page.locator('#mfa-private').innerText()).length,0);
-  phase='step-up';
+  phase='step-up'; net.push(ts()+' PHASE step-up');
   const attempt = async mfaCode => (await ctx.request.post(base+'/api/admin/config',{
     headers:{'X-Requested-With':'fetch'},data:{mfaCode}
   })).status();
   assert.equal(await attempt(''),403);
   assert.equal(await attempt(recovery[1]),400);
   assert.equal(await attempt(recovery[1]),403);
-  phase='mobile-login';
+  phase='mobile-login'; net.push(ts()+' PHASE mobile-login');
   const second=await browser.newPage({...devices['iPhone 13']});
   second.setDefaultTimeout(15000);
   second.on('pageerror',e=>pageErrors.push(e.name));
@@ -116,12 +118,13 @@ try {
   await second.fill('#factorCode',recovery[0]);
   await second.click('#loginPwdBtn');
   await second.waitForURL('**/tomorrow.html*');
-  phase='management';
+  phase='management'; net.push(ts()+' PHASE management');
   let demoRequests=0;
   second.on('request',r=>{if(new URL(r.url()).pathname==='/api/tomorrow/session') demoRequests++;});
   await Promise.all([second.waitForResponse(r=>new URL(r.url()).pathname==='/api/tomorrow/preferences'),second.goto(base+'/manage.html')]);
   assert.equal(demoRequests,0);
   assert.deepEqual(pageErrors,[]);
+  console.log('TIMELINE'); console.log(net.join('\n')); console.log(slog.join('\n'));
   console.log('PASS mobile MFA, activity, management and old bookmark');
   } catch (e) {
     console.log('FAILED phase',phase,'at',ts(),String(e.message).split('\n')[0]);
