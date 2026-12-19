@@ -48,9 +48,10 @@ const child = spawn(process.execPath, ['server-3803.js'], {
     PUSH_VAPID_PRIVATE: privateBytes.toString('base64url'),
     P5_SESSION_SECRET: randomBytes(32).toString('hex') },
 });
-// Waits that depend on server work (bcrypt cost 12, SQLite commits) only detect hangs. They are not
-// latency checks: on shared Windows runners the same login POST measured 0.3 s to 8.2 s, and the
-// former 14 s budget turned those stalls into "failed at admin-login".
+// Waits that depend on server work only detect hangs; they are not latency checks. On shared Windows
+// runners a synchronous SQLite COMMIT in the login path took up to 2.5 s (bcrypt stayed under 0.5 s),
+// blocking the server's event loop, and the same login POST measured 0.3 s to 8.2 s. The former 14 s
+// budget turned those stalls into "failed at admin-login".
 const SERVER_WAIT_MS = 60000;
 let browser;
 try {
