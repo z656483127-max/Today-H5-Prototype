@@ -130,3 +130,43 @@ test('工具执行失败时「已经取消了」仍按空口声明更正；工�
   const ok = await run({ ok: true, text: '已取消「面试」' });
   assert.equal(ok.result.text.includes(UNBACKED_CLAIM_NOTE.trim()), false, ok.result.text);
 });
+
+// ── S1 系统回执（TOMORROW_SYSTEM_RECEIPTS=1）：办没办成由代码按工具结果说，模型的「已经取消了」不发 ──
+test('S1 系统回执：成功 → 代码回执在前、模型的办事声明被去掉；失败 → 「没办成：…」且不再出更正；循环开关两条路径一致；开关关逐字旧行为', async () => {
+  const { UNBACKED_CLAIM_NOTE } = await import('./chat/reply.js');
+  async function run(cancelResult, env) {
+    const saved = globalThis.fetch; const old = {};
+    for (const k of Object.keys(env)) { old[k] = process.env[k]; process.env[k] = env[k]; }
+    let calls = 0;
+    const modelText = '已经取消了。明天记得早点出门。';
+    globalThis.fetch = async (url, options) => {
+      const body = options && typeof options.body === 'string' ? JSON.parse(options.body) : {};
+      calls += 1;
+      if (body.stream) return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: modelText } }] }) + '\n\ndata: [DONE]\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      if (calls === 1) return new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ id: 'c1', function: { name: 'task_cancel', arguments: '{"name":"面试"}' } }] } }] }), { status: 200 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: modelText } }] }), { status: 200 });
+    };
+    try {
+      const reply = prepareReply({ history: [{ role: 'user', content: '取消明天的面试' }], taskTurns: null, replay: null, memory: null, noTools: false, toolContext: { cancelTask: async () => cancelResult }, thinking: undefined,
+        taskContext: '【他在任务页的未完成事项（按轻重排，只读）】\n- 面试（截止 明天 15:00）\n' });
+      const events = [];
+      const result = await generateReply({ actor: 'a', reply, signal: new AbortController().signal, dispatch: null, emit: (e, d) => events.push([e, d]), onUsage: () => {} });
+      return result.text;
+    } finally {
+      globalThis.fetch = saved;
+      for (const k of Object.keys(env)) { if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; }
+    }
+  }
+  for (const loop of ['0', '1']) {
+    const env = { TOMORROW_SYSTEM_RECEIPTS: '1', TOMORROW_CHAT_TOOL_LOOP: loop };
+    const ok = await run({ ok: true, name: '面试', taskId: 't1' }, env);
+    assert.ok(ok.startsWith('已把「面试」取消'), loop + ' ' + ok);
+    assert.ok(!ok.includes('已经取消了'), '模型的办事声明不发：' + ok);
+    assert.ok(ok.includes('明天记得早点出门'), '模型的自然补充保留：' + ok);
+    const bad = await run({ ok: false, code: 'task.not_found', message: '没找到叫「面试」的事' }, env);
+    assert.ok(bad.startsWith('没办成：没找到叫「面试」的事'), loop + ' ' + bad);
+    assert.ok(!bad.includes('已经取消了') && !bad.includes(UNBACKED_CLAIM_NOTE.trim()), bad);
+  }
+  const off = await run({ ok: true, name: '面试', taskId: 't1' }, { TOMORROW_SYSTEM_RECEIPTS: '0', TOMORROW_CHAT_TOOL_LOOP: '0' });
+  assert.equal(off.startsWith('已把「面试」取消'), false, '开关关：旧行为（模型自己说）');
+});
