@@ -48,26 +48,46 @@ const child = spawn(process.execPath, ['server-3803.js'], {
     PUSH_VAPID_PRIVATE: privateBytes.toString('base64url'),
     P5_SESSION_SECRET: randomBytes(32).toString('hex') },
 });
+// Waits that depend on server work (bcrypt cost 12, SQLite commits) only detect hangs. They are not
+// latency checks: on shared Windows runners the same login POST measured 0.3 s to 8.2 s, and the
+// former 14 s budget turned those stalls into "failed at admin-login".
+const SERVER_WAIT_MS = 60000;
 let browser;
 try {
-  for (let n = 0; n < 60; n++) {
+  let ready = false;
+  for (let n = 0; n < 60 && !ready; n++) {
     assert.equal(child.exitCode, null, 'isolated instance stopped');
-    if (await fetch(base + '/api/health', {signal: AbortSignal.timeout(1500)}).then(r => r.ok, () => false)) break;
-    await wait(500);
+    ready = await fetch(base + '/api/health', {signal: AbortSignal.timeout(1500)}).then(r => r.ok, () => false);
+    if (!ready) await wait(500);
   }
+  assert.ok(ready, 'isolated instance never became healthy');
   const {chromium,devices}=await import('@playwright/test');
   browser=await chromium.launch(process.argv.includes('--system-chromium') ? {executablePath:'/usr/bin/chromium'} : {});
   let phase='admin-login';
   const pageErrors=[];
+  // Method, path and status only: no query strings, bodies or headers.
+  const trail=[];
+  const secrets=[];
+  const track=page=>page.on('response',r=>{
+    const {pathname}=new URL(r.url());
+    if (r.request().resourceType()==='document' || pathname.startsWith('/api/')) trail.push(r.request().method()+' '+pathname+' '+r.status());
+  });
   try {
   const ctx=await browser.newContext({...devices['iPhone 13']});
   const page=await ctx.newPage();
-  page.setDefaultTimeout(14000);
+  page.setDefaultTimeout(SERVER_WAIT_MS);
   page.on('pageerror',e=>pageErrors.push(e.name));
+  track(page);
   await page.goto(base+'/login?next=/admin/config');
   await page.fill('input[name=username]',user.username);
   await page.fill('input[name=password]',user.password);
-  await page.click('#auth-login button');
+  const [login]=await Promise.all([
+    page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/api/tomorrow/authn/login'),
+    page.click('#auth-login button'),
+  ]);
+  // No body read: the page navigates away on success and Chromium drops the body.
+  // authn.js only leaves /login when the body says ok:true, which waitForURL then proves.
+  assert.equal(login.status(),200);
   await page.waitForURL(url=>url.pathname==='/admin/config');
   await page.locator('#mfa-bind').waitFor({state:'attached'});
   phase='activity';
@@ -88,12 +108,16 @@ try {
   await page.click('#mfa-bind');
   await page.waitForFunction(()=>document.querySelector('#mfa-private').textContent.length===32);
   const seed=await page.locator('#mfa-private').innerText();
+  secrets.push(seed);
   const bits=[...seed].map(c=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5,'0')).join('');
   const key=Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2)));
-  await page.fill('#mfa-code',totp(key,Math.floor(Date.now()/30000)));
+  const code=totp(key,Math.floor(Date.now()/30000));
+  secrets.push(code);
+  await page.fill('#mfa-code',code);
   await page.click('#mfa-bind');
   await page.waitForFunction(()=>document.querySelector('#mfa-status').textContent.includes('已绑定'));
   const recovery=(await page.locator('#mfa-private').innerText()).split(/\s+/);
+  secrets.push(...recovery);
   assert.equal(recovery.length,8);
   await page.click('#mfa-clear');
   assert.equal((await page.locator('#mfa-private').innerText()).length,0);
@@ -106,8 +130,9 @@ try {
   assert.equal(await attempt(recovery[1]),403);
   phase='mobile-login';
   const second=await browser.newPage({...devices['iPhone 13']});
-  second.setDefaultTimeout(15000);
+  second.setDefaultTimeout(SERVER_WAIT_MS);
   second.on('pageerror',e=>pageErrors.push(e.name));
+  track(second);
   await second.goto(base+'/user-login.html');
   await second.fill('#accountInput',user.username);
   await second.fill('#passwordInput',user.password);
@@ -122,8 +147,13 @@ try {
   assert.equal(demoRequests,0);
   assert.deepEqual(pageErrors,[]);
   console.log('PASS mobile MFA, activity, management and old bookmark');
-  } catch {
-    // Playwright call traces may include sensitive form data.
+  } catch (error) {
+    // Playwright call traces may include sensitive form data: keep only the first line, redacted.
+    let reason=String(error?.message ?? error).split('\n')[0];
+    if (error?.code==='ERR_ASSERTION' && ['number','boolean'].includes(typeof error.actual)) reason+=' actual='+error.actual+' expected='+error.expected;
+    for (const secret of [user.password,...secrets]) if (secret) reason=reason.split(secret).join('[redacted]');
+    console.error('Isolated account check failed at '+phase+': '+(error?.name ?? 'Error')+': '+reason);
+    console.error('Recent responses: '+(trail.slice(-8).join(', ') || 'none'));
     throw new Error('Isolated account check failed at '+phase);
   }
 } finally {
