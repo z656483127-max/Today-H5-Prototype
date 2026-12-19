@@ -1307,6 +1307,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CORE_PROMPT_ACTORS",
+      "category": "runtime",
+      "default": null,
+      "description": "二总融合 M1：可用核心人格文件的账号白名单（逗号分隔）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_CORE_PROMPT_FILE",
+      "category": "runtime",
+      "default": null,
+      "description": "二总融合 M1：核心人格私有文件路径（不进仓库；只对白名单账号生效，日志只记哈希）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_DATA_HARDEN",
       "category": "feature-flag",
       "default": "1",
@@ -1539,6 +1553,17 @@
       "since": "2026-12-10",
       "reviewBy": "2027-01-09",
       "description": "统一打扰预算（cc 2026-12-10）：回复「太打扰」/卡片常划掉/时机常不合适/今天常打断 → 主动推送上限 5→3→1、每批今日卡 3→2→1（到点提醒不受影响）。='0' 关",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_LAYERED_PROMPT",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "beta",
+      "owner": "cc",
+      "since": "2026-12-19",
+      "reviewBy": "2027-03-19",
+      "description": "=1 二总融合 M1：系统提示分层装配（核心人格→Tomorrow 场景规则→工作集），默认关",
       "documented": true
     },
     {
@@ -2051,6 +2076,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_REMINDER_VOICE",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "beta",
+      "owner": "cc",
+      "since": "2026-12-19",
+      "reviewBy": "2027-03-19",
+      "description": "=1 二总融合 M4：提醒到点交主控补一句（只读、8 秒超时、模板兜底，提醒照发），默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_REVIEW_STATS",
       "category": "feature-flag",
       "default": "1",
@@ -2400,6 +2436,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_TURN_SNAPSHOT",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "beta",
+      "owner": "cc",
+      "since": "2026-12-19",
+      "reviewBy": "2027-03-19",
+      "description": "=1 二总融合 M3：每轮记一行轮次快照（版本/哈希/计数，不含正文），默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_USAGE_PATH",
       "category": "storage-path",
       "default": null,
@@ -2460,6 +2507,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_WORKING_SET",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "beta",
+      "owner": "cc",
+      "since": "2026-12-19",
+      "reviewBy": "2027-03-19",
+      "description": "=1 二总融合 M2：每轮注入固定 6 槽只读工作集，默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_WORK_ARTIFACTS_PATH",
       "category": "storage-path",
       "default": null,
@@ -2480,24 +2538,24 @@
       "description": "第二轮 P0-3：到点投递「错过补发」回看窗口（分钟，默认 180=3 小时；只补窗口内到点的提醒/例程，且每条只记一次）",
       "documented": true
     },
-      {
-        "name": "TOMORROW_WORK_DELIVERY_OWNER_BUDGET",
-        "category": "tuning",
-        "default": "100",
-        "description": "到点投递无订阅 owner 枚举预算（默认 100、上限 500；超出按排序游标分页轮转，避免每 tick 全量扫描）",
-        "documented": true
-      },
-      {
-        "name": "TOMORROW_WORK_DELIVERY_TICK",
-        "category": "feature-flag",
+    {
+      "name": "TOMORROW_WORK_DELIVERY_OWNER_BUDGET",
+      "category": "tuning",
+      "default": "100",
+      "description": "到点投递无订阅 owner 枚举预算（默认 100、上限 500；超出按排序游标分页轮转，避免每 tick 全量扫描）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_WORK_DELIVERY_TICK",
+      "category": "feature-flag",
       "default": "0",
       "stage": "beta",
       "owner": "dsh",
       "since": "2026-12-14",
       "reviewBy": "2027-03-14",
       "description": "第二轮 P0-3：单独开启到点投递定时作业（=1；与 MANAGE_BYPASS=1 / ROUTINES_TICK=1 同门控）；关闭时仍可在 GET /api/tomorrow/notifications 惰性补收",
-        "documented": true
-      },
+      "documented": true
+    },
     {
       "name": "TOMORROW_WORK_FOLLOWUPS_PATH",
       "category": "storage-path",

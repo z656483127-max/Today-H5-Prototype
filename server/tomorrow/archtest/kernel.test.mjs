@@ -36,6 +36,7 @@ export const MODEL_CALLERS = Object.freeze({
   'server/tomorrow/memory/fileReader.js': 'memory.file',
   'server/tomorrow/agentTasks/executor.js': 'task.run',
   'server/tomorrow/readModels/proactiveShadow.js': 'proactive.shadow',
+  'server/tomorrow/readModels/reminderVoice.js': 'proactive.voice', // 二总融合 M4：到点提醒主控补一句（只读，模板兜底）
   'server/tomorrow/readModels/verifier.js': 'verify.check',
   'server/tomorrow/judge/cardTopics.js': 'content.tck|content.cards',
   'server/tomorrow/readModels/tckGeneration.js': 'content.tck|content.cards',

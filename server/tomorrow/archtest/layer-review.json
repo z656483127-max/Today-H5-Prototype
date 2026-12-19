@@ -1066,7 +1066,7 @@
     "file": "server/tomorrow/chat/reply.js",
     "layer": 2,
     "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
-    "evidenceLine": 164,
+    "evidenceLine": 165,
     "evidence": "export function guardChatText(text) {"
   },
   {
@@ -2924,5 +2924,40 @@
     "responsibility": "turnEngine 只读任务状态读取模型（L4）：readTurnTaskState(actor,{nowMs,limit}) 每次新鲜经 application/tasks.js listTasks(actor,limit+1) 读当前 actor 全部任务（含 done/cancelled，最新在前），仅投影 10 键白名单（id,title,status,disposition,dueAt,completedAt,updatedAt,createdAt,projectId,version；无 description/result/checkpoint/owner 等）；hasMore 用 limit+1；actor 非空 string、limit 1..50、nowMs 有限校验；读取异常原样上抛不吞；不写任务、无缓存。",
     "evidenceLine": 69,
     "evidence": "export function readTurnTaskState(actor, { nowMs = Date.now(), limit = 50 } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/chat/promptLayers.js",
+    "layer": 2,
+    "responsibility": "二总融合 M1 分层装配：核心人格槽（白名单+私有文件，只记哈希）→ Tomorrow 场景规则；开关关时不参与",
+    "evidenceLine": 56,
+    "evidence": "export function assemblePersona({ persona, actor = null, env = process.env } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/chat/workingSet.js",
+    "layer": 2,
+    "responsibility": "二总融合 M2 工作集：固定 6 槽只读索引（空槽写「无」），来源 id 只进哈希不进文本；纯函数零 IO",
+    "evidenceLine": 48,
+    "evidence": "export function buildWorkingSet({ facts = [], tasks = [], reminders = [], fired = [], pendingCount = 0, evidence = [], nowMs = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/events/turnSnapshot.js",
+    "layer": "shared-contract",
+    "responsibility": "二总融合 M3 轮次快照：版本/哈希/计数/工具名的一行审计，不含原话与回复正文；纯函数",
+    "evidenceLine": 17,
+    "evidence": "export function turnSnapshotOf({ turnId = null, conversationId = null, reply = null, tools = [], receipts = [], mode = null, chars = 0, startedAt = null, at = Date.now(), usage = null } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/readModels/reminderVoice.js",
+    "layer": 3,
+    "responsibility": "二总融合 M4 到点提醒主控判定：门控（作废/已问/超24h不问）、一次只读模型调用、输出校验；失败一律模板兜底，提醒照发",
+    "evidenceLine": 21,
+    "evidence": "export function voiceGate(item, nowMs = Date.now()) {"
+  },
+  {
+    "file": "server/tomorrow/application/reminderVoice.js",
+    "layer": 4,
+    "responsibility": "二总融合 M4 编排：投递 tick 后经内核 proactive.voice 问主控一次，结果只写通知 voice 字段（不改模板/去重/已读）",
+    "evidenceLine": 23,
+    "evidence": "export async function voiceDueNotifications({ now = Date.now(), env = process.env, actors = null, complete = undefined, reconcile = reconcileNotifications, workingSetText = ownerWorkingSetText, timeoutMs = VOICE_TIMEOUT_MS, limit = VOICE_MAX_PER_TICK } = {}) {"
   }
 ]

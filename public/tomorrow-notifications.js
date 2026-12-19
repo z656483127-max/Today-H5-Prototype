@@ -346,6 +346,8 @@
       main.appendChild(el('span', 'ntf-kind ntf-kind-' + (item.kind || 'reminder'), nKind));
       main.appendChild(el('span', 'ntf-title', item.title || (item.kind === 'routine' ? '定时例程' : (item.kind === 'task_due' ? '任务到期' : '提醒'))));
       if (item.text && item.text !== item.title) main.appendChild(el('span', 'ntf-text', item.text));
+      /* 二总融合 M4：到点时主控补的一句（只有 voice.decision=SAY 才有；没有就不显示，旧行逐字不变） */
+      if (item.voice && item.voice.decision === 'SAY' && item.voice.say) main.appendChild(el('span', 'ntf-text ntf-say', String(item.voice.say)));
       var when = fmtFire(item.fireAt);
       if (when) main.appendChild(el('span', 'ntf-time', when));
       row.appendChild(main);
