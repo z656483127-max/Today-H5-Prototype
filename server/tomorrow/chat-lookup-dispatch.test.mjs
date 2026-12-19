@@ -153,6 +153,38 @@ test('③ generateReply：直接派任务、回执「已派出…查完发到这
   assert.equal(events.find((e) => e.event === 'chat.claim'), undefined, '真派成功不得补「没派成功」更正');
 });
 
+test('③ 规则自动派活在注入 runtime 时走 invokeTool，不绕统一入口', async () => {
+  const calls = [];
+  const invoked = [];
+  const ctx = {
+    agentTasks: {
+      enabled: () => true,
+      contextText: () => '',
+      create: async (input) => { calls.push(input); return { ok: true, task: { taskId: 'at-direct', name: input.name } }; },
+    },
+    invokeTool: async (name, args, { emit } = {}) => {
+      invoked.push({ name, args, viaEmit: typeof emit });
+      return { ok: true, text: '已派出后台任务「明天北京的天气查询」，做完结果会自动发到这个对话', data: { name: '明天北京的天气查询' } };
+    },
+  };
+  const reply = prepareReply({ history: historyOf('帮我查一下明天北京的天气'), taskTurns: null, replay: null, memory: null, noTools: true, agentTools: true, toolContext: ctx });
+  assert.ok(reply.autoDispatch, '必须带自动派活计划');
+  const events = [];
+  const out = await generateReply({
+    actor: 'u1', reply, signal: new AbortController().signal, dispatch: null,
+    emit: (event, data) => events.push({ event, data }), onUsage: () => {},
+  });
+  assert.equal(calls.length, 0, 'runtime 注入时不能再直接走 agentTasks.create（绕过记账/留痕）');
+  assert.equal(invoked.length, 1);
+  assert.equal(invoked[0].name, 'agent_task_create');
+  assert.equal(invoked[0].args.kind, 'research');
+  assert.equal(invoked[0].viaEmit, 'function', '必须把本轮 emit 传进统一入口，capability.invoked/账本才有一轮 runId 归属');
+  assert.match(out.text, /已派出后台任务「明天北京的天气查询」/);
+  assert.deepEqual(out.tools, ['agent_task_create']);
+  const auto = events.find((e) => e.event === 'agent.auto_dispatch');
+  assert.ok(auto && auto.data.ok === true);
+});
+
 test('③ 派活失败如实说「没派成」，不退回凭记忆答', async () => {
   const ctx = { agentTasks: { enabled: () => true, contextText: () => '', create: async () => ({ ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' }) } };
   const reply = prepareReply({ history: historyOf('帮我查一下明天北京的天气'), taskTurns: null, replay: null, memory: null, noTools: true, agentTools: true, toolContext: ctx });
