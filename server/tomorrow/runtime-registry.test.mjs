@@ -23,6 +23,13 @@ test('漏登记守卫：lib/tools.js 三组工具、技能、后台执行者工�
   assert.deepEqual(missing, [], '新加工具必须在 runtime/catalog.js 登记');
   for (const c of reg.list()) assert.deepEqual(validateCapability(c), [], c.name);
   assert.ok(reg.get('task_create').risk === 'self_write' && reg.get('weather_get').risk === 'read');
+  for (const n of ['event_create', 'routine_create', 'artifact_generate', 'update_memory', 'forget_memory']) {
+    assert.equal(reg.get(n).risk, 'self_write', n + ' 是写入口，不能标成 read');
+    assert.equal(reg.get(n).idempotent, false, n + ' 不是幂等读操作');
+  }
+  for (const n of skillToolNames()) {
+    assert.equal(reg.get(n).risk, 'self_write', n + ' 会写任务/产物，不能标成 read');
+  }
   assert.ok(reg.get('ds_ocr') && reg.get('ds_ocr').cost.unit === 'page', '全家桶也登记（计费/留痕用）');
 });
 

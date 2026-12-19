@@ -21,6 +21,13 @@ const META = {
   task_complete: { risk: 'self_write', timeoutMs: 10000, idempotent: true }, // 完成同一条两次结果相同
   task_cancel: { risk: 'self_write', timeoutMs: 10000 },
   task_reschedule: { risk: 'self_write', timeoutMs: 10000 },
+  // 2026-12-19：写入口（日程/例程/产物/记忆改删）此前漏登记 → 默认被当成 read。
+  // 只修风险/幂等元数据，不改执行器、不改变确认策略（confirm 仍是 external_only；审批 UI 另做）。
+  event_create: { risk: 'self_write', idempotent: false },
+  routine_create: { risk: 'self_write', idempotent: false },
+  artifact_generate: { risk: 'self_write', idempotent: false },
+  update_memory: { risk: 'self_write', idempotent: false },
+  forget_memory: { risk: 'self_write', idempotent: false },
   generate_document: { risk: 'self_write', timeoutMs: 120000, cost: { unit: 'call', price: 0, dailyCap: 30 } },
   generate_visual_page: { risk: 'self_write', timeoutMs: 120000, cost: { unit: 'call', price: 0, dailyCap: 30 } },
   agent_task_create: { risk: 'self_write', timeoutMs: 10000, cost: { unit: 'call', price: 0, dailyCap: 20 } },
@@ -62,7 +69,14 @@ export function buildCatalog({ chatTools = [], skillTools = [], executorTools = 
   const reg = createRegistry();
   const seen = new Set();
   const add = (cap) => { if (seen.has(cap.name)) return; seen.add(cap.name); reg.register(cap); };
-  for (const d of chatTools) add(fromDefinition(d, 'tool', ['chat']));
+  // skills 也被 lib/tools.js 拼进 TOOLS；若只按 chatTools 先登记，会以默认 read 落入注册表，
+  // 后面 skillTools 循环因重名被跳过 → 技能写任务/产物却被标成只读。先按名字补正。
+  const skillNames = new Set((skillTools || []).map((d) => d && d.function && d.function.name).filter(Boolean));
+  for (const d of chatTools) {
+    const cap = fromDefinition(d, 'tool', ['chat']);
+    if (skillNames.has(cap.name)) { cap.risk = 'self_write'; cap.idempotent = false; }
+    add(cap);
+  }
   for (const d of skillTools) add({ ...fromDefinition(d, 'skill', ['chat']), risk: 'self_write', idempotent: false });
   for (const d of executorTools) {
     if (seen.has(d.function.name)) { // 主控和后台共用名字（memory_search / ask_user）：同一条能力、两个主体
