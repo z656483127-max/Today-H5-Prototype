@@ -54,6 +54,13 @@ test('③ 交叉验证抓到：模型照抄历史标记编出 404 链接 / 说�
   assert.match(artifactClaimCorrection('【文件】a.docx｜/api/generate/v1/artifacts/FAKEFAKEFAKE?dl=1', [real]), /以下面这张下载卡为准/);
   assert.equal(artifactClaimCorrection('做好了，下载卡在下面。', [real]), '');
   assert.equal(artifactClaimCorrection('好的，记下了', []), '');
+  // 交接 20261218 §2.2：提问/提议/澄清不是声称做好，不得追加「没生成成功」更正；完成态说法仍拦。
+  for (const t of ['我可以帮你生成 PDF，请先提供需要转换的内容。', '你希望生成 PDF 还是 Word？', '要不要我把它做成 PPT？', '文档生成需要你先给我材料。']) {
+    assert.equal(artifactClaimCorrection(t, []), '', '澄清/提议不误伤：' + t);
+  }
+  for (const t of ['PDF 已经生成好了', '文件已经做好了', '生成了一份 PDF', 'PDF生成好了', '已经做好一份Word']) {
+    assert.match(artifactClaimCorrection(t, []), /没生成成功/, '完成态假成功仍拦：' + t);
+  }
   assert.equal(artifactClaimCorrection('上周那份文档你看了吗', []), '');
 });
 

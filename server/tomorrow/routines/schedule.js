@@ -108,6 +108,14 @@ export function scheduleStopsAfterRun(schedule) {
   return !!schedule && schedule.type === 'once';
 }
 
+// 一次性例程跑完后被系统自动停用（enabled=false、nextRunAt=null、最近一次执行成功）≠ 用户手动停用：
+// 这次成功执行的到点通知仍然有效，不能被当成「例程已停用」漏发或作废（交接 20261218 §2.1）。
+// 一次性例程在执行前被手动停用时 lastRun 为空，不会被误认成「已跑完」。
+export function onceRoutineCompleted(row) {
+  return !!row && scheduleStopsAfterRun(row.schedule) && row.enabled === false && row.nextRunAt == null
+    && !!row.lastRun && row.lastRun.ok === true && !!row.lastRun.at;
+}
+
 // 最近一次触发是否已到点（供 tick 与只读投影复用）。
 export function isDue(nextRunAt, nowMs) {
   if (!nextRunAt) return false;

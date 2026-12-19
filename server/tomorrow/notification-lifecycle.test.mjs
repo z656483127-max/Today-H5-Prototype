@@ -337,6 +337,37 @@ test('A3 例程停用/删除：旧 routine 通知作废且不再重新激活；�
 });
 
 // ── A4. 重复日程：每次发生各自有效（旧发生不会被后一次误作废）；改提醒设置 → reminder_changed 作废 ─────────
+// ── A3b. 一次性例程：跑完被系统自动停用 ≠ 用户手动停用（交接 20261218 §2.1） ─────────────────────
+test('A3b 一次性例程成功执行后自动停用：到点通知照常生成且后续收集不作废；执行前手动停用的一次性例程不生成', async () => {
+  const actor = 'nl-once-owner';
+  const day = new Date(Date.now() + 8 * 3600e3 + 2 * 86400e3).toISOString().slice(0, 10); // 后天（北京时间）
+  const created = routines.createRoutine(actor, { title: '交材料', schedule: { type: 'once', at: '10:00', date: day }, action: { type: 'message', text: '记得交材料' } });
+  assert.equal(created.status, 200, JSON.stringify(created).slice(0, 300));
+  const r = created.body.routine;
+  const runAt = Date.parse(r.nextRunAt);
+  const tick = routines.tickRoutines({ actor, now: runAt + 30 * 1000 });
+  assert.equal(tick.body.totals.executed, 1);
+  const after = routines.listRoutines(actor).body.items.find((x) => x.id === r.id);
+  assert.equal(after.enabled, false, '一次性例程跑完自动停用（既有行为不变）');
+  assert.equal(after.lastRun.ok, true);
+  const c1 = workDelivery.collectDueDeliveries(actor, { nowMs: runAt + 60 * 1000, env: process.env });
+  assert.equal(c1.ok, true, JSON.stringify(c1));
+  const mine = active(actor).items.filter((x) => x.kind === 'routine' && x.refId === r.id);
+  assert.equal(mine.length, 1, '一次性例程成功执行后应生成 1 条到点通知');
+  const c2 = workDelivery.collectDueDeliveries(actor, { nowMs: runAt + 120 * 1000, env: process.env });
+  assert.equal(c2.revoked, 0, '后续收集不得把它当「例程已停用」作废');
+  assert.equal(active(actor).items.filter((x) => x.kind === 'routine' && x.refId === r.id).length, 1);
+
+  // 执行前就被手动停用的一次性例程：没有成功执行记录 → 不生成通知
+  const created2 = routines.createRoutine(actor, { title: '取快递', schedule: { type: 'once', at: '11:00', date: day }, action: { type: 'message', text: '取快递' } });
+  const r2 = created2.body.routine;
+  const runAt2 = Date.parse(r2.nextRunAt);
+  assert.equal(routines.updateRoutine(actor, r2.id, { enabled: false }).status, 200);
+  assert.equal(routines.tickRoutines({ actor, now: runAt2 + 30 * 1000 }).body.totals.executed, 0, '手动停用后不执行');
+  workDelivery.collectDueDeliveries(actor, { nowMs: runAt2 + 60 * 1000, env: process.env });
+  assert.deepEqual(active(actor).items.filter((x) => x.kind === 'routine' && x.refId === r2.id), []);
+});
+
 test('A4 重复日程提醒：多次发生各自有效不误作废；仅改提醒设置后旧通知 reminder_changed 作废', async () => {
   const actor = 'nl-recurring-owner';
   const base = Date.parse('2026-12-29T01:00:00.000Z');
@@ -365,6 +396,30 @@ test('A4 重复日程提醒：多次发生各自有效不误作废；仅改提�
   assert.equal(c3.revoked, 2, '两次发生的旧通知都作废');
   assert.deepEqual(active(actor).items.filter((x) => x.refId === ev.id), []);
   assert.deepEqual(withHistory(actor).items.filter((x) => x.refId === ev.id).map((x) => x.revokedReason), ['reminder_changed', 'reminder_changed']);
+});
+
+// ── A4b. 重复日程 + 每次时长很长（发生互相重叠）：展开截断不得误判改期撤提醒（交接 20261218 §2.4） ─────
+test('A4b 每日重复且每次持续 9 天：第 10 次发生的提醒在后续收集中不被误判 event_rescheduled；真改期仍作废', async () => {
+  const actor = 'nl-overlap-owner';
+  const base = Date.parse('2027-01-04T01:00:00.000Z');
+  const created = schedule.createEventFor(actor, { title: '长周期值班', start: new Date(base).toISOString(), end: new Date(base + 9 * 86400e3).toISOString(), repeat: 'FREQ=DAILY;COUNT=20', reminders: [10] });
+  assert.equal(created.status, 201, JSON.stringify(created).slice(0, 300));
+  const ev = created.body.event;
+  const occ10 = base + 9 * 86400e3; // 第 10 次发生：前面 9 次（每次 9 天）都还和它重叠
+  const fire = occ10 - 10 * MIN;
+  const c1 = workDelivery.collectDueDeliveries(actor, { nowMs: fire + 30 * 1000, env: process.env });
+  assert.equal(c1.ok, true, JSON.stringify(c1));
+  const notice = active(actor).items.find((x) => x.refId === ev.id && x.fireAt === new Date(fire).toISOString());
+  assert.ok(notice, '第 10 次发生到点生成通知；现有: ' + JSON.stringify(active(actor).items.map((x) => x.fireAt)));
+  const c2 = workDelivery.collectDueDeliveries(actor, { nowMs: fire + 90 * 1000, env: process.env });
+  assert.equal(c2.ok, true, JSON.stringify(c2));
+  assert.equal(c2.revoked, 0, '重叠发生挤占展开名额时不得误判改期');
+  assert.ok(active(actor).items.some((x) => x.id === notice.id), '提醒仍有效');
+  // 真改期（整体后移 1 小时）：旧发生点不在规则里 → 照常作废
+  const upd = schedule.updateEventFor(actor, ev.id, { start: new Date(base + 3600e3).toISOString(), end: new Date(base + 3600e3 + 9 * 86400e3).toISOString(), expectedVersion: 1 });
+  assert.equal(upd.status, 200, JSON.stringify(upd).slice(0, 300));
+  workDelivery.collectDueDeliveries(actor, { nowMs: fire + 120 * 1000, env: process.env });
+  assert.equal(withHistory(actor).items.find((x) => x.id === notice.id).revokedReason, 'event_rescheduled');
 });
 
 // ── B. 真实 inbox/notifications 路由：跨午夜日期定位 + task_due 具体任务 + 安全字段 ───────────────

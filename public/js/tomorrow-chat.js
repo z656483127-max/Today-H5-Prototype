@@ -6210,14 +6210,21 @@
     try { opts.hide(); } catch(e){}
     var check;
     try { check = opts.loadServer(); } catch(e){ check = Promise.reject(e); }
+    /* 交接 20261218 §2.3：GET 慢时，用户可能已经点了「重看引导」（引导在显示）或已完成/跳过（obDone 等已置位）。
+       这时旧请求返回的结果不能再套用：不再弹完整引导（否则完成回调因 obDone 已为 true 直接 return，引导关不掉），
+       也不替用户关掉正在看的重播。服务端说已完成时仍把本地标记补上（幂等）。 */
+    function superseded(){ try { return !!(opts.superseded && opts.superseded()); } catch(e){ return false; } }
     return Promise.resolve(check).then(function(serverDone){
       if(serverDone === true){
+        var gone = superseded(); /* 先判（applyServerDone 会置 S.onboarded，不能拿它当「用户已手动完成」） */
         try { opts.applyServerDone(); } catch(e){}
+        if(gone){ return { mode:"superseded", server:true }; }
         opts.skipped();
         return { mode:"server-done", server:true };
       }
+      if(superseded()){ return { mode:"superseded" }; }
       return localDecision();
-    }, function(){ return localDecision(); });
+    }, function(){ return superseded() ? { mode:"superseded" } : localDecision(); });
   }
   /* task-130 boot gate BEGIN */
   var __obDone = S.onboarded || (function(){ try { return localStorage.getItem('tm-onboarded.' + (typeof TM_OWNER !== 'undefined' && TM_OWNER ? TM_OWNER : '_')) === '1'; } catch(e){ return false; } })();
@@ -6256,6 +6263,11 @@
       }, function(){ return false; });
     },
     applyServerDone: obApplyServerDone,
+    /* 启动门在等 settings 期间，用户手动重看/完成/跳过了引导 → 旧结果作废（见 obBootGate） */
+    superseded: function(){
+      if(obDone === true || S.onboarded === true || onboarding.hidden === false){ return true; }
+      try { return localStorage.getItem('tm-onboarded.' + (typeof TM_OWNER !== 'undefined' && TM_OWNER ? TM_OWNER : '_')) === '1'; } catch(e){ return false; }
+    },
     full: __obShowFull,
     permOnly: __obShowPermOnly,
     skipped: __obSkipAll

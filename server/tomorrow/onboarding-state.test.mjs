@@ -641,6 +641,32 @@ test('boot 异步检查：等待 settings 期间先隐藏且不提前启动；�
   assert.equal(r.storage.getItem('tm-perm-seen.owner-a'), '1');
 });
 
+test('boot 竞态（交接 20261218 §2.3）：settings 慢返回前用户已重看并完成引导 → 旧结果 false/null/失败都不再弹完整引导、不关正在看的重播', async () => {
+  for (const late of [{ ok: true, status: 200, data: { object: 'settings', onboardingDone: false } }, { ok: true, status: 200, data: { object: 'settings', onboardingDone: null } }, 'reject']) {
+    let resolveSettings;
+    const pending = () => new Promise((resolve, reject) => { resolveSettings = (v) => (v === 'reject' ? reject(new Error('net')) : resolve(v)); });
+    const r = await runBoot({ seed: {}, S: { onboarded: false }, settingsResult: pending, settle: false });
+    assert.deepEqual(r.obStartCalls, []);
+    // 等待期间：用户点「重看引导」并走完 → obDone=true、引导已关
+    r.ctx.obDone = true;
+    r.onboarding.hidden = true;
+    resolveSettings(late);
+    await tick(); await tick();
+    assert.deepEqual(r.obStartCalls, [], '旧结果不得再次启动完整引导：' + JSON.stringify(late));
+    assert.equal(r.onboarding.hidden, true, '引导保持关闭');
+  }
+  // 等待期间用户正在看重播（引导显示中、尚未完成）→ 服务端返回已完成也不替他关掉
+  let resolveSettings2;
+  const pending2 = () => new Promise((resolve) => { resolveSettings2 = resolve; });
+  const r2 = await runBoot({ seed: {}, S: { onboarded: false }, settingsResult: pending2, settle: false });
+  r2.onboarding.hidden = false;
+  resolveSettings2({ ok: true, status: 200, data: { object: 'settings', onboardingDone: true } });
+  await tick(); await tick();
+  assert.equal(r2.onboarding.hidden, false, '正在看的重播不被关掉');
+  assert.equal(r2.trace.includes('openReturnTab'), false);
+  assert.equal(r2.storage.getItem('tm-onboarded.owner-a'), '1', '服务端已完成的本地标记仍补上');
+});
+
 // ── 7. 完成回调：真实执行 obComplete / obPermOnlyFinish → syncSettings({onboardingDone:true}) ──
 function makePermOnlyHarness(syncImpl) {
   const trace = [];
