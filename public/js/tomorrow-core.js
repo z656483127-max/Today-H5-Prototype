@@ -605,6 +605,23 @@
     S.msgFeedback.forEach(function(r){ if(r.kind !== "reaction" && r.msgId === msgId){ f = r; } });
     return f;
   }
+  /* 反馈学习可见化（2026-12-19）：与 server/tomorrow/replyStyle.js 同口径——60 天内同一原因的「不对」≥2 次，
+     下一轮起系统提示里就会带上对应的说话口味。这里只把「会不会生效」如实告诉他，不另存任何东西。 */
+  var STYLE_PROMISE = { too_verbose:"先给结论，3 句内说完", too_intrusive:"少追问、不主动塞一串建议", fact_error:"没把握的不说死，说清依据", wrong_judgment:"先确认我理解的情况，再给建议" };
+  function styleLearnedToast(reasons){
+    var since = Date.now() - 60 * 86400e3, learned = [], pending = [];
+    (reasons || []).forEach(function(r){
+      if(!STYLE_PROMISE[r]){ return; }
+      var n = 0;
+      S.msgFeedback.forEach(function(f){
+        if(f.kind === "rating" && f.rating === "down" && !f.pendingDelete && Array.isArray(f.reasons) && f.reasons.indexOf(r) >= 0 && Date.parse(f.createdAt) >= since){ n++; }
+      });
+      if(n >= 2){ learned.push(STYLE_PROMISE[r]); } else { pending.push(r); }
+    });
+    if(learned.length){ return "记住了：以后" + learned.join("；"); }
+    if(pending.length){ return "反馈记下了；同样的问题再标一次，我就改说法"; }
+    return "谢谢，反馈记下了";
+  }
   function saveRating(data){
     var ex = ratingFind(data.msgId);
     if(ex && ex.pendingDelete){ ex = null; } /* 旧记录正在撤回队列里等 DELETE 结果，新反馈另起一条，别写回它身上 */
@@ -870,7 +887,7 @@
       var cb = fbSheetCtx.onSaved;
       closeFbSheet();
       if(cb){ cb(); }
-      showToast("谢谢，反馈记下了");
+      showToast(styleLearnedToast(reasons));
     });
   }
 
