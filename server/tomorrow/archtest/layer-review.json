@@ -2600,7 +2600,7 @@
     "file": "server/tomorrow/application/workDelivery.js",
     "layer": 4,
     "responsibility": "工作域到点投递（2026-12-14 第二轮 P0-3，L4）：collectDueDeliveries（reminders 到点 + routine lastRun → 幂等记通知，错过补发一次、3h 窗口）；runWorkDeliveryTick（loopScheduler work_delivery 作业调用）。",
-    "evidenceLine": 141,
+    "evidenceLine": 148,
     "evidence": "export function collectDueDeliveries(actor, { nowMs = Date.now(), lookbackMs = null, env = process.env } = {}) {"
   },
   {
