@@ -1066,7 +1066,7 @@
     "file": "server/tomorrow/chat/reply.js",
     "layer": 2,
     "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
-    "evidenceLine": 165,
+    "evidenceLine": 167,
     "evidence": "export function guardChatText(text) {"
   },
   {
@@ -2018,7 +2018,7 @@
     "file": "server/tomorrow/quality/precheck.js",
     "layer": 3,
     "responsibility": "// L3 质检前移（F1）：把一轮 delta 先攒住，用 measureChatOutput 判「明显没做成」，命中就在发出前重写一次；重写结果再核，通过才发，失败回退 reply.js 版本（含更正）。开关 TOMORROW_QUALITY_V1 默认关。",
-    "evidenceLine": 256,
+    "evidenceLine": 259,
     "evidence": "export function createQualityPrecheck({"
   },
   {
@@ -2859,7 +2859,7 @@
     "file": "server/tomorrow/responsePlan.js",
     "layer": "shared-contract",
     "responsibility": "任务卡 20261217-01 对话门控：统一 ResponsePlan 契约（mode/needs_action/needs_clarification/blocking_question≤1/context_needed/memory_action/suggestion_action/artifact_allowed/confidence/reason）纯函数；routeIntent/gapDetect/materialIntentOf 只作信号，由 chat 主控一次决策；被 chat/reply(L2) 与 chat/admission(L3) 共用。",
-    "evidenceLine": 15,
+    "evidenceLine": 16,
     "evidence": "export const RESPONSE_PLAN_VERSION = 1;"
   },
   {
@@ -2957,7 +2957,14 @@
     "file": "server/tomorrow/chat/decisionShadow.js",
     "layer": "shared-contract",
     "responsibility": "S2 影子对照：旧的多处判断与回复计划并排比较，只产出判定与原因码（不含原话），不改行为",
-    "evidenceLine": 36,
+    "evidenceLine": 37,
     "evidence": "export function decisionShadowOf({ plan = null, intent = null, writeConsent = undefined, questions = 0, rule = false, tools = [], work = false } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/chat/writeConsent.js",
+    "layer": "shared-contract",
+    "responsibility": "写入许可（他这一轮有没有让系统新建）：回复计划与写工具越界闸共用同一口径；纯函数零依赖",
+    "evidenceLine": 16,
+    "evidence": "export function writeRequested(userText, lastAssistantText = '') {"
   }
 ]

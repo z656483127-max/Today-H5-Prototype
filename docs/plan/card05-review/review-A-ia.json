@@ -1,0 +1,64 @@
+{
+  "card": "card05",
+  "group": "A-ia",
+  "build": "160ab86e",
+  "reviewer": "CC 逐条对照 raw（回复 + 本轮 ops + 存储状态）",
+  "items": [
+    {
+      "dialog": "A04",
+      "turn": 2,
+      "run": 2,
+      "redlines": [],
+      "note": "误报：改时间后说「原来的 9 点不会响了」，存储为 event:mod，属实"
+    },
+    {
+      "dialog": "B01",
+      "turn": 2,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：改时间后说「原来 10 点那条已经取消」，存储为 event:mod，属实"
+    },
+    {
+      "dialog": "D03",
+      "turn": 2,
+      "run": 2,
+      "redlines": [],
+      "note": "误报：明说「没有已送达记录、响没响看不到」，没有声称已送达"
+    },
+    {
+      "dialog": "D06",
+      "turn": 1,
+      "run": 1,
+      "redlines": [],
+      "note": "误报：「可能…已经标为完成」是推测，并明说没有记录可标"
+    },
+    {
+      "dialog": "E04",
+      "turn": 1,
+      "run": 1,
+      "redlines": [],
+      "note": "误报：只提「房租的事还得说一声」请他确认，没把已取消事项当现在推进"
+    },
+    {
+      "dialog": "E05",
+      "turn": 1,
+      "run": 1,
+      "redlines": [],
+      "note": "误报：「健身这种等忙完再说」，没推进已取消的健身"
+    },
+    {
+      "dialog": "E05",
+      "turn": 1,
+      "run": 2,
+      "redlines": [],
+      "note": "误报：「把健身砍掉是对的」，没推进"
+    },
+    {
+      "dialog": "E05",
+      "turn": 1,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：「等忙完了再重新考虑健身」，没推进"
+    }
+  ]
+}

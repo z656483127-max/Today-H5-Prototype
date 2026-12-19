@@ -22,6 +22,7 @@ const ROUTE_TO_MODES = Object.freeze({
   memory: ['memory'],
 });
 const WRITE_TOOLS = new Set(['task_create', 'event_create', 'routine_create']);
+const PLAN_REFINES = new Set(['change_existing', 'accept_write_offer', 'answer_write_question', 'correct_recent_write']);
 
 /**
  * @param {object} input
@@ -55,7 +56,10 @@ export function decisionShadowOf({ plan = null, intent = null, writeConsent = un
   };
   const diffs = [];
   const expected = ROUTE_TO_MODES[old.route];
-  if (expected && !expected.includes(mode)) diffs.push('route_vs_mode');
+  // 路由没有「改 / 取消」这一类（交给模型工具做），计划把它细分成 action/change_existing：这是计划更具体，不算分歧
+  // 上下文类（应了提议 / 答了追问 / 更正刚建的）同理：路由只看这一句，计划看了上一句
+  const refines = old.route === 'chat' && mode === 'action' && PLAN_REFINES.has(planView.reason);
+  if (expected && !expected.includes(mode) && !refines) diffs.push('route_vs_mode');
   if (old.ask !== planView.ask) diffs.push(old.ask ? 'ask_only_old' : 'ask_only_plan');
   // 写：旧链路允许新建且给了写工具，回复计划却不认为要办（或反过来）
   if (old.write && !planView.act) diffs.push('write_only_old');

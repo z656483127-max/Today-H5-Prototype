@@ -272,6 +272,8 @@ additions.set('server/tomorrow/chat/promptLayers.js', 2);
 additions.set('server/tomorrow/chat/workingSet.js', 2);
 // S2 影子对照：纯判定对比、零依赖（被 L4 application/chat 与评测脚本读）
 additions.set('server/tomorrow/chat/decisionShadow.js', 'shared-contract');
+// S2 第 3 步：写入许可判断移成纯模块，回复计划与写工具越界闸共用
+additions.set('server/tomorrow/chat/writeConsent.js', 'shared-contract');
 additions.set('server/tomorrow/events/turnSnapshot.js', 'shared-contract');
 additions.set('server/tomorrow/readModels/reminderVoice.js', 3);
 additions.set('server/tomorrow/application/reminderVoice.js', 4);

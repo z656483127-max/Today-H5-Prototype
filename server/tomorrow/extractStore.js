@@ -256,6 +256,22 @@ export function removePending(actor, id) {
   });
 }
 
+// 「刚说的这个别记」（卡 05 复核 H05）：撤回本对话最近一轮生成、还在待确认的候选（只认同一会话、同一轮、窗口内）。
+// 返回被撤回候选的原文（给负反馈指纹用）；不碰已确认的记忆、不碰别的会话。
+export function retractLatestTurnPending(actor, conversationId, { now = Date.now(), windowMs = 15 * 60e3 } = {}) {
+  if (!actor || !conversationId) return { ok: true, removed: [] };
+  const mine = read().pending.filter((p) => p.actor === actor && p.conversationId === conversationId && Number.isFinite(Date.parse(p.at)) && now - Date.parse(p.at) <= windowMs);
+  if (!mine.length) return { ok: true, removed: [] };
+  const latestAt = Math.max(...mine.map((p) => Date.parse(p.at)));
+  const latest = mine.filter((p) => (p.turnId && p.turnId === mine.find((q) => Date.parse(q.at) === latestAt).turnId) || Date.parse(p.at) === latestAt);
+  const removed = [];
+  for (const p of latest) {
+    const r = removePending(actor, p.id);
+    if (r && r.ok && r.removed) removed.push(p.text);
+  }
+  return { ok: true, removed };
+}
+
 export function clearPending(actor) {
   return mutate(state => {
     if (candidatePipelineEnabled()) {

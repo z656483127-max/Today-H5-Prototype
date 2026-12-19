@@ -9,7 +9,8 @@
 //     原样保留：plan 只把它们标成 mode='action'，不改其路由、时间解析、执行与回执。
 //   · blocking_question 最多 1 个；只有 action/deliver 模式、且缺的是「不问会做错」的信息时才有。
 // 合约文档：docs/plan/ResponsePlan-行为合约-20261217.md；黄金用例：server/tomorrow/response-plan.test.mjs。
-import { routeIntent, materialIntentOf, isMaterialRevisionText, doneStatement } from './intentRouter.js';
+import { routeIntent, materialIntentOf, isMaterialRevisionText, doneStatement, changeStatement } from './intentRouter.js';
+import { writeContextOf } from './chat/writeConsent.js';
 import { isGreetingOrAck, isQuestionLike, isExplicitRemember, noRecordTurn, isOneOffDirective } from './memory/autoCommit.js';
 
 export const RESPONSE_PLAN_VERSION = 1;
@@ -217,6 +218,13 @@ export function planResponse(input = {}) {
     }
   }
 
+  // ①b S2 分类补齐（docs/erzong/S2-判断收敛-影子普查.md）：改时间 / 取消已有的事是「办」，不是交付物也不是闲聊。
+  // 判定沿用路由层同一个 changeStatement（不另立句式规则）；改的对象是材料（提案/周报…）或在修订上一版材料时仍归交付。
+  const changeMaterial = materialIntentOf(body);
+  if (!(input.revisionContext && isMaterialRevisionText(body)) && !(changeMaterial && changeMaterial.material) && changeStatement(body)) {
+    return finish(set({ mode: 'action', needs_action: true, confidence: 'medium', reason: 'change_existing' }));
+  }
+
   // ② 交付：明确要一份东西（文档路由 / 产出动词+交付物 / 修订上一版 / 接住刚才的交付提议）。
   const question = isQuestionLike(body);
   const docRouted = !!(intent && intent.ok !== false && intent.intent === 'document');
@@ -239,6 +247,11 @@ export function planResponse(input = {}) {
       reason: docRouted ? 'document_route' : explicitDeliver ? 'explicit_deliverable' : revision ? 'revise_prior_material' : acceptOffer ? 'accept_offer' : 'material_request',
     }));
   }
+
+  // ②b S2 第 3 步：接着助手上一句说的（应了「要不要我帮你设个提醒？」、答了「提醒你什么事？」、更正刚建的那条）→ 这是在办事。
+  // 判定与写工具越界闸共用 chat/writeConsent.js（同一口径，只判一次）。
+  const writeCtx = !question && prior ? writeContextOf(raw, input.priorAssistantText || '') : null;
+  if (writeCtx) return finish(set({ mode: 'action', needs_action: true, confidence: 'medium', reason: writeCtx }));
 
   // ③ 重复附件：刚看过，没有新信息。
   if (input.repeatAttachment) {
