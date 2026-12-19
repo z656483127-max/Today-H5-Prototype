@@ -120,7 +120,14 @@
     while (banner.firstChild) banner.removeChild(banner.firstChild);
     var label = item.title || item.text || '到点提醒';
     var bPrefix = item.kind === 'routine' ? '例程提醒：' : (item.kind === 'task_due' ? '任务到期：' : '到点提醒：');
-    banner.appendChild(el('span', 'ntf-banner-text', bPrefix + label));
+    /* 二总融合 M4：文字分两行——模板一行 + 主控补的一句（到点后几秒才到，见 refreshBannerVoice） */
+    var body = el('span', 'ntf-banner-body');
+    body.appendChild(el('span', 'ntf-banner-text', bPrefix + label));
+    var sayText = voiceSay(item);
+    if (sayText) body.appendChild(el('span', 'ntf-banner-say', sayText));
+    banner.appendChild(body);
+    banner._id = String(item.id || '');
+    banner._say = sayText;
     var view = el('button', 'ntf-banner-btn', '查看'); view.type = 'button';
     view.addEventListener('click', function () { hideBanner(); openDrawer(); });
     var ok = el('button', 'ntf-banner-btn', '知道了'); ok.type = 'button';
@@ -129,6 +136,25 @@
     banner.hidden = false;
     clearTimeout(banner._t);
     banner._t = setTimeout(hideBanner, 12000);
+  }
+  function voiceSay(item) {
+    var v = item && item.voice;
+    return v && v.decision === 'SAY' && typeof v.say === 'string' ? v.say : '';
+  }
+  /* 横幅还开着、主控的那一句后到了：补进横幅并重新计时；没有就什么都不做（模板提醒早已显示） */
+  function refreshBannerVoice() {
+    if (!banner || banner.hidden || !banner._id || banner._say) return;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it && String(it.id) === banner._id && voiceSay(it)) {
+        var body = banner.querySelector('.ntf-banner-body');
+        if (body) body.appendChild(el('span', 'ntf-banner-say', voiceSay(it)));
+        banner._say = voiceSay(it);
+        clearTimeout(banner._t);
+        banner._t = setTimeout(hideBanner, 12000);
+        return;
+      }
+    }
   }
   function hideBanner() { if (banner) { banner.hidden = true; clearTimeout(banner._t); } }
 
@@ -142,13 +168,18 @@
     degradedReason = (opts && opts.stale) ? 'legacy' : (data && data.degraded === true ? 'partial' : '');
     renderBadge();
     if (drawer && !drawer.hidden) renderList();
+    refreshBannerVoice();
     if (!opts || !opts.skipBanner) {
       var seen = promptedIds();
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
         if (it && it.id && !it.seenAt && seen.indexOf(it.id) < 0) {
           markPrompted(it.id);
-          if (!firstLoad) showBanner(it);
+          if (!firstLoad) {
+            showBanner(it);
+            /* 主控补一句通常在到点后 1–3 秒写好：横幅弹出后再快速拉两次，拿到就补进横幅 */
+            if (!voiceSay(it)) { setTimeout(pollNow, 4000); setTimeout(pollNow, 10000); }
+          }
           break;
         }
       }
