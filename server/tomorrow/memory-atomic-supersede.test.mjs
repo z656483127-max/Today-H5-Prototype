@@ -8,7 +8,10 @@ import { createMemoryStore } from './memory.js';
 
 const NOW = Date.UTC(2026, 11, 19, 8, 0, 0);
 const fakeRelations = { grouped: () => ({ groups: {} }), upsertMany: () => ({ ok: true }), list: () => ({ ok: true, items: [] }), remove: () => ({ ok: true }) };
-const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 's3-'));
+// Windows 上 SQLite 句柄在进程退出前不释放，目录统一在最后尽力清理（删不掉不算失败）
+const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 's3-'));
+const dir = () => fs.mkdtempSync(path.join(ROOT, 'c-'));
+test.after(() => { try { fs.rmSync(ROOT, { recursive: true, force: true }); } catch { /* Windows 句柄未释放 */ } });
 const stores = {
   json: (d) => createMemoryStore({ filePath: path.join(d, 'memory.json'), mode: 'json', now: () => NOW, fts: false, relationStore: fakeRelations }),
   sqlite: (d) => createMemoryStore({ filePath: path.join(d, 'memory.json'), mode: 'sqlite', dbPath: path.join(d, 't.sqlite'), now: () => NOW, fts: false, relationStore: fakeRelations }),
@@ -27,7 +30,6 @@ for (const [kind, make] of Object.entries(stores)) {
     const prev = mem.profileSnapshot('u1').state.facts.find((f) => f.factId === old.fact.factId);
     assert.equal(prev.supersededBy, 'statement');
     assert.match(prev.supersededNote.reason, /更正/);
-    fs.rmSync(d, { recursive: true, force: true });
   });
 
   test(`${kind}：新值写不进（校验失败）→ 旧值不动；别人的、已失效的、不存在的 id 一律跳过`, () => {
@@ -40,6 +42,5 @@ for (const [kind, make] of Object.entries(stores)) {
     const r = mem.saveAs('chat', 'u1', { text: '他喜欢喝拿铁', scope: 'global', certainty: 'stated', source: 'test', supersedes: [{ factId: other.fact.factId }, { factId: 'fact-nope' }] });
     assert.ok(r.ok);
     assert.ok((mem.list({ actor: 'u2', scope: 'global' }).items || []).every((f) => f.expiresAt == null), '不能顶掉别人的事实');
-    fs.rmSync(d, { recursive: true, force: true });
   });
 }

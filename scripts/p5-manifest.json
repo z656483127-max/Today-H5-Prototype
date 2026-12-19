@@ -1063,7 +1063,7 @@
     "server/tomorrow/mem-badge-viz-unified.test.mjs": "922b55881702f18c6369cecc345ad9a14bcef405e5feaaa61075d652deeece19",
     "server/tomorrow/mem-candidate-content.test.mjs": "c02dd4d8fb3ff5e7be48fc9475305b1a3e32cfb2a8769f4abe5b6510871579c5",
     "server/tomorrow/memory-anchors.test.mjs": "dad78295724a1b66add2b139023ce039eeb967cbbfc48983a76a78784b4d4348",
-    "server/tomorrow/memory-atomic-supersede.test.mjs": "f1a37db409ba553945d531ecf7d852a30a047a96f590fbc0a23352552610b419",
+    "server/tomorrow/memory-atomic-supersede.test.mjs": "b1af89618ff9a5f9b441c7cea503d115ee813db6235ba9b1ef609b2b888f088c",
     "server/tomorrow/memory-auto-commit.test.mjs": "c8e3fc3a19a43f763d5f9b636f49f08b2ce1fa9cd09fd66fd4685e376f968a6d",
     "server/tomorrow/memory-changelog.test.mjs": "6a97c903706a4ea1576e848770c108b96e89d9193f02f97794d686c424150651",
     "server/tomorrow/memory-changes.test.mjs": "28cdb3981dfe13f01ca10350083f481b378fe7a5245c23d5f6a710a4c63527b3",
