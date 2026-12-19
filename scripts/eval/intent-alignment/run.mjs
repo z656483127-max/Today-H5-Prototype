@@ -11,7 +11,7 @@ import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : '1']] : acc), []));
@@ -79,7 +79,7 @@ async function snapshot() {
     getJson('/api/tomorrow/tasks'), getJson('/api/tomorrow/events'), getJson('/api/tomorrow/routines'), getJson('/api/tomorrow/agent-tasks'),
     getJson('/api/tomorrow/artifacts'), getJson('/api/tomorrow/memory?scope=global'), getJson('/api/tomorrow/extract'),
   ]);
-  const { isOpenTask } = await import(path.join(ROOT, 'server/tomorrow/taskOpen.js'));
+  const { isOpenTask } = await import(pathToFileURL(path.join(ROOT, 'server/tomorrow/taskOpen.js')).href);
   const map = (list, sig) => new Map(list.map((x) => [String(x.id || x.taskId || x.hash || x.factId), sig(x)]));
   return {
     task: map(itemsOf(tasks), (t) => ({ open: isOpenTask(t), sig: JSON.stringify([t.name || t.title, t.dueAt, t.duePrecision, t.description]), name: t.name || t.title })),
@@ -209,7 +209,7 @@ const CHECK_SOURCES = {
 async function runCheck(step) {
   const src = CHECK_SOURCES[step.what];
   if (!src) return { pass: false, detail: 'unknown check ' + step.what };
-  if (!OPEN_TASK) OPEN_TASK = (await import(path.join(ROOT, 'server/tomorrow/taskOpen.js'))).isOpenTask;
+  if (!OPEN_TASK) OPEN_TASK = (await import(pathToFileURL(path.join(ROOT, 'server/tomorrow/taskOpen.js')).href)).isOpenTask;
   const list = itemsOf(await getJson(src[0])).filter((x) => !src[2] || src[2](x));
   const re = step.match ? new RegExp(step.match, 'u') : null;
   const n = list.filter((x) => !re || re.test(String(src[1](x) || ''))).length;
@@ -270,7 +270,7 @@ async function runDialog(d, write) {
 }
 
 async function main() {
-  const { issueSession } = await import(path.join(ROOT, 'server/p5/auth.js'));
+  const { issueSession } = await import(pathToFileURL(path.join(ROOT, 'server/p5/auth.js')).href);
   TOKEN = issueSession('demo-operator', { secret: SECRET, ttlMs: 24 * 3600e3 });
   const sha = execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim();
   const meta = { type: 'meta', startedAt: new Date().toISOString(), build: sha, dialogsVersion: DIALOGS.version, profile: profileName,
