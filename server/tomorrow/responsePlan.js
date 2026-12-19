@@ -9,7 +9,7 @@
 //     原样保留：plan 只把它们标成 mode='action'，不改其路由、时间解析、执行与回执。
 //   · blocking_question 最多 1 个；只有 action/deliver 模式、且缺的是「不问会做错」的信息时才有。
 // 合约文档：docs/plan/ResponsePlan-行为合约-20261217.md；黄金用例：server/tomorrow/response-plan.test.mjs。
-import { routeIntent, materialIntentOf, isMaterialRevisionText, doneStatement } from './intentRouter.js';
+import { routeIntent, materialIntentOf, isMaterialRevisionText, doneStatement, changeStatement } from './intentRouter.js';
 import { isGreetingOrAck, isQuestionLike, isExplicitRemember, noRecordTurn, isOneOffDirective } from './memory/autoCommit.js';
 
 export const RESPONSE_PLAN_VERSION = 1;
@@ -215,6 +215,13 @@ export function planResponse(input = {}) {
     if (intent.decision === 'ask' && Array.isArray(intent.asks) && intent.asks.length) {
       return finish(set({ mode: 'chat', needs_clarification: true, blocking_question: String(intent.asks[0]), confidence: 'low', reason: 'router_ambiguous:' + (intent.reasonCode || '') }));
     }
+  }
+
+  // ①b S2 分类补齐（docs/erzong/S2-判断收敛-影子普查.md）：改时间 / 取消已有的事是「办」，不是交付物也不是闲聊。
+  // 判定沿用路由层同一个 changeStatement（不另立句式规则）；改的对象是材料（提案/周报…）或在修订上一版材料时仍归交付。
+  const changeMaterial = materialIntentOf(body);
+  if (!(input.revisionContext && isMaterialRevisionText(body)) && !(changeMaterial && changeMaterial.material) && changeStatement(body)) {
+    return finish(set({ mode: 'action', needs_action: true, confidence: 'medium', reason: 'change_existing' }));
   }
 
   // ② 交付：明确要一份东西（文档路由 / 产出动词+交付物 / 修订上一版 / 接住刚才的交付提议）。

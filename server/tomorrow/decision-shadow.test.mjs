@@ -36,3 +36,17 @@ test('记录行只含判定与原因码，不含原话；prepareReply 的规则�
   assert.ok(line.startsWith(DECISION_SHADOW_PREFIX));
   assert.ok(!line.includes('小满') && !line.includes('游泳包'));
 });
+
+test('S2 分类补齐：改时间 / 取消已有的事 → 计划判「办·改已有」，不再误判成交付物；修订上一版材料仍是交付', async () => {
+  const { planResponse } = await import('./responsePlan.js');
+  for (const t of ['改成11点', '取消明天的面试', '把买牛奶改到后天']) {
+    const p = planResponse({ text: t });
+    assert.equal(p.mode, 'action', t);
+    assert.equal(p.reason, 'change_existing', t);
+    assert.equal(p.artifact_allowed, false, t + '：改时间的轮不给生成文件');
+  }
+  const rev = planResponse({ text: '把这份方案的第二段改成三条要点', revisionContext: true });
+  assert.notEqual(rev.reason, 'change_existing');
+  assert.equal(planResponse({ text: '把客户提案改成给客户看的版本' }).mode, 'deliver', '改的是材料：仍是交付');
+  assert.equal(planResponse({ text: '今天天气怎么样' }).mode, 'answer');
+});
