@@ -205,3 +205,19 @@ test('M4 铃铛读口（views/inbox）：SAY 才带出 voice，PASS/FALLBACK/没
   assert.deepEqual(Object.keys(mapInboxItem({ ...base, voice: { decision: 'PASS', say: '' } })), plainKeys);
   assert.deepEqual(Object.keys(mapInboxItem({ ...base, voice: { decision: 'FALLBACK', reason: 'timeout' } })), plainKeys);
 });
+
+test('数据安全：注销清除时，带主控补一句（voice）的到点通知按 owner 删干净，别人的保留', async () => {
+  const { purgeAdditionalDomains } = await import('./application/ownerPurge.js');
+  const { dir, env } = tempEnv();
+  const pEnv = { STORE_DATA_DIR: dir, TOMORROW_WORK_NOTIFICATIONS_PATH: env.TOMORROW_WORK_NOTIFICATIONS_PATH };
+  recordNotifications([entry('e1', NOW - 1000, '接小满放学'), { ...entry('e2', NOW - 1000, '交电费'), owner: 'u2' }], { nowMs: NOW, env });
+  const mine = listNotifications('u1', { env }).items[0];
+  const { annotateNotificationVoice } = await import('./workDeliveryStore.js');
+  assert.equal(annotateNotificationVoice('u1', mine.id, { decision: 'SAY', say: '游泳包别忘了' }, { env }).changed, 1);
+  const res = purgeAdditionalDomains('u1', pEnv).find((r) => r.name === 'work-notifications');
+  assert.ok(res && !res.failed, JSON.stringify(res));
+  assert.equal(listNotifications('u1', { env, includeRevoked: true }).items.length, 0);
+  assert.equal(listNotifications('u2', { env }).items.length, 1);
+  assert.ok(!fs.readFileSync(env.TOMORROW_WORK_NOTIFICATIONS_PATH, 'utf8').includes('游泳包'), '补的那句话也随记录删除');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

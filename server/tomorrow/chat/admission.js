@@ -429,8 +429,8 @@ export function storeCompletedTurnMemory({ actor, requireReview = false, text, c
     // 2026-12-12 语义闸（A 方案）：侧聊只沉淀"用户陈述的事实/结论"。
     // 问句、助手"没听你提过/没有记录"类错误回复一律跳过——否则注入后模型看到"问句"更困惑。
     if (!sideSemanticGate(sideText) || isJunkFact(sideText)) {
-      // 可观测：跳过原因能回溯（cc 式：静默 = 永远不知道坏了）
-      try { console.warn('[chat] memory.side_skip:', JSON.stringify({ conversationId, reason: 'semantic_gate', text: String(sideText).slice(0, 60) })); } catch (_) { /* logging 失败不影响 */ }
+      // 可观测：跳过原因能回溯（cc 式：静默 = 永远不知道坏了）；日志不带他的原话，只记长度（数据安全核对 2026-12-19）
+      try { console.warn('[chat] memory.side_skip:', JSON.stringify({ conversationId, reason: 'semantic_gate', chars: String(sideText).length })); } catch (_) { /* logging 失败不影响 */ }
     } else {
       try {
         const saved = createMemoryStore().saveAs('chat', actor, {

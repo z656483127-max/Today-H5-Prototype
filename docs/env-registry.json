@@ -2313,6 +2313,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_SYSTEM_RECEIPTS",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "beta",
+      "owner": "cc",
+      "since": "2026-12-19",
+      "reviewBy": "2027-03-19",
+      "description": "=1 S1 系统回执：办事类工具（建/改/取消/标完成）的成败由代码按执行结果写回执，模型自己的「已经取消/改好了」不发，只保留它的自然补充；默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_TASK_BOARD",
       "category": "feature-flag",
       "default": "1",
