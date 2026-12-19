@@ -65,3 +65,10 @@ test('省略主语的更正（「说错了，是杭州」）：上一句是关�
   assert.equal(correctionContext({ text: '是杭州', memoryGate: skip, previous: '我在上海工作' }), null, '不是更正口吻');
   assert.equal(correctionContext({ text: '说错了，是杭州', memoryGate: { action: 'candidate', reason: 'x' }, previous: '我在上海工作' }), null, '记忆门已放行的不改');
 });
+
+test('更正轮：新值字面出现在更正原话里的那条按「他说的」算（不因模型标 guess 进待确认）', async () => {
+  const { correctionStated } = await import('./chat/admission.js');
+  assert.equal(correctionStated({ text: '用户在杭州工作', certainty: 'inferred' }, '说错了，是杭州').certainty, 'stated');
+  assert.equal(correctionStated({ text: '用户在上海工作', certainty: 'inferred' }, '说错了，是杭州').certainty, 'inferred');
+  assert.equal(correctionStated({ text: '用户在杭州工作', certainty: 'inferred' }, '不对').certainty, 'inferred');
+});

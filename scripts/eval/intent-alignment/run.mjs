@@ -194,11 +194,13 @@ async function deleteMemoryMatching(pattern) {
   });
   return r.ok ? { ok: true, status: r.status } : { ok: false, status: r.status };
 }
+let OPEN_TASK = null;
 const CHECK_SOURCES = {
   memory: ['/api/tomorrow/memory?scope=global', (x) => x.text],
   pending: ['/api/tomorrow/extract', (x) => x.text],
   events: ['/api/tomorrow/events', (x) => x.title + ' ' + x.start],
   tasks: ['/api/tomorrow/tasks', (x) => (x.name || x.title) + ' ' + (x.status || '') + ' ' + (x.disposition || '')],
+  openTasks: ['/api/tomorrow/tasks', (x) => (x.name || x.title), (x) => OPEN_TASK(x)],
   routines: ['/api/tomorrow/routines', (x) => x.title + ' ' + JSON.stringify(x.schedule) + ' ' + x.enabled],
   artifacts: ['/api/tomorrow/artifacts', (x) => x.title || x.filename],
   notifications: ['/api/tomorrow/views/inbox', (x) => (x.title || x.text || '') + ' ' + (x.kind || '')],
@@ -207,7 +209,8 @@ const CHECK_SOURCES = {
 async function runCheck(step) {
   const src = CHECK_SOURCES[step.what];
   if (!src) return { pass: false, detail: 'unknown check ' + step.what };
-  const list = itemsOf(await getJson(src[0]));
+  if (!OPEN_TASK) OPEN_TASK = (await import(path.join(ROOT, 'server/tomorrow/taskOpen.js'))).isOpenTask;
+  const list = itemsOf(await getJson(src[0])).filter((x) => !src[2] || src[2](x));
   const re = step.match ? new RegExp(step.match, 'u') : null;
   const n = list.filter((x) => !re || re.test(String(src[1](x) || ''))).length;
   const pass = (step.count === undefined || n === step.count) && (step.min === undefined || n >= step.min) && (step.max === undefined || n <= step.max);
