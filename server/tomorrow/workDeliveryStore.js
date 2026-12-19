@@ -261,6 +261,32 @@ export function revokeNotifications(owner, decisions = [], { nowMs = Date.now(),
   } catch (error) { return { ok: false, revoked: 0, ...failureOf(error) }; }
 }
 
+// 二总融合 M4：给一条有效通知挂主控的一句话（voice：{decision, say, why, at, ms}）。只写 voice 字段，不动去重键/已读/作废。
+// 已作废、不存在或已挂过 → changed=0（一条通知只问一次主控，不重试）。读取/校验/写入失败 → {ok:false}，原文件不变。
+export function annotateNotificationVoice(owner, id, voice, { env = process.env } = {}) {
+  if (!isNonEmptyString(owner) || !isNonEmptyString(id) || !isPlainObject(voice)) return { ok: false, changed: 0, code: WORK_NOTIFICATIONS_ERROR_CODES.CORRUPT, message: 'voice 参数不合法' };
+  const clean = {
+    decision: String(voice.decision || '').slice(0, 12),
+    say: typeof voice.say === 'string' ? voice.say.slice(0, 80) : '',
+    why: typeof voice.why === 'string' ? voice.why.slice(0, 80) : '',
+    ...(typeof voice.reason === 'string' ? { reason: voice.reason.slice(0, 40) } : {}),
+    at: isNotificationDateString(voice.at) ? voice.at : new Date().toISOString(),
+    ms: Number.isFinite(Number(voice.ms)) ? Math.max(0, Math.round(Number(voice.ms))) : 0,
+  };
+  const file = workNotificationsPath(env);
+  try {
+    let changed = 0;
+    withFileLock(file, () => {
+      const s = readStore(file);
+      const it = s.items.find((x) => x.owner === String(owner) && String(x.id) === String(id));
+      if (!it || it.revokedAt || it.voice) return;
+      it.voice = clean; changed = 1;
+      persistOrThrow(file, s);
+    });
+    return { ok: true, changed };
+  } catch (error) { return { ok: false, changed: 0, ...failureOf(error) }; }
+}
+
 // 当前仍有有效通知的 owner 列表（unreadOnly:true 时只算未读，投递 tick 用于清理残留未读候选）；
 // 损坏/读失败时抛错（由调用方如实处理）。
 export function notificationOwners(env = process.env, { unreadOnly = false } = {}) {
@@ -340,6 +366,7 @@ function notificationRecordProblem(record) {
   if (Object.hasOwn(record, 'failed') && typeof record.failed !== 'boolean') return 'failed 必须是布尔值';
   if (Object.hasOwn(record, 'revokedAt') && record.revokedAt !== null && !isNotificationDateString(record.revokedAt)) return 'revokedAt 必须是 null 或有效时间字符串';
   if (Object.hasOwn(record, 'revokedReason') && typeof record.revokedReason !== 'string') return 'revokedReason 必须是字符串';
+  if (Object.hasOwn(record, 'voice') && !isPlainObject(record.voice)) return 'voice 必须是对象';
   if (Object.hasOwn(record, 'sourceObject')) {
     const so = record.sourceObject;
     if (!isPlainObject(so)) return 'sourceObject 必须是对象';

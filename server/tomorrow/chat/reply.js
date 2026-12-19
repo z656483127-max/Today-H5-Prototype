@@ -1,5 +1,6 @@
 import { complete, streamText, createPromptPrefixTracker, readCacheUsage, SUITE_MODEL, hasFileContentPart, stripFileParts } from '../../../lib/llm.js';
 import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
+import { assemblePersona, layeredPromptEnabled } from './promptLayers.js';
 import { TOOLS, MEMORY_TOOLS, AGENT_TOOLS, CALC_TOOLS, calcStatement, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
 import { screenVoice } from '../application/voiceDetect.js';
@@ -1051,7 +1052,7 @@ export function responsePlanFor({ history, taskTurns = null, intent = null, last
   }
 }
 
-export function prepareReply({ changesText = '', memoryTools = false, agentTools = false, calcTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, workMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareReply({ workingSet = null, changesText = '', memoryTools = false, agentTools = false, calcTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, workMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
   /* P1-E：把真实的轮次上下文（owner + turnId + conversationId）随 reply 带回给 generateReply，
      仅用于判断留痕 refs 与同轮去重（不改变 SSE 事件字段/顺序，也不进前端载荷）。 */
@@ -1066,7 +1067,9 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
   }
 
-  const persona = systemPrompt();
+  // 二总融合 M1：分层装配（开关关 → 原人设逐字不变）
+  const layered = layeredPromptEnabled() ? assemblePersona({ persona: systemPrompt(), actor: workMeta && workMeta.actor }) : null;
+  const persona = layered ? layered.persona : systemPrompt();
   /* P0-1：style 动态段 append 在静态前缀之后（前缀逐字不变，保前缀缓存）；
      引导与记忆仍排在其后——追问约束/事实的优先级高于风格。 */
   const learned = typeof learnedStyle === 'string' ? learnedStyle.trim() : '';
@@ -1275,7 +1278,9 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   const candidateSaid = !autoCommitEnabled() && !rememberNotice && Array.isArray(history) && history.some((m) => m && m.role === 'assistant' && /候选|记忆页确认/.test(String(m.content || '')));
   const candidateOnce = candidateSaid ? '【候选已提过】本会话已经告诉过他"顺口说的先记成候选、去记忆页确认"，这次不要再提候选/记忆页/确认，直接自然接话；也别说「记下了/记着/记住了」（它还只是候选）。' : '';
   const changesBlock = typeof changesText === 'string' ? changesText.trim() : '';
-  let guidanceText = [earlierText, changesBlock, guidance, materialBlock, askText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
+  // 二总融合 M2：工作集排在动态尾段最前（核心→场景→工作集→本轮事实/引导）；开关关时 workingSet 为 null
+  const wsText = workingSet && typeof workingSet.text === 'string' ? workingSet.text : '';
+  let guidanceText = [wsText, earlierText, changesBlock, guidance, materialBlock, askText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
   // Q2：「取消明天的面试 / 牛奶改到后天」且有任务清单 → 开工具，模型才能调 task_cancel / task_reschedule
@@ -1384,7 +1389,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       // 真机交叉验证（2026-12-07，e2e-all 连跑）：长对话里整段引导被回退掉 → 任务清单没了、改任务引导没了，模型照旧说「去任务页」。
       // 退一步只保留这几条，宁可少带几轮旧消息（窗口外旧轮已有前情摘要）。
       // 前情摘要也是本轮事实：窗口外旧轮的唯一副本，丢了就等于忘了（cc 2026-12-07：提示词加一行后 16k 窗口下被回退丢掉，p5 抓到）
-      const essential = [earlierText, changesBlock, episodeText, taskText, materialBlock, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide, searchGuide, agentText, attachEarlier].filter(Boolean).join('\n\n');
+      const essential = [wsText, earlierText, changesBlock, episodeText, taskText, materialBlock, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide, searchGuide, agentText, attachEarlier].filter(Boolean).join('\n\n');
       const kept = essential ? fitChatContext({ persona: personaBase, tail: essential, history, memory, tools }) : null;
       context = kept && kept.ok ? kept : baseline;
     }
@@ -1459,6 +1464,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
     injected: String(context.messages?.[0]?.content || '').includes(earlierText) } : null;
   return { ...context, ...(earlierStats ? { memories: { ...context.memories, earlier: earlierStats } } : {}),
     ...(workMetaOut ? { workMeta: workMetaOut } : {}),
+    ...(layered || workingSet ? { promptLayers: { ...(layered ? layered.layers : { version: null }), ...(workingSet ? { workingSet: { version: workingSet.version, hash: workingSet.hash, hashes: workingSet.hashes, counts: workingSet.counts } } : {}) } } : {}),
     ...(fileFallback ? { fileFallback } : {}),
     model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}), ...(autoDispatch ? { autoDispatch } : {}), ...(suite ? { suite, fallbackTools: gateAskTool(withoutArtifactTools(normalTools, plan), plan) } : {}), ...(plan ? { responsePlan: plan } : {}) };
 }

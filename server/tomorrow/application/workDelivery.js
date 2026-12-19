@@ -439,6 +439,12 @@ export function pushCategoryFor(kind) {
 // 2026-12-15（R8.8）：到点提醒 → 系统 Web Push。此前 work_delivery 只记站内通知（不主动发系统推送），
 // 用户说「一分钟后提醒我睡觉」到点手机没动静。这里每次 work_delivery tick（30s）把已到点、尚未推过的
 // event reminder 通知用现有 pushService 发出（consent/订阅/去重/端点失效清理沿用 deliver；dedupKey 每人每事件一次）。
+// 二总融合 M4：主控补的一句（只有 voice.decision=SAY 才有；没有 voice 字段时为空串，推送正文逐字不变）
+export const VOICE_HOLD_MS = 9000;
+function voiceLine(it) {
+  const v = it && it.voice;
+  return v && v.decision === 'SAY' && typeof v.say === 'string' && v.say.trim() ? '\n' + v.say.trim() : '';
+}
 export async function pushDueReminders({ now = Date.now(), env = process.env, actors = null } = {}) {
   let owners = Array.isArray(actors) ? actors.slice() : null;
   if (!owners) {
@@ -490,6 +496,8 @@ export async function pushDueReminders({ now = Date.now(), env = process.env, ac
       const fireMs = Date.parse(it.fireAt || '');
       if (!Number.isFinite(fireMs) || fireMs > now) continue;
       if (now - fireMs > 24 * 3600e3) continue; // 只补推 24h 内到点的（更早的站内通知仍在）
+      // 二总融合 M4：主控补一句开着时，刚到点、还没问完主控的先等一下（最多 VOICE_HOLD_MS，超时后照模板发，绝不漏发）
+      if (env.TOMORROW_REMINDER_VOICE === '1' && !it.voice && now - fireMs < VOICE_HOLD_MS) continue;
       if (!remindAllowed) { suppressed += 1; continue; }
       const category = pushCategoryFor(it.kind); // reminder / routine / task_due → pushRemind（由 deliver 再次按 consent[category] 校验）
       // task_due 用与 push_guardian 完全相同的 dedupKey（push|actor|taskId|date）：两种 tick 谁先发谁赢，另一条自动 dedup。
@@ -501,7 +509,7 @@ export async function pushDueReminders({ now = Date.now(), env = process.env, ac
       try {
         const r = await svc.deliver({
           actor,
-          payload: { title: (isTaskDue ? '任务到期 · ' : (isRoutine ? '定时提醒 · ' : '日程提醒 · ')) + String(it.title || (isTaskDue ? '任务' : (isRoutine ? '定时任务' : '日程'))), body: String(it.text || ((isTaskDue ? '到点提醒：' : (isRoutine ? '定时任务到点：' : '到点提醒：')) + (it.title || ''))).slice(0, 180), tag: 'tomorrow-' + (isTaskDue ? 'task-' : (isRoutine ? 'routine-' : 'reminder-')) + String(it.id || '') },
+          payload: { title: (isTaskDue ? '任务到期 · ' : (isRoutine ? '定时提醒 · ' : '日程提醒 · ')) + String(it.title || (isTaskDue ? '任务' : (isRoutine ? '定时任务' : '日程'))), body: (String(it.text || ((isTaskDue ? '到点提醒：' : (isRoutine ? '定时任务到点：' : '到点提醒：')) + (it.title || ''))) + voiceLine(it)).slice(0, 180), tag: 'tomorrow-' + (isTaskDue ? 'task-' : (isRoutine ? 'routine-' : 'reminder-')) + String(it.id || '') },
           target: isTaskDue ? ('/tomorrow.html?task=' + encodeURIComponent(String(it.refId || ''))) : ('/tomorrow.html?notif=' + encodeURIComponent(String(it.id || ''))),
           dedupKey,
           vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },

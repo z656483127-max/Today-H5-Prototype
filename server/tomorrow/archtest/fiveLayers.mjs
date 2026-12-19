@@ -266,6 +266,13 @@ additions.set('server/tomorrow/readModels/proactiveShadow.js', 3);
 additions.set('server/tomorrow/readModels/semanticShadow.js', 3); // 任务卡 20261217-02 P1：语义判断影子（经 L2 judge/semanticJudgement + 影子日志存储），由 L4 application/chat 接线
 additions.set('server/tomorrow/chat/receiptStatus.js', 3); // 任务卡 20261217-03：执行回执 → 模型副本里的权威状态（读 L3 日程存储/投递记录），由 L3 chat/turn、chat/context 消费
 additions.set('server/tomorrow/application/proactiveShadow.js', 4);
+// 二总融合 M1–M4（2026-12-19，docs/erzong/SPEC-01）：分层装配与工作集是 L2 纯装配（被 L2 reply / L3 context 读）；
+// 轮次快照是纯数据（被 L4 chat 与 store 事件命令共用）；到点提醒主控：判定+一次模型调用 L3，编排 L4。
+additions.set('server/tomorrow/chat/promptLayers.js', 2);
+additions.set('server/tomorrow/chat/workingSet.js', 2);
+additions.set('server/tomorrow/events/turnSnapshot.js', 'shared-contract');
+additions.set('server/tomorrow/readModels/reminderVoice.js', 3);
+additions.set('server/tomorrow/application/reminderVoice.js', 4);
 additions.set('server/tomorrow/readModels/verifier.js', 3); // A4 检查员：判断+日志 L3（经 L2 角色） // M3 画像应用层门面（cc 2026-12-08）
 additions.set('server/tomorrow/taskOpen.js', 'shared-contract');
 // cc 2026-12-06 像人一样分轻重：任务显著度唯一口径（今天卡/对话/旧 feed 共用）+ 卡片反馈→任务处置同步（应用服务）

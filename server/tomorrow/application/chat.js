@@ -20,7 +20,8 @@ import { qualityEmit } from '../quality/turn.js';
 import { createQualityPrecheck } from '../quality/precheck.js';
 import { runWithModelFallback } from '../contracts/modelFallback.js';
 import { createModelFallbackRecorder } from './modelFallback.js';
-import { recordChatTurn, recordVoiceTurn, recordInjectionEvent } from '../../store/eventCommands.js';
+import { recordChatTurn, recordVoiceTurn, recordInjectionEvent, recordTurnSnapshotEvent } from '../../store/eventCommands.js';
+import { turnSnapshotOf, turnSnapshotEnabled } from '../events/turnSnapshot.js';
 import { injectionSnapshotOf } from '../memory/injectionSnapshot.js';
 import { prefetchSemanticRecall } from '../memory/semanticIndex.js';
 import { startSemanticShadow } from '../readModels/semanticShadow.js'; // 任务卡 20261217-02 P1：语义判断影子期（TOMORROW_SEMANTIC_JUDGE=shadow，默认关）
@@ -310,6 +311,7 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
 
 async function runChatInner(turn, noTools, signal, emit, toolContext = null, thinking) {
   const { actor, turnId, conversationId, replay } = turn;
+  const turnStartedAt = Date.now();
   // P0-4：本轮领域事件 → receipts（只随本轮 assistant 消息落库；不改 SSE 事件本身）。
   const receiptCollector = createReceiptCollector();
   const baseEmit = emit;
@@ -451,6 +453,10 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     }
     emit('turn.completed', { turnId, messageId: assistant.item.id, model: { ...model, requestMode: mode }, chars: text.length, tools });
     completed = true;
+    // 二总融合 M3：轮次快照（开关关不写；失败不阻断收尾）
+    if (turnSnapshotEnabled()) {
+      try { recordTurnSnapshotEvent({ actor, conversationId: conversationId || null, turnId, snapshot: turnSnapshotOf({ turnId, conversationId, reply, tools, receipts: (assistant.item && assistant.item.receipts) || [], mode, chars: text.length, startedAt: turnStartedAt, usage: generated.usage || null }) }); } catch { /* 快照失败不阻断 */ }
+    }
     for (const [event, data] of deferredBeforeEmotion) { try { baseEmit(event, data); } catch { /* 观察事件失败不阻断 */ } }
     emitEmotion(turn, signal, emit);
     for (const [event, data] of deferredAfterEmotion) { try { baseEmit(event, data); } catch { /* 观察事件失败不阻断 */ } }

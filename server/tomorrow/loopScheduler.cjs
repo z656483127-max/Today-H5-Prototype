@@ -54,6 +54,7 @@ function createLoopScheduler(options = {}) {
   const loopAlertAt = new Map();
 
   const load = (specifier, depKey) => (deps[depKey] ? Promise.resolve(deps[depKey]) : import(specifier));
+  let voiceInFlight = false; // 二总融合 M4：到点提醒主控同时只跑一批
 
   function definitions() {
     const guardianMs = () => envInt(env, 'GUARDIAN_INTERVAL_MS', DEFAULT_GUARDIAN_MS, 1000);
@@ -215,6 +216,16 @@ function createLoopScheduler(options = {}) {
             run: async ({ at }) => {
               const r = await mod.runWorkDeliveryTick({ now: at, env });
               if (r.added > 0 || r.errors > 0) log.log(`[guardian] 工作域到点投递：owners=${r.owners} 新增=${r.added} 已存在=${r.skipped} 失败=${r.errors}`);
+              // 二总融合 M4（TOMORROW_REMINDER_VOICE=1，默认关）：刚到点的提醒交主控看一眼、补一句。
+              // 不阻塞投递 tick（后台跑，同时只跑一批）；推送对还没问完的最多等 VOICE_HOLD_MS，之后照模板发。
+              if (env.TOMORROW_REMINDER_VOICE === '1' && !voiceInFlight) {
+                voiceInFlight = true;
+                load('./application/reminderVoice.js', 'reminderVoice')
+                  .then((voice) => voice.voiceDueNotifications({ now: Date.now(), env }))
+                  .then((v) => { if (v && v.asked > 0) log.log(`[guardian] 到点提醒主控：问=${v.asked} 补一句=${v.say} 不补=${v.pass} 模板兜底=${v.fallback} 失败=${v.errors}`); })
+                  .catch((error) => log.log(`[guardian] 到点提醒主控失败：${errorText(error)}`))
+                  .finally(() => { voiceInFlight = false; });
+              }
               // 2026-12-15（R8.8）：到点提醒补发系统推送（同一 30s tick；consent/订阅/去重由 pushService 负责）。
               try {
                 if (typeof mod.pushDueReminders === 'function') {

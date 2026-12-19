@@ -173,3 +173,21 @@ export function reminderContextText(actor, { nowMs = Date.now(), deps = null } =
   return REMINDER_CONTEXT_HEAD + '\n' + (lines.length ? lines.join('\n') + '\n' : '未来 7 天没有待响的提醒，最近 12 小时也没有到点的。\n') + (tail ? '（' + tail + '）\n' : '') +
     '未来 7 天还没到点的提醒都列在上面' + (later > 0 ? '（除了上面说的更晚的几条）' : '') + '：问到提醒还在不在、几点响就按这份答，没列出的（删了或没建）别说还在。他没问就不用主动报。';
 }
+
+// 二总融合 M2 工作集：将要响的提醒（结构化，供 chat/workingSet 的「承诺」槽）。只读；读失败返回 null（不断言在或不在）。
+export function upcomingReminderItems(actor, { nowMs = Date.now(), horizonMs = 48 * 3600e3, limit = 3, deps = null } = {}) {
+  let rows;
+  try {
+    rows = deps && typeof deps.listEvents === 'function' ? deps.listEvents(actor)
+      : (storeBackend === 'sqlite' ? listScheduleEvents(actor) : null);
+  } catch { rows = null; }
+  if (!Array.isArray(rows)) return null;
+  const out = [];
+  for (const event of rows) {
+    if (!event || event.recurring || !Array.isArray(event.reminders) || !event.reminders.length) continue;
+    for (const at of liveFireTimes(event)) {
+      if (at > nowMs && at <= nowMs + horizonMs) out.push({ id: event.id, title: String(event.title || '提醒'), at, atText: timeText(at) });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at).slice(0, limit);
+}

@@ -3,6 +3,7 @@
 import { calendarSourceOf, chatSourceOf, memorySourceOf, memoryVersionSourceOf, decideEventSource, planSourceOf, voiceSourceOf } from '../tomorrow/judge/eventSource.js';
 import { recordEvent, recordFeedbackEvent } from '../tomorrow/events/record.js';
 import { injectionAuditText } from '../tomorrow/memory/injectionSnapshot.js';
+import { turnSnapshotText } from '../tomorrow/events/turnSnapshot.js';
 export { retireChatTurnEvents } from '../tomorrow/events/record.js';
 
 export function commitEventDecision(decision) {
@@ -61,6 +62,18 @@ export function recordInjectionEvent({ actor, conversationId = null, turnId = nu
       publish: false,
       sourceKey: 'memory-inject:' + String(conversationId || 'main') + ':' + String(turnId || ''),
     });
+  } catch (error) {
+    return { ok: false, error: String((error && error.message) || error) };
+  }
+}
+
+// 二总融合 M3：轮次快照落 system 事件（只含版本/哈希/计数/工具名；sourceKey 按 会话+轮 派生，重放幂等）。
+export function recordTurnSnapshotEvent({ actor, conversationId = null, turnId = null, snapshot = null } = {}) {
+  if (!actor || !snapshot || !snapshot.hash) return { ok: false, skipped: true };
+  const text = turnSnapshotText(snapshot);
+  if (!text) return { ok: false, skipped: true };
+  try {
+    return recordEvent({ actor, channel: 'system', text, depth: 'shallow', publish: false, sourceKey: 'turn-snapshot:' + String(conversationId || 'main') + ':' + String(turnId || '') });
   } catch (error) {
     return { ok: false, error: String((error && error.message) || error) };
   }

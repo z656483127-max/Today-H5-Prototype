@@ -29,7 +29,9 @@ import { rrfFuse, CONCEPT_RECALL_WEIGHTS } from '../memory/fusion.js';
 import { updateMemoryByTool, forgetMemoryByTool } from '../memory/memoryTools.js';
 import { detectFactEpisodeConflicts, conflictNoteText } from '../memory/conflictReconcile.js';
 import { withMaterialAnalysisGuide } from './materialAnalysis.js';
-import { reminderContextText } from './receiptStatus.js';
+import { reminderContextText, upcomingReminderItems } from './receiptStatus.js';
+import { buildWorkingSet, workingSetEnabled } from './workingSet.js';
+import { listNotifications } from '../workDeliveryStore.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -205,6 +207,7 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
       conflictNote,
     });
     // 供 prepareOwnerReply 判断是否要挂记忆工具（含目录时必须有 list_memory_topics / memory_search(topic)）
+    try { Object.defineProperty(dynamic, 'workingFacts', { value: everyTurn, enumerable: false }); } catch (_) { /* 工作集只读透传（不可枚举：既有记忆对象键集不变） */ }
     try { dynamic.catalogUsed = catalogUsed; dynamic.conceptMeta = conceptMeta; dynamic.conflictNote = conflictNote; dynamic.conflictSuppressProfile = conflictSuppressProfile; } catch (_) { /* 只是透传标记 */ }
     return dynamic;
   } catch (_) {
@@ -352,6 +355,28 @@ function sideSummariesOf(facts) {
     && f.source.startsWith('side:'));
 }
 
+// 二总融合 M2：工作集（固定 6 槽，只读）。每个来源单独兜底：读失败的槽为空（写「无」），不阻断对话。
+function loadOwnerWorkingSet(actor, { memory = null, remembered = null, spokenDone = null, nowMs = Date.now() } = {}) {
+  let tasks = [];
+  try {
+    const rows = (storeForOwner(actor).tasks.list({ limit: 50 }) || []).filter(isOpenTask).map((t) => ({ t, s: taskSalience(t, { now: nowMs }) }));
+    tasks = rankBySalience(rows.filter((r) => r.s.phase !== 'dormant')).map(({ t }) => ({ id: t.id, name: String(t.name || t.title || '').trim(), dueText: dueText(t, nowMs).split('，')[0] })).filter((t) => t.name);
+  } catch (_) { tasks = []; }
+  let reminders = [];
+  try { reminders = upcomingReminderItems(actor, { nowMs }) || []; } catch (_) { reminders = []; }
+  let fired = [];
+  try { fired = listNotifications(actor, { sinceMs: nowMs - 24 * 3600e3, limit: 5 }).items.filter((n) => Date.parse(n.fireAt) <= nowMs); } catch (_) { fired = []; }
+  const evidence = [];
+  if (remembered && remembered.text) evidence.push({ text: '刚记住：' + remembered.text, ref: 'fact:' + String(remembered.factId || '') });
+  if (spokenDone && spokenDone.name) evidence.push({ text: '刚标完成：' + spokenDone.name, ref: 'task:' + String(spokenDone.taskId || '') });
+  return buildWorkingSet({ facts: (memory && memory.workingFacts) || [], tasks, reminders, fired, evidence, nowMs });
+}
+
+// 二总融合 M4：对话之外（到点提醒）也让主控看同一份工作集。只读；失败返回空串。
+export function ownerWorkingSetText(actor, { nowMs = Date.now() } = {}) {
+  try { return loadOwnerWorkingSet(actor, { memory: loadOwnerMemories(actor, '', null), nowMs }).text || ''; } catch (_) { return ''; }
+}
+
 export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, turnId = null, spokenDone = null, earlier = null, remembered = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text, conversationId);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
@@ -401,5 +426,7 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   // 把 Today 级分析结构并入 earlierText（reply.js 会放进本轮系统事实段；官方 Files API 的 file part 与本地正文两条路都生效）。
   // 没有材料 → withMaterialAnalysisGuide 原样返回同一引用，既有请求形状逐字不变。
   const attachmentContext = withMaterialAnalysisGuide(toolContext && toolContext.attachments ? toolContext.attachments : null);
-  return prepareReply({ changesText, memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, workMeta: { turnId, conversationId, actor }, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+  let workingSet = null;
+  if (!replay && workingSetEnabled()) { try { workingSet = loadOwnerWorkingSet(actor, { memory, remembered, spokenDone }); } catch (_) { workingSet = null; } }
+  return prepareReply({ workingSet, changesText, memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, workMeta: { turnId, conversationId, actor }, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }
