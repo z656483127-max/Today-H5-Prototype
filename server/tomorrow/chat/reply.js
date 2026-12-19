@@ -1219,7 +1219,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   const changeSaid = !!(taskText && lastUser && changeStatement(lastUser.content));
   // 真机交叉验证（e2e-all 连跑）：对话历史里有它早先说过的「我这边动不了，去任务页」，模型会延续旧说法、不调工具。
   // 这里明确告诉它现在能做、旧说法作废；工具结果说对不上才说找不到。
-  const changeGuide = changeSaid ? '【改任务】他要取消或改时间。你现在能直接做：取消 → 调 task_cancel；改时间 → 调 task_reschedule（他没说具体到哪天几点就先问）。' +
+  const changeGuide = changeSaid ? '【改任务】他要取消或改时间（任务或日程提醒都算）。你现在能直接做：取消 → 调 task_cancel；改时间 → 调 task_reschedule（他没说具体到哪天几点就先问）。任务和用「提醒我…」建的日程提醒都用这两个工具，改时间是改原来那条，不要用 event_create 另建一条。' +
     '对话里你早先说过的「我这边动不了/去任务页操作」已经过时，不要再那样说，也不要把他推去任务页；看工具结果再回执，工具说对不上或有好几件就照实问。' : '';
   if (changeGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + changeGuide : changeGuide;
   // 简单问「今天出行/天气」：plan 只标 context_needed，不越过前端 noTools 开工具（既有契约「普通聊天尊重前端 noTools」）；

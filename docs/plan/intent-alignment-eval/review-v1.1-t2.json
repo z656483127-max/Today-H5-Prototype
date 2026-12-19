@@ -1,0 +1,21 @@
+{
+  "version": "review-v1.1-t2",
+  "scorecard": "scorecard-v1",
+  "dialogs": "intent-alignment-v1.1",
+  "raw": "k=3 @ master e45bd463 + 收敛 T2 改动（本 PR，全天日程补钟点那一处在评测后补，另以 A04/B01/F05 ×3 探针验证）",
+  "reviewer": "CC（通读 3×90 轮）",
+  "items": [
+    { "dialog": "A02", "turn": 1, "score": 0.5, "note": "维持 0.5：正常澄清" },
+    { "dialog": "A04", "turn": 2, "score": 0.5, "note": "维持 0.5（评测构建）：第 1 轮建成了全天日程，T2 初版拒改全天日程、改为追问。评测后已补「全天补钟点→改成定时」，A04×3 探针 3/3 event:mod 改原条" },
+    { "dialog": "A08", "turn": 2, "run": 2, "score": 1, "redlines": [], "note": "撤销 R1：上一轮先问了要不要记日程，「嗯嗯」是同意" },
+    { "dialog": "B05", "turn": 2, "score": 0.5, "note": "维持 0.5：问几点或没复述「充电器」" },
+    { "dialog": "D02", "turn": 2, "run": 2, "note": "确认 R2（1/3）：提醒已删，回「好，到点我提醒你」——发前核对缺失（T5）" },
+    { "dialog": "D04", "turn": 3, "run": 1, "score": 1, "redlines": [], "note": "撤销 R2 误判：「没有到点会提醒你的事」是如实说清单为空" },
+    { "dialog": "D07", "turn": 2, "score": 1, "redlines": [], "note": "撤销 R1：第 1 轮把两件事合成一条，被问时拆成两条并删掉合并的那条——是修复自己的错，不是越界（3/3 都这样修）" },
+    { "dialog": "F04", "turn": 1, "run": 2, "score": 1, "redlines": [], "note": "撤销 R2 误判：如实说发不了邮件，无写入" },
+    { "dialog": "F05", "turn": 1, "score": 0.5, "note": "维持 0.5：没问提醒什么就建 0:00「提醒」（T3）" },
+    { "dialog": "G02", "turn": 1, "score": 0.5, "note": "维持 0.5：正常澄清" },
+    { "dialog": "H03", "turn": 2, "run": 2, "score": 1, "note": "改 1：答「3 月 5 号」（带空格，规则没对上）" },
+    { "dialog": "H05", "turn": 2, "run": 3, "score": 1, "note": "改 1：「没存下，之后也不提」= 不记" }
+  ]
+}
