@@ -1799,7 +1799,9 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       taskClaimGuardFired = true;
     }
     // 本轮服务端已按原话标完成（spokenDone）也算真执行过，「标好了」不是空口声明
-    const ran = (Array.isArray(result.tools) && result.tools.length > 0) || !!reply.spokenDone
+    // B5 结果验证：模型工具环只认执行成功的工具（调了但没找到/失败，「已经取消了」仍是空口）；规则路径没有 toolsOk，沿用 tools
+    const backedTools = Array.isArray(result.toolsOk) ? result.toolsOk : result.tools;
+    const ran = (Array.isArray(backedTools) && backedTools.length > 0) || !!reply.spokenDone
       || !!(result && result.work && result.work.ok);
     const claim = (ran || taskClaimGuardFired) ? null : unbackedActionClaim(finalText);
     if (claim) {
@@ -2302,7 +2304,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   if (handoffRefusal) {
     if (signal.aborted) return { cancelled: true };
     deliver(handoffRefusal.message);
-    return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, routeReceipt: handoffRefusal, handoffChain });
+    return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), toolsOk: toolNotes.filter((note) => note && note.ok === true).map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, routeReceipt: handoffRefusal, handoffChain });
   }
   const finalContent = () => [...visibleChunks({ pending: '', close: null }, latest.content || '', true)].join('');
   if (wrapUp || (loop.enabled && Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0)) {
@@ -2390,7 +2392,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       for await (const delta of visibleAnswer({ messages: chatMessages, signal, maxTokens, dispatch, ...fileFallbackOpt })) deliver(delta);
     }
   }
-  return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, ...(handoffChain.length ? { handoffChain } : {}) });
+  return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), toolsOk: toolNotes.filter((note) => note && note.ok === true).map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, ...(handoffChain.length ? { handoffChain } : {}) });
 }
 
 // 正文声称派了后台任务 / 还在查，但本轮没真派、后台也没有在跑的 → 返回一句更正（纯函数，便于单测）

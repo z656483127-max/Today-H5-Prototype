@@ -101,3 +101,32 @@ test('他没要求新建时，模型调 event_create 不执行（tool.refused）
     assert.ok(events.some(([e, d]) => e === 'tool.refused' && d.reason === 'write_not_requested'));
   } finally { globalThis.fetch = saved; }
 });
+
+// ── B5 结果验证：工具调了但失败（对不上/没找到），模型仍说「已经取消了」→ 不算有依据，照样补更正 ──
+test('工具执行失败时「已经取消了」仍按空口声明更正；工具成功时不更正', async () => {
+  const { UNBACKED_CLAIM_NOTE } = await import('./chat/reply.js');
+  async function run(cancelResult) {
+    const saved = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async (url, options) => {
+      const body = options && typeof options.body === 'string' ? JSON.parse(options.body) : {};
+      calls += 1;
+      if (body.stream) return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: '已经取消了。' } }] }) + '\n\ndata: [DONE]\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      if (calls === 1) return new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ id: 'c1', function: { name: 'task_cancel', arguments: '{"name":"面试"}' } }] } }] }), { status: 200 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '已经取消了。' } }] }), { status: 200 });
+    };
+    try {
+      const toolContext = { cancelTask: async () => cancelResult };
+      const reply = prepareReply({ history: [{ role: 'user', content: '取消明天的面试' }], taskTurns: null, replay: null, memory: null, noTools: false, toolContext, thinking: undefined,
+        taskContext: '【他在任务页的未完成事项（按轻重排，只读）】\n- 面试（截止 明天 15:00）\n' });
+      const events = [];
+      const result = await generateReply({ actor: 'a', reply, signal: new AbortController().signal, dispatch: null, emit: (e, d) => events.push([e, d]), onUsage: () => {} });
+      return { result, events };
+    } finally { globalThis.fetch = saved; }
+  }
+  const failed = await run({ ok: false, code: 'task.not_found', text: '没找到叫「面试」的事' });
+  assert.ok(failed.events.some(([e]) => e === 'tool.result'), '工具确实执行过');
+  assert.ok(failed.result.text.includes(UNBACKED_CLAIM_NOTE.trim()), failed.result.text);
+  const ok = await run({ ok: true, text: '已取消「面试」' });
+  assert.equal(ok.result.text.includes(UNBACKED_CLAIM_NOTE.trim()), false, ok.result.text);
+});
