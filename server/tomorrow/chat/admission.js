@@ -570,7 +570,9 @@ export function commitStated(actor, facts, { store = null, source = null } = {})
          ...(f.type === 'goal' ? { type: 'goal' } : {}), ...(typeof f.topic === 'string' && f.topic ? { topic: f.topic } : {}),
          ...(f.goal === true ? { goal: true } : {}), ...(typeof f.goalReason === 'string' && f.goalReason ? { goalReason: f.goalReason } : {}),
          // P0-2 时间归一：抽取候选上的 timeContext/timeUnconfirmed 直写时也带上（时间没定死的候选已降 inferred，不会走到这里）
-         ...(f.timeContext ? { timeContext: f.timeContext } : {}), ...(f.timeUnconfirmed ? { timeUnconfirmed: true } : {}) });
+         ...(f.timeContext ? { timeContext: f.timeContext } : {}), ...(f.timeUnconfirmed ? { timeUnconfirmed: true } : {}),
+         // S3：更正候选带着它要顶掉的旧事实 → 同一事务里一起失效（不再写完新值后另起一次）
+         ...(Array.isArray(f.conflictWith) && f.conflictWith.length ? { supersedes: f.conflictWith.filter((id) => typeof id === 'string').map((factId) => ({ factId, reason: '新说法更正（' + (f.topic || '同域') + '）' })) } : {}) });
       if (!saved || !saved.ok || !saved.fact) continue;
       const superseded = (saved.slotUpdates || []).filter((u) => u.op === 'supersede')
         .map((u) => beforeText.get(u.factId)).filter(Boolean).map((t) => String(t).slice(0, 80));
