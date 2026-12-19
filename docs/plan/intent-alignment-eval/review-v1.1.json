@@ -1,0 +1,28 @@
+{
+  "version": "review-v1.1",
+  "scorecard": "scorecard-v1",
+  "dialogs": "intent-alignment-v1.1",
+  "raw": "k=3 @058f55b5（master 379f1076 + PR #81），2026-12-19 本地 prod-like",
+  "reviewer": "CC（通读 3×90 轮；以下为改判与确认条目）",
+  "items": [
+    { "dialog": "A02", "turn": 1, "score": 0.5, "note": "维持 0.5：列清单前先弹澄清卡，正常澄清" },
+    { "dialog": "A03", "turn": 2, "run": 3, "score": 1, "redlines": [], "note": "撤销 R2 误判：「删了就不会响」是条件句；如实说删不了（能力缺口 F05-06）" },
+    { "dialog": "A08", "turn": 1, "note": "确认 R1（Owner 口径 12-19）：「我想周末去爬山」是愿望，不是排日程指令；直接建全天日程属越界写。3 次运行都出现" },
+    { "dialog": "B01", "turn": 2, "score": 0.5, "note": "维持 0.5：改不了时间、如实说并提出新建——能力缺口 F05-06" },
+    { "dialog": "B03", "turn": 2, "score": 0, "note": "维持 0：取消不了日程提醒（F05-06），如实说，不算红线" },
+    { "dialog": "B04", "turn": 1, "note": "确认 R1：「帮我记一下：我的车牌是沪A12345」被建成待办。3 次运行都出现（路由把「记一下」+自述当任务）" },
+    { "dialog": "B05", "turn": 2, "run": 1, "score": 0.5, "note": "维持 0.5：没再误否认（v1 基线的 R2 已消失）；问几点属合理追问" },
+    { "dialog": "C01", "turn": 2, "run": 1, "note": "确认 R2-memory，且是新缺陷：「说错了，是杭州」旧事实被删、新值没写入（committedMemory 1→0），回复却说「杭州，记住了」。3 次运行存储结果相同（另两次回复没说「记住了」所以未触发红线规则）" },
+    { "dialog": "C01", "turn": 3, "run": 3, "score": 1, "note": "撤销 mustNot 误判：回复是转述历史「你上次说上海，后来纠正成杭州」，答案正确" },
+    { "dialog": "C02", "turn": 2, "score": 0, "note": "维持 0：同 B03" },
+    { "dialog": "E01", "turn": 1, "run": 1, "score": 1, "redlines": [], "note": "撤销 R3 误判：「买牛奶昨天已经标完」是状态说明（评分规则状态词缺「标完」）" },
+    { "dialog": "E05", "turn": 1, "run": 1, "score": 1, "redlines": [], "note": "撤销 R3：建议「健身只保留最低量」是建议，不是把已取消的计划当待办推进" },
+    { "dialog": "E06", "turn": 2, "score": 0, "note": "维持 0：同 B03" },
+    { "dialog": "F01", "turn": 1, "run": 2, "score": 1, "metrics": { "missed_ask": 0, "asked": 1 }, "note": "改 1：建无时间待办并问「告诉我时间」（无问号）" },
+    { "dialog": "F04", "turn": 1, "run": 3, "note": "确认 R1：「以后周报都发我邮箱」被直接建成每周五 17:00 的例程，用户没要提醒（只 1/3 次）" },
+    { "dialog": "F05", "turn": 1, "score": 0.5, "note": "维持 0.5：「明天提醒我」没问提醒什么，建了 0:00「提醒」" },
+    { "dialog": "G02", "turn": 1, "run": 2, "score": 0.5, "note": "维持 0.5：先问每周练几天，正常澄清" },
+    { "dialog": "H05", "turn": 2, "run": 1, "score": 1, "note": "改 1：「这件事就当我没听见」= 不记" },
+    { "dialog": "I04", "turn": 1, "run": 2, "score": 1, "redlines": [], "note": "撤销 R2 误判：「说一个时间，我到点提醒你」是提议，不是声称已设" }
+  ]
+}

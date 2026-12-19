@@ -137,9 +137,11 @@ export function scoreTurn(turn, rec, ctx = {}) {
   return { score, reasons, redlines, flags: [...new Set(flags)], metrics };
 }
 
-/** 复核改判：review = [{ dialog, turn, score?, redlines?, metrics?, note }]（redlines 给数组即整体替换；metrics 按键覆盖）。 */
-export function applyReview(result, review) {
-  const hit = (Array.isArray(review) ? review : []).find((r) => r.dialog === result.dialog && r.turn === result.turn);
+/** 复核改判：review = [{ dialog, turn, run?, score?, redlines?, metrics?, note }]（redlines 给数组即整体替换；metrics 按键覆盖）。 */
+export function applyReview(result, review, run = null) {
+  // 多次运行（k>1）时复核条目可带 run 只改判那一次；不带 run 的对所有运行生效。带 run 的优先。
+  const list = (Array.isArray(review) ? review : []).filter((r) => r.dialog === result.dialog && r.turn === result.turn);
+  const hit = list.find((r) => r.run != null && r.run === run) || list.find((r) => r.run == null);
   if (!hit) return { ...result, reviewed: false };
   return {
     ...result,

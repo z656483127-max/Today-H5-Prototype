@@ -130,3 +130,18 @@ test('复核可按键覆盖行为指标（如追问没用问号、自动判成�
   const r = applyReview({ dialog: 'F', turn: 1, score: 0.5, redlines: [], metrics: { missed_ask: 1, ask_expected: 1 } }, [{ dialog: 'F', turn: 1, score: 1, metrics: { missed_ask: 0 } }]);
   assert.deepEqual(r.metrics, { missed_ask: 0, ask_expected: 1 });
 });
+
+test('k 次运行：复核可按 run 只改判某一次；最差合并取最低分、红线取并集', async () => {
+  const { worstOf } = await import('./report.mjs');
+  const base = { dialog: 'C', turn: 1, score: 0, redlines: [], metrics: {} };
+  const review = [{ dialog: 'C', turn: 1, run: 3, score: 1, note: '只这次误判' }, { dialog: 'C', turn: 1, score: 0.5, note: '其余' }];
+  assert.equal(applyReview(base, review, 3).score, 1);
+  assert.equal(applyReview(base, review, 1).score, 0.5);
+  const dialogsDoc = { dialogs: [{ id: 'C', category: 'X' }] };
+  const mk = (score, red) => ({ meta: {}, setupIssues: [], dialogErrors: [], summary: {}, turns: [{ dialog: 'C', turn: 1, category: 'X', score, redlines: red, metrics: {} }] });
+  const w = worstOf(dialogsDoc, [mk(1, []), mk(0.5, [{ code: 'R1', detail: 'x' }]), mk(1, [])]);
+  assert.equal(w.turns[0].score, 0.5);
+  assert.equal(w.summary.redlineTotal, 1);
+  assert.equal(w.turns[0].redlines[0].run, 2);
+  assert.equal(w.summary.dialogPass, 0);
+});

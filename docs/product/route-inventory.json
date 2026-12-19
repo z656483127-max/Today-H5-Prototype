@@ -1,0 +1,5009 @@
+[
+ {
+  "api": "/api/admin/alerts",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../server/tomorrow/application/admin.js",
+   "../../../../server/tomorrow/authn/index.js",
+   "../../../../server/tomorrow/parseJsonObject.js",
+   "../../../../server/tomorrow/loopWatch.cjs",
+   "../../../../server/tomorrow/providerHealth.cjs"
+  ],
+  "frontend": [
+   "public/manage.html"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/audit",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../server/tomorrow/application/admin.js"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/billing",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../server/tomorrow/application/admin.js"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/billing.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/billing/[recordId]/[action]",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../../server/tomorrow/application/admin.js",
+   "../../../../../../server/tomorrow/authn/index.js",
+   "../../../../../../server/tomorrow/parseJsonObject.js"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/billing.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/config",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../server/tomorrow/application/admin.js",
+   "../../../../server/tomorrow/application/adminConfig.js",
+   "../../../../server/tomorrow/authn/index.js",
+   "../../../../server/tomorrow/authn/loginLimiter.js",
+   "../../../../server/tomorrow/parseJsonObject.js"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/adminConfig.test.mjs",
+   "scripts/ops/demo-sync.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/metrics",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../server/tomorrow/application/admin.js",
+   "../../../../server/tomorrow/application/adminMetrics.js"
+  ],
+  "frontend": [
+   "public/manage.html"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/application/adminMetrics.test.mjs",
+   "server/tomorrow/g3-pipeline-contract.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/mfa",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../server/tomorrow/application/admin.js",
+   "../../../../server/tomorrow/authn/index.js",
+   "../../../../server/tomorrow/parseJsonObject.js"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/runs",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../server/tomorrow/application/admin.js",
+   "../../../../server/tomorrow/application/runTrace.js"
+  ],
+  "frontend": [
+   "public/manage.html"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/runtime-registry.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/users",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../server/tomorrow/application/admin.js",
+   "../../../../server/tomorrow/authn/index.js",
+   "../../../../server/tomorrow/authn/loginLimiter.js",
+   "../../../../server/tomorrow/parseJsonObject.js"
+  ],
+  "frontend": [],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/application/admin.test.mjs",
+   "server/tomorrow/judgment-fix-p2-admin.test.mjs",
+   "server/tomorrow/judgment-fix-purge.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/users/[ownerId]",
+  "methods": [
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/application/admin.js",
+   "../../../../../server/tomorrow/authn/index.js",
+   "../../../../../server/tomorrow/authn/loginLimiter.js"
+  ],
+  "frontend": [],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/application/admin.test.mjs",
+   "server/tomorrow/judgment-fix-p2-admin.test.mjs",
+   "server/tomorrow/judgment-fix-purge.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/users/[ownerId]/password",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../../server/tomorrow/application/admin.js",
+   "../../../../../../server/tomorrow/authn/index.js",
+   "../../../../../../server/tomorrow/authn/loginLimiter.js",
+   "../../../../../../server/tomorrow/parseJsonObject.js"
+  ],
+  "frontend": [],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/application/admin.test.mjs",
+   "server/tomorrow/judgment-fix-p2-admin.test.mjs",
+   "server/tomorrow/judgment-fix-purge.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/admin/users/[ownerId]/status",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../../server/tomorrow/application/admin.js",
+   "../../../../../../server/tomorrow/authn/index.js",
+   "../../../../../../server/tomorrow/authn/loginLimiter.js",
+   "../../../../../../server/tomorrow/parseJsonObject.js"
+  ],
+  "frontend": [],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/application/admin.test.mjs",
+   "server/tomorrow/judgment-fix-p2-admin.test.mjs",
+   "server/tomorrow/judgment-fix-purge.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/agent",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/tomorrow/legacyAccountView"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-account-scope.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/agent-indicator",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/auth/login/password",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/authn/index.js",
+   "server/tomorrow/authn/config.js",
+   "server/tomorrow/authn/loginLimiter.js",
+   "server/tomorrow/parseJsonObject.js"
+  ],
+  "frontend": [
+   "public/user-login.html"
+  ],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/audit-entry-security.test.mjs",
+   "server/tomorrow/audit-test-integrity.test.mjs",
+   "server/tomorrow/judgment-fix-login-guard.test.mjs",
+   "server/tomorrow/sqlite-opener-ratchet.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/automations",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/automations/templates",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/bff/profile",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/tomorrow/legacyAccountView"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-account-scope.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/browser/sessions",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/channels",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/channels/default",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/channels/telegram/status",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/channels/wechat/status",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/chat",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/chatGate",
+   "server/tomorrow/application/chat.js",
+   "server/tomorrow/contracts/chatResearchRegistry",
+   "server/tomorrow/application/messages",
+   "server/tomorrow/dueTime",
+   "server/tomorrow/application/agentTasks.js",
+   "server/tomorrow/application/chatFiles.js",
+   "server/tomorrow/application/chatRuns.js",
+   "server/tomorrow/application/workMemoryLinks.js",
+   "server/tomorrow/intentRouter.js",
+   "server/tomorrow/generate/workPipeline.js",
+   "server/tomorrow/application/tasks.js"
+  ],
+  "frontend": [
+   "public/downloads/real-chain.html",
+   "public/js/tomorrow-core.js",
+   "public/tomorrow-architecture.html"
+  ],
+  "tests": 29,
+  "testFiles": [
+   "server/tomorrow/active-materials.test.mjs",
+   "server/tomorrow/archtest/dependencies.test.mjs",
+   "server/tomorrow/ask-policy.test.mjs",
+   "server/tomorrow/authn/muse.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/chat/runs/[runId]/cancel",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../../server/tomorrow/application/chatRuns.js"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/chat-resume.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/chat/runs/[runId]/events",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../../server/tomorrow/application/chatRuns.js"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/chat-resume.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/config",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/connectors",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/conversations/messages",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/tomorrow/legacyAccountView"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-account-scope.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/devices",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/diag/eval",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/pipeline/generate",
+   "server/pipeline/judge"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/diag/store-parity",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/tomorrow/application/persistence"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/diaries",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/feature-flags",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/files",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/generate/v1/artifacts/[hash]",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/generate/service"
+  ],
+  "frontend": [
+   "public/tomorrow-v4.js"
+  ],
+  "tests": 15,
+  "testFiles": [
+   "server/tomorrow/active-materials.test.mjs",
+   "server/tomorrow/application/adminMetrics.test.mjs",
+   "server/tomorrow/artifact-gate-unified.test.mjs",
+   "server/tomorrow/chat-artifacts-route.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/generate/v1/card",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/feed",
+   "server/tomorrow/generate/service"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/card-api.test.mjs",
+   "server/tomorrow/feed-today-view.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/growth/invitations/me/link",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/health",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../server/tomorrow/authn/index.js",
+   "../../../server/tomorrow/providerHealth.cjs",
+   "./release.cjs",
+   "../../../server/tomorrow/loopHeartbeat.js",
+   "../../../server/tomorrow/loopSchedulerState.cjs",
+   "../../../server/tomorrow/storage/parity.js",
+   "../../../server/tomorrow/memory/backend.js",
+   "../../../server/tomorrow/application/workHealth.js",
+   "../../../server/tomorrow/chat/loopMetrics.js"
+  ],
+  "frontend": [],
+  "tests": 6,
+  "testFiles": [
+   "server/tomorrow/p1-health-initializing.test.mjs",
+   "server/tomorrow/sqlite-opener-ratchet.test.mjs",
+   "server/tomorrow/work-health.test.mjs",
+   "scripts/ops/demo-sync.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/health/connectors",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/health/html-reports",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/health/metric-groups",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/health/metric-providers",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/health/metrics",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/health/notes",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/health/overview",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/mcp-servers",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/memories/overview",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/messages",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/tomorrow/legacyAccountView"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-account-scope.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/messages/batch",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/object-feedbacks",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/object-feedbacks/[feedbackId]",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/object-feedbacks/config",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/onboarding/celebration",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/onboarding/v2/steps/init",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/ongoing-recommendations",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/ongoings",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/ongoings/[ongoingId]",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/p5/dry-run",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/p5/api"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/p5/loop/decide",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/p5/auth",
+   "server/p5/proposalService",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/p5/loop/feedback",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/p5/auth",
+   "server/p5/proposalService",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/p5/loop/proposals",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/p5/auth",
+   "server/p5/proposalService",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/p5/loop/trace",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/p5/auth",
+   "server/p5/proposalService",
+   "server/tomorrow/application/persistence"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/p5/queue-demo",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/p5/api",
+   "server/p5/auth"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/p5/session-demo",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/p5/auth"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/p5/status",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/p5/api"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/phone/calls",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/pricing/billing",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/pricing/contact-us",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/pricing/live-celebrations",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/pricing/plans",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/pricing/resets",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/pricing/status",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/tomorrow/legacyAccountView"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-account-scope.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/recording-notes",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/scheduled-actions",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/search",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/tomorrow/legacyAccountView"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-account-scope.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/skills",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/state",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/authn",
+   "server/tomorrow/application/capabilities",
+   "server/ports/model.js"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/archtest/kernel.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tasks",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/card-api.test.mjs",
+   "server/tomorrow/legacy-global-owner-gate.test.mjs",
+   "server/tomorrow/ownerRead.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tasks/[taskId]",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/card-api.test.mjs",
+   "server/tomorrow/legacy-global-owner-gate.test.mjs",
+   "server/tomorrow/ownerRead.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tasks/templates/types",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tasks/templates/work",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/latest",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/v2/batches",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/v2/briefs",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/v2/briefs/[param]/enabled",
+  "methods": [
+   "PUT"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/v2/briefs/[param]/preference",
+  "methods": [
+   "PUT"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/v2/briefs/[param]/schedule",
+  "methods": [
+   "PUT"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/v2/briefs/generate",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject",
+   "server/pipeline/generate",
+   "server/pipeline/judge"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/v2/briefs/preferences",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/v2/card-feedback/options",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/today-pages/v2/widgets/[widgetId]/feedback",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-13routes.test.mjs",
+   "server/tomorrow/legacy-global-owner-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/agent-tasks",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/agentTasks.js"
+  ],
+  "frontend": [
+   "public/tomorrow-agent-tasks.js"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/artifacts",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/generate/workPipeline"
+  ],
+  "frontend": [
+   "public/js/tomorrow-tasks.js"
+  ],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/active-materials.test.mjs",
+   "server/tomorrow/chat-doc-artifact-register.test.mjs",
+   "server/tomorrow/work-generation.test.mjs",
+   "server/tomorrow/work-memory-links.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/ask",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/proactiveAsk",
+   "server/tomorrow/engagementQuota"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tck/mobile-ux-wave0.test.mjs",
+   "server/tomorrow/ask-routes.test.mjs",
+   "server/tomorrow/routes-basic.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/asks",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/asks",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/qa/qa-card.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tck/mobile-ux-wave0.test.mjs",
+   "server/tomorrow/ask-routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/asks/[askId]/answer",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/asks",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/qa/qa-card.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tck/mobile-ux-wave0.test.mjs",
+   "server/tomorrow/ask-routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/atlas",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/profile"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/b4-review-profile-events.test.mjs",
+   "server/tomorrow/routes-b1c-shape.test.mjs",
+   "server/tomorrow/routes-insight.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/authn/login",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/authn/http.js"
+  ],
+  "frontend": [],
+  "tests": 10,
+  "testFiles": [
+   "server/tomorrow/active-materials.test.mjs",
+   "server/tomorrow/authn/authn.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/chat-doc-artifact-register.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/authn/logout",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/authn/http.js"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/audit-test-integrity.test.mjs",
+   "server/tomorrow/legacy-account-scope.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/authn/password",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/authn/http.js"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/authn/session",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/authn/http.js"
+  ],
+  "frontend": [],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/authn/muse.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/five-blocks.integration.test.mjs",
+   "server/tomorrow/legacy-account-scope.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/brakes",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/brake",
+   "server/tomorrow/pushCandidates"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/batch3-brake-integration.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/brakes/override",
+  "methods": [
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/brake",
+   "server/tomorrow/brakePolicy",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/batch3-brake-integration.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/brief",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/briefLive"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 6,
+  "testFiles": [
+   "server/tomorrow/brief-batch-chain.test.mjs",
+   "server/tomorrow/frontend-wiring-p1.test.mjs",
+   "server/tomorrow/memory/authority.test.mjs",
+   "server/tomorrow/quality-live.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/brief-ladder",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/briefViews"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routes-domain.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/briefs",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/managedBriefs",
+   "server/tomorrow/application/taskBriefs",
+   "server/tomorrow/application/briefLive",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/briefs",
+   "server/tomorrow/events/state"
+  ],
+  "frontend": [
+   "public/js/tomorrow-memory.js",
+   "public/manage.html"
+  ],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/brief-batch-chain.test.mjs",
+   "server/tomorrow/memory/authority.test.mjs",
+   "server/tomorrow/quality-live.test.mjs",
+   "server/tomorrow/read-model-regression.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/calendar",
+  "methods": [
+   "GET",
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/calendar"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js",
+   "public/tomorrow-live-widgets.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/audit-p1c.test.mjs",
+   "server/tomorrow/batch3-calendar-ports.test.mjs",
+   "server/tomorrow/calendar-unified-source.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/candidates",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/candidatePipeline"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/ds-batch2-t25-wiring.test.mjs",
+   "server/tomorrow/intent-candidates-authn-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/capabilities",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/capabilities"
+  ],
+  "frontend": [],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/batch2-wiring.test.mjs",
+   "server/tomorrow/ds-batch2-port-knowledge.test.mjs",
+   "server/tomorrow/ds-batch3-ports.test.mjs",
+   "server/tomorrow/ds-batch4-ports.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/capacity",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/application/capacity",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/application/capacity"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/routes-b2c-shape.test.mjs",
+   "server/tomorrow/routes-domain.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/collect/health-mock",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/businessDay"
+  ],
+  "frontend": [
+   "public/health-mock.html"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/collect/sources",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/collect/collector",
+   "server/tomorrow/collect/h5Sources"
+  ],
+  "frontend": [
+   "public/collect-sources.html"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/quality-live.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/collect/status",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/collect/collector",
+   "server/tomorrow/businessDay",
+   "server/tomorrow/pipelineFlags"
+  ],
+  "frontend": [
+   "public/collect-status.html"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/quality-live.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/conversations",
+  "methods": [
+   "GET",
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/feedback",
+   "server/tomorrow/fileLock",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/conversationsIndex"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/backend-risk-c2c5.test.mjs",
+   "server/tomorrow/chat-files.test.mjs",
+   "server/tomorrow/chat-image-ocr.test.mjs",
+   "server/tomorrow/ds-p1-sidechat-lock.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/conversations/files",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../server/tomorrow/application/chatFiles.js",
+   "../../../../../server/tomorrow/parseJsonObject.js",
+   "../../../../../server/tomorrow/errorEnvelope.js"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/chat-files.test.mjs",
+   "server/tomorrow/chat-image-ocr.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/conversations/files/[id]",
+  "methods": [
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../../server/tomorrow/application/chatFiles.js",
+   "../../../../../../server/tomorrow/errorEnvelope.js"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/chat-files.test.mjs",
+   "server/tomorrow/chat-image-ocr.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/conversations/nomemory",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../server/tomorrow/application/userControls.js",
+   "../../../../../server/tomorrow/parseJsonObject.js",
+   "../../../../../server/tomorrow/errorEnvelope.js"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/privacy-nomemory.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/diaries",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/diaries"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/diaries/[day]",
+  "methods": [
+   "GET",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/diaries",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/documents",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/generate/service",
+   "server/tomorrow/documents/service"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/generate-prod.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/documents/entity",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/documents/entityService"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/documents/entity/[docId]",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/documents/entityService"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/documents/entity/[docId]/versions",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/documents/entityService"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/documents/entity/[docId]/versions/[v]",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/documents/entityService",
+   "server/tomorrow/generate/service"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/documents/entity/[docId]/versions/[v]/restore",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/documents/entityService"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/dynamics",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/dynamicsGateway",
+   "server/tomorrow/application/dynamicsGateway",
+   "server/tomorrow/application/dynamicsGateway",
+   "server/tomorrow/application/dynamicsGateway"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/events",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/scheduleEvents"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/calendar-events.test.mjs",
+   "server/tomorrow/calendar-ui.test.mjs",
+   "server/tomorrow/work-security.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/events/[eventId]",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/scheduleEvents"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/calendar-events.test.mjs",
+   "server/tomorrow/calendar-ui.test.mjs",
+   "server/tomorrow/work-security.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/events/range",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/scheduleEvents"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/calendar-events.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/export",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/application/tasks",
+   "server/tomorrow/application/preferences",
+   "server/tomorrow/application/agentTasks",
+   "server/tomorrow/application/relations",
+   "server/tomorrow/application/x9Ideas",
+   "server/tck/feature.mjs",
+   "server/tomorrow/businessDay.js",
+   "server/tomorrow/application/memoryFiles",
+   "server/tomorrow/application/chatFiles",
+   "server/tomorrow/application/timingFeedback",
+   "server/tomorrow/application/exportExtras"
+  ],
+  "frontend": [
+   "public/tomorrow-export.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/data-map.test.mjs",
+   "server/tomorrow/memory-files.test.mjs",
+   "server/tomorrow/timing-feedback.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/extract",
+  "methods": [
+   "GET",
+   "POST",
+   "PATCH"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/extract",
+   "server/tomorrow/application/memory",
+   "server/tomorrow/application/extractAutoApply"
+  ],
+  "frontend": [
+   "public/js/tomorrow-memory.js"
+  ],
+  "tests": 6,
+  "testFiles": [
+   "server/tomorrow/consistency-batch-c.test.mjs",
+   "server/tomorrow/extract-pending-governance.test.mjs",
+   "server/tomorrow/extractBatch.test.mjs",
+   "server/tomorrow/extractStore.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/feed",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/feed"
+  ],
+  "frontend": [
+   "public/batch-feed.html",
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 30,
+  "testFiles": [
+   "server/tomorrow/archtest/p0.test.mjs",
+   "server/tomorrow/audit-test-integrity.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch3-brake-integration.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/feed/batches",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/feedBatches"
+  ],
+  "frontend": [
+   "public/batch-feed.html",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/feed-batches-history.test.mjs",
+   "server/tomorrow/feed-batches.test.mjs",
+   "server/tomorrow/quality-live.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/feed/batches/[batchId]",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/feedBatches"
+  ],
+  "frontend": [
+   "public/batch-feed.html",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/feed-batches-history.test.mjs",
+   "server/tomorrow/feed-batches.test.mjs",
+   "server/tomorrow/quality-live.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/feed/wake",
+  "methods": [
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/wakes",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/feedback",
+  "methods": [
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/feedbackId",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/feedback"
+  ],
+  "frontend": [
+   "public/card-v2-renderer.js",
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 14,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch3-brake-integration.test.mjs",
+   "server/tomorrow/batch3-timing-extra.test.mjs",
+   "server/tomorrow/card-feedback-p0.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/feedback/[id]",
+  "methods": [
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/feedback"
+  ],
+  "frontend": [
+   "public/card-v2-renderer.js",
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 14,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch3-brake-integration.test.mjs",
+   "server/tomorrow/batch3-timing-extra.test.mjs",
+   "server/tomorrow/card-feedback-p0.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/feedback/card",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/manage"
+  ],
+  "frontend": [
+   "public/card-v2-renderer.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/card-feedback-p0.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/four-self",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/kernel/scheduler",
+   "server/tomorrow/application/fourSelf"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/b4-review-profile-events.test.mjs",
+   "server/tomorrow/routes-insight.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/goals",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/habits/service"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/habits/frontend-wiring.test.mjs",
+   "server/tomorrow/habits/habits-api.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/goals/[id]",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/habits/service"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/habits/frontend-wiring.test.mjs",
+   "server/tomorrow/habits/habits-api.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/graduation",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/graduation"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routes-domain.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/growth",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/growth"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routes-insight.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/guardian",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/guardian-authn-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/guardian/status",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/guardian-authn-gate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/habits",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/habits/service"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/habits/frontend-wiring.test.mjs",
+   "server/tomorrow/habits/habits-api.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/habits/[id]",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/habits/service"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/habits/frontend-wiring.test.mjs",
+   "server/tomorrow/habits/habits-api.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/habits/[id]/checkin",
+  "methods": [
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/habits/service"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/habits/frontend-wiring.test.mjs",
+   "server/tomorrow/habits/habits-api.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/insight-board",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/insightBoard",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/frontend-wiring-p0.test.mjs",
+   "server/tomorrow/routes-b1c-shape.test.mjs",
+   "server/tomorrow/routes-insight.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/insight/bundles",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/discovery/eventReader",
+   "server/tomorrow/midLoop",
+   "server/tomorrow/insightQuality"
+  ],
+  "frontend": [
+   "public/js/tomorrow-misc.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/ds-batch3-bundle.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/insight/candidates",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/insightCandidates",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-misc.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/audit-p1a.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/insight/hot",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../server/tomorrow/application/hot.js",
+   "../../../../../server/tomorrow/insightQuality.js"
+  ],
+  "frontend": [
+   "public/js/tomorrow-misc.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/hot.test.mjs",
+   "server/tomorrow/r71-a5-quality.test.mjs",
+   "server/tomorrow/read-model-regression.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/insights",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/application/insights",
+   "server/tomorrow/memory/backend"
+  ],
+  "frontend": [],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/ds-p1-memory-negation.test.mjs",
+   "server/tomorrow/quality-live.test.mjs",
+   "server/tomorrow/routes-insight.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/intent",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/intentRouter",
+   "server/tomorrow/contextReminder",
+   "server/tomorrow/application/messages"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/ask-policy.test.mjs",
+   "server/tomorrow/context-reminder.test.mjs",
+   "server/tomorrow/intent-candidates-authn-gate.test.mjs",
+   "server/tomorrow/intent-unified.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/judgments",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../server/tomorrow/ownerRead.js",
+   "../../../../server/tomorrow/application/judgments.js"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/judgment-capture.test.mjs",
+   "server/tomorrow/memory-anchors.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/layout",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/briefViews"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/routes-b1c-shape.test.mjs",
+   "server/tomorrow/routes-domain.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/manage",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/manage"
+  ],
+  "frontend": [
+   "public/manage.html"
+  ],
+  "tests": 6,
+  "testFiles": [
+   "server/tomorrow/audit-test-integrity.test.mjs",
+   "server/tomorrow/card-feedback-p0.test.mjs",
+   "server/tomorrow/loop-heartbeat.test.mjs",
+   "server/tomorrow/manage-closeout.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/manage/recover",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/manage",
+   "server/tomorrow/loopHeartbeat"
+  ],
+  "frontend": [],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/card-feedback-p0.test.mjs",
+   "server/tomorrow/loop-heartbeat.test.mjs",
+   "server/tomorrow/manage-closeout.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/memoryHttp",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/messages",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-memory.js",
+   "public/js/tomorrow-tasks.js",
+   "public/tomorrow-live-widgets.js",
+   "public/tomorrow-memory-anchors.js",
+   "public/tomorrow-memory-delete.js",
+   "public/tomorrow-memory-quiz.js",
+   "public/tomorrow-share.js",
+   "public/tomorrow-v4.js"
+  ],
+  "tests": 26,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-memory.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch4-memory-extra.test.mjs",
+   "server/tomorrow/chat-doc-artifact-register.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/memory/[id]",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/memory",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/memoryHttp",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-memory.js",
+   "public/js/tomorrow-tasks.js",
+   "public/tomorrow-live-widgets.js",
+   "public/tomorrow-memory-anchors.js",
+   "public/tomorrow-memory-delete.js",
+   "public/tomorrow-memory-quiz.js",
+   "public/tomorrow-share.js",
+   "public/tomorrow-v4.js"
+  ],
+  "tests": 26,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-memory.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch4-memory-extra.test.mjs",
+   "server/tomorrow/chat-doc-artifact-register.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/memory/[id]/anchors",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../../server/tomorrow/application/memoryAnchors.js"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-memory.js",
+   "public/js/tomorrow-tasks.js",
+   "public/tomorrow-live-widgets.js",
+   "public/tomorrow-memory-anchors.js",
+   "public/tomorrow-memory-delete.js",
+   "public/tomorrow-memory-quiz.js",
+   "public/tomorrow-share.js",
+   "public/tomorrow-v4.js"
+  ],
+  "tests": 26,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-memory.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch4-memory-extra.test.mjs",
+   "server/tomorrow/chat-doc-artifact-register.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/memory/[id]/refresh",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/memory",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-memory.js",
+   "public/js/tomorrow-tasks.js",
+   "public/tomorrow-live-widgets.js",
+   "public/tomorrow-memory-anchors.js",
+   "public/tomorrow-memory-delete.js",
+   "public/tomorrow-memory-quiz.js",
+   "public/tomorrow-share.js",
+   "public/tomorrow-v4.js"
+  ],
+  "tests": 26,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-memory.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch4-memory-extra.test.mjs",
+   "server/tomorrow/chat-doc-artifact-register.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/memory/about-me",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../server/tomorrow/application/tasks.js"
+  ],
+  "frontend": [
+   "public/js/tomorrow-memory.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/memory/accomplishments.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/changelog",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../server/tomorrow/application/memoryTopics.js"
+  ],
+  "frontend": [
+   "public/js/tomorrow-memory.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/memory-changelog.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/files",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/memoryFiles",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/memory-file-parse.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/files/[fileId]",
+  "methods": [
+   "GET",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/memoryFiles",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/memory-file-parse.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/injection-audit",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/injectionAudit"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/quality",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../server/tomorrow/application/memoryQuality.js"
+  ],
+  "frontend": [
+   "public/tomorrow-memory-anchors.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/memory-anchors.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/relations/profile",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../../server/tomorrow/application/relationProfile.js",
+   "../../../../../../server/tomorrow/errorEnvelope.js"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/relation-profile.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/stale",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../server/tomorrow/application/memoryStale.js",
+   "../../../../../server/tomorrow/parseJsonObject.js"
+  ],
+  "frontend": [
+   "public/js/tomorrow-memory.js"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/summary",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/memorySummary",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/tomorrow-memory-delete.js",
+   "public/tomorrow-share.js"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/superseded",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/memory",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [
+   "public/tomorrow-memory-delete.js"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/topics",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../server/tomorrow/application/memoryTopics.js"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/memory-maturity.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/memory/tuning",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/memory/tuning.js"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/messages",
+  "methods": [
+   "GET",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/messages",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/tomorrow-memory-delete.js"
+  ],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/ds-batch1-reactions.test.mjs",
+   "server/tomorrow/messageStore.test.mjs",
+   "server/tomorrow/routes-core.test.mjs",
+   "server/tomorrow/work-receipts-real-tools.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/nightly/latest",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/nightlyRunner",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/nightlyInference"
+  ],
+  "frontend": [
+   "public/tomorrow-reflection.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/nightly-authn-gate.test.mjs",
+   "server/tomorrow/nightly-digest.test.mjs",
+   "server/tomorrow/nightly-expired-prompt.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/nightly/rebuild",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/pushGuardian",
+   "server/tomorrow/memory",
+   "server/tomorrow/nightlyRebuild",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/ds-batch4-nightly.test.mjs",
+   "server/tomorrow/five-blocks.integration.test.mjs",
+   "server/tomorrow/judgment-fix-nightly-run.test.mjs",
+   "server/tomorrow/nightly-inference-chain.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/nightly/run",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/pushGuardian",
+   "server/tomorrow/nightlyRunner",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/loopHeartbeat",
+   "server/tomorrow/kernel/scheduler",
+   "server/tomorrow/application/diaries"
+  ],
+  "frontend": [],
+  "tests": 6,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-2routes.test.mjs",
+   "server/tomorrow/intent-candidates-authn-gate.test.mjs",
+   "server/tomorrow/judgment-fix-nightly-run.test.mjs",
+   "server/tomorrow/loop-heartbeat.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/notifications",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/application/workDelivery"
+  ],
+  "frontend": [
+   "public/tomorrow-notifications.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/notification-lifecycle.test.mjs",
+   "server/tomorrow/notifications-ui.test.mjs",
+   "server/tomorrow/ui-views.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/patterns",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/kernel/scheduler",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/patternL2"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/routes-b1c-shape.test.mjs",
+   "server/tomorrow/routes-domain.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/persona",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/application/persona",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/plan",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/plans",
+   "server/tomorrow/application/cardActions"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 11,
+  "testFiles": [
+   "server/tck/qa-ask-intent.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/card-context.test.mjs",
+   "server/tomorrow/ds-batch1-decay.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/plan/confirm",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/plans"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 7,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/ds-batch1-decay.test.mjs",
+   "server/tomorrow/ds-batch2-t25-wiring.test.mjs",
+   "server/tomorrow/ds-p1-push-consent.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/power-pressure",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/kernel/scheduler",
+   "server/tomorrow/application/powerPressure"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/b4-review-profile-events.test.mjs",
+   "server/tomorrow/routes-insight.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/preferences",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/application/preferences",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/manage.html"
+  ],
+  "tests": 7,
+  "testFiles": [
+   "server/tomorrow/audit-entry-security.test.mjs",
+   "server/tomorrow/audit-test-integrity.test.mjs",
+   "server/tomorrow/card-feedback-p0.test.mjs",
+   "server/tomorrow/manage-closeout.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/preferences/[id]",
+  "methods": [
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/preferences"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/manage.html"
+  ],
+  "tests": 7,
+  "testFiles": [
+   "server/tomorrow/audit-entry-security.test.mjs",
+   "server/tomorrow/audit-test-integrity.test.mjs",
+   "server/tomorrow/card-feedback-p0.test.mjs",
+   "server/tomorrow/manage-closeout.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/proactive/ask",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/proactiveGateway",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/pushGuardian"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/judgment-fix-p1-proactive-push.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/proactive/inbox",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/proactiveGateway"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/proactive/tick",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/proactiveGateway",
+   "server/tomorrow/application/proactiveGateway",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-2routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/profile",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/profile"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/manage-profile.test.mjs",
+   "server/tomorrow/routes-b2c-shape.test.mjs",
+   "server/tomorrow/routes-insight.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/projects",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/projects",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-tasks.js"
+  ],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/chat-doc-artifact-register.test.mjs",
+   "server/tomorrow/task-board.test.mjs",
+   "server/tomorrow/work-memory-links.test.mjs",
+   "server/tomorrow/work-memory.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/projects/[projectId]",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/projects"
+  ],
+  "frontend": [
+   "public/js/tomorrow-tasks.js"
+  ],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/chat-doc-artifact-register.test.mjs",
+   "server/tomorrow/task-board.test.mjs",
+   "server/tomorrow/work-memory-links.test.mjs",
+   "server/tomorrow/work-memory.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/projects/[projectId]/work",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/workMemory",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-tasks.js"
+  ],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/chat-doc-artifact-register.test.mjs",
+   "server/tomorrow/task-board.test.mjs",
+   "server/tomorrow/work-memory-links.test.mjs",
+   "server/tomorrow/work-memory.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/push",
+  "methods": [
+   "GET",
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/brakePolicy",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/pushService",
+   "server/tomorrow/pushCandidates",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/application/deliveryRecording"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/sw.js"
+  ],
+  "tests": 13,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-2routes.test.mjs",
+   "server/tomorrow/ds-p1-push-consent.test.mjs",
+   "server/tomorrow/ds-p1-push-dedup.test.mjs",
+   "server/tomorrow/ds-wire-d3-speak.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/push/interrupted",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/pushGuardian",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/sw.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/p1-json-object.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/push/read",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/pushGuardian",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/sw.js"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/push/tick",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/pushGuardian",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/candidatePipeline",
+   "server/tomorrow/loopHeartbeat",
+   "server/tomorrow/kernel/scheduler",
+   "server/tomorrow/application/proactiveShadow"
+  ],
+  "frontend": [],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/five-blocks.integration.test.mjs",
+   "server/tomorrow/loop-heartbeat.test.mjs",
+   "server/tomorrow/push-production-chain.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/push/vapid",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/pushService",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/api-body-cap-2routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/quota",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/engagementQuota",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/businessDay"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/consistency-batch-c.test.mjs",
+   "server/tomorrow/routes-basic.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/relations",
+  "methods": [
+   "GET",
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/relations",
+   "server/tomorrow/memory/personEntity"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/relationGraph.test.mjs",
+   "server/tomorrow/relations-route-contract.test.mjs",
+   "server/tomorrow/routes-b1c-shape.test.mjs",
+   "server/tomorrow/routes-b2c-shape.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/review",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/review/service"
+  ],
+  "frontend": [
+   "public/review-card.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/review/frontend-wiring.test.mjs",
+   "server/tomorrow/review/review-api.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/risk-watch",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/kernel/scheduler",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/feedback",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/riskL3"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/r71-a5-quality.test.mjs",
+   "server/tomorrow/routes-b1c-shape.test.mjs",
+   "server/tomorrow/routes-domain.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/routines",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/routines/service"
+  ],
+  "frontend": [
+   "public/downloads/real-chain.html"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routines/routines.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/routines/[id]",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/routines/service"
+  ],
+  "frontend": [
+   "public/downloads/real-chain.html"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routines/routines.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/routines/tick",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/routines/service"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routines/routines.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/runs",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/routes-basic.test.mjs",
+   "server/tomorrow/wire-audit.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/runs/[runId]",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/runService",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/routes-basic.test.mjs",
+   "server/tomorrow/wire-audit.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/runs/[runId]/stream",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/runService",
+   "server/tomorrow/runStream"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/routes-basic.test.mjs",
+   "server/tomorrow/wire-audit.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/scene",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/capacity",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/routes-b2c-shape.test.mjs",
+   "server/tomorrow/routes-basic.test.mjs",
+   "server/tomorrow/routes-rate.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/session",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/p5/auth",
+   "server/tomorrow/actor",
+   "server/tomorrow/authn"
+  ],
+  "frontend": [
+   "public/batch-feed.html",
+   "public/card-v2-renderer.js",
+   "public/health-mock.html",
+   "public/js/tomorrow-core.js",
+   "public/manage.html",
+   "public/qa/qa-card.js",
+   "public/sw.js",
+   "public/tck/today-tck.js",
+   "public/tomorrow-export.js",
+   "public/tomorrow-memory-delete.js",
+   "public/tomorrow-reflection.js",
+   "public/tomorrow-v4.js"
+  ],
+  "tests": 6,
+  "testFiles": [
+   "server/tck/mobile-ux-wave0.test.mjs",
+   "server/tck/today-tck.test.mjs",
+   "server/tomorrow/card-feedback-p0.test.mjs",
+   "server/tomorrow/consistency-batch-c.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/settings",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/application/profile",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 5,
+  "testFiles": [
+   "server/tomorrow/audit-entry-security.test.mjs",
+   "server/tomorrow/audit-p1a.test.mjs",
+   "server/tomorrow/card-feedback-p0.test.mjs",
+   "server/tomorrow/freshness-budget.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/settings/interrupt",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "../../../../../server/tomorrow/ownerRead.js",
+   "../../../../../server/tomorrow/application/userControls.js",
+   "../../../../../server/tomorrow/parseJsonObject.js"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/freshness-budget.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/signals",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/signals",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routes-insight.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/skills",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/contracts/skillsCatalog"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/archtest/layerReview.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/stats/monthly",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/review/service"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/review/review-api.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/stats/weekly",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/review/service"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/review/review-api.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/suggestions",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/suggestions"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/tomorrow-inspiration.js",
+   "public/tomorrow.html"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/suggestions-live.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/suppression",
+  "methods": [
+   "GET",
+   "POST",
+   "PATCH",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/suppression"
+  ],
+  "frontend": [
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/feed-batches-history.test.mjs",
+   "server/tomorrow/routes-domain.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/taboos",
+  "methods": [
+   "GET",
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/messages",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/taboos",
+   "server/tomorrow/application/taboosAdmin",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-today.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/routes-b2c-shape.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/task-states",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/tasks"
+  ],
+  "frontend": [
+   "public/js/tomorrow-memory.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routes-core.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/tasks",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/tasks",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/taskQuality"
+  ],
+  "frontend": [
+   "public/downloads/real-chain.html",
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-memory.js",
+   "public/js/tomorrow-tasks.js",
+   "public/tck/today-tck.js",
+   "public/tomorrow-live-widgets.js"
+  ],
+  "tests": 26,
+  "testFiles": [
+   "server/tomorrow/archtest/p0.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch3-brake-integration.test.mjs",
+   "server/tomorrow/card-actions-chain.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/tasks/[taskId]",
+  "methods": [
+   "GET",
+   "POST",
+   "PATCH",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/tasks",
+   "server/tomorrow/application/taskBoard",
+   "server/tomorrow/errorEnvelope",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/taskQuality"
+  ],
+  "frontend": [
+   "public/downloads/real-chain.html",
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-memory.js",
+   "public/js/tomorrow-tasks.js",
+   "public/tck/today-tck.js",
+   "public/tomorrow-live-widgets.js"
+  ],
+  "tests": 26,
+  "testFiles": [
+   "server/tomorrow/archtest/p0.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch3-brake-integration.test.mjs",
+   "server/tomorrow/card-actions-chain.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/tasks/[taskId]/actions",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/cardActions"
+  ],
+  "frontend": [
+   "public/downloads/real-chain.html",
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-memory.js",
+   "public/js/tomorrow-tasks.js",
+   "public/tck/today-tck.js",
+   "public/tomorrow-live-widgets.js"
+  ],
+  "tests": 26,
+  "testFiles": [
+   "server/tomorrow/archtest/p0.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch3-brake-integration.test.mjs",
+   "server/tomorrow/card-actions-chain.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/tasks/[taskId]/state",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/tasks"
+  ],
+  "frontend": [
+   "public/downloads/real-chain.html",
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-memory.js",
+   "public/js/tomorrow-tasks.js",
+   "public/tck/today-tck.js",
+   "public/tomorrow-live-widgets.js"
+  ],
+  "tests": 26,
+  "testFiles": [
+   "server/tomorrow/archtest/p0.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch3-brake-integration.test.mjs",
+   "server/tomorrow/card-actions-chain.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/tasks/[taskId]/work",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/workMemory",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/downloads/real-chain.html",
+   "public/js/tomorrow-chat.js",
+   "public/js/tomorrow-core.js",
+   "public/js/tomorrow-memory.js",
+   "public/js/tomorrow-tasks.js",
+   "public/tck/today-tck.js",
+   "public/tomorrow-live-widgets.js"
+  ],
+  "tests": 26,
+  "testFiles": [
+   "server/tomorrow/archtest/p0.test.mjs",
+   "server/tomorrow/authn-isolation.test.mjs",
+   "server/tomorrow/batch3-brake-integration.test.mjs",
+   "server/tomorrow/card-actions-chain.test.mjs"
+  ],
+  "e2e": 1
+ },
+ {
+  "api": "/api/tomorrow/tasks/board",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/taskBoard",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/taskQuality"
+  ],
+  "frontend": [
+   "public/js/tomorrow-tasks.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/quality-live.test.mjs",
+   "server/tomorrow/task-board.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/tasks/quality",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/taskQuality",
+   "server/tomorrow/application/briefLive"
+  ],
+  "frontend": [
+   "public/js/tomorrow-tasks.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/quality-live.test.mjs",
+   "server/tomorrow/r71-a5-quality.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/tck/batches",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tck/feature.mjs",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [
+   "public/tck/today-tck.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tck/tck-batches-route.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/tck/bundle/[hash]",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tck/feature.mjs",
+   "server/tomorrow/ownerRead"
+  ],
+  "frontend": [
+   "public/tck/today-tck.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tck/tck-routes.test.mjs",
+   "server/tck/today-tck.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/tck/feedback",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tck/feature.mjs",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/cardTaskSync"
+  ],
+  "frontend": [
+   "public/tck/today-tck.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tck/tck-routes.test.mjs",
+   "server/tck/today-tck.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/tck/generate",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tck/feature.mjs",
+   "server/tck/sources/index.mjs",
+   "server/tck/labelFacts.mjs",
+   "server/tomorrow/application/tckCards",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/kernel/scheduler"
+  ],
+  "frontend": [
+   "public/tck/today-tck.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tck/labelFacts.test.mjs",
+   "server/tck/tck-routes.test.mjs",
+   "server/tck/today-tck.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/tck/seen",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tck/feature.mjs",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject"
+  ],
+  "frontend": [
+   "public/tck/today-tck.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tck/tck-routes.test.mjs",
+   "server/tck/today-tck.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/tck/today",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tck/feature.mjs",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/tckCards"
+  ],
+  "frontend": [
+   "public/tck/today-tck.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tck/tck-routes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/timing",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/timingInfer"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/consistency-batch-c.test.mjs",
+   "server/tomorrow/routes-b2c-shape.test.mjs",
+   "server/tomorrow/routes-insight.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/timing/feedback",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/timingFeedback",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/consistency-batch-c.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/trace",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/trace.js"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/store/trace-query.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/ui-manifest",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/uiManifest"
+  ],
+  "frontend": [],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/ui-views.test.mjs",
+   "scripts/ops/deploy-smoke.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/usage",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/usage"
+  ],
+  "frontend": [
+   "public/js/tomorrow-core.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/billing.test.mjs",
+   "server/tomorrow/consistency-batch-c.test.mjs",
+   "server/tomorrow/usageLedger.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/views/inbox",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/uiViews"
+  ],
+  "frontend": [
+   "public/tomorrow-notifications.js"
+  ],
+  "tests": 4,
+  "testFiles": [
+   "server/tomorrow/notification-lifecycle.test.mjs",
+   "server/tomorrow/notifications-ui.test.mjs",
+   "server/tomorrow/ui-views.test.mjs",
+   "server/tomorrow/work-notifications-store.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/views/memory",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/uiViews"
+  ],
+  "frontend": [
+   "public/tomorrow-live-widgets.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/ui-views.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/views/tasks",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/uiViews"
+  ],
+  "frontend": [
+   "public/tomorrow-live-widgets.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/ui-views.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/views/today",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/uiViews"
+  ],
+  "frontend": [],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/consistency-batch-c.test.mjs",
+   "server/tomorrow/ui-views.test.mjs",
+   "scripts/ops/deploy-smoke.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/voice/asr",
+  "methods": [],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/presentation/voice"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routes-voice.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/voice/frames",
+  "methods": [
+   "GET",
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/application/videoFrames"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/voice/notes",
+  "methods": [
+   "POST",
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/voiceNotes",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-memory.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/voiceNotes.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/voice/tts",
+  "methods": [],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/presentation/voice"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/routes-voice.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/weather",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/localWeather"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/r72-qa-wiring.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/work/overview",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/workOverview",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/work/trace",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/workMemory",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-tasks.js"
+  ],
+  "tests": 3,
+  "testFiles": [
+   "server/tomorrow/chat-doc-artifact-register.test.mjs",
+   "server/tomorrow/work-memory-links.test.mjs",
+   "server/tomorrow/work-memory.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/x9",
+  "methods": [
+   "GET",
+   "POST",
+   "DELETE"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/x9Store",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 2,
+  "testFiles": [
+   "server/tomorrow/consistency-batch-c.test.mjs",
+   "server/tomorrow/r71-a5-quality.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/x9/feed",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/parseJsonObject",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/x9Feed",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/r71-a5-quality.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/tomorrow/x9/ideas",
+  "methods": [
+   "GET"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/kernel/scheduler",
+   "server/tomorrow/ownerRead",
+   "server/tomorrow/application/x9Ideas",
+   "server/tomorrow/application/persistence",
+   "server/tomorrow/errorEnvelope"
+  ],
+  "frontend": [
+   "public/js/tomorrow-chat.js"
+  ],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/user-indicators",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ },
+ {
+  "api": "/api/users/me",
+  "methods": [
+   "GET"
+  ],
+  "fixture": true,
+  "imports": [
+   "server/tomorrow/legacyAccountView"
+  ],
+  "frontend": [],
+  "tests": 1,
+  "testFiles": [
+   "server/tomorrow/legacy-account-scope.test.mjs"
+  ],
+  "e2e": 0
+ },
+ {
+  "api": "/api/ws/ws-ticket",
+  "methods": [
+   "POST"
+  ],
+  "fixture": false,
+  "imports": [
+   "server/tomorrow/application/persistence"
+  ],
+  "frontend": [],
+  "tests": 0,
+  "testFiles": [],
+  "e2e": 0
+ }
+]
