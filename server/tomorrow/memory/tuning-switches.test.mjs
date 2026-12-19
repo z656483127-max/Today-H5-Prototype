@@ -22,19 +22,10 @@ test('R4 开关：默认开命中内容相关，TOMORROW_MEMORY_R4=0 时不走 R
   }
 });
 
-test('时钟位置开关：默认末尾；TOMORROW_TIME_ON_TOP=1 时挪到最前（对齐 _load_prompt_b1 置顶口径）', () => {
-  const prev = process.env.TOMORROW_TIME_ON_TOP;
-  try {
-    delete process.env.TOMORROW_TIME_ON_TOP;
-    const tail = assembleSystemDynamic({ residents: [FACT], allFacts: [FACT], nowText: '2026年12月13日' });
-    assert.ok(tail.text.trimEnd().endsWith('当前时间：2026年12月13日'), '默认：时间在末尾');
-    process.env.TOMORROW_TIME_ON_TOP = '1';
-    const head = assembleSystemDynamic({ residents: [FACT], allFacts: [FACT], nowText: '2026年12月13日' });
-    assert.ok(head.text.startsWith('当前时间：2026年12月13日'), '置顶：时间在最前');
-    assert.equal(head.stats.bytes > 0, true);
-  } finally {
-    if (prev === undefined) delete process.env.TOMORROW_TIME_ON_TOP; else process.env.TOMORROW_TIME_ON_TOP = prev;
-  }
+test('时钟位置：时间在动态段末尾（前缀缓存优先；置顶试验开关已下线）', () => {
+  const tail = assembleSystemDynamic({ residents: [FACT], allFacts: [FACT], nowText: '2026年12月13日' });
+  assert.ok(tail.text.trimEnd().endsWith('当前时间：2026年12月13日'), '时间在末尾');
+  assert.equal(tail.stats.bytes > 0, true);
 });
 
 test('身份防串台行（D1）：systemPrompt 显式声明不是别的助手/工具/API', async () => {

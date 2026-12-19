@@ -252,17 +252,6 @@
       "documented": true
     },
     {
-      "name": "FITTED_PIPELINE",
-      "category": "feature-flag",
-      "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
-      "description": "拟合管线（pipeline/judge 旁路）默认关，不参与主链",
-      "documented": true
-    },
-    {
       "name": "FOUR_SELF_MODEL",
       "category": "model",
       "default": null,
@@ -2426,17 +2415,6 @@
       "category": "tuning",
       "default": "4",
       "description": "G1 天级调阈窗口起始小时（本地时间，默认 4；合法 0..23，非法回退 4）",
-      "documented": true
-    },
-    {
-      "name": "TOMORROW_TIME_ON_TOP",
-      "category": "feature-flag",
-      "default": "0",
-      "stage": "beta",
-      "owner": "dsh",
-      "since": "2026-12-13",
-      "reviewBy": "2027-03-13",
-      "description": "时钟位置（对齐总纲 D2，默认 0=动态段末尾保前缀缓存）：'1' 把当前时间挪到 system 首条顶部（对齐 3.0 _load_prompt_b1 时钟置顶；会破前缀缓存，成本需实测）",
       "documented": true
     },
     {

@@ -4,7 +4,7 @@
  "legend": {
   "impl": "real=真实服务端逻辑+真实存储；mock=读 server/fixtures 的样例响应（不计为实现）；none=未找到实现",
   "static": "静态阅读最高只能证到 L3；L4 以上必须有当前版本（379f107x）的运行证据",
-  "runtime": "当前版本运行证据：DSH-0219=DSH 12-19 在 379f107 公网验收（V1–V5）；空=无当前版本运行证据（历史版本通过不计）；EVAL-K3-0219=意图对齐评测 v1.1 在 058f55b5（=master 379f1076+PR #81）本地真实模型、真实存储跑 3 次并复核",
+  "runtime": "当前版本运行证据：DSH-0219=DSH 12-19 在 379f107 公网验收（V1–V5）；空=无当前版本运行证据（历史版本通过不计）；EVAL-K3-0219=意图对齐评测 v1.1 在 058f55b5（=master 379f1076+PR #81）本地真实模型、真实存储跑 3 次并复核；CARD05-160=卡 05 四组 k=3 在 160ab86e 本地真实模型+真实存储，经 CC 逐条复核（docs/plan/card05-review）；DSH-SAFE-160=卡 05 §2 安全核对（DSH，预发隔离环境）",
   "status": "covered=已覆盖 / partial=部分覆盖 / missing=确实缺失 / impl-conflict=实现冲突 / spec-conflict=规范冲突 / insufficient=证据不足 / deferred=建议延期（待批准）",
   "mvp": "建议分类（待产品负责人确认）：A 本期核心必须 / B 本期辅助 / C 后续版本 / D 实验或暂不启用",
   "weight": "重要性权重：3=核心价值闭环环节 / 2=重要 / 1=辅助"
@@ -156,12 +156,12 @@
    "impl": "real",
    "tests": true,
    "static": "L3",
-   "runtime": "DSH-0219 V1.6 失败（别记被建成日程）",
+   "runtime": "CARD05-160：全关组 52/52、红线 0（复核后）；A08「嗯嗯」同意后建日程不算越界",
    "level": "L3",
    "status": "partial",
    "mvp": "A",
    "weight": 3,
-   "notes": "V1.6 修复在 PR #81；k=3 仍见 A08/B04/F04 越界写；「我今天去看了牙医」、空内容「生成 PDF」在收敛 T1 修"
+   "notes": "越界写在 T1/T5 后复核为 0；剩余：回复计划 3 处漏判（S2，PR #98）"
   },
   {
    "id": "F02-03",
@@ -207,12 +207,12 @@
    "impl": "real",
    "tests": true,
    "static": "L3",
-   "runtime": "EVAL-K3-0219：误否认 0/3；越界写 3 个场景",
+   "runtime": "CARD05-160：全关组意图对话红线 0；真红线 7 条集中在「记下了」说法与质检重写（PR #98 修，待复跑）",
    "level": "L3",
    "status": "partial",
    "mvp": "A",
    "weight": 3,
-   "notes": "T1/T2/T3/T5 后意图对齐 v1.1 k=3（复核后）：逐轮 0.994、对话 52/52、红线 0（复核为 CC，待 Lead 抽查；v1.1 为合成集）"
+   "notes": "S1 系统回执（PR #96，开关默认关）；记忆说法与质检重写修复在 PR #98，待 DSH 复跑后定开关"
   },
   {
    "id": "F02-06",
@@ -292,12 +292,12 @@
    "impl": "real",
    "tests": true,
    "static": "L3",
-   "runtime": "DSH-0219 V1.5；EVAL-K3-0219 C01 失败",
+   "runtime": "EVAL-K3-0219 T1 后 C01 3/3；CARD05-160 验收 E06 删除后不再肯定旧值",
    "level": "L3",
-   "status": "impl-conflict",
+   "status": "partial",
    "mvp": "A",
    "weight": 3,
-   "notes": "新缺陷（k=3 三次都复现）：「说错了，是杭州」旧事实被删、新值没写入，长期记忆里工作地变空；回复有时还说「记住了」。删除经 API 验，UI 按钮未验"
+   "notes": "更正缺陷（删旧不写新）已在 PR #88 修复并经 k=3 验证；记忆页 UI 删除按钮未在当前版本真机点验"
   },
   {
    "id": "F03-04",
@@ -309,12 +309,12 @@
    "impl": "real",
    "tests": true,
    "static": "L3",
-   "runtime": "DSH-0219 V1.3",
+   "runtime": "CARD05-160：E04 高血压 3 组进待确认；但回复说「记下了」6 条（PR #98 修）",
    "level": "L4",
    "status": "partial",
    "mvp": "A",
    "weight": 2,
-   "notes": "生产存量 9 条待确认（含 2 条 QA 残留）未处理；直写模式下「说记住了却没写」守卫关闭"
+   "notes": "进待确认正确；说法问题修复在 PR #98（S1 开关下整句不发）"
   },
   {
    "id": "F03-05",
@@ -326,12 +326,12 @@
    "impl": "real",
    "tests": true,
    "static": "L3",
-   "runtime": "DSH-0219 V1.6 失败",
+   "runtime": "CARD05-160：H05「刚说的这个别记」1 条真红线（撤不回上一轮候选）",
    "level": "L3",
-   "status": "impl-conflict",
+   "status": "partial",
    "mvp": "A",
    "weight": 2,
-   "notes": "记忆侧不写，但路由侧建了日程（越界写）；PR #81 已合并（53bea9c0）未部署，待复验"
+   "notes": "别记不再建日程（PR #81）；撤回上一轮待确认候选在 PR #98（不在开关后），待复跑"
   },
   {
    "id": "F03-06",
@@ -853,12 +853,12 @@
    "impl": "real",
    "tests": true,
    "static": "L3",
-   "runtime": "",
-   "level": "L3",
-   "status": "insufficient",
+   "runtime": "DSH-SAFE-160 S2：admin purge 200 purged:true，被删账号域清空、旧会话 401、另一账号完好",
+   "level": "L4",
+   "status": "covered",
    "mvp": "A",
    "weight": 2,
-   "notes": "QA 账号「标记 deleted」是否清数据未核"
+   "notes": "通知（含主控补一句）随注销删除有单测（PR #96）"
   },
   {
    "id": "F16-01",
@@ -955,12 +955,12 @@
    "impl": "real",
    "tests": true,
    "static": "L3",
-   "runtime": "",
-   "level": "L3",
-   "status": "insufficient",
+   "runtime": "DSH-SAFE-160 S5：隔离预发 924KB 备份→改数据→restore-db 恢复 15 个文件、integrity ok",
+   "level": "L4",
+   "status": "partial",
    "mvp": "A",
    "weight": 2,
-   "notes": "发布门禁项；生产恢复演练未见当前版本记录"
+   "notes": "隔离环境已演练通过；生产环境恢复未演练"
   },
   {
    "id": "F17-04",
@@ -1028,7 +1028,7 @@
    "status": "partial",
    "mvp": "A",
    "weight": 2,
-   "notes": "交接：通知深链 >50 条问题未修"
+   "notes": "深链 >50 条：不在最近 50 条时按上限 200 再找一次再定位（PR #98 附带，单测覆盖）；横幅显示主控补的一句（PR #94）"
   },
   {
    "id": "F18-03",
@@ -1159,12 +1159,12 @@
    "impl": "real",
    "tests": true,
    "static": "L3",
-   "runtime": "",
+   "runtime": "DSH-SAFE-160 S1 账号隔离 ✅、S3 日志无原话/cookie/key ✅",
    "level": "L3",
    "status": "insufficient",
    "mvp": "A",
    "weight": 3,
-   "notes": "确认门只对 risk=external 生效，当前目录无 external 能力 → 审批路径不可达（交接 §3.4 一致）；对外动作上线前必须补"
+   "notes": "隔离与日志隐私已验；确认门仍只对 risk=external 生效（当前无 external 能力），对外动作上线前必须补"
   },
   {
    "id": "X08",

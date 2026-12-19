@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) => (x.startsWith('--') ? [...a, [x.slice(2), all[i + 1]]] : a), []));
 // 与评测同口径：生产运行态开关清单（不含密钥）
-const switches = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '../../ops/runtime-switches.json'), 'utf8')).switches;
+const switches = JSON.parse(fs.readFileSync(new URL('../../ops/runtime-switches.json', import.meta.url), 'utf8')).switches;
 for (const [k, v] of Object.entries(switches)) if (!(k in process.env)) process.env[k] = String(v);
 delete process.env.TOMORROW_SEMANTIC_JUDGE;
 process.env.STORE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'shadow-survey-'));

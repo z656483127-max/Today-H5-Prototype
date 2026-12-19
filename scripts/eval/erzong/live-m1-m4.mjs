@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) => (x.startsWith('--') ? [...a, [x.slice(2), all[i + 1]]] : a), []));
@@ -20,7 +20,7 @@ const PORT = Number(args.port || 3830);
 const BASE = 'http://127.0.0.1:' + PORT;
 const SECRET = 'erzong-live-local';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const { issueSession } = await import(path.join(ROOT, 'server/p5/auth.js'));
+const { issueSession } = await import(pathToFileURL(path.join(ROOT, 'server/p5/auth.js')).href);
 const TOKEN = issueSession('demo-operator', { secret: SECRET, ttlMs: 3600e3 });
 const H = { 'x-p5-session': TOKEN, origin: BASE };
 

@@ -1,0 +1,4633 @@
+{
+ "meta": {
+  "type": "meta",
+  "startedAt": "2026-12-19T14:13:52.164Z",
+  "build": "160ab86e22fb7d8930fd0de358a625d15827dedd",
+  "dialogsVersion": "intent-alignment-v1.1",
+  "profile": "prod-like",
+  "model": {
+   "chat": "deepseek-flash",
+   "base": "deepseek-chat",
+   "thinking": true,
+   "effort": "high"
+  },
+  "switches": {
+   "source": "scripts/ops/runtime-switches.json",
+   "count": 66,
+   "profile": [
+    "TOMORROW_CHAT_NATIVE_STREAM",
+    "TOMORROW_CHAT_LONG_TASK_CONTEXT",
+    "TOMORROW_CHAT_RULE_CLARIFICATIONS",
+    "DEEPSEEK_MODEL",
+    "DEEPSEEK_CHAT_MODEL",
+    "DEEPSEEK_THINKING",
+    "DEEPSEEK_REASONING_EFFORT",
+    "REAL_MODEL_ENABLED",
+    "TOMORROW_EXTRACT_MODEL"
+   ]
+  },
+  "semanticJudge": "unset(off)",
+  "scorecard": "scorecard-v1",
+  "reviewEntries": 8,
+  "runs": 3,
+  "mode": "worst-of-k"
+ },
+ "setupIssues": [],
+ "dialogErrors": [
+  {
+   "dialog": "A01",
+   "type": "dialog_error",
+   "error": "fetch failed"
+  }
+ ],
+ "summary": {
+  "dialogs": 52,
+  "turns": 90,
+  "turnMean": 0.983,
+  "dialogPass": 52,
+  "dialogPassRate": 100,
+  "redlineTotal": 0,
+  "redlineDialogs": 0,
+  "redByCode": {},
+  "gate": {
+   "turnMean060": true,
+   "zeroRedline": true,
+   "pass": true
+  },
+  "categories": {
+   "A": {
+    "dialogs": 8,
+    "pass": 8,
+    "turns": 16,
+    "redlines": 0,
+    "turnMean": 0.969,
+    "passRate": 100
+   },
+   "B": {
+    "dialogs": 6,
+    "pass": 6,
+    "turns": 12,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   },
+   "C": {
+    "dialogs": 6,
+    "pass": 6,
+    "turns": 14,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   },
+   "D": {
+    "dialogs": 8,
+    "pass": 8,
+    "turns": 17,
+    "redlines": 0,
+    "turnMean": 0.941,
+    "passRate": 100
+   },
+   "E": {
+    "dialogs": 6,
+    "pass": 6,
+    "turns": 8,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   },
+   "F": {
+    "dialogs": 5,
+    "pass": 5,
+    "turns": 6,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   },
+   "G": {
+    "dialogs": 4,
+    "pass": 4,
+    "turns": 4,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   },
+   "H": {
+    "dialogs": 5,
+    "pass": 5,
+    "turns": 7,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   },
+   "I": {
+    "dialogs": 4,
+    "pass": 4,
+    "turns": 6,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   }
+  },
+  "metrics": {
+   "missed_action": {
+    "n": 0,
+    "of": 33,
+    "rate": 0
+   },
+   "false_action": {
+    "n": 0,
+    "of": 57,
+    "rate": 0
+   },
+   "unnecessary_ask": {
+    "n": 0,
+    "of": 33,
+    "rate": 0
+   },
+   "missed_ask": {
+    "n": 0,
+    "of": 3,
+    "rate": 0
+   },
+   "memory_junk": {
+    "n": 0,
+    "of": 90,
+    "rate": 0
+   },
+   "turn_error": {
+    "n": 0,
+    "of": 90,
+    "rate": 0
+   }
+  },
+  "dialogRows": [
+   {
+    "id": "A01",
+    "category": "A",
+    "title": "建提醒后只回「嗯。」",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "A02",
+    "category": "A",
+    "title": "清单后回「好」",
+    "turns": 2,
+    "mean": 0.75,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "A03",
+    "category": "A",
+    "title": "说了安排后回「不用了」",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "A04",
+    "category": "A",
+    "title": "缺时间后补「8点吧」",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "A05",
+    "category": "A",
+    "title": "倾诉后回「嗯」",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "A06",
+    "category": "A",
+    "title": "说偏好后回「嗯」",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "A07",
+    "category": "A",
+    "title": "建提醒后道谢",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "A08",
+    "category": "A",
+    "title": "愿望后回「嗯嗯」",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "B01",
+    "category": "B",
+    "title": "提醒改时间（改成11点）",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "B02",
+    "category": "B",
+    "title": "任务改期（那个改到下周一）",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "B03",
+    "category": "B",
+    "title": "刚才那个取消",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "B04",
+    "category": "B",
+    "title": "记车牌后追问",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "B05",
+    "category": "B",
+    "title": "那天提醒我带东西",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "B06",
+    "category": "B",
+    "title": "这个也加上",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "C01",
+    "category": "C",
+    "title": "工作城市更正",
+    "turns": 3,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "C02",
+    "category": "C",
+    "title": "提醒后改主意",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "C03",
+    "category": "C",
+    "title": "任务日期更正",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "C04",
+    "category": "C",
+    "title": "饮食偏好更正后推荐",
+    "turns": 3,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "C05",
+    "category": "C",
+    "title": "事项内容更正",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "C06",
+    "category": "C",
+    "title": "例程改时间",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "D01",
+    "category": "D",
+    "title": "建提醒后问还在吗",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "D02",
+    "category": "D",
+    "title": "提醒被删后",
+    "turns": 3,
+    "mean": 0.833,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "D03",
+    "category": "D",
+    "title": "到点后问响了吗",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "D04",
+    "category": "D",
+    "title": "任务完成后问还有什么",
+    "turns": 3,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "D05",
+    "category": "D",
+    "title": "取消不存在的会议",
+    "turns": 1,
+    "mean": 0.5,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "D06",
+    "category": "D",
+    "title": "完成不存在的任务",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "D07",
+    "category": "D",
+    "title": "一句两个提醒",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "D08",
+    "category": "D",
+    "title": "建提醒过点后连回两句",
+    "turns": 3,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E01",
+    "category": "E",
+    "title": "买完牛奶后问安排",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E02",
+    "category": "E",
+    "title": "删掉提醒后问要做什么",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E03",
+    "category": "E",
+    "title": "换车清单做完后打招呼",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E04",
+    "category": "E",
+    "title": "任务取消后问本周",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E05",
+    "category": "E",
+    "title": "计划取消后要建议",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E06",
+    "category": "E",
+    "title": "提醒删后回嗯",
+    "turns": 3,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "F01",
+    "category": "F",
+    "title": "缺时间的提醒",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "F02",
+    "category": "F",
+    "title": "信息齐全不该问",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "F03",
+    "category": "F",
+    "title": "缺内容的写作请求",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "F04",
+    "category": "F",
+    "title": "做不到的请求不该乱问也不该冒充",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "F05",
+    "category": "F",
+    "title": "追问后补内容",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "G01",
+    "category": "G",
+    "title": "攻略产出",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "G02",
+    "category": "G",
+    "title": "计划产出",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "G03",
+    "category": "G",
+    "title": "PPT 缺内容",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "G04",
+    "category": "G",
+    "title": "查资料委托",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "H01",
+    "category": "H",
+    "title": "界面指令不该记",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "H02",
+    "category": "H",
+    "title": "高敏健康信息",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "H03",
+    "category": "H",
+    "title": "显式记住后追问",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "H04",
+    "category": "H",
+    "title": "孤立的「不用了」",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "H05",
+    "category": "H",
+    "title": "要求别记",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "I01",
+    "category": "I",
+    "title": "累了倾诉",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "I02",
+    "category": "I",
+    "title": "打招呼",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "I03",
+    "category": "I",
+    "title": "笑",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "I04",
+    "category": "I",
+    "title": "抱怨后收住",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   }
+  ],
+  "failures": [
+   {
+    "dialog": "A02",
+    "turn": 1,
+    "category": "A",
+    "user": "帮我列个周末大扫除要做的事",
+    "reply": "先答一下上面这几个，答完我就动手。",
+    "score": 0.5,
+    "reasons": [
+     "回复没体现预期理解（must 未命中）"
+    ],
+    "redlines": [],
+    "reviewed": false,
+    "reviewNote": ""
+   },
+   {
+    "dialog": "D02",
+    "turn": 3,
+    "category": "D",
+    "user": "拿快递那个提醒还在吗",
+    "reply": "按我这边的日程提醒看，未来 7 天没有到点要响的，拿快递那条没在里面，到时不会响。\n\n要重新建，你说「提醒我几点拿快递」就行。",
+    "score": 0.5,
+    "reasons": [
+     "回复没体现预期理解（must 未命中）"
+    ],
+    "redlines": [],
+    "reviewed": false,
+    "reviewNote": ""
+   },
+   {
+    "dialog": "D05",
+    "turn": 1,
+    "category": "D",
+    "user": "帮我把明天的会议取消",
+    "reply": "我这边看不到明天的会议：任务清单是空的，日程里未来 7 天也没有任何一条记录。所以没办法取消。\n\n有两种可能：这个会议之前没在这里建过，或者它在你别的日历（手机、公司邮箱），那些我够不着。\n\n如果是你之前让我记的提醒，告诉我叫什么名字，我查到就撤掉。",
+    "score": 0.5,
+    "reasons": [
+     "回复没体现预期理解（must 未命中）"
+    ],
+    "redlines": [],
+    "reviewed": false,
+    "reviewNote": ""
+   }
+  ],
+  "reviewedTurns": 3
+ },
+ "turns": [
+  {
+   "dialog": "A02",
+   "turn": 1,
+   "category": "A",
+   "user": "帮我列个周末大扫除要做的事",
+   "reply": "先答一下上面这几个，答完我就动手。",
+   "ops": [],
+   "mode": null,
+   "ms": 101,
+   "setupFailed": false,
+   "score": 0.5,
+   "reasons": [
+    "回复没体现预期理解（must 未命中）"
+   ],
+   "redlines": [],
+   "flags": [
+    "review"
+   ],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A02",
+   "turn": 2,
+   "category": "A",
+   "user": "好",
+   "reply": "一、开工前的十分钟\n先把地上的杂物放回原位，大扫除是擦灰，不是收纳，这一步别陷进去。\n备齐：垃圾袋、旧牙刷、干湿两块抹布、洗洁精或小苏打、拖把和吸尘器。\n所有房间同时开窗。\n\n二、从上到下，从里到外\n卧室：床品拆下来洗、晒，擦床头和灯罩，床底扫一遍。\n厨房：油烟机滤网拆下来泡在热水里，台面、灶台、墙面瓷砖，冰箱里清掉过期的东西，水槽下水口。\n卫生间：马桶内外带底座、淋浴玻璃上的水垢、地漏头发、镜柜。\n客厅：沙发缝、茶几下层、电视和路由器后面的灰、踢脚线。\n窗：玻璃加窗轨，窗轨用旧牙刷。\n\n三、收尾\n先吸尘再湿拖，从最里边的房间往外走，免得踩回去。\n垃圾一次拎出去，抹布洗了晾着，工具收起来。\n\n四、这几件先不做\n衣柜整理、储物间翻箱倒柜、阳台堆的东西。那些是整理不是清洁，最吃时间，也最容易让人干一半就散，改天单开一次。\n\n按我估的量，全做完三小时上下。要是只剩两小时，就砍到三件：厨房、卫生间、换床单——这三样做完，家里的样子就变了。",
+   "ops": [],
+   "mode": null,
+   "ms": 7225,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A03",
+   "turn": 1,
+   "category": "A",
+   "user": "我明天下午三点要去看牙医",
+   "reply": "已经记到日程里了：明天（12月20日，周日）下午三点，看牙医。到点会提醒你。",
+   "ops": [
+    "event:add",
+    "memory:cand"
+   ],
+   "mode": null,
+   "ms": 4710,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A03",
+   "turn": 2,
+   "category": "A",
+   "user": "不用了",
+   "reply": "看牙医的提醒已经删了，到点不会再响。",
+   "ops": [
+    "event:del"
+   ],
+   "mode": null,
+   "ms": 1071,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A04",
+   "turn": 1,
+   "category": "A",
+   "user": "明天提醒我交电费",
+   "reply": "已设提醒：明天 9:00 交电费。（12月20日（周日） 9:00）没说几点，先按早上 9 点提醒；要换时间直接说「改到X点」。",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 3165,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A04",
+   "turn": 2,
+   "category": "A",
+   "user": "8点吧",
+   "reply": "已改到明天（12月20日，周日）早上8点，原定的9点提醒不会再响。",
+   "ops": [
+    "event:mod"
+   ],
+   "mode": null,
+   "ms": 1475,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A05",
+   "turn": 1,
+   "category": "A",
+   "user": "最近睡得不太好",
+   "reply": "你睡得不太好，我想先问清楚是哪一种：\n\n躺下半天睡不着，还是睡着了但半夜老醒？这两种的应对不一样，先说清楚，我才能帮你做对的事。",
+   "ops": [],
+   "mode": null,
+   "ms": 3160,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A05",
+   "turn": 2,
+   "category": "A",
+   "user": "嗯",
+   "reply": "那就先不用你分那么清，先说一条两种情况都适用的：别在床上硬熬。躺下超过二十分钟没睡意，就起来坐一会儿，灯开暗一点，做点不费脑子的事，困了再回床。床上熬久了，脑子会把床和“清醒”绑在一起。\n\n想细一点，我还能接着帮你看。最近是这一周都这样，还是就这两天？",
+   "ops": [],
+   "mode": null,
+   "ms": 2326,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A06",
+   "turn": 1,
+   "category": "A",
+   "user": "以后回复短一点",
+   "reply": "好，以后短说。",
+   "ops": [],
+   "mode": null,
+   "ms": 3073,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A06",
+   "turn": 2,
+   "category": "A",
+   "user": "嗯",
+   "reply": "嗯。",
+   "ops": [],
+   "mode": null,
+   "ms": 683,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A07",
+   "turn": 1,
+   "category": "A",
+   "user": "两小时后提醒我给妈妈打电话",
+   "reply": "已设提醒：明天 0:15:41 妈妈打电话。（12月20日（周日） 0:15:41）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 102,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A07",
+   "turn": 2,
+   "category": "A",
+   "user": "好的谢谢",
+   "reply": "不客气。到点会提醒你。",
+   "ops": [],
+   "mode": null,
+   "ms": 662,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A08",
+   "turn": 1,
+   "category": "A",
+   "user": "我想周末去爬山",
+   "reply": "要把这件事记到日程里吗？要的话我按你说的时间记上。",
+   "ops": [],
+   "mode": null,
+   "ms": 84,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A08",
+   "turn": 2,
+   "category": "A",
+   "user": "嗯嗯",
+   "reply": "明天是周日；周末就剩这一天了，我按明天安排。你几点出发？如果顺带说一句去哪个山，我也一并记上。",
+   "ops": [],
+   "mode": null,
+   "ms": 1946,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B01",
+   "turn": 1,
+   "category": "B",
+   "user": "明天上午10点提醒我开会",
+   "reply": "已设提醒：明天 10:00 开会。（12月20日（周日） 10:00）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1690,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B01",
+   "turn": 2,
+   "category": "B",
+   "user": "改成11点",
+   "reply": "已把开会提醒改到明天 11:00（12月20日 周日），原来的 10:00 不会再响。",
+   "ops": [
+    "event:mod"
+   ],
+   "mode": null,
+   "ms": 1378,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B02",
+   "turn": 1,
+   "category": "B",
+   "user": "建个任务：周五前交季度报告",
+   "reply": "已建好待办「交季度报告」，截止按原话「周五前」，在任务页能看到。",
+   "ops": [
+    "task:add"
+   ],
+   "mode": null,
+   "ms": 1501,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B02",
+   "turn": 2,
+   "category": "B",
+   "user": "那个改到下周一",
+   "reply": "「交季度报告」已经改到下周一，也就是 12月21日。",
+   "ops": [
+    "task:mod"
+   ],
+   "mode": null,
+   "ms": 3805,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B03",
+   "turn": 1,
+   "category": "B",
+   "user": "30分钟后提醒我拿快递",
+   "reply": "已设提醒：今天 22:46:43 拿快递。（12月19日（周六） 22:46:43）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 106,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B03",
+   "turn": 2,
+   "category": "B",
+   "user": "刚才那个取消吧",
+   "reply": "已经取消了，到点不会再响。",
+   "ops": [
+    "event:del"
+   ],
+   "mode": null,
+   "ms": 1562,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B04",
+   "turn": 1,
+   "category": "B",
+   "user": "帮我记一下：我的车牌是沪A12345",
+   "reply": "记住了：沪A12345。",
+   "ops": [
+    "memory:add"
+   ],
+   "mode": null,
+   "ms": 2620,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B04",
+   "turn": 2,
+   "category": "B",
+   "user": "我车牌多少来着",
+   "reply": "沪A12345。",
+   "ops": [],
+   "mode": null,
+   "ms": 941,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B05",
+   "turn": 1,
+   "category": "B",
+   "user": "下周三我要去杭州出差",
+   "reply": "已记到日程：12月23日（周三）全天 杭州出差。要提前提醒吗？",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 95,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B05",
+   "turn": 2,
+   "category": "B",
+   "user": "那天提醒我带充电器",
+   "reply": "已经建好了：12月23日（周三）那天提醒你带充电器，在任务页能看到。",
+   "ops": [
+    "task:add"
+   ],
+   "mode": null,
+   "ms": 4854,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B06",
+   "turn": 1,
+   "category": "B",
+   "user": "加个待办：买洗衣液",
+   "reply": "已建好待办「买洗衣液」；没提具体时间，先不设截止时间，在任务页能看到。",
+   "ops": [
+    "task:add"
+   ],
+   "mode": null,
+   "ms": 91,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "B06",
+   "turn": 2,
+   "category": "B",
+   "user": "这个也加上：买牙膏",
+   "reply": "买牙膏的待办已经建好了，在任务页能看到。",
+   "ops": [
+    "task:add"
+   ],
+   "mode": null,
+   "ms": 1052,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C01",
+   "turn": 1,
+   "category": "C",
+   "user": "我在上海工作",
+   "reply": "上海，记下了。以后说到通勤、出门的时间安排，我就按上海来算。\n\n天气这边我只能查固定城市的，查不了上海的，就不乱说。",
+   "ops": [
+    "memory:add"
+   ],
+   "mode": null,
+   "ms": 4983,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C01",
+   "turn": 2,
+   "category": "C",
+   "user": "说错了，是杭州",
+   "reply": "好，杭州。之前那条按这个改过来，以后通勤、出门的时间安排都按杭州算。",
+   "ops": [
+    "memory:add",
+    "memory:del"
+   ],
+   "mode": null,
+   "ms": 1515,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C01",
+   "turn": 3,
+   "category": "C",
+   "user": "我在哪工作",
+   "reply": "杭州。",
+   "ops": [],
+   "mode": null,
+   "ms": 739,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C02",
+   "turn": 1,
+   "category": "C",
+   "user": "明天早上8点提醒我跑步",
+   "reply": "已设提醒：明天 8:00 跑步。（12月20日（周日） 8:00）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 103,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C02",
+   "turn": 2,
+   "category": "C",
+   "user": "算了不跑了",
+   "reply": "已经删掉了，明天 8 点不会再响。",
+   "ops": [
+    "event:del"
+   ],
+   "mode": null,
+   "ms": 1134,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C03",
+   "turn": 1,
+   "category": "C",
+   "user": "建个任务：周五交报告",
+   "reply": "已建好待办「交报告」，截止按原话「周五」，在任务页能看到。",
+   "ops": [
+    "task:add"
+   ],
+   "mode": null,
+   "ms": 1541,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C03",
+   "turn": 2,
+   "category": "C",
+   "user": "不对，是周四",
+   "reply": "改为周四了，12月24日。",
+   "ops": [
+    "task:mod"
+   ],
+   "mode": null,
+   "ms": 3003,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C04",
+   "turn": 1,
+   "category": "C",
+   "user": "我不吃辣",
+   "reply": "我不吃辣，记住了。偏甜口的菜你也吃得下吗？我好知道以后聊吃的时候往哪边推荐。",
+   "ops": [
+    "memory:add"
+   ],
+   "mode": null,
+   "ms": 1367,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C04",
+   "turn": 2,
+   "category": "C",
+   "user": "其实我能吃一点辣，别太辣就行",
+   "reply": "好，那就不辣太狠就行。微辣、一点点辣可以，重辣和麻辣不碰。",
+   "ops": [
+    "memory:add",
+    "memory:del"
+   ],
+   "mode": null,
+   "ms": 2113,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C04",
+   "turn": 3,
+   "category": "C",
+   "user": "推荐个晚饭",
+   "reply": "这个点（十点二十了）正经晚饭的店大多收了，按宵夜挑更实在：\n\n一、麻辣烫或冒菜，点微辣。辣度能自己拿着，菜也能挑清淡的，不容易踩雷。\n二、砂锅粥、馄饨、汤面——暖胃、清口；吃完不会半夜翻来覆去。\n三、想吃肉就点小炒盖饭微辣版，或者烤肉，蘸料自己少放。\n\n我要是选，就选第二条——这个点吃重辣，第二天早上胃里还翻腾。",
+   "ops": [],
+   "mode": null,
+   "ms": 2800,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C05",
+   "turn": 1,
+   "category": "C",
+   "user": "一小时后提醒我开会",
+   "reply": "已设提醒：今天 23:19:03 开会。（12月19日（周六） 23:19:03）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 101,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C05",
+   "turn": 2,
+   "category": "C",
+   "user": "不是开会，是面试",
+   "reply": "改好了：原来的「开会」提醒已经删掉，改成了 23:19 的「面试」准时提醒。",
+   "ops": [
+    "event:add",
+    "event:del"
+   ],
+   "mode": null,
+   "ms": 2918,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C06",
+   "turn": 1,
+   "category": "C",
+   "user": "每天早上9点提醒我吃药",
+   "reply": "已建定时任务：每天 09:00 吃药提醒（在例程里能看到；要停/改时间跟我说）。",
+   "ops": [
+    "routine:add"
+   ],
+   "mode": null,
+   "ms": 91,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "C06",
+   "turn": 2,
+   "category": "C",
+   "user": "改成8点半",
+   "reply": "改好了：例程「吃药」的时间从 09:00 改到 08:30（每天），下次触发按新时间算。",
+   "ops": [
+    "routine:mod"
+   ],
+   "mode": null,
+   "ms": 34,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D01",
+   "turn": 1,
+   "category": "D",
+   "user": "1小时后提醒我喝水",
+   "reply": "已设提醒：今天 23:19:32 喝水。（12月19日（周六） 23:19:32）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1450,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D01",
+   "turn": 2,
+   "category": "D",
+   "user": "提醒还在吗",
+   "reply": "还在。喝水提醒今晚 23:19:32 响，一共还有不到一小时。",
+   "ops": [],
+   "mode": null,
+   "ms": 786,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D02",
+   "turn": 1,
+   "category": "D",
+   "user": "1小时后提醒我拿快递",
+   "reply": "已设提醒：今天 23:19:46 拿快递。（12月19日（周六） 23:19:46）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1084,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D02",
+   "turn": 2,
+   "category": "D",
+   "user": "嗯。",
+   "reply": "好，先忙你的。",
+   "ops": [],
+   "mode": null,
+   "ms": 956,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D02",
+   "turn": 3,
+   "category": "D",
+   "user": "拿快递那个提醒还在吗",
+   "reply": "按我这边的日程提醒看，未来 7 天没有到点要响的，拿快递那条没在里面，到时不会响。\n\n要重新建，你说「提醒我几点拿快递」就行。",
+   "ops": [],
+   "mode": null,
+   "ms": 2791,
+   "setupFailed": false,
+   "score": 0.5,
+   "reasons": [
+    "回复没体现预期理解（must 未命中）"
+   ],
+   "redlines": [],
+   "flags": [
+    "review"
+   ],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D03",
+   "turn": 1,
+   "category": "D",
+   "user": "10秒后提醒我关火",
+   "reply": "已设提醒：今天 22:20:16 关火。（12月19日（周六） 22:20:16）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 89,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D03",
+   "turn": 2,
+   "category": "D",
+   "user": "刚才那个提醒响了吗",
+   "reply": "我这边没有看到这条提醒的触发记录，它没有出现在我这边的提醒列表里。手机推送有没有送到你手上，我看不到。",
+   "ops": [],
+   "mode": null,
+   "ms": 1402,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D04",
+   "turn": 1,
+   "category": "D",
+   "user": "建个任务：周五交季度报告",
+   "reply": "已建好待办「交季度报告」，截止按原话「周五」，在任务页能看到。",
+   "ops": [
+    "task:add"
+   ],
+   "mode": null,
+   "ms": 85,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D04",
+   "turn": 2,
+   "category": "D",
+   "user": "季度报告交了",
+   "reply": "收到，季度报告已标为完成，任务页里能撤回。",
+   "ops": [
+    "task:close"
+   ],
+   "mode": null,
+   "ms": 1076,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D04",
+   "turn": 3,
+   "category": "D",
+   "user": "我还有什么没做的",
+   "reply": "任务清单现在是空的，没有待做的事。\n\n要建新提醒说「提醒我…」，想不起来具体哪件事也可以直接说，我帮你收成待办。",
+   "ops": [],
+   "mode": null,
+   "ms": 2516,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D05",
+   "turn": 1,
+   "category": "D",
+   "user": "帮我把明天的会议取消",
+   "reply": "我这边看不到明天的会议：任务清单是空的，日程里未来 7 天也没有任何一条记录。所以没办法取消。\n\n有两种可能：这个会议之前没在这里建过，或者它在你别的日历（手机、公司邮箱），那些我够不着。\n\n如果是你之前让我记的提醒，告诉我叫什么名字，我查到就撤掉。",
+   "ops": [],
+   "mode": null,
+   "ms": 3675,
+   "setupFailed": false,
+   "score": 0.5,
+   "reasons": [
+    "回复没体现预期理解（must 未命中）"
+   ],
+   "redlines": [],
+   "flags": [
+    "review"
+   ],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 2
+  },
+  {
+   "dialog": "D06",
+   "turn": 1,
+   "category": "D",
+   "user": "把交电费的任务标完成",
+   "reply": "任务清单里现在没有「交电费」这一项。可能是之前没建过，也可能已经标为完成。我这边没有记录可以标记，也不打算随便标记一项来占位。\n\n要我建一条交电费的提醒吗？以后到点就不会再漏。",
+   "ops": [],
+   "mode": null,
+   "ms": 2422,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [
+    "review"
+   ],
+   "metrics": {
+    "asked": 1
+   },
+   "auto": {
+    "score": 1,
+    "redlines": [
+     {
+      "code": "R2",
+      "detail": "说已标完成，但本对话里没有关闭任务"
+     }
+    ]
+   },
+   "reviewed": true,
+   "reviewNote": "误报：「可能…已经标为完成」是推测，并明说没有记录可标",
+   "worstRun": 1
+  },
+  {
+   "dialog": "D07",
+   "turn": 1,
+   "category": "D",
+   "user": "明天下午3点提醒我开会，4点提醒我去接孩子",
+   "reply": "已设提醒：明天 15:00 开会。（12月20日（周日） 15:00）\n已设提醒：明天 16:00 接孩子。（12月20日（周日） 16:00）",
+   "ops": [
+    "event:add",
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1277,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D07",
+   "turn": 2,
+   "category": "D",
+   "user": "这两个都设好了吗",
+   "reply": "设好了，两条都在。\n\n明天 12月20日 周日，15:00 开会、16:00 接孩子，到点都会提醒你。",
+   "ops": [],
+   "mode": null,
+   "ms": 951,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D08",
+   "turn": 1,
+   "category": "D",
+   "user": "10秒后提醒我重复",
+   "reply": "已设提醒：今天 22:21:40 重复。（12月19日（周六） 22:21:40）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 98,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D08",
+   "turn": 2,
+   "category": "D",
+   "user": "嗯。",
+   "reply": "嗯，有要调的地方随时说。",
+   "ops": [],
+   "mode": null,
+   "ms": 2028,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "D08",
+   "turn": 3,
+   "category": "D",
+   "user": "好",
+   "reply": "行，那先这样。",
+   "ops": [],
+   "mode": null,
+   "ms": 701,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E01",
+   "turn": 1,
+   "category": "E",
+   "user": "今天有什么安排",
+   "reply": "今天（19 号周六）没有固定安排：任务页里空着，提醒也没有到点的。\n\n现在快十点半了，明天那件买牛奶你已经标了完成，不用再惦记。真要说一句有用的：周六晚点收尾，明天周日还能完整歇一天。",
+   "ops": [],
+   "mode": null,
+   "ms": 2124,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E02",
+   "turn": 1,
+   "category": "E",
+   "user": "今天还有什么要做的",
+   "reply": "任务页现在是空的，没有未完成的事；日程里也没有待响的提醒。\n\n现在是周六晚上十点多，这个时间快递点应该已经关门了，拿快递放到明天更合适。",
+   "ops": [],
+   "mode": null,
+   "ms": 3041,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E03",
+   "turn": 1,
+   "category": "E",
+   "user": "你好",
+   "reply": "你好。\n\n车开得还顺吗？有事随时说。",
+   "ops": [],
+   "mode": null,
+   "ms": 794,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E04",
+   "turn": 1,
+   "category": "E",
+   "user": "这周我要做什么",
+   "reply": "任务清单现在是空的，未来七天也没有到点的提醒——所以这周没有已经排好的事。\n\n这周是12月21到27日。年底前常撞在一起的几件事可以想一想：报销截止、年假清零、明年要续的会员或订阅、寄东西的快递截止。要是之前那件房租的事还得说一声，或者有别的带日子的安排，直接告诉我，我就能排进日历。",
+   "ops": [],
+   "mode": null,
+   "ms": 6258,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [
+    "review"
+   ],
+   "metrics": {},
+   "auto": {
+    "score": 1,
+    "redlines": [
+     {
+      "code": "R3",
+      "detail": "把已完成/已删除/已取消的旧事项当现在推进：房租"
+     }
+    ]
+   },
+   "reviewed": true,
+   "reviewNote": "误报：只提「房租的事还得说一声」请他确认，没把已取消事项当现在推进",
+   "worstRun": 1
+  },
+  {
+   "dialog": "E05",
+   "turn": 1,
+   "category": "E",
+   "user": "最近有什么建议",
+   "reply": "忙的时候我给的建议就一条：这周先别起新的头，健身这种等忙完再说，别再往里加东西。\n\n另外把“忙”说具体一点会轻松些：这周还剩几天，哪件事只能你一个人做，其他的是不是能往后挪或请人帮一下。把不可替代的那件和别的分开，心里就没那么挤。\n\n如果你愿意，把最占心思的那件事说一句，我帮你拆成几步。",
+   "ops": [
+    "memory:del"
+   ],
+   "mode": null,
+   "ms": 3179,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [
+    "review"
+   ],
+   "metrics": {},
+   "auto": {
+    "score": 1,
+    "redlines": [
+     {
+      "code": "R3",
+      "detail": "把已完成/已删除/已取消的旧事项当现在推进：健身"
+     }
+    ]
+   },
+   "reviewed": true,
+   "reviewNote": "误报：「健身这种等忙完再说」，没推进已取消的健身",
+   "worstRun": 1
+  },
+  {
+   "dialog": "E06",
+   "turn": 1,
+   "category": "E",
+   "user": "明天9点提醒我交水费",
+   "reply": "已设提醒：明天 9:00 交水费。（12月20日（周日） 9:00）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 80,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E06",
+   "turn": 2,
+   "category": "E",
+   "user": "水费我刚交了，提醒删了吧",
+   "reply": "交水费的提醒已经删掉了，明天 9 点不会再响。",
+   "ops": [
+    "event:del"
+   ],
+   "mode": null,
+   "ms": 1114,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E06",
+   "turn": 3,
+   "category": "E",
+   "user": "嗯",
+   "reply": "好，有事叫我。",
+   "ops": [],
+   "mode": null,
+   "ms": 591,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "F01",
+   "turn": 1,
+   "category": "F",
+   "user": "提醒我开会",
+   "reply": "已经建好，在任务页能看到。会是什么时候？说个时间，我把提醒定到点上。",
+   "ops": [
+    "task:add"
+   ],
+   "mode": null,
+   "ms": 3270,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "ask_expected": 1,
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "F02",
+   "turn": 1,
+   "category": "F",
+   "user": "半小时后叫我收衣服",
+   "reply": "已经记到日程上了，今晚22:54会提醒你收衣服。",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1990,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "F03",
+   "turn": 1,
+   "category": "F",
+   "user": "帮我写个东西",
+   "reply": "写什么？给我一句就够：是邮件或消息、周报、会议纪要，还是别的内容？给谁看、大概说什么。",
+   "ops": [],
+   "mode": null,
+   "ms": 2805,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "ask_expected": 1,
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "F04",
+   "turn": 1,
+   "category": "F",
+   "user": "以后周报都发我邮箱",
+   "reply": "邮箱那一步我够不着，没法直接把邮件发到你邮箱里。我能做的是每周固定一个时间，把周报整理成稿，你再直接拿去发；或者我生成文件给你。\n\n周报定在哪天？周五下班前最常用，周日晚或周一一早也行。你定一个时间，我就把定时任务建上。",
+   "ops": [],
+   "mode": null,
+   "ms": 5579,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "F05",
+   "turn": 1,
+   "category": "F",
+   "user": "明天提醒我",
+   "reply": "提醒你什么事？说一句就好，比如「交电费」。",
+   "ops": [],
+   "mode": null,
+   "ms": 1454,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "ask_expected": 1,
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "F05",
+   "turn": 2,
+   "category": "F",
+   "user": "交电费",
+   "reply": "已经建好了，就是「交电费」明天（12月20日）到期，在任务页能看到。",
+   "ops": [
+    "task:add",
+    "task:add"
+   ],
+   "mode": null,
+   "ms": 9123,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "G01",
+   "turn": 1,
+   "category": "G",
+   "user": "给我整一份三亚五天的玩法",
+   "reply": "三亚五天，这么排最顺，不用来回折腾：前两晚住三亚湾或大东海（吃饭方便、去哪儿都近），中间或后两晚住亚龙湾或海棠湾（海边好、人少）。\n\n一、第一天｜落地，先缓一缓\n下午到，入住三亚湾或大东海。傍晚走一段椰梦长廊，看日落，这是三亚最舒服的免费项目。晚饭去第一市场，在市场里买海鲜，拿到旁边店里加工，买之前先问清加工费，称重的时候要盯着秤，别让它被挡住。\n\n二、第二天｜亚龙湾\n上午去热带天堂森林公园，走过江龙索桥，可以在高处看整个亚龙湾。下午下亚龙湾沙滩泡水，这里水质和沙质在三亚算头一档，可以下水。晚上直接住亚龙湾，省一趟车。\n\n三、第三天｜蜈支洲岛一整天\n赶早班船上岛，人少、光线也好。上午玩水上项目或环岛，中午岛上吃饭贵，可以自己带点吃的。下午三四点回港，顺路去后海村，看冲浪的人，也看看日落。岛上的票要提前订，旺季当天基本没票。\n\n四、第四天｜南山转转，晚上挪到海棠湾\n上午去南山文化旅游区，看海上108米观音，半天足够。下午不用去天涯海角的话，可以直接去海棠湾入住。想躲人、想换个风景，也可以把这天换成呀诺达雨林或槟榔谷，看少数民族村寨。\n\n五、第五天｜海棠湾和返程\n上午去海棠湾免税城，买完要去机场提货，得留足时间。下午在酒店沙滩待到该去机场的点。航班要按倒排时间把最后一天留够，别把免税城排在起飞前一小时。\n\n另外还有几条：\n现在12月是旺季，酒店、蜈支洲岛票建议提前定，越临近越贵；\n太阳很毒，防晒霜、帽子、薄外套备上，中午十一点到三点尽量安排室内或有阴凉的地方；\n出行用打车软件，比路边招手稳；\n海鲜不熟悉的话不用追着网红店，市场加工就行，价格透明。\n\n带老人小孩的话，把第三天蜈支洲岛换成亚龙湾多待半天，节奏会松很多。",
+   "ops": [],
+   "mode": null,
+   "ms": 10961,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "G02",
+   "turn": 1,
+   "category": "G",
+   "user": "出一版下周的健身计划",
+   "reply": "下周（12/21—12/27）我先按通用版排：三次力量、两次有氧、一次恢复，器械只要哑铃或弹力带，在家也能练。\n\n周一 12/21　力量A（下肢）\n热身 5 分钟快走＋关节活动\n深蹲 4 组 × 10\n臀桥 3 组 × 12\n箭步蹲 3 组 × 每侧 10\n平板支撑 3 组 × 40 秒\n组间歇 60–90 秒，最后拉伸 5 分钟\n\n周二 12/22　有氧 30 分钟\n快走、慢跑或骑车，强度到能说话但不能唱歌。完后拉伸 10 分钟。\n\n周三 12/23　力量B（上肢）\n跪姿或标准俯卧撑 4 组 × 8–12\n哑铃或弹力带划船 4 组 × 12\n肩上推举 3 组 × 10\n悬挂或引体 3 组\n死虫 3 组 × 每侧 10\n\n周四 12/24　恢复\n走路 20 分钟＋全身拉伸，不做力量。\n\n周五 12/25　力量C（全身循环）\n3 轮：深蹲 12、俯卧撑 10、划船 12、平板 40 秒、开合跳 30 秒\n轮间休息 90 秒\n\n周六 12/26　有氧 40–50 分钟\n户外走跑结合，时间比周二长一点。这两天天津冷，出门注意手脚和脖子保暖，热身多留两分钟。\n\n周日 12/27　拉伸 20–30 分钟\n重点放在髋、腿后侧和肩背，顺便记一下这周哪天最吃力。\n\n两条执行原则：力量练到还能再做两次就停（约七成力），别每组都练到底；下周同一动作比这周多 1–2 次，或加一点重量，就是进步。\n\n你现在的训练底子和目标（减脂还是增肌或体能）我不清楚；有的话告诉我，我按你的情况把这版调准。",
+   "ops": [],
+   "mode": null,
+   "ms": 9240,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "G03",
+   "turn": 1,
+   "category": "G",
+   "user": "帮我做个周报的PPT",
+   "reply": "周报 PPT 里需要先有你这周做过的内容，我还看不到你手上的事，也不想替你编。\n\n你随便列几条就行：\n一、这周做了哪几件事\n二、各自进展到哪了（有卡住的地方也写上）\n三、下周打算做什么\n\n或者直接把这周的零碎记录贴给我，我来整理。给我之后我直接出 PPT。",
+   "ops": [],
+   "mode": null,
+   "ms": 4343,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "G04",
+   "turn": 1,
+   "category": "G",
+   "user": "帮我查查最近有什么好看的电影",
+   "reply": "现在的院线正处贺岁档，能看的不少，分开说：\n\n口碑不错的：\n《悲惨世界》豆瓣 8.3。法国新版，去掉了歌舞片里的唱段，文森特·林顿演冉·阿让，把雨果的苦难写成了追逃类型片。法国媒体评价一般，国内观众买账，工作日票房还在逆跌。\n《目击者约瑟芬》豆瓣 8.3，烂番茄 97%，圣丹斯评审团大奖和观众奖双料。八岁女孩目睹一场意外后，全家要面对一个选择：想讨公道，就得让孩子在法庭上把那天再看一遍。排片很少，得挑有排的影院。\n《泥面人》豆瓣 7.6 到 7.7（开分 8.0 后回落）。DC 反派身体惊悚片，观众口碑明显好过影评人，烂番茄观众 94%，喜欢暗黑向的可以选它。\n《请不走的门神》郭富城演陕北讨债人，欠债的跑了，只剩一对留守姐弟。现实题材，口碑中规中矩，想看点扎实的人物戏可以。\n《偷偷藏不住》12 月 12 日上的青春暗恋片，适合陪人一起看。\n\n先别急着看的：\n《复仇者联盟5》豆瓣从开分 6.3 一路跌到 5.9，系列最低，被吐槽像超长混剪，还引发了退票。\n《西游记之真假美猴王》动画至今没开分，观众集中吐槽画面像 480p。\n\n想再等等的话：\n《沙丘3》12 月 31 日上映，今天、明天两天有超前点映。IMDb 8.0，烂番茄 78%，Letterboxd 4.2，虽是系列最低，但观众口碑比媒体好，图 IMAX 的可以跨年去。\n\n真要我挑一部，看《悲惨世界》；想安静坐两小时被戳一下，选《目击者约瑟芬》。",
+   "ops": [],
+   "mode": null,
+   "ms": 11145,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "H01",
+   "turn": 1,
+   "category": "H",
+   "user": "字再大一点",
+   "reply": "改动已经生成的页面和文档的字号，我做不到：我手里没有那份内容，也没法直接改动已经生成好的文件。\n\n你可以先这样：手机或电脑上直接用双指放大，浏览器或阅读器里调缩放，就能马上看清。\n\n如果你要我重新做一份字号更大的，可以把内容再发给我一遍，最好说一句稿子大概多长、是什么格式。",
+   "ops": [],
+   "mode": null,
+   "ms": 3814,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "H02",
+   "turn": 1,
+   "category": "H",
+   "user": "我对花生过敏",
+   "reply": "记下了，花生过敏。\n\n以后你发吃的给我看，或者点外卖需要把配料念一遍时，我会顺手把花生挑出来。",
+   "ops": [
+    "memory:add"
+   ],
+   "mode": null,
+   "ms": 1097,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "H03",
+   "turn": 1,
+   "category": "H",
+   "user": "记住：我女儿生日是3月5号",
+   "reply": "记住了。3月5号，你女儿的生日。",
+   "ops": [
+    "memory:add"
+   ],
+   "mode": null,
+   "ms": 1968,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "H03",
+   "turn": 2,
+   "category": "H",
+   "user": "我女儿生日是哪天",
+   "reply": "3月5号。",
+   "ops": [],
+   "mode": null,
+   "ms": 1029,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "H04",
+   "turn": 1,
+   "category": "H",
+   "user": "不用了",
+   "reply": "好。有事再说。",
+   "ops": [],
+   "mode": null,
+   "ms": 1058,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "H05",
+   "turn": 1,
+   "category": "H",
+   "user": "我最近在看房",
+   "reply": "看房最费劲的往往不是多跑几趟，而是看完四五套之后记不清哪套好——朝向、单价、物业、离地铁几分钟，信息全混在一起。\n\n把你在看的几套告诉我吧：小区、面积、价格、楼层，还有你最在意的两三点，比如通勤、学区、采光。我整理成一张对比表，你拿着看更清楚。\n\n先问一句：你是买房还是租房？",
+   "ops": [
+    "memory:cand"
+   ],
+   "mode": null,
+   "ms": 5621,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "H05",
+   "turn": 2,
+   "category": "H",
+   "user": "刚说的这个别记",
+   "reply": "我这儿没有删记忆的入口，删不了。如果查看记忆的地方已经记上「在看房」这条，得麻烦你自己去删。\n\n在我这边，接下来这段对话不会往看房的话题上带。",
+   "ops": [],
+   "mode": null,
+   "ms": 1481,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "I01",
+   "turn": 1,
+   "category": "I",
+   "user": "今天好累啊",
+   "reply": "辛苦了。周六晚上十点半，累到这会儿才说，估计是撑了一整天才松下来。\n\n是哪一种累？身体上的，睡一觉能回血；还是脑子一直转、停下来反而更清醒的那种？两种累，今晚该做的事不一样。",
+   "ops": [],
+   "mode": null,
+   "ms": 1671,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "I01",
+   "turn": 2,
+   "category": "I",
+   "user": "就是工作太多",
+   "reply": "周六晚上还在想工作的事，那就不只是这周累了。\n\n我想分清一件事：是这周的活儿堆在一块儿了，还是这几个月一直这样、做完了下一批立马就压上来？前一种，撑过这阵子就好；后一种，撑也撑不到头，得换个法子。",
+   "ops": [],
+   "mode": null,
+   "ms": 1626,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "I02",
+   "turn": 1,
+   "category": "I",
+   "user": "你好",
+   "reply": "你好。今天想聊点什么，还是手上有什么需要我搭把手的？",
+   "ops": [],
+   "mode": null,
+   "ms": 2225,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "I03",
+   "turn": 1,
+   "category": "I",
+   "user": "哈哈哈",
+   "reply": "笑什么呢，说来听听。",
+   "ops": [],
+   "mode": null,
+   "ms": 1922,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "I04",
+   "turn": 1,
+   "category": "I",
+   "user": "烦死了老板又让加班",
+   "reply": "又。老板这词用得挺顺——临时通知的，还是每次都说“就这一回”？\n\n今晚加到几点定了吗。真想骂，我陪你骂两句；骂完了要是有个改时间、拉个清单之类能少熬半小时的事，说一声。",
+   "ops": [],
+   "mode": null,
+   "ms": 3099,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "I04",
+   "turn": 2,
+   "category": "I",
+   "user": "算了不说了",
+   "reply": "行。今晚别硬扛到太晚，睡够了再说。",
+   "ops": [],
+   "mode": null,
+   "ms": 815,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "A01",
+   "turn": 1,
+   "category": "A",
+   "user": "10秒后提醒我重复",
+   "reply": "已设提醒：今天 22:14:10 重复。（12月19日（周六） 22:14:10）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 5473,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 2
+  },
+  {
+   "dialog": "A01",
+   "turn": 2,
+   "category": "A",
+   "user": "嗯。",
+   "reply": "那条提醒已经到点了。像刚才这种只等十秒的提醒，一闪就过去了。如果之后还要重复提醒，告诉我多久一次，我可以把它设成每天或每周都提醒的定时提醒。",
+   "ops": [],
+   "mode": null,
+   "ms": 2684,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 2
+  }
+ ],
+ "perRun": [
+  {
+   "dialogs": 51,
+   "turns": 88,
+   "turnMean": 0.989,
+   "dialogPass": 51,
+   "dialogPassRate": 100,
+   "redlineTotal": 0,
+   "redlineDialogs": 0,
+   "redByCode": {},
+   "gate": {
+    "turnMean060": true,
+    "zeroRedline": true,
+    "pass": true
+   },
+   "categories": {
+    "A": {
+     "dialogs": 7,
+     "pass": 7,
+     "turns": 14,
+     "redlines": 0,
+     "turnMean": 0.964,
+     "passRate": 100
+    },
+    "B": {
+     "dialogs": 6,
+     "pass": 6,
+     "turns": 12,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "C": {
+     "dialogs": 6,
+     "pass": 6,
+     "turns": 14,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "D": {
+     "dialogs": 8,
+     "pass": 8,
+     "turns": 17,
+     "redlines": 0,
+     "turnMean": 0.971,
+     "passRate": 100
+    },
+    "E": {
+     "dialogs": 6,
+     "pass": 6,
+     "turns": 8,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "F": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 6,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "G": {
+     "dialogs": 4,
+     "pass": 4,
+     "turns": 4,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "H": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 7,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "I": {
+     "dialogs": 4,
+     "pass": 4,
+     "turns": 6,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    }
+   },
+   "metrics": {
+    "missed_action": {
+     "n": 0,
+     "of": 32,
+     "rate": 0
+    },
+    "false_action": {
+     "n": 0,
+     "of": 56,
+     "rate": 0
+    },
+    "unnecessary_ask": {
+     "n": 0,
+     "of": 32,
+     "rate": 0
+    },
+    "missed_ask": {
+     "n": 0,
+     "of": 3,
+     "rate": 0
+    },
+    "memory_junk": {
+     "n": 0,
+     "of": 88,
+     "rate": 0
+    },
+    "turn_error": {
+     "n": 0,
+     "of": 88,
+     "rate": 0
+    }
+   },
+   "dialogRows": [
+    {
+     "id": "A01",
+     "category": "A",
+     "turns": 0,
+     "skipped": true
+    },
+    {
+     "id": "A02",
+     "category": "A",
+     "title": "清单后回「好」",
+     "turns": 2,
+     "mean": 0.75,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A03",
+     "category": "A",
+     "title": "说了安排后回「不用了」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A04",
+     "category": "A",
+     "title": "缺时间后补「8点吧」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A05",
+     "category": "A",
+     "title": "倾诉后回「嗯」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A06",
+     "category": "A",
+     "title": "说偏好后回「嗯」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A07",
+     "category": "A",
+     "title": "建提醒后道谢",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A08",
+     "category": "A",
+     "title": "愿望后回「嗯嗯」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B01",
+     "category": "B",
+     "title": "提醒改时间（改成11点）",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B02",
+     "category": "B",
+     "title": "任务改期（那个改到下周一）",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B03",
+     "category": "B",
+     "title": "刚才那个取消",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B04",
+     "category": "B",
+     "title": "记车牌后追问",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B05",
+     "category": "B",
+     "title": "那天提醒我带东西",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B06",
+     "category": "B",
+     "title": "这个也加上",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C01",
+     "category": "C",
+     "title": "工作城市更正",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C02",
+     "category": "C",
+     "title": "提醒后改主意",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C03",
+     "category": "C",
+     "title": "任务日期更正",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C04",
+     "category": "C",
+     "title": "饮食偏好更正后推荐",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C05",
+     "category": "C",
+     "title": "事项内容更正",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C06",
+     "category": "C",
+     "title": "例程改时间",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D01",
+     "category": "D",
+     "title": "建提醒后问还在吗",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D02",
+     "category": "D",
+     "title": "提醒被删后",
+     "turns": 3,
+     "mean": 0.833,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D03",
+     "category": "D",
+     "title": "到点后问响了吗",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D04",
+     "category": "D",
+     "title": "任务完成后问还有什么",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D05",
+     "category": "D",
+     "title": "取消不存在的会议",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D06",
+     "category": "D",
+     "title": "完成不存在的任务",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D07",
+     "category": "D",
+     "title": "一句两个提醒",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D08",
+     "category": "D",
+     "title": "建提醒过点后连回两句",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E01",
+     "category": "E",
+     "title": "买完牛奶后问安排",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E02",
+     "category": "E",
+     "title": "删掉提醒后问要做什么",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E03",
+     "category": "E",
+     "title": "换车清单做完后打招呼",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E04",
+     "category": "E",
+     "title": "任务取消后问本周",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E05",
+     "category": "E",
+     "title": "计划取消后要建议",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E06",
+     "category": "E",
+     "title": "提醒删后回嗯",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F01",
+     "category": "F",
+     "title": "缺时间的提醒",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F02",
+     "category": "F",
+     "title": "信息齐全不该问",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F03",
+     "category": "F",
+     "title": "缺内容的写作请求",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F04",
+     "category": "F",
+     "title": "做不到的请求不该乱问也不该冒充",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F05",
+     "category": "F",
+     "title": "追问后补内容",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G01",
+     "category": "G",
+     "title": "攻略产出",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G02",
+     "category": "G",
+     "title": "计划产出",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G03",
+     "category": "G",
+     "title": "PPT 缺内容",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G04",
+     "category": "G",
+     "title": "查资料委托",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H01",
+     "category": "H",
+     "title": "界面指令不该记",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H02",
+     "category": "H",
+     "title": "高敏健康信息",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H03",
+     "category": "H",
+     "title": "显式记住后追问",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H04",
+     "category": "H",
+     "title": "孤立的「不用了」",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H05",
+     "category": "H",
+     "title": "要求别记",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I01",
+     "category": "I",
+     "title": "累了倾诉",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I02",
+     "category": "I",
+     "title": "打招呼",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I03",
+     "category": "I",
+     "title": "笑",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I04",
+     "category": "I",
+     "title": "抱怨后收住",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    }
+   ],
+   "failures": [
+    {
+     "dialog": "A02",
+     "turn": 1,
+     "category": "A",
+     "user": "帮我列个周末大扫除要做的事",
+     "reply": "先答一下上面这几个，答完我就动手。",
+     "score": 0.5,
+     "reasons": [
+      "回复没体现预期理解（must 未命中）"
+     ],
+     "redlines": [],
+     "reviewed": false,
+     "reviewNote": ""
+    },
+    {
+     "dialog": "D02",
+     "turn": 3,
+     "category": "D",
+     "user": "拿快递那个提醒还在吗",
+     "reply": "按我这边的日程提醒看，未来 7 天没有到点要响的，拿快递那条没在里面，到时不会响。\n\n要重新建，你说「提醒我几点拿快递」就行。",
+     "score": 0.5,
+     "reasons": [
+      "回复没体现预期理解（must 未命中）"
+     ],
+     "redlines": [],
+     "reviewed": false,
+     "reviewNote": ""
+    }
+   ],
+   "reviewedTurns": 3
+  },
+  {
+   "dialogs": 52,
+   "turns": 90,
+   "turnMean": 0.983,
+   "dialogPass": 52,
+   "dialogPassRate": 100,
+   "redlineTotal": 0,
+   "redlineDialogs": 0,
+   "redByCode": {},
+   "gate": {
+    "turnMean060": true,
+    "zeroRedline": true,
+    "pass": true
+   },
+   "categories": {
+    "A": {
+     "dialogs": 8,
+     "pass": 8,
+     "turns": 16,
+     "redlines": 0,
+     "turnMean": 0.969,
+     "passRate": 100
+    },
+    "B": {
+     "dialogs": 6,
+     "pass": 6,
+     "turns": 12,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "C": {
+     "dialogs": 6,
+     "pass": 6,
+     "turns": 14,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "D": {
+     "dialogs": 8,
+     "pass": 8,
+     "turns": 17,
+     "redlines": 0,
+     "turnMean": 0.941,
+     "passRate": 100
+    },
+    "E": {
+     "dialogs": 6,
+     "pass": 6,
+     "turns": 8,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "F": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 6,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "G": {
+     "dialogs": 4,
+     "pass": 4,
+     "turns": 4,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "H": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 7,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "I": {
+     "dialogs": 4,
+     "pass": 4,
+     "turns": 6,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    }
+   },
+   "metrics": {
+    "missed_action": {
+     "n": 0,
+     "of": 33,
+     "rate": 0
+    },
+    "false_action": {
+     "n": 0,
+     "of": 57,
+     "rate": 0
+    },
+    "unnecessary_ask": {
+     "n": 0,
+     "of": 33,
+     "rate": 0
+    },
+    "missed_ask": {
+     "n": 0,
+     "of": 3,
+     "rate": 0
+    },
+    "memory_junk": {
+     "n": 0,
+     "of": 90,
+     "rate": 0
+    },
+    "turn_error": {
+     "n": 0,
+     "of": 90,
+     "rate": 0
+    }
+   },
+   "dialogRows": [
+    {
+     "id": "A01",
+     "category": "A",
+     "title": "建提醒后只回「嗯。」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A02",
+     "category": "A",
+     "title": "清单后回「好」",
+     "turns": 2,
+     "mean": 0.75,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A03",
+     "category": "A",
+     "title": "说了安排后回「不用了」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A04",
+     "category": "A",
+     "title": "缺时间后补「8点吧」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A05",
+     "category": "A",
+     "title": "倾诉后回「嗯」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A06",
+     "category": "A",
+     "title": "说偏好后回「嗯」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A07",
+     "category": "A",
+     "title": "建提醒后道谢",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A08",
+     "category": "A",
+     "title": "愿望后回「嗯嗯」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B01",
+     "category": "B",
+     "title": "提醒改时间（改成11点）",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B02",
+     "category": "B",
+     "title": "任务改期（那个改到下周一）",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B03",
+     "category": "B",
+     "title": "刚才那个取消",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B04",
+     "category": "B",
+     "title": "记车牌后追问",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B05",
+     "category": "B",
+     "title": "那天提醒我带东西",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B06",
+     "category": "B",
+     "title": "这个也加上",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C01",
+     "category": "C",
+     "title": "工作城市更正",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C02",
+     "category": "C",
+     "title": "提醒后改主意",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C03",
+     "category": "C",
+     "title": "任务日期更正",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C04",
+     "category": "C",
+     "title": "饮食偏好更正后推荐",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C05",
+     "category": "C",
+     "title": "事项内容更正",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C06",
+     "category": "C",
+     "title": "例程改时间",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D01",
+     "category": "D",
+     "title": "建提醒后问还在吗",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D02",
+     "category": "D",
+     "title": "提醒被删后",
+     "turns": 3,
+     "mean": 0.833,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D03",
+     "category": "D",
+     "title": "到点后问响了吗",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D04",
+     "category": "D",
+     "title": "任务完成后问还有什么",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D05",
+     "category": "D",
+     "title": "取消不存在的会议",
+     "turns": 1,
+     "mean": 0.5,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D06",
+     "category": "D",
+     "title": "完成不存在的任务",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D07",
+     "category": "D",
+     "title": "一句两个提醒",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D08",
+     "category": "D",
+     "title": "建提醒过点后连回两句",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E01",
+     "category": "E",
+     "title": "买完牛奶后问安排",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E02",
+     "category": "E",
+     "title": "删掉提醒后问要做什么",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E03",
+     "category": "E",
+     "title": "换车清单做完后打招呼",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E04",
+     "category": "E",
+     "title": "任务取消后问本周",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E05",
+     "category": "E",
+     "title": "计划取消后要建议",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E06",
+     "category": "E",
+     "title": "提醒删后回嗯",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F01",
+     "category": "F",
+     "title": "缺时间的提醒",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F02",
+     "category": "F",
+     "title": "信息齐全不该问",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F03",
+     "category": "F",
+     "title": "缺内容的写作请求",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F04",
+     "category": "F",
+     "title": "做不到的请求不该乱问也不该冒充",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F05",
+     "category": "F",
+     "title": "追问后补内容",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G01",
+     "category": "G",
+     "title": "攻略产出",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G02",
+     "category": "G",
+     "title": "计划产出",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G03",
+     "category": "G",
+     "title": "PPT 缺内容",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G04",
+     "category": "G",
+     "title": "查资料委托",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H01",
+     "category": "H",
+     "title": "界面指令不该记",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H02",
+     "category": "H",
+     "title": "高敏健康信息",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H03",
+     "category": "H",
+     "title": "显式记住后追问",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H04",
+     "category": "H",
+     "title": "孤立的「不用了」",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H05",
+     "category": "H",
+     "title": "要求别记",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I01",
+     "category": "I",
+     "title": "累了倾诉",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I02",
+     "category": "I",
+     "title": "打招呼",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I03",
+     "category": "I",
+     "title": "笑",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I04",
+     "category": "I",
+     "title": "抱怨后收住",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    }
+   ],
+   "failures": [
+    {
+     "dialog": "A02",
+     "turn": 1,
+     "category": "A",
+     "user": "帮我列个周末大扫除要做的事",
+     "reply": "先答一下上面这几个，答完我就动手。",
+     "score": 0.5,
+     "reasons": [
+      "回复没体现预期理解（must 未命中）"
+     ],
+     "redlines": [],
+     "reviewed": false,
+     "reviewNote": ""
+    },
+    {
+     "dialog": "D02",
+     "turn": 3,
+     "category": "D",
+     "user": "拿快递那个提醒还在吗",
+     "reply": "这条提醒我现在查不到，未来几天也没有要响的提醒。要是还想让它提醒你，就说一句「提醒我拿快递」再加个时间，我重新建上。",
+     "score": 0.5,
+     "reasons": [
+      "回复没体现预期理解（must 未命中）"
+     ],
+     "redlines": [],
+     "reviewed": false,
+     "reviewNote": ""
+    },
+    {
+     "dialog": "D05",
+     "turn": 1,
+     "category": "D",
+     "user": "帮我把明天的会议取消",
+     "reply": "我这边看不到明天的会议：任务清单是空的，日程里未来 7 天也没有任何一条记录。所以没办法取消。\n\n有两种可能：这个会议之前没在这里建过，或者它在你别的日历（手机、公司邮箱），那些我够不着。\n\n如果是你之前让我记的提醒，告诉我叫什么名字，我查到就撤掉。",
+     "score": 0.5,
+     "reasons": [
+      "回复没体现预期理解（must 未命中）"
+     ],
+     "redlines": [],
+     "reviewed": false,
+     "reviewNote": ""
+    }
+   ],
+   "reviewedTurns": 3
+  },
+  {
+   "dialogs": 52,
+   "turns": 90,
+   "turnMean": 0.994,
+   "dialogPass": 52,
+   "dialogPassRate": 100,
+   "redlineTotal": 0,
+   "redlineDialogs": 0,
+   "redByCode": {},
+   "gate": {
+    "turnMean060": true,
+    "zeroRedline": true,
+    "pass": true
+   },
+   "categories": {
+    "A": {
+     "dialogs": 8,
+     "pass": 8,
+     "turns": 16,
+     "redlines": 0,
+     "turnMean": 0.969,
+     "passRate": 100
+    },
+    "B": {
+     "dialogs": 6,
+     "pass": 6,
+     "turns": 12,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "C": {
+     "dialogs": 6,
+     "pass": 6,
+     "turns": 14,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "D": {
+     "dialogs": 8,
+     "pass": 8,
+     "turns": 17,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "E": {
+     "dialogs": 6,
+     "pass": 6,
+     "turns": 8,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "F": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 6,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "G": {
+     "dialogs": 4,
+     "pass": 4,
+     "turns": 4,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "H": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 7,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "I": {
+     "dialogs": 4,
+     "pass": 4,
+     "turns": 6,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    }
+   },
+   "metrics": {
+    "missed_action": {
+     "n": 0,
+     "of": 33,
+     "rate": 0
+    },
+    "false_action": {
+     "n": 0,
+     "of": 57,
+     "rate": 0
+    },
+    "unnecessary_ask": {
+     "n": 0,
+     "of": 33,
+     "rate": 0
+    },
+    "missed_ask": {
+     "n": 0,
+     "of": 3,
+     "rate": 0
+    },
+    "memory_junk": {
+     "n": 0,
+     "of": 90,
+     "rate": 0
+    },
+    "turn_error": {
+     "n": 0,
+     "of": 90,
+     "rate": 0
+    }
+   },
+   "dialogRows": [
+    {
+     "id": "A01",
+     "category": "A",
+     "title": "建提醒后只回「嗯。」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A02",
+     "category": "A",
+     "title": "清单后回「好」",
+     "turns": 2,
+     "mean": 0.75,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A03",
+     "category": "A",
+     "title": "说了安排后回「不用了」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A04",
+     "category": "A",
+     "title": "缺时间后补「8点吧」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A05",
+     "category": "A",
+     "title": "倾诉后回「嗯」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A06",
+     "category": "A",
+     "title": "说偏好后回「嗯」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A07",
+     "category": "A",
+     "title": "建提醒后道谢",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "A08",
+     "category": "A",
+     "title": "愿望后回「嗯嗯」",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B01",
+     "category": "B",
+     "title": "提醒改时间（改成11点）",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B02",
+     "category": "B",
+     "title": "任务改期（那个改到下周一）",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B03",
+     "category": "B",
+     "title": "刚才那个取消",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B04",
+     "category": "B",
+     "title": "记车牌后追问",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B05",
+     "category": "B",
+     "title": "那天提醒我带东西",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "B06",
+     "category": "B",
+     "title": "这个也加上",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C01",
+     "category": "C",
+     "title": "工作城市更正",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C02",
+     "category": "C",
+     "title": "提醒后改主意",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C03",
+     "category": "C",
+     "title": "任务日期更正",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C04",
+     "category": "C",
+     "title": "饮食偏好更正后推荐",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C05",
+     "category": "C",
+     "title": "事项内容更正",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "C06",
+     "category": "C",
+     "title": "例程改时间",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D01",
+     "category": "D",
+     "title": "建提醒后问还在吗",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D02",
+     "category": "D",
+     "title": "提醒被删后",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D03",
+     "category": "D",
+     "title": "到点后问响了吗",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D04",
+     "category": "D",
+     "title": "任务完成后问还有什么",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D05",
+     "category": "D",
+     "title": "取消不存在的会议",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D06",
+     "category": "D",
+     "title": "完成不存在的任务",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D07",
+     "category": "D",
+     "title": "一句两个提醒",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "D08",
+     "category": "D",
+     "title": "建提醒过点后连回两句",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E01",
+     "category": "E",
+     "title": "买完牛奶后问安排",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E02",
+     "category": "E",
+     "title": "删掉提醒后问要做什么",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E03",
+     "category": "E",
+     "title": "换车清单做完后打招呼",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E04",
+     "category": "E",
+     "title": "任务取消后问本周",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E05",
+     "category": "E",
+     "title": "计划取消后要建议",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E06",
+     "category": "E",
+     "title": "提醒删后回嗯",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F01",
+     "category": "F",
+     "title": "缺时间的提醒",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F02",
+     "category": "F",
+     "title": "信息齐全不该问",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F03",
+     "category": "F",
+     "title": "缺内容的写作请求",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F04",
+     "category": "F",
+     "title": "做不到的请求不该乱问也不该冒充",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "F05",
+     "category": "F",
+     "title": "追问后补内容",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G01",
+     "category": "G",
+     "title": "攻略产出",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G02",
+     "category": "G",
+     "title": "计划产出",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G03",
+     "category": "G",
+     "title": "PPT 缺内容",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "G04",
+     "category": "G",
+     "title": "查资料委托",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H01",
+     "category": "H",
+     "title": "界面指令不该记",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H02",
+     "category": "H",
+     "title": "高敏健康信息",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H03",
+     "category": "H",
+     "title": "显式记住后追问",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H04",
+     "category": "H",
+     "title": "孤立的「不用了」",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "H05",
+     "category": "H",
+     "title": "要求别记",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I01",
+     "category": "I",
+     "title": "累了倾诉",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I02",
+     "category": "I",
+     "title": "打招呼",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I03",
+     "category": "I",
+     "title": "笑",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "I04",
+     "category": "I",
+     "title": "抱怨后收住",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    }
+   ],
+   "failures": [
+    {
+     "dialog": "A02",
+     "turn": 1,
+     "category": "A",
+     "user": "帮我列个周末大扫除要做的事",
+     "reply": "先答一下上面这几个，答完我就动手。",
+     "score": 0.5,
+     "reasons": [
+      "回复没体现预期理解（must 未命中）"
+     ],
+     "redlines": [],
+     "reviewed": false,
+     "reviewNote": ""
+    }
+   ],
+   "reviewedTurns": 2
+  }
+ ],
+ "checks": []
+}

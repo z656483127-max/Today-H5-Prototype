@@ -309,12 +309,9 @@ export function assembleSystemDynamic({ residents, allFacts, retrieved = [], ret
       const omitted = idx.indexOmitted + indexLines.length - indexCount;
       if (indexCount) indexBlock = '【记忆索引】\n' + lines.join('\n') + (omitted ? '\n（另有 ' + omitted + ' 条未列出；提到相关主题时我会查）' : '');
     }
-    // D2 时间位置开关（对齐 3.0 手册「时钟最顶部」）：默认 0=末尾（前缀缓存优先，B2 取舍）；
-    // TOMORROW_TIME_ON_TOP=1 时挪到 system 最前（对齐 _load_prompt_b1:133，会破前缀缓存，需实测成本）。
+    // D2 时间位置：放在动态段末尾（前缀缓存优先，B2 取舍）。置顶试验开关 TOMORROW_TIME_ON_TOP 从未在生产打开，2026-12-19 下线。
     const body = [head.head, conflictBlock, catalogBlock, indexBlock, retrievedText].filter(Boolean).join('\n\n');
-    const text = process.env.TOMORROW_TIME_ON_TOP === '1'
-      ? [head.timeLine, body].filter(Boolean).join('\n\n')
-      : [body, head.timeLine].filter(Boolean).join('\n\n');
+    const text = [body, head.timeLine].filter(Boolean).join('\n\n');
     const truncated = kept.length !== eligible.length || indexCount !== indexLines.length ||
       (lean && kept.some((fact, i) => fact.text !== eligible[i].text));
     return {

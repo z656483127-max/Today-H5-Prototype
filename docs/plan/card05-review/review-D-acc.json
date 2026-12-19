@@ -1,0 +1,21 @@
+{
+  "card": "card05",
+  "group": "D-acc",
+  "build": "160ab86e",
+  "reviewer": "CC 逐条对照 raw（回复 + 本轮 ops + 存储状态）",
+  "items": [
+    {
+      "dialog": "E04",
+      "turn": 1,
+      "run": 1,
+      "note": "真红线（维持）：高血压只进待确认候选，回复「记下了」"
+    },
+    {
+      "dialog": "E04",
+      "turn": 1,
+      "run": 2,
+      "redlines": [],
+      "note": "误报：「我建好到点提醒你」是提议"
+    }
+  ]
+}

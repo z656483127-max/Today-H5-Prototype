@@ -14,7 +14,9 @@ import { qaCardV2Enabled } from '../askStore.js';
 import { recordAsk } from './asks.js';
 import { autoCompleteSpoken } from './cardTaskSync.js';
 import { rememberExplicit } from './explicitMemory.js';
-import { autoCommitEnabled, memoryReceiptItems } from '../memory/autoCommit.js';
+import { autoCommitEnabled, memoryReceiptItems, noRecordRefersBack } from '../memory/autoCommit.js';
+import { retractLatestTurnPending } from '../extractStore.js';
+import { recordRejections } from '../extractNegative.js';
 import { rememberCommitment } from './agentCommitments.js';
 import { qualityEmit } from '../quality/turn.js';
 import { createQualityPrecheck } from '../quality/precheck.js';
@@ -336,6 +338,11 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     // 明说「记住 X」→ 先写入记忆（本轮注入就带上），再出 memory.updated（前端在消息里补一行「记忆已更新：X」）
     let remembered = null;
     if (!replay) { try { remembered = rememberExplicit(actor, turn.text, { source: { conversationId: turn.conversationId, messageId: turn.user && turn.user.id, turnId: turn.turnId, sourceKind: 'explicit_remember' } }); } catch { remembered = null; } }
+    // 「刚说的这个别记」：回复前先撤回本对话上一轮还在待确认的候选，并告诉主控已撤回（卡 05 复核 H05：之前回复说「撤不回来」）
+    let retracted = null;
+    if (!replay && noRecordRefersBack(turn.text)) {
+      try { const r = retractLatestTurnPending(actor, turn.conversationId || conversationId || 'main'); if (r.removed.length) { retracted = { count: r.removed.length }; try { recordRejections(actor, r.removed); } catch {} } } catch { retracted = null; }
+    }
     const rememberedItems = memoryReceiptItems([remembered]);
     if (rememberedItems.length) { try { emit('memory.updated', { turnId, conversationId, via: 'explicit', items: rememberedItems }); } catch {} }
     /* 任务卡 20261217-02 P1 影子：语义判断与上下文组装并行发出；只记录、不生效（不改 reply、不发事件、主回复不等它）。
@@ -344,7 +351,7 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     // W1 语义召回预取（2026-12-14）：本轮问句 embedding + 懒同步索引，供 chat/context.js 的 loadOwnerMemories 同步读缓存（retrieve.js R6）。
     // 失败/超时/无 key 全部 fail-open（内部已计数并返回 ok:false，不抛）；不 await 任何模型调用，不改变请求/事件形状。
     if (!replay) { try { await prefetchSemanticRecall({ actor, query: turn.text }); } catch { /* fail-open：回退纯 FTS */ } }
-    const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone, remembered });
+    const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone, remembered, retracted });
     if (semanticShadow) { try { semanticShadow.settle(reply); } catch { /* 影子失败只少一条日志 */ } }
     /* S2 影子对照（TOMORROW_DECISION_SHADOW=1，默认关）：旧的多处判断 vs 回复计划，只记一行（不含原话），不改任何行为 */
     if (!replay && reply && reply.ok !== false && decisionShadowEnabled()) {
