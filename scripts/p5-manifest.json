@@ -204,6 +204,7 @@
     "server/tomorrow/chat-context-provider.test.mjs",
     "server/tomorrow/chat-digest.test.mjs",
     "server/tomorrow/chat-dispatch-claim.test.mjs",
+    "server/tomorrow/chat-event-change.test.mjs",
     "server/tomorrow/chat-doc-artifact-register.test.mjs",
     "server/tomorrow/chat-files.test.mjs",
     "server/tomorrow/chat-gate-ops.test.mjs",
@@ -851,6 +852,7 @@
     "server/tomorrow/chat-digest.test.mjs": "e3b6478cea2c2bbf1b21c61e1b9dd646a97c84cb8e5f53c86c2dd5c6cb443f2d",
     "server/tomorrow/chat-dispatch-claim.test.mjs": "8861e184ce27e9f28e19e533d66f31c21067c49900da6a3fd919af52f20882c1",
     "server/tomorrow/chat-doc-artifact-register.test.mjs": "00f89eb9244713b5cf3b1e4bd21d13a501100d6231ee1ccdb316d88a6f00a783",
+    "server/tomorrow/chat-event-change.test.mjs": "1058c17c63026b71c49cb2387ada12ec098ebdd804a4c15a6449f1630f4537a9",
     "server/tomorrow/chat-files.test.mjs": "4234bb8a03700f758b6ee4704fe7bf555d5a45fc131dbea4103627a5e8d4696f",
     "server/tomorrow/chat-gate-ops.test.mjs": "c85c8168beec1ea8d7abc74823a7fa67f081058080f2b23f308ed4c0b43f74b4",
     "server/tomorrow/chat-gate.test.mjs": "55bf29fe9bc17938765926649cc93f85a4885d029a04eac34c2b7d94c85030c8",
@@ -1281,7 +1283,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 5431,
+  "cases": 5437,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
