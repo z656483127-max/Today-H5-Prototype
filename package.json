@@ -401,6 +401,7 @@
     "server/tomorrow/insightL1.test.mjs",
     "server/tomorrow/intent-candidates-authn-gate.test.mjs",
     "server/tomorrow/intent-longtail.test.mjs",
+    "server/tomorrow/intent-no-record-past.test.mjs",
     "server/tomorrow/intent-unified.test.mjs",
     "server/tomorrow/intentRouter.handoff.test.mjs",
     "server/tomorrow/intentRouter.test.mjs",
