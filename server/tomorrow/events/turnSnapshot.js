@@ -36,6 +36,7 @@ export function turnSnapshotOf({ turnId = null, conversationId = null, reply = n
       workingSet: layers.workingSet ? { version: layers.workingSet.version, hash: layers.workingSet.hash, hashes: layers.workingSet.hashes, counts: layers.workingSet.counts } : null,
     } : null,
     decision: intent ? { intent: str(intent.intent, 30), decision: str(intent.decision, 30), route: str(intent.routeId || intent.route || intent.reason, 60) } : null,
+    ...(r.decisionShadow ? { shadow: { agree: !!r.decisionShadow.agree, diffs: (r.decisionShadow.diffs || []).slice(0, 6), mode: str(r.decisionShadow.plan && r.decisionShadow.plan.mode, 20) } } : {}),
     mode: str(mode, 20),
     tools: toolNames,
     receipts: receiptKinds,

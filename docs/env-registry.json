@@ -1332,6 +1332,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_DECISION_SHADOW",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "beta",
+      "owner": "cc",
+      "since": "2026-12-19",
+      "reviewBy": "2027-03-19",
+      "description": "=1 S2 影子对照：每轮把旧的多处判断（路由/写入许可/追问/工具）与回复计划并排比一次，只记一行判定与原因码（不含原话），不改任何行为；默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_DELIVERY_OUTCOME_JOURNAL",
       "category": "feature-flag",
       "default": "0",

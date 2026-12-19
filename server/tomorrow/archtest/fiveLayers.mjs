@@ -270,6 +270,8 @@ additions.set('server/tomorrow/application/proactiveShadow.js', 4);
 // 轮次快照是纯数据（被 L4 chat 与 store 事件命令共用）；到点提醒主控：判定+一次模型调用 L3，编排 L4。
 additions.set('server/tomorrow/chat/promptLayers.js', 2);
 additions.set('server/tomorrow/chat/workingSet.js', 2);
+// S2 影子对照：纯判定对比、零依赖（被 L4 application/chat 与评测脚本读）
+additions.set('server/tomorrow/chat/decisionShadow.js', 'shared-contract');
 additions.set('server/tomorrow/events/turnSnapshot.js', 'shared-contract');
 additions.set('server/tomorrow/readModels/reminderVoice.js', 3);
 additions.set('server/tomorrow/application/reminderVoice.js', 4);
