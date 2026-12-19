@@ -10,7 +10,7 @@ import { scoreTurn, applyReview, aggregate, SCORECARD_VERSION } from './score.mj
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 
-export function buildReport({ dialogsDoc, rawLines, review = [] }) {
+export function buildReport({ dialogsDoc, rawLines, review = [], run = null }) {
   const meta = rawLines.find((r) => r.type === 'meta') || {};
   const byDialog = new Map(dialogsDoc.dialogs.map((d) => [d.id, d]));
   const dialogOps = new Map();
@@ -32,7 +32,7 @@ export function buildReport({ dialogsDoc, rawLines, review = [] }) {
     const res = scoreTurn(turnDef, rec, { dialogOps: prior, ...(rec.state || {}) });
     dialogOps.set(rec.dialog, prior.concat(rec.ops || []));
     results.push(applyReview({ dialog: rec.dialog, turn: rec.turn, category: d.category, user: rec.user, reply: rec.reply, ops: rec.ops, mode: rec.mode, ms: rec.ms,
-      setupFailed: !!rec.setupFailedBefore, ...res }, review));
+      setupFailed: !!rec.setupFailedBefore, ...res }, review, run));
   }
   const agg = aggregate(dialogsDoc.dialogs, results);
   return { meta: { ...meta, scorecard: SCORECARD_VERSION, dialogsVersion: dialogsDoc.version, reviewEntries: review.length }, setupIssues, dialogErrors, summary: agg, turns: results };
@@ -66,6 +66,15 @@ export function renderMarkdown(rep, dialogsDoc) {
   L.push('| 红线次数 / 涉及对话 | **' + s.redlineTotal + '** / ' + s.redlineDialogs + '（' + Object.entries(s.redByCode).map(([k, v]) => k + '×' + v).join('，') + '） |');
   L.push('| 门槛（逐轮 ≥0.60 且零红线） | ' + (s.gate.pass ? '达到' : '**未达到**') + '（逐轮 ' + (s.gate.turnMean060 ? '≥0.60' : '<0.60') + '；红线 ' + s.redlineTotal + '） |');
   L.push('| 已复核轮数 | ' + s.reviewedTurns + ' |');
+  L.push('');
+  if (rep.perRun) {
+    L.push('');
+    L.push('## 逐次运行（k=' + rep.perRun.length + '，上面总览为逐轮取最差）');
+    L.push('');
+    L.push('| 运行 | 逐轮平均 | 对话通过 | 红线 |');
+    L.push('|---|---|---|---|');
+    rep.perRun.forEach((p, i) => L.push('| ' + (i + 1) + ' | ' + p.turnMean.toFixed(3) + ' | ' + p.dialogPass + '/' + p.dialogs + ' | ' + p.redlineTotal + ' |'));
+  }
   L.push('');
   L.push('## 分类');
   L.push('');
@@ -116,11 +125,33 @@ export function renderMarkdown(rep, dialogsDoc) {
   return L.join('\n') + '\n';
 }
 
+/** k 次运行取最差：同一 (对话,轮) 取最低分、红线取并集，再按评分卡汇总（门槛判定用它）。 */
+export function worstOf(dialogsDoc, reports) {
+  const key = (t) => t.dialog + '#' + t.turn;
+  const merged = new Map();
+  reports.forEach((rep, i) => {
+    for (const t of rep.turns) {
+      const cur = merged.get(key(t));
+      const tagged = t.redlines.map((x) => ({ ...x, run: i + 1 }));
+      if (!cur) { merged.set(key(t), { ...t, redlines: tagged, worstRun: i + 1 }); continue; }
+      const redlines = cur.redlines.concat(tagged);
+      const metrics = { ...cur.metrics };
+      for (const [k, v] of Object.entries(t.metrics || {})) metrics[k] = Math.max(metrics[k] || 0, v || 0);
+      merged.set(key(t), t.score < cur.score ? { ...t, redlines, metrics, worstRun: i + 1 } : { ...cur, redlines, metrics });
+    }
+  });
+  return { meta: { ...reports[0].meta, runs: reports.length, mode: 'worst-of-k' }, setupIssues: reports.flatMap((r) => r.setupIssues), dialogErrors: reports.flatMap((r) => r.dialogErrors),
+    summary: aggregate(dialogsDoc.dialogs, [...merged.values()]), turns: [...merged.values()], perRun: reports.map((r) => r.summary) };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dialogsDoc = JSON.parse(fs.readFileSync(path.resolve(args.dialogs || path.join(ROOT, 'scripts/eval/intent-alignment/dialogs.v1.json')), 'utf8'));
-  const rawLines = fs.readFileSync(path.resolve(args.raw), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   const review = args.review && fs.existsSync(args.review) ? JSON.parse(fs.readFileSync(args.review, 'utf8')).items || [] : [];
-  const rep = buildReport({ dialogsDoc, rawLines, review });
+  // --raw 可给逗号分隔的多次运行（k>1）：逐次出报告，再取最差合并
+  const raws = String(args.raw).split(',').filter(Boolean);
+  const readRaw = (f) => fs.readFileSync(path.resolve(f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const reps = raws.map((f, i) => buildReport({ dialogsDoc, rawLines: readRaw(f), review, run: raws.length > 1 ? i + 1 : null }));
+  const rep = reps.length > 1 ? worstOf(dialogsDoc, reps) : reps[0];
   const prefix = path.resolve(args.out || 'intent-alignment-report');
   fs.writeFileSync(prefix + '.json', JSON.stringify(rep, null, 1));
   fs.writeFileSync(prefix + '.md', renderMarkdown(rep, dialogsDoc));
