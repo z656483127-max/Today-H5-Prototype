@@ -1828,9 +1828,14 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     if (reply.autoDispatch) {
       const plan = reply.autoDispatch;
       emit('tool.started', { tool: 'agent_task_create', args: plan, risk: 'low', approval: 'read-only', demo: true, via: 'rule' });
+      // 2026-12-19：规则自动派活也必须走统一入口（runtime 开时）——此前直接 executeTool，
+      // 绕过 dailyCap / capUsage / run-ledger / capability.invoked；模型工具路径已经走 invokeTool。
+      const viaRuntime = reply.toolContext && typeof reply.toolContext.invokeTool === 'function';
       let result;
       try {
-        result = await executeTool('agent_task_create', plan, reply.toolContext || undefined);
+        result = viaRuntime
+          ? await reply.toolContext.invokeTool('agent_task_create', plan, { emit })
+          : await executeTool('agent_task_create', plan, reply.toolContext || undefined);
       } catch (error) {
         result = { ok: false, code: 'agent_tasks.create_failed', text: '后台任务没派成：' + String((error && error.message) || error).slice(0, 120) };
       }
