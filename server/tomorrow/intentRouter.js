@@ -18,6 +18,7 @@
 //      route.failed 事件），绝不静默。
 //   契约不回归：不传 meta 时输出与 A-K7 完全一致（同 shape、同确定性）。
 import { parseWorkTime } from './workTime.js';
+import { noRecordTurn } from './memory/autoCommit.js';
 
 const SAFE = (text) => String(text ?? '').trim().slice(0, 500);
 
@@ -165,8 +166,11 @@ export function routeIntent(text) {
   const memory = MEMORY_STATEMENT_RE.test(s) || MEMORY_KEEP_RE.test(s) || MEMORY_TABOO_RE.test(s);
   /* 2026-12-14 工作闭环：Routine（每天/每周/…+时间）与 Event（一次性时间+事件 / 显式提醒我）优先于「一刀切建任务」。
      记一下/记住（memory）与文档产出（doc）仍优先；待办/截止类动作（交报告/提交/缴费）仍走 Task。 */
+  // 2026-12-19 DSH 验收 V1.6：「别记这个：我今天面试挂了」被建成全天日程。
+  // 明说别记/忘掉（与记忆直写同一判定 noRecordTurn）→ 这句不建任何日程/例程；
+  // 办完了/已发生的陈述（doneStatement「今天的会开完了」、pastOutcome「我今天面试挂了」）是在告诉你结果，不是让你排进日程。
   const workSkip = SKIP_WORK_RE.test(s) || SKIP_EVENT_RE.test(s) || SKIP_EVENT_STATEMENT_RE.test(s)
-    || (QUESTION_RE.test(s) && !explicitCommand(s));
+    || (QUESTION_RE.test(s) && !explicitCommand(s)) || noRecordTurn(s) || doneStatement(s) || pastOutcome(s);
   let work = null;
   if (!doc && !memory && !TASK_NOUN_RE.test(s)) work = parseWorkTime(s, { nowMs: Date.now() });
   if (!doc && !memory && !TASK_NOUN_RE.test(s) && work) {
@@ -495,6 +499,12 @@ export function doneStatement(text) {
 // 首个分句以「…了」收尾、整句没有将来/意图词 → 是在说已经发生的事，走聊天。
 const PAST_FIRST_CLAUSE_RE = /^(?:我|我们)?(?:今天|昨天|前天|刚才|刚刚|刚|早上|上午|中午|下午|晚上|今早|昨晚)?[^，,。？?！!]{1,14}了[，,。！!]/u;
 const INTENT_WORD_RE = /要|想|打算|准备|计划|提醒|记得|别忘|待会|一会|回头|帮我|得去|该去|需要/u;
+// 12-19 DSH 验收 V1.6：整句就是一个「…了」分句（「我今天面试挂了」）也是在说已经发生的事——只用来挡「建日程/例程」，
+// 不并入 doneStatement（「下雨了」「我到家了」不是办完了某件待办，不能借此开 task_complete）。
+const PAST_WHOLE_CLAUSE_RE = /^(?:我|我们)?(?:今天|昨天|前天|刚才|刚刚|刚|早上|上午|中午|下午|晚上|今早|昨晚)?[^，,。？?！!]{1,14}了[。！!~～…]*$/u;
+function pastOutcome(s) {
+  return PAST_WHOLE_CLAUSE_RE.test(s) && !INTENT_WORD_RE.test(s) && !FUTURE_ADV_RE.test(s);
+}
 function pastReport(s) {
   return PAST_FIRST_CLAUSE_RE.test(s) && !INTENT_WORD_RE.test(s) && !FUTURE_ADV_RE.test(s);
 }
@@ -531,6 +541,10 @@ export function composerRoute(text) {
     const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s) || PAGE_RE.test(s) || guideRequest(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : code === 'composer-done' ? doneStatement(s) : re.test(s);
     if (hit) return { route: 'chat', reasonCode: code };
   }
+  // 2026-12-19 DSH 验收 V1.6：明说别记/忘掉（与记忆直写同一判定）→ 这句只聊天，不出任务草案（显式「提醒我/建任务」已在上面 planCommand 先走）
+  if (noRecordTurn(s)) return { route: 'chat', reasonCode: 'composer-no-record' };
+  // 同上：整句是已发生的事（「我今天面试挂了」）→ 聊天，不出任务草案
+  if (pastOutcome(s)) return { route: 'chat', reasonCode: 'composer-past' };
   // 2026-12-12：命中「给内容」动词且不是显式建任务 → 不判 plan（演示翻车修复）
   if (CONTENT_VERB_RE.test(s) && !TASK_EXPLICIT_RE.test(s)) return { route: 'chat', reasonCode: 'composer-content' };
   if (PLAN_TIME_RE.test(s) && PLAN_ACTION_RE.test(s)) return { route: 'plan', reasonCode: 'composer-time-action' };

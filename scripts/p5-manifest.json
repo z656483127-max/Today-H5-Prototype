@@ -365,6 +365,7 @@
     "server/tomorrow/insightL1.test.mjs",
     "server/tomorrow/intent-candidates-authn-gate.test.mjs",
     "server/tomorrow/intent-longtail.test.mjs",
+    "server/tomorrow/intent-no-record-past.test.mjs",
     "server/tomorrow/intent-unified.test.mjs",
     "server/tomorrow/intentRouter.handoff.test.mjs",
     "server/tomorrow/intentRouter.test.mjs",
@@ -1005,6 +1006,7 @@
     "server/tomorrow/insightL1.test.mjs": "b735739f1259cc344e72d9d1da58f8f224b27f98e132605c33d31fd8235d5d8a",
     "server/tomorrow/intent-candidates-authn-gate.test.mjs": "5ab7e878e584de50caa2660f789abe170f8cdc70d26d46b002f33c24219a9379",
     "server/tomorrow/intent-longtail.test.mjs": "149342fa28bae259f4dfb7208aaae8e0873da0897b6972d57038b40ff17f2348",
+    "server/tomorrow/intent-no-record-past.test.mjs": "adf205a268a736eb4b4a90a0269a6fabd57d97ca1b3be7ce3d572caaf2e05c34",
     "server/tomorrow/intent-unified.test.mjs": "4307017264e89a28d231c8902bdef081dcead95075e34d78aa2d1ee89d6446a0",
     "server/tomorrow/intentRouter.handoff.test.mjs": "64ec9b11cb8be1e927a81d6879a2189fc8cef609007848e5638ac902c7e62584",
     "server/tomorrow/intentRouter.test.mjs": "c3b8b051fe56eb3cf49de6defa73c0969fee8e35ffb84e25d740c27f7cc7abe1",
@@ -1279,7 +1281,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 5423,
+  "cases": 5426,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
