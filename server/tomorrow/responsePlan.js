@@ -10,6 +10,7 @@
 //   · blocking_question 最多 1 个；只有 action/deliver 模式、且缺的是「不问会做错」的信息时才有。
 // 合约文档：docs/plan/ResponsePlan-行为合约-20261217.md；黄金用例：server/tomorrow/response-plan.test.mjs。
 import { routeIntent, materialIntentOf, isMaterialRevisionText, doneStatement, changeStatement } from './intentRouter.js';
+import { writeContextOf } from './chat/writeConsent.js';
 import { isGreetingOrAck, isQuestionLike, isExplicitRemember, noRecordTurn, isOneOffDirective } from './memory/autoCommit.js';
 
 export const RESPONSE_PLAN_VERSION = 1;
@@ -246,6 +247,11 @@ export function planResponse(input = {}) {
       reason: docRouted ? 'document_route' : explicitDeliver ? 'explicit_deliverable' : revision ? 'revise_prior_material' : acceptOffer ? 'accept_offer' : 'material_request',
     }));
   }
+
+  // ②b S2 第 3 步：接着助手上一句说的（应了「要不要我帮你设个提醒？」、答了「提醒你什么事？」、更正刚建的那条）→ 这是在办事。
+  // 判定与写工具越界闸共用 chat/writeConsent.js（同一口径，只判一次）。
+  const writeCtx = !question && prior ? writeContextOf(raw, input.priorAssistantText || '') : null;
+  if (writeCtx) return finish(set({ mode: 'action', needs_action: true, confidence: 'medium', reason: writeCtx }));
 
   // ③ 重复附件：刚看过，没有新信息。
   if (input.repeatAttachment) {

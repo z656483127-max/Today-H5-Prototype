@@ -1,6 +1,8 @@
 import { complete, streamText, createPromptPrefixTracker, readCacheUsage, SUITE_MODEL, hasFileContentPart, stripFileParts } from '../../../lib/llm.js';
 import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
 import { assemblePersona, layeredPromptEnabled } from './promptLayers.js';
+import { writeRequested } from './writeConsent.js';
+export { writeRequested };
 import { TOOLS, MEMORY_TOOLS, AGENT_TOOLS, CALC_TOOLS, calcStatement, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
 import { screenVoice } from '../application/voiceDetect.js';
@@ -504,26 +506,6 @@ function legacyClarifyAsks(data) {
 //   ② 他只回了「嗯/好/要/可以」，而上一条助手消息正是在问「要不要我帮你…？」。
 // 其余（闲聊、倾诉、「以后周报发我邮箱」这类做不到的要求）不新建，交给模型先问。改/删/标完成不在此列（各自按名字对得上才动）。
 const UNREQUESTED_WRITE_TOOLS = new Set(['event_create', 'routine_create', 'task_create']);
-const WRITE_REQUEST_RE = /提醒|叫我|喊我|叫醒|记|别忘|待办|任务|日程|日历|闹钟|安排|排进|排到|放进|放到|加到|加进|建|加上|添加|创建|设(?:个|一个|一下|好|置)|定(?:个|一个|一下|好)|改|取消|删|推迟|提前|挪|每天|每周|每月|每晚|每早|以后每|到点|准时|帮我|给我|替我|请你?|麻烦|\d{1,2}\s*[点:：时]|(?:分钟|小时|天)(?:后|以后|之后)|今天|明天|后天|今晚|明早|明晚|周[一二三四五六日天]|星期|下周|月底|月初/u;
-const AFFIRM_ONLY_RE = /^(?:嗯+|好+|好的|好呀|好啊|行|可以|要|要的|对|对的|是|是的|ok|OK|没问题|来吧|那就这样|就这样|麻烦了|嗯嗯|设吧|建吧|弄吧)[。！!～~，,.]*$/u;
-const OFFER_QUESTION_RE = /(?:要不要|需不需要|要我|我来|我帮你|帮你|给你|替你)[^。！？!?\n]{0,24}[？?]|(?:要|需要)[^。！？!?\n]{0,16}吗[？?]/u;
-// ③ 他在回答助手关于建提醒/日程/任务的追问（「提醒你什么事？」→「交电费」）；
-// ④ 他在更正助手刚建的东西（「已设提醒：…开会」→「不是开会，是面试」）——改名/改时间需要删旧建新。
-const WRITE_TOPIC_RE = /提醒|日程|任务|待办|例程|闹钟|设|建|记到|记成/u;
-const askedAboutWrite = (a) => String(a || '').split(/(?<=[。！!\n])/u).some((sent) => /[？?]/u.test(sent) && WRITE_TOPIC_RE.test(sent));
-const WRITE_RECEIPT_RE = /已设提醒|已记到|已经记到|已建|建好|设好|记好|已改|改好|已经改/u;
-const CORRECTION_TURN_RE = /^(?:不是|不对|错了|说错|改成|换成|应该是|其实是)/u;
-export function writeRequested(userText, lastAssistantText = '') {
-  const u = String(userText || '').trim();
-  const a = String(lastAssistantText || '');
-  if (!u) return false;
-  if (WRITE_REQUEST_RE.test(u)) return true;
-  if (AFFIRM_ONLY_RE.test(u) && OFFER_QUESTION_RE.test(a)) return true;
-  if (askedAboutWrite(a)) return true;
-  if (CORRECTION_TURN_RE.test(u) && WRITE_RECEIPT_RE.test(a)) return true;
-  return false;
-}
-
 async function runTools(calls, emit, toolContext = null, handoff = null, memo = null, onArtifact = null) {
   const notes = [];
   for (const call of calls) {

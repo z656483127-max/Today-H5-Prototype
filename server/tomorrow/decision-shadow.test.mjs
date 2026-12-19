@@ -50,3 +50,19 @@ test('S2 分类补齐：改时间 / 取消已有的事 → 计划判「办·改�
   assert.equal(planResponse({ text: '把客户提案改成给客户看的版本' }).mode, 'deliver', '改的是材料：仍是交付');
   assert.equal(planResponse({ text: '今天天气怎么样' }).mode, 'answer');
 });
+
+test('S2 第 3 步：接着助手上一句的短答按「办」判（与写工具越界闸同一口径）；没有上一句的同样短答不判办', async () => {
+  const { planResponse } = await import('./responsePlan.js');
+  const cases = [
+    ['交电费', '提醒你什么事？说一句就好，比如「交电费」。', 'answer_write_question'],
+    ['好', '要我帮你设个提醒吗？', 'accept_write_offer'],
+    ['不是开会，是面试', '已设提醒：今天 18:24 开会。', 'correct_recent_write'],
+  ];
+  for (const [u, a, reason] of cases) {
+    const p = planResponse({ text: u, priorAssistantText: a });
+    assert.equal(p.mode, 'action', u);
+    assert.equal(p.reason, reason, u);
+  }
+  assert.notEqual(planResponse({ text: '好', priorAssistantText: '今天天气不错。' }).mode, 'action', '没有提议就不是办');
+  assert.notEqual(planResponse({ text: '交电费' }).reason, 'answer_write_question');
+});

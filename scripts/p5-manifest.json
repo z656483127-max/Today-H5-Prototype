@@ -883,7 +883,7 @@
     "server/tomorrow/daily-100.test.mjs": "e3f890bf420c09434fe2a6625e382322d636501570abb50210556c3dd7af69f1",
     "server/tomorrow/data-map.test.mjs": "a1cc7eca3ec3480837fe68af3c194f605e3c5edcd497f879e2ddc50956481933",
     "server/tomorrow/dataPermissions.test.mjs": "e8080b5556333def61da0a884e6bd97fc470825bbd8af47fc6b02572254aa4ba",
-    "server/tomorrow/decision-shadow.test.mjs": "0417a06d66e1d82db32eab0adc67e17d298796e5cd2ba461332b52e00c9c7ca9",
+    "server/tomorrow/decision-shadow.test.mjs": "11d24e58516acee0e118a8b3472422dc8e8f85800fe9993b642239e4e4490d94",
     "server/tomorrow/deliveryStates.test.mjs": "c44cddb8258769dad2aa534c8c0a88f95daa041f262743fa42aec2b99e201663",
     "server/tomorrow/diary.test.mjs": "4a1075abd0036da3987e9bfcde79dfa56aca626425b26ccac422b8c2e71a3516",
     "server/tomorrow/discovery/finder.test.mjs": "96e5cdb1f98d1c92dda48e4867aea6f83fc8ad4269bedb49b2d70cde79d573fc",
@@ -1291,7 +1291,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 5471,
+  "cases": 5472,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
