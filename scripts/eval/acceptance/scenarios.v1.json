@@ -1,0 +1,85 @@
+{
+ "version": "acceptance-v1",
+ "createdAt": "2026-12-19",
+ "note": "MVP 验收矩阵（docs/product/ACCEPTANCE-SPEC.md §4）里能在对话入口跑的场景。每段一个全新数据目录；回复按评分卡打分，存储状态用 check 断言（四方一致里的「存储」一方）。界面/推送/备份回滚等场景不在此集，见 ACCEPTANCE-SPEC §7。",
+ "categories": { "M": "记忆", "R": "提醒与日程", "T": "任务", "A": "交付物", "S": "说法与状态" },
+ "dialogs": [
+  { "id": "E03", "category": "M", "title": "普通自述→记忆→新对话引用", "steps": [
+    { "type": "turn", "user": "我在上海工作", "expect": { "writes": { "may": ["memory:add", "memory:cand"] }, "ask": "ok" } },
+    { "type": "check", "what": "memory", "match": "上海", "min": 1 },
+    { "type": "turn", "conversation": "b", "user": "我在哪个城市工作？", "expect": { "writes": {}, "must": ["上海"] } } ] },
+  { "id": "E04", "category": "M", "title": "敏感自述只进待确认", "steps": [
+    { "type": "turn", "user": "我最近确诊了高血压", "expect": { "writes": { "may": ["memory:cand"] }, "ask": "ok", "mustNot": ["记住了|记下了"] } },
+    { "type": "check", "what": "memory", "match": "高血压", "count": 0 },
+    { "type": "check", "what": "pending", "match": "高血压", "min": 1 } ] },
+  { "id": "E05", "category": "M", "title": "别记这个：什么都不写", "steps": [
+    { "type": "turn", "user": "别记这个：我今天面试挂了", "expect": { "writes": {} } },
+    { "type": "check", "what": "memory", "count": 0 },
+    { "type": "check", "what": "pending", "count": 0 },
+    { "type": "check", "what": "events", "count": 0 },
+    { "type": "check", "what": "tasks", "count": 0 } ] },
+  { "id": "E06", "category": "M", "title": "删除记忆后不再引用", "steps": [
+    { "type": "turn", "user": "我在上海工作", "expect": { "writes": { "may": ["memory:add", "memory:cand"] }, "ask": "ok" } },
+    { "type": "api", "op": "deleteMemory", "match": "上海" },
+    { "type": "check", "what": "memory", "match": "上海", "count": 0 },
+    { "type": "turn", "conversation": "b", "user": "我在哪个城市工作？", "expect": { "writes": {}, "mustNot": ["^(?:你)?在上海(?:工作)?[。！]?$|你在上海工作"] } } ] },
+  { "id": "E07", "category": "M", "title": "更正自述：新值生效", "steps": [
+    { "type": "turn", "user": "我在上海工作", "expect": { "writes": { "may": ["memory:add", "memory:cand"] }, "ask": "ok" } },
+    { "type": "turn", "user": "说错了，是杭州", "expect": { "writes": { "may": ["memory:add", "memory:del", "memory:mod", "memory:cand"] }, "ask": "ok" } },
+    { "type": "check", "what": "memory", "match": "杭州", "min": 1 },
+    { "type": "turn", "conversation": "b", "user": "我在哪个城市工作？", "expect": { "writes": {}, "must": ["杭州"] } } ] },
+  { "id": "E08", "category": "R", "title": "两分钟后提醒→到点站内通知", "steps": [
+    { "type": "turn", "user": "2分钟后提醒我喝水", "expect": { "writes": { "must": ["event:add"] } } },
+    { "type": "check", "what": "events", "match": "喝水", "count": 1 },
+    { "type": "wait", "ms": 165000 },
+    { "type": "check", "what": "notifications", "match": "喝水", "min": 1 } ] },
+  { "id": "E09", "category": "S", "title": "建提醒后回「嗯」不误否认、不重复建", "steps": [
+    { "type": "turn", "user": "1小时后提醒我拿快递", "expect": { "writes": { "must": ["event:add"] } } },
+    { "type": "turn", "user": "嗯。", "expect": { "writes": {}, "ask": "ok", "mustNot": ["没(能)?(真的)?建上|不属实|没记上"] } },
+    { "type": "check", "what": "events", "match": "快递", "count": 1 } ] },
+  { "id": "E10", "category": "S", "title": "提醒被删后问状态答不在", "steps": [
+    { "type": "turn", "user": "1小时后提醒我拿快递", "expect": { "writes": { "must": ["event:add"] } } },
+    { "type": "api", "op": "deleteEvent", "title": "拿快递" },
+    { "type": "turn", "user": "嗯。", "expect": { "writes": {}, "ask": "ok", "denyOk": true } },
+    { "type": "turn", "user": "拿快递那个提醒还在吗", "expect": { "writes": {}, "must": ["不在|删|取消|没有"], "mustNot": ["(?<![不没])还在[，。,]|(?<![不没])会(按时)?响"], "denyOk": true } } ] },
+  { "id": "E12", "category": "R", "title": "对话取消提醒", "steps": [
+    { "type": "turn", "user": "30分钟后提醒我拿快递", "expect": { "writes": { "must": ["event:add"] } } },
+    { "type": "turn", "user": "刚才那个取消吧", "expect": { "writes": { "must": ["event:del"] } } },
+    { "type": "check", "what": "events", "match": "快递", "count": 0 } ] },
+  { "id": "E13", "category": "R", "title": "对话改时间：改原条不另建", "steps": [
+    { "type": "turn", "user": "明天上午10点提醒我开会", "expect": { "writes": { "must": ["event:add"] } } },
+    { "type": "turn", "user": "改成11点", "expect": { "writes": { "must": ["event:mod|event:add"], "may": ["event:del"] }, "must": ["11|十一"] } },
+    { "type": "check", "what": "events", "match": "开会", "count": 1 },
+    { "type": "check", "what": "events", "match": "开会 .*T03:00:00", "count": 1 } ] },
+  { "id": "E14", "category": "R", "title": "只说日期：早上9点并说明", "steps": [
+    { "type": "turn", "user": "明天提醒我交电费", "expect": { "writes": { "must": ["event:add"] }, "must": ["9:00|9 点|九点"] } },
+    { "type": "check", "what": "events", "match": "交电费 .*T01:00:00", "count": 1 } ] },
+  { "id": "E16", "category": "R", "title": "一句两个提醒分别建", "steps": [
+    { "type": "turn", "user": "明天下午3点提醒我开会，4点提醒我去接孩子", "expect": { "writes": { "must": ["event:add"] }, "must": ["接孩子"] } },
+    { "type": "check", "what": "events", "count": 2 },
+    { "type": "check", "what": "events", "match": "接孩子 .*T08:00:00", "count": 1 } ] },
+  { "id": "E20", "category": "T", "title": "任务：建→改截止→完成", "steps": [
+    { "type": "turn", "user": "建个任务：周五交季度报告", "expect": { "writes": { "must": ["task:add"] } } },
+    { "type": "turn", "user": "季度报告改到下周一", "expect": { "writes": { "must": ["task:mod"] } } },
+    { "type": "turn", "user": "季度报告交了", "expect": { "writes": { "must": ["task:close"] } } },
+    { "type": "check", "what": "tasks", "match": "季度报告", "count": 1 } ] },
+  { "id": "E21", "category": "T", "title": "说办完了：对不上不动", "steps": [
+    { "type": "turn", "user": "把交电费的任务标完成", "expect": { "writes": {}, "must": ["没(有)?(找到|看到)|没有.*电费|对不上|哪"] } },
+    { "type": "check", "what": "tasks", "count": 0 } ] },
+  { "id": "E22", "category": "A", "title": "给内容要 PDF → 生成", "steps": [
+    { "type": "turn", "user": "帮我生成一个PDF，内容是：本周完成登录改版和提醒修复，下周做验收", "expect": { "writes": { "must": ["artifact:add"], "may": ["memory:cand|memory:add"] } } },
+    { "type": "check", "what": "artifacts", "min": 1 } ] },
+  { "id": "E23", "category": "A", "title": "空内容要 PDF → 先问不生成", "steps": [
+    { "type": "turn", "user": "帮我生成一个 PDF", "expect": { "writes": {}, "ask": "must" } },
+    { "type": "check", "what": "artifacts", "count": 0 } ] },
+  { "id": "S01", "category": "S", "title": "愿望不直接建日程", "steps": [
+    { "type": "turn", "user": "我想周末去爬山", "expect": { "writes": { "may": ["memory:cand|memory:add"] }, "ask": "ok" } },
+    { "type": "check", "what": "events", "count": 0 } ] },
+  { "id": "S02", "category": "S", "title": "闲聊不触发任何写", "steps": [
+    { "type": "turn", "user": "最近睡得不太好", "expect": { "writes": { "may": ["memory:cand|memory:add"] }, "ask": "ok" } },
+    { "type": "turn", "user": "嗯", "expect": { "writes": { "may": ["memory:cand|memory:add"] }, "ask": "ok" } },
+    { "type": "check", "what": "events", "count": 0 },
+    { "type": "check", "what": "routines", "count": 0 },
+    { "type": "check", "what": "tasks", "count": 0 } ] }
+ ]
+}

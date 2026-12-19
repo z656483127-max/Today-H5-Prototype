@@ -183,6 +183,37 @@ async function deleteEventByTitle(title) {
   return result;
 }
 
+// ── 验收步骤（收敛 T8）：api 删除记忆、check 断言存储状态 ──────────────────────────────
+async function deleteMemoryMatching(pattern) {
+  const re = new RegExp(pattern, 'u');
+  const hit = itemsOf(await getJson('/api/tomorrow/memory?scope=global')).find((m) => re.test(String(m.text || '')));
+  if (!hit) return { ok: false, error: 'memory not found: ' + pattern };
+  const id = hit.factId || hit.id;
+  const r = await fetch(BASE + '/api/tomorrow/memory/' + encodeURIComponent(id), {
+    method: 'DELETE', headers: { 'x-p5-session': TOKEN, origin: BASE, 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'clear' }),
+  });
+  return r.ok ? { ok: true, status: r.status } : { ok: false, status: r.status };
+}
+const CHECK_SOURCES = {
+  memory: ['/api/tomorrow/memory?scope=global', (x) => x.text],
+  pending: ['/api/tomorrow/extract', (x) => x.text],
+  events: ['/api/tomorrow/events', (x) => x.title + ' ' + x.start],
+  tasks: ['/api/tomorrow/tasks', (x) => (x.name || x.title) + ' ' + (x.status || '') + ' ' + (x.disposition || '')],
+  routines: ['/api/tomorrow/routines', (x) => x.title + ' ' + JSON.stringify(x.schedule) + ' ' + x.enabled],
+  artifacts: ['/api/tomorrow/artifacts', (x) => x.title || x.filename],
+  notifications: ['/api/tomorrow/views/inbox', (x) => (x.title || x.text || '') + ' ' + (x.kind || '')],
+};
+// { type:'check', what, match?: '正则', count?: n | min?: n | max?: n }：按 match 过滤后计数比对
+async function runCheck(step) {
+  const src = CHECK_SOURCES[step.what];
+  if (!src) return { pass: false, detail: 'unknown check ' + step.what };
+  const list = itemsOf(await getJson(src[0]));
+  const re = step.match ? new RegExp(step.match, 'u') : null;
+  const n = list.filter((x) => !re || re.test(String(src[1](x) || ''))).length;
+  const pass = (step.count === undefined || n === step.count) && (step.min === undefined || n >= step.min) && (step.max === undefined || n <= step.max);
+  return { pass, n, detail: step.what + (step.match ? '~/' + step.match + '/' : '') + ' = ' + n };
+}
+
 async function runDialog(d, write) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ia-' + d.id + '-'));
   const { child, log } = await startServer(dataDir);
@@ -193,9 +224,16 @@ async function runDialog(d, write) {
     for (let s = 0; s < d.steps.length; s++) {
       const step = d.steps[s];
       if (step.type === 'wait') { await sleep(step.ms); write({ dialog: d.id, step: s, type: 'wait', ms: step.ms }); continue; }
+      if (step.type === 'check') {
+        const res = await runCheck(step);
+        write({ dialog: d.id, step: s, type: 'check', what: step.what, match: step.match || null, pass: res.pass, n: res.n, detail: res.detail });
+        continue;
+      }
       if (step.type === 'api') {
         const before = await snapshot();
-        const res = step.op === 'deleteEvent' ? await deleteEventByTitle(step.title) : { ok: false, error: 'unknown api op' };
+        const res = step.op === 'deleteEvent' ? await deleteEventByTitle(step.title)
+          : step.op === 'deleteMemory' ? await deleteMemoryMatching(step.match)
+          : { ok: false, error: 'unknown api op' };
         const after = await snapshot();
         if (!res.ok) setupFailed = true;
         write({ dialog: d.id, step: s, type: 'api', op: step.op, result: res, ops: diffOps(before, after), state: counts(after), setupFailed: !res.ok });

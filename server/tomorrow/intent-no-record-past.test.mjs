@@ -28,7 +28,7 @@ test('正常排日程/提醒不受影响', () => {
     ['我明天面试', 'event'], ['10秒后提醒我重复', 'event'], ['明天9点提醒我交水费', 'event'], ['每天早上9点提醒我吃药', 'routine'],
   ];
   for (const [t, want] of cases) assert.equal(routeIntent(t).intent, want, t);
-  for (const t of ['明天去看牙医', '今天下午3点去看牙医']) assert.equal(WRITE_INTENTS.has(routeIntent(t).intent), true, t + ' 仍是要办的事');
+  for (const t of ['明天去看牙医', '明天下午3点去看牙医']) assert.equal(WRITE_INTENTS.has(routeIntent(t).intent), true, t + ' 仍是要办的事');
   assert.equal(composerRoute('提醒我交房租').route, 'plan');
 });
 

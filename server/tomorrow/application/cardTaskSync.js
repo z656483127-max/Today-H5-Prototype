@@ -6,6 +6,7 @@
 import { changeTaskDisposition, changeTaskDueAt } from './tasks.js';
 import { listEventsFor, updateEventFor, deleteEventFor } from './scheduleEvents.js';
 import { storeForOwner } from '../authn/ownerStore.js';
+import { listRoutines } from '../routines/service.js';
 import { isOpenTask } from '../taskOpen.js';
 import { doneStatement } from '../intentRouter.js';
 import { businessTimeZone } from '../businessDay.js';
@@ -215,4 +216,23 @@ export async function rescheduleByName(actor, name, dueAt, opts = {}) {
   const t = await rescheduleTaskByName(actor, name, dueAt, opts.task || {});
   if (t.ok || t.code !== 'task.not_found') return t;
   return mergeNotFound(t, rescheduleEventByName(actor, name, dueAt, opts.event || {}), name);
+}
+
+// ── 2026-12-19 收敛 T5：说「到点会提醒你」之前，系统里到底有没有会到点的东西 ─────────────────────
+// 只读计数：未删除的未来日程（或重复日程）、启用中的例程、未完成且到期在未来的任务。读失败返回 null（不下结论）。
+export function pendingReminderSources(actor, { nowMs = Date.now() } = {}) {
+  try {
+    const ev = listEventsFor(actor, { limit: 200 });
+    if (!ev || ev.status !== 200) return null;
+    const events = (ev.body.items || []).filter((e) => e && !e.deletedAt && (e.repeat || Date.parse(e.start) >= nowMs - EVENT_LOOKBACK_MS)).length;
+    const rt = listRoutines(actor);
+    if (!rt || rt.status !== 200) return null;
+    const routines = (rt.body.items || []).filter((r) => r && r.enabled === true).length;
+    let dueTasks = 0;
+    try {
+      dueTasks = (storeForOwner(actor).tasks.list({ limit: 200 }) || [])
+        .filter((t) => t && isOpenTask(t) && Number.isFinite(Number(t.dueAt)) && Number(t.dueAt) >= nowMs).length;
+    } catch { return null; }
+    return { events, routines, dueTasks, total: events + routines + dueTasks };
+  } catch { return null; }
 }

@@ -315,7 +315,7 @@ test('A-K8 普通聊天不产生 handoff 执行回执（chat.plain 无 tool.resu
   // 普通聊天（noTools:false 且非路由意图）即使模型返回工具调用，也不带 handoff 回执标识——
   // 既有 tool.result 契约不变（handoff 字段不出现）。
   const reply = prepareReply({
-    history: [{ role: 'user', content: '这条工具路径用合成数据' }], taskTurns: null, replay: null, memory: null,
+    history: [{ role: 'user', content: '帮我看看这条工具路径用合成数据' }], taskTurns: null, replay: null, memory: null,
     noTools: false, toolContext: { createTask: async () => ({ ok: true, task: { id: 't0', title: 'x' } }) }, thinking: undefined,
   });
   assert.equal(reply.intent.intent, 'chat');

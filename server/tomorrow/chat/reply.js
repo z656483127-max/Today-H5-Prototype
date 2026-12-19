@@ -204,13 +204,34 @@ export function unbackedActionClaim(text) {
   const re = new RegExp(UNBACKED_CLAIM_RE.source, 'gu');
   for (const m of s.matchAll(re)) {
     const before = s.slice(Math.max(0, m.index - 6), m.index);
-    if (/(不能|不会|没法|没有|没|别|不|说了|假装|如果|要是)[^，。！？]*$/u.test(before)) continue;
+    // 收敛 T5：推测/转述过去状态（「可能之前已经标完成了」「也许早就取消了」）不是我方本轮的动作声明（意图对齐 D06 误更正）
+    if (/(不能|不会|没法|没有|没|别|不|说了|假装|如果|要是|可能|也许|或许|大概|应该|之前|早就|以前)[^，。！？]*$/u.test(before)) continue;
     // 主语是他（「你在任务页撤了还是…」）不是我方声明（cc 2026-12-07 长上下文真机：回顾历史时被误更正）
     if (/(?:你|您)[^，。！？]{0,6}$/u.test(s.slice(Math.max(0, m.index - 8), m.index))) continue;
     return m[0];
   }
   return null;
 }
+
+// ── 2026-12-19 收敛 T5：「到点会提醒你」与系统状态对账（意图对齐 D02：提醒已删，回「好，到点我提醒你」）──────────
+// 回复声称将来会提醒，但发出前查到系统里没有任何会到点的东西（日程/例程/带到期的任务都为 0）→ 追加如实更正。
+// 只认肯定的将来时声明；「说个时间，我到点提醒你」「要的话我到点提醒你」这类提议、否定句、他说的话不算。
+const FUTURE_REMINDER_RE = /(?:到点|到时候?|按时|准时)(?:我)?(?:会|就)?(?:提醒|叫|喊)你|(?:我)?会(?:准时|按时|到点)?提醒你|(?:提醒|闹钟)(?:还在|照常|会响|会准时响)|到点(?:会|就)?响/u;
+const OFFER_IN_SENTENCE_RE = /(?:要的话|的话|需要|要不要|如果|要是|你说|告诉我|说一?声|说一?个|跟我说|回我|定个|选一?个|想要|可以帮你|我可以|愿意)/u;
+export function futureReminderClaim(text) {
+  const s = String(text || '').replace(/[「“"『][^」”"』]{0,40}[」”"』]/gu, '');
+  for (const sent of s.split(/(?<=[。！？!?\n；;])/u)) {
+    const m = sent.match(FUTURE_REMINDER_RE);
+    if (!m) continue;
+    const before = sent.slice(0, m.index);
+    if (/(?:不|没|别|不会|不再|无法|没法)[^，。！？]{0,4}$/u.test(before)) continue;
+    if (OFFER_IN_SENTENCE_RE.test(sent)) continue;
+    if (/(?:你|您)[^，。！？]{0,6}$/u.test(before)) continue;
+    return m[0];
+  }
+  return null;
+}
+export const NO_PENDING_REMINDER_NOTE = '\n（更正：我刚查了，现在系统里没有会到点的提醒——之前那条已经不在了，到点不会提醒你。要的话说一句「提醒我…」，我重新建。）';
 
 // ── 第五轮 P0-R1（2026-12-14）：显式待办句确定性路由 + 「已记进待办」假回执最终防线 ─────────────
 // 事故：长历史 main 里模型首轮不调 task_create，却回「…已经记进待办里了」→ 没有任务落库；
@@ -453,6 +474,32 @@ function legacyClarifyAsks(data) {
   }
 }
 
+// ── 收敛 T5b：写工具越界闸 ─────────────────────────────────────────────────────────
+// 「新建」类写工具（建提醒/日程/例程/任务）只在他这一轮确实提出了要求时执行：
+//   ① 他的话里有动作/安排类说法（提醒、叫我、记一下、建、加、设、定、安排、改、取消、每天…）；或
+//   ② 他只回了「嗯/好/要/可以」，而上一条助手消息正是在问「要不要我帮你…？」。
+// 其余（闲聊、倾诉、「以后周报发我邮箱」这类做不到的要求）不新建，交给模型先问。改/删/标完成不在此列（各自按名字对得上才动）。
+const UNREQUESTED_WRITE_TOOLS = new Set(['event_create', 'routine_create', 'task_create']);
+const WRITE_REQUEST_RE = /提醒|叫我|喊我|叫醒|记|别忘|待办|任务|日程|日历|闹钟|安排|排进|排到|放进|放到|加到|加进|建|加上|添加|创建|设(?:个|一个|一下|好|置)|定(?:个|一个|一下|好)|改|取消|删|推迟|提前|挪|每天|每周|每月|每晚|每早|以后每|到点|准时|帮我|给我|替我|请你?|麻烦|\d{1,2}\s*[点:：时]|(?:分钟|小时|天)(?:后|以后|之后)|今天|明天|后天|今晚|明早|明晚|周[一二三四五六日天]|星期|下周|月底|月初/u;
+const AFFIRM_ONLY_RE = /^(?:嗯+|好+|好的|好呀|好啊|行|可以|要|要的|对|对的|是|是的|ok|OK|没问题|来吧|那就这样|就这样|麻烦了|嗯嗯|设吧|建吧|弄吧)[。！!～~，,.]*$/u;
+const OFFER_QUESTION_RE = /(?:要不要|需不需要|要我|我来|我帮你|帮你|给你|替你)[^。！？!?\n]{0,24}[？?]|(?:要|需要)[^。！？!?\n]{0,16}吗[？?]/u;
+// ③ 他在回答助手关于建提醒/日程/任务的追问（「提醒你什么事？」→「交电费」）；
+// ④ 他在更正助手刚建的东西（「已设提醒：…开会」→「不是开会，是面试」）——改名/改时间需要删旧建新。
+const WRITE_TOPIC_RE = /提醒|日程|任务|待办|例程|闹钟|设|建|记到|记成/u;
+const askedAboutWrite = (a) => String(a || '').split(/(?<=[。！!\n])/u).some((sent) => /[？?]/u.test(sent) && WRITE_TOPIC_RE.test(sent));
+const WRITE_RECEIPT_RE = /已设提醒|已记到|已经记到|已建|建好|设好|记好|已改|改好|已经改/u;
+const CORRECTION_TURN_RE = /^(?:不是|不对|错了|说错|改成|换成|应该是|其实是)/u;
+export function writeRequested(userText, lastAssistantText = '') {
+  const u = String(userText || '').trim();
+  const a = String(lastAssistantText || '');
+  if (!u) return false;
+  if (WRITE_REQUEST_RE.test(u)) return true;
+  if (AFFIRM_ONLY_RE.test(u) && OFFER_QUESTION_RE.test(a)) return true;
+  if (askedAboutWrite(a)) return true;
+  if (CORRECTION_TURN_RE.test(u) && WRITE_RECEIPT_RE.test(a)) return true;
+  return false;
+}
+
 async function runTools(calls, emit, toolContext = null, handoff = null, memo = null, onArtifact = null) {
   const notes = [];
   for (const call of calls) {
@@ -469,6 +516,14 @@ async function runTools(calls, emit, toolContext = null, handoff = null, memo = 
       const prev = memo.get(sig);
       const reuseHint = '（同工具同参数刚才已查过，结果就在同工具的上一条结果里；不要再用相同参数重复调用，直接依据已有结果/画像回答。）';
       notes.push({ name, callId, ok: prev.ok, reused: true, text: prev.text, backfill: truncateToolText(reuseHint + '\n' + (prev.backfill || prev.text)) });
+      continue;
+    }
+    // 收敛 T5b（意图对齐 A05/F04/G02：他没要，模型自己建了提醒/例程/任务 = 越界写红线）：
+    // 本轮他没让建东西（入口判定 __writeConsent === false）→ 新建类写工具不执行，告诉模型先问。
+    if (UNREQUESTED_WRITE_TOOLS.has(name) && toolContext && toolContext.__writeConsent === false) {
+      emit('tool.refused', { tool: name, args, reason: 'write_not_requested', demo: true });
+      const refused = '（没执行：他这一轮没让你新建提醒/日程/例程/任务。想帮他建就先问一句「要我帮你设个提醒吗？」，他说要了再建；这一轮回复里不要说已经建好。）';
+      notes.push({ name, text: refused, callId, ok: false, refused: true, backfill: truncateToolText(refused) });
       continue;
     }
     if (isSideEffectTool(name)) {
@@ -1025,6 +1080,14 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
      hop 超上限/回环时 routeIntentStamped 返回显式失败回执，这里绝不静默——转规则模式说出口。 */
   const lastUser = history && history.length ? [...history].reverse().find((m) => m && m.role === 'user') : null;
   const lastUserText = messageText(lastUser && lastUser.content);
+  // 收敛 T5b：本轮有没有让系统「新建」东西（写工具越界闸，见 runTools）。只在明确没要时置 false；其余不设（不收紧）。
+  try {
+    if (toolContext && typeof toolContext === 'object' && !replay) {
+      const lastAssistant = Array.isArray(history) ? [...history].reverse().find((m) => m && m.role === 'assistant') : null;
+      if (!writeRequested(lastUserText, messageText(lastAssistant && lastAssistant.content))) toolContext.__writeConsent = false;
+      else delete toolContext.__writeConsent;
+    }
+  } catch { /* 判定失败不收紧 */ }
   const stampedMeta = normalizeRouteMeta(routeMeta);
   /* R10.0：上下文提醒指代（「那你记得到时候提醒我」）——当前句没日期，从本会话最近原始消息（入口注入 toolContext.recentMessages，含 ts）
      解析「到时候」指向的日期/事件/建议提前量，合成明确提醒指令后按既有 event 规则直建；无把握/已有明确日期时不接管。 */
@@ -1738,6 +1801,18 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       const tail = chatGuard.flush();
       if (tail) { finalText += tail; emit('message.delta', { delta: tail }); }
       try { emit('chat.claim', { claim, corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+    }
+    // 收敛 T5：说了「到点会提醒你」→ 发出前查系统里有没有会到点的东西；一个都没有 → 如实更正（查不到状态则不下结论）
+    const reminderClaim = futureReminderClaim(finalText);
+    if (reminderClaim && !signal.aborted && toolContext && typeof toolContext.pendingReminders === 'function') {
+      let pending = null;
+      try { pending = toolContext.pendingReminders(); } catch { pending = null; }
+      if (pending && pending.total === 0) {
+        deliver(NO_PENDING_REMINDER_NOTE);
+        const tailR = chatGuard.flush();
+        if (tailR) { finalText += tailR; emit('message.delta', { delta: tailR }); }
+        try { emit('chat.claim', { claim: 'reminder_state_unbacked', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+      }
     }
     const lastUser = Array.isArray(reply.messages) ? [...reply.messages].reverse().find((m) => m && m.role === 'user') : null;
     const lastUserText = messageText(lastUser && lastUser.content);

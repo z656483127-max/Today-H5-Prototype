@@ -212,7 +212,7 @@
    "status": "partial",
    "mvp": "A",
    "weight": 3,
-   "notes": "当前版本 k=3 复核后：v1 的误否认（B05）未再出现；仍有越界写 A08（愿望建日程）、B04（记一下自述建任务）、F04（要发邮箱建了例程，1/3）"
+   "notes": "T1/T2/T3/T5 后意图对齐 v1.1 k=3（复核后）：逐轮 0.994、对话 52/52、红线 0（复核为 CC，待 Lead 抽查；v1.1 为合成集）"
   },
   {
    "id": "F02-06",
@@ -467,7 +467,7 @@
    "status": "partial",
    "mvp": "A",
    "weight": 3,
-   "notes": "对话建提醒的当前版本证据只有 V1.6 的副作用；缺时间默认 0:00、过去时间静默建、一句两提醒合并（评测，历史版本）"
+   "notes": "收敛 T3：只说日期的提醒改为早上 9:00（原 0:00 全天）并在回执说明；没说提醒什么先问；说的钟点已过先问；一句两个提醒拆成两条（沿用日期/时段）。待部署复验"
   },
   {
    "id": "F05-03",
@@ -1073,13 +1073,13 @@
    "modules": "feedback*.js, feedbackShadow.js",
    "impl": "real",
    "tests": true,
-   "static": "L2",
+   "static": "L3",
    "runtime": "",
-   "level": "L2",
+   "level": "L3",
    "status": "partial",
    "mvp": "A",
    "weight": 3,
-   "notes": "交接 §3.2：timing-feedback 生产为空；反馈未回流到排序/时机"
+   "notes": "更正（12-19 复核代码）：今日卡「不想看/已处理」→ 近 14 天选题回避（素材硬闸＋提示，tck-backend.test 锁住）；任务 feed 的 not_interested → 降档/不推（readModels/feed.js feedbackActionsOf）。仍未回流：时机反馈（生产 timing-feedback 为空）、策略层仍影子。当前版本无运行证据（E26 待验）"
   },
   {
    "id": "X03",
@@ -1141,13 +1141,13 @@
    "modules": "judge/roleModel.js（verifier observing, mode=log）",
    "impl": "real",
    "tests": true,
-   "static": "L2",
+   "static": "L3",
    "runtime": "",
-   "level": "L2",
+   "level": "L3",
    "status": "partial",
    "mvp": "A",
    "weight": 3,
-   "notes": "检查员只记日志、不门控（交接 §3.5）——核心闭环「结果验证」环节"
+   "notes": "收敛 T5：回复说「到点会提醒你」时发出前查系统里有没有会到点的东西（日程/例程/到期任务），一个都没有就追加如实更正；写工具越界闸（他没要求就不新建提醒/日程/例程/任务）。检查员模型仍只记日志"
   },
   {
    "id": "X07",

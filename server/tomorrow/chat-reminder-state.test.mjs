@@ -1,0 +1,103 @@
+// 2026-12-19 收敛 T5：回复说「到点会提醒你」→ 发出前与系统状态对账（意图对齐 D02：提醒已删，回「好，到点我提醒你」）。
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// 模型环境须在首次 import reply.js 之前就绪（lib/llm.js 加载时读 KEY/BASE）
+const ENV_KEYS = ['REAL_MODEL_ENABLED', 'DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL'];
+const SAVED_ENV = {};
+for (const k of ENV_KEYS) SAVED_ENV[k] = process.env[k];
+Object.assign(process.env, { REAL_MODEL_ENABLED: '1', DEEPSEEK_API_KEY: 'sk-t5-stub', DEEPSEEK_BASE_URL: 'https://provider.invalid' });
+test.after(() => { for (const k of ENV_KEYS) { if (SAVED_ENV[k] === undefined) delete process.env[k]; else process.env[k] = SAVED_ENV[k]; } });
+
+const { futureReminderClaim, NO_PENDING_REMINDER_NOTE, prepareReply, generateReply } = await import('./chat/reply.js');
+
+test('只认肯定的将来时「会提醒你」；提议、否定、条件句不算', () => {
+  for (const t of ['嗯，到点我会提醒你。', '好，到点我提醒你。', '提醒还在，20:53 会响。', '明天 8 点那条跑步提醒到点会响。']) assert.ok(futureReminderClaim(t), t);
+  for (const t of ['几点能走？说一个时间，我到点提醒你收工。', '要的话我到点提醒你。', '那条已经删了，到点不会提醒你。', '若想让它到点提醒你，请告诉我哪天几点。', '已设提醒：今天 15:00 开会。', '你到点记得提醒你妈妈。']) {
+    assert.equal(futureReminderClaim(t), null, t);
+  }
+});
+
+async function runTurn(modelText, pendingReminders) {
+  const saved = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    const body = options && typeof options.body === 'string' ? JSON.parse(options.body) : {};
+    if (body.stream) {
+      const chunk = 'data: ' + JSON.stringify({ choices: [{ delta: { content: modelText } }] }) + '\n\ndata: [DONE]\n\n';
+      return new Response(chunk, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: modelText } }] }), { status: 200 });
+  };
+  try {
+    const reply = prepareReply({ history: [{ role: 'user', content: '1小时后提醒我拿快递' }, { role: 'assistant', content: '已设提醒：今天 20:53 拿快递。' }, { role: 'user', content: '嗯。' }],
+      taskTurns: null, replay: null, memory: null, noTools: true, toolContext: { pendingReminders }, thinking: undefined });
+    const events = [];
+    const result = await generateReply({ actor: 'a', reply, signal: new AbortController().signal, dispatch: null, emit: (e, d) => events.push([e, d]), onUsage: () => {} });
+    return { result, events };
+  } finally { globalThis.fetch = saved; }
+}
+
+test('系统里没有任何会到点的东西 → 追加如实更正并记 chat.claim', async () => {
+  const { result, events } = await runTurn('好，到点我提醒你。', () => ({ events: 0, routines: 0, dueTasks: 0, total: 0 }));
+  assert.ok(result.text.includes(NO_PENDING_REMINDER_NOTE.trim()), result.text);
+  assert.ok(events.some(([e, d]) => e === 'chat.claim' && d.claim === 'reminder_state_unbacked'));
+});
+
+test('还有会到点的提醒 / 状态读不到 / 没这么说 → 不更正', async () => {
+  for (const [text, pending] of [
+    ['好，到点我提醒你。', () => ({ events: 1, routines: 0, dueTasks: 0, total: 1 })],
+    ['好，到点我提醒你。', () => null],
+    ['好，到点我提醒你。', () => { throw new Error('store down'); }],
+    ['好的。', () => ({ total: 0 })],
+  ]) {
+    const { result, events } = await runTurn(text, pending);
+    assert.equal(result.text.includes('现在系统里没有会到点的提醒'), false, text);
+    assert.equal(events.some(([e, d]) => e === 'chat.claim' && d.claim === 'reminder_state_unbacked'), false);
+  }
+});
+
+test('pendingReminderSources：只读计数日程/例程/带到期任务（真实存储）', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reminder-state-'));
+  Object.assign(process.env, { STORE_BACKEND: 'sqlite', STORE_DATA_DIR: dir, TOMORROW_SQLITE_PATH: path.join(dir, 't.sqlite'), P5_STORE_PATH: path.join(dir, 'p5.sqlite'), TOMORROW_ROUTINES_PATH: path.join(dir, 'routines.json') });
+  const { pendingReminderSources } = await import('./application/cardTaskSync.js');
+  const schedule = await import('./application/scheduleEvents.js');
+  const actor = 'rs-owner';
+  const empty = pendingReminderSources(actor);
+  assert.equal(empty.total, 0);
+  const ev = schedule.createEventFor(actor, { title: '拿快递', start: new Date(Date.now() + 3600e3).toISOString(), reminders: [0] }).body.event;
+  assert.equal(pendingReminderSources(actor).events, 1);
+  assert.equal(schedule.deleteEventFor(actor, ev.id, { expectedVersion: ev.version }).status, 200);
+  assert.equal(pendingReminderSources(actor).total, 0, '删除后不再计入');
+});
+
+// ── 收敛 T5b：写工具越界闸（意图对齐 A05/F04/G02：他没要，模型自己建了提醒/例程/任务） ──
+test('writeRequested：有动作说法或「嗯/好」回应助手的提议才算要求新建', async () => {
+  const { writeRequested } = await import('./chat/reply.js');
+  for (const [u, a] of [['那天提醒我带充电器', ''], ['明早8点叫我', ''], ['帮我记一下明天交房租', ''], ['嗯嗯', '已记到日程：周六全天去爬山。要提前提醒吗？'], ['好', '要我帮你设个提醒吗？'], ['交电费', '提醒你什么事？说一句就好，比如「交电费」。'], ['不是开会，是面试', '已设提醒：今天 18:24 开会。']]) assert.equal(writeRequested(u, a), true, u);
+  for (const [u, a] of [['嗯', '说清楚是哪种，我才能给对办法'], ['以后周报都发我邮箱', ''], ['我最近睡得不好', ''], ['烦死了老板又让加班', '']]) assert.equal(writeRequested(u, a), false, u);
+});
+
+test('他没要求新建时，模型调 event_create 不执行（tool.refused），执行器不被调用', async () => {
+  const saved = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (url, options) => {
+    const body = options && typeof options.body === 'string' ? JSON.parse(options.body) : {};
+    calls += 1;
+    if (body.stream) return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: '好，你先睡，有事再说。' } }] }) + '\n\ndata: [DONE]\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    if (calls === 1) return new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ id: 'c1', function: { name: 'event_create', arguments: '{"title":"睡觉","start":"2026-12-19T22:30:00+08:00","reminders":[{"minutesBefore":0}]}' } }] } }] }), { status: 200 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '好，你先睡，有事再说。' } }] }), { status: 200 });
+  };
+  let created = 0;
+  try {
+    const toolContext = { createEvent: async () => { created += 1; return { ok: true, event: { id: 'e1' } }; } };
+    const reply = prepareReply({ history: [{ role: 'user', content: '最近睡得不太好' }, { role: 'assistant', content: '是躺下睡不着，还是半夜醒？' }, { role: 'user', content: '嗯' }],
+      taskTurns: null, replay: null, memory: null, noTools: false, toolContext, thinking: undefined });
+    const events = [];
+    await generateReply({ actor: 'a', reply, signal: new AbortController().signal, dispatch: null, emit: (e, d) => events.push([e, d]), onUsage: () => {} });
+    assert.equal(created, 0, '执行器没被调用');
+    assert.ok(events.some(([e, d]) => e === 'tool.refused' && d.reason === 'write_not_requested'));
+  } finally { globalThis.fetch = saved; }
+});

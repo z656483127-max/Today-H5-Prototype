@@ -204,7 +204,7 @@ test('旧工具链的后续流式请求也保留最新提问、只用一条 syst
   const calls = capture(t,(body) => body.stream
     ? new Response('data: {"choices":[{"delta":{"content":"需要先确认。"}}]}\n\ndata: [DONE]\n\n')
     : Response.json({choices:[{message:{tool_calls:[{function:{name:'task_create',arguments:'{}'}}]}}]}));
-  const text = '这条工具路径用合成数据';
+  const text = '帮我看看这条工具路径用合成数据';
   const events = await submit('context-tools',text,{noTools:false});
   assert.ok(event(events,'tool.result')); // task_create is now an allowed owner-scoped tool
   assert.equal(calls.length,2);
