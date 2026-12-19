@@ -398,6 +398,30 @@ test('A4 重复日程提醒：多次发生各自有效不误作废；仅改提�
   assert.deepEqual(withHistory(actor).items.filter((x) => x.refId === ev.id).map((x) => x.revokedReason), ['reminder_changed', 'reminder_changed']);
 });
 
+// ── A4b. 重复日程 + 每次时长很长（发生互相重叠）：展开截断不得误判改期撤提醒（交接 20261218 §2.4） ─────
+test('A4b 每日重复且每次持续 9 天：第 10 次发生的提醒在后续收集中不被误判 event_rescheduled；真改期仍作废', async () => {
+  const actor = 'nl-overlap-owner';
+  const base = Date.parse('2027-01-04T01:00:00.000Z');
+  const created = schedule.createEventFor(actor, { title: '长周期值班', start: new Date(base).toISOString(), end: new Date(base + 9 * 86400e3).toISOString(), repeat: 'FREQ=DAILY;COUNT=20', reminders: [10] });
+  assert.equal(created.status, 201, JSON.stringify(created).slice(0, 300));
+  const ev = created.body.event;
+  const occ10 = base + 9 * 86400e3; // 第 10 次发生：前面 9 次（每次 9 天）都还和它重叠
+  const fire = occ10 - 10 * MIN;
+  const c1 = workDelivery.collectDueDeliveries(actor, { nowMs: fire + 30 * 1000, env: process.env });
+  assert.equal(c1.ok, true, JSON.stringify(c1));
+  const notice = active(actor).items.find((x) => x.refId === ev.id && x.fireAt === new Date(fire).toISOString());
+  assert.ok(notice, '第 10 次发生到点生成通知；现有: ' + JSON.stringify(active(actor).items.map((x) => x.fireAt)));
+  const c2 = workDelivery.collectDueDeliveries(actor, { nowMs: fire + 90 * 1000, env: process.env });
+  assert.equal(c2.ok, true, JSON.stringify(c2));
+  assert.equal(c2.revoked, 0, '重叠发生挤占展开名额时不得误判改期');
+  assert.ok(active(actor).items.some((x) => x.id === notice.id), '提醒仍有效');
+  // 真改期（整体后移 1 小时）：旧发生点不在规则里 → 照常作废
+  const upd = schedule.updateEventFor(actor, ev.id, { start: new Date(base + 3600e3).toISOString(), end: new Date(base + 3600e3 + 9 * 86400e3).toISOString(), expectedVersion: 1 });
+  assert.equal(upd.status, 200, JSON.stringify(upd).slice(0, 300));
+  workDelivery.collectDueDeliveries(actor, { nowMs: fire + 120 * 1000, env: process.env });
+  assert.equal(withHistory(actor).items.find((x) => x.id === notice.id).revokedReason, 'event_rescheduled');
+});
+
 // ── B. 真实 inbox/notifications 路由：跨午夜日期定位 + task_due 具体任务 + 安全字段 ───────────────
 test('B 深链：真实提醒跨午夜 → inbox 路由输出 occurrenceStart/refId 且 actionRoute 日期为真实发生日；task_due 指向具体任务', async () => {
   const owner = await account('deeplink');

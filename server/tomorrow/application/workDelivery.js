@@ -72,11 +72,17 @@ function reminderSourceState(record, actor) {
   if (!Number.isFinite(fireMs) || fireMs !== occMs - minutesBefore * 60e3) return { reason: 'reminder_rescheduled' };
   const reminders = Array.isArray(event.reminders) ? event.reminders.map(Number) : [];
   if (!reminders.includes(minutesBefore)) return { reason: 'reminder_changed' };
+  // 只核这一次发生的「起点」还在不在规则里：按点事件展开（不带时长/全天），更早的、时长很长的重叠发生不会进窗口、
+  // 也就挤不掉目标（交接 20261218 §2.4：每日重复 + 每次持续 9 天，8 条更早重叠占满 limit → 目标被截断 → 误判改期撤提醒）。
   const expanded = expandOccurrences(
-    { start: Date.parse(event.start), end: event.end ? Date.parse(event.end) : null, allDay: event.allDay === true, repeat: event.repeat || null },
+    { start: Date.parse(event.start), end: null, allDay: false, repeat: event.repeat || null },
     { fromMs: occMs - 1000, toMs: occMs + 1000, limit: 8 },
   );
-  if (!expanded.occurrences.some((occ) => occ.startMs === occMs)) return { reason: 'event_rescheduled' };
+  if (!expanded.occurrences.some((occ) => occ.startMs === occMs)) {
+    // 展开被截断时证明不了目标不在 → 不撤（宁可多留一条，也不误撤真实提醒）。
+    if (expanded.truncated) return { unverifiable: true };
+    return { reason: 'event_rescheduled' };
+  }
   return { valid: true };
 }
 
