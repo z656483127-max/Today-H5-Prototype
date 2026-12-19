@@ -34,7 +34,6 @@ jobs:
       - name: patch logging + build
         shell: bash
         run: |
-          node scripts/ops/.diag/patch-logging.mjs
           node scripts/build-classic.mjs
           npx next build --no-lint
           npx playwright install chromium
@@ -46,9 +45,9 @@ jobs:
           for i in $(seq 1 60); do
             if [ $((i % 4)) -eq 1 ]; then node scripts/ops/mobile-gate.mjs > diag-out/mg-$i.log 2>&1 || echo "mobile-gate $i exit $?"; fi
             start=$(date +%s%N)
-            rc=0; node scripts/ops/.diag/gate.mjs > diag-out/r-$i.log 2>&1 || rc=$?
-            ms=$(( ($(date +%s%N) - start) / 1000000 )); echo "RUN $i rc=$rc ms=$ms $(grep -o 'login-body.*\|diag-time\] [a-z]* [0-9]*\|[0-9.]* PHASE activity\|[0-9.]* [<>] POST [^ ]*authn/login' diag-out/r-$i.log | head -7 | tr '\n' ' ')"
-            if [ $rc -ne 0 ] || [ $ms -gt 10000 ]; then if [ $rc -ne 0 ]; then fails=$((fails+1)); fi; echo "----- run $i -----"; grep -v "MODULE_TYPELESS\|Reparsing\|type\": \"module\|trace-warnings" diag-out/r-$i.log; fi
+            rc=0; node scripts/ops/mobile-account-gate.mjs > diag-out/r-$i.log 2>&1 || rc=$?
+            ms=$(( ($(date +%s%N) - start) / 1000000 )); echo "RUN $i rc=$rc ms=$ms "
+            if [ $rc -ne 0 ]; then if [ $rc -ne 0 ]; then fails=$((fails+1)); fi; echo "----- run $i -----"; grep -v "MODULE_TYPELESS\|Reparsing\|type\": \"module\|trace-warnings" diag-out/r-$i.log; fi
           done
           echo "TOTAL FAILS $fails / 60"
       - if: always()
