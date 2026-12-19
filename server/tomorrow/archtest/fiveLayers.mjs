@@ -375,7 +375,7 @@ addFiles(4, ['application/admin']);
 // store cannot make an existing route-to-store dependency disappear from the gate.
 const completeMap = new Map();
 function supplemental(layer, ...names) { for (const name of names) completeMap.set(name, layer); }
-supplemental(2, floor + 'priorityOf.js', floor + 'events/identity.js', 'lib/memory.js');
+supplemental(2, floor + 'priorityOf.js', floor + 'events/identity.js');
 supplemental(3, floor + 'authn/ownerStore.js', floor + 'authn/store.js', floor + 'preferences.js',
   floor + 'judge/wakeStore.js', 'lib/store.js');
 supplemental(4, floor + 'billing/providerDispatch.js', 'lib/scheduler.js', 'instrumentation.js');
@@ -448,7 +448,6 @@ additions.set('server/tomorrow/quality/checks.js', 3);      // 核对项登记�
 additions.set('server/tomorrow/quality/chatOutput.js', 3);  // 聊天输出的逐项核对汇总（只调 reply 的纯函数）
 additions.set('server/tomorrow/quality/cardOutput.js', 3);  // 卡片输出的逐项核对汇总（只调 tckCard 的纯函数）
 additions.set('server/tomorrow/quality/turn.js', 3);        // 每轮 quality 摘要 + 运行账落点（开关默认关）
-additions.set('server/tomorrow/quality/index.js', 3);       // 出口聚合
 // F1 质检前移（2026-12-11）：quality/precheck(L3) 只调 quality 同层与 chat/reply(L2 相邻) 的纯函数；
 // application/chat(L4)→quality/precheck(L3)=1 相邻；开关 TOMORROW_QUALITY_V1 默认关——不新增跨级边。
 additions.set('server/tomorrow/quality/precheck.js', 3);    // 发出前 measure → 重写一次 → 再核 → 通过才发；失败回退

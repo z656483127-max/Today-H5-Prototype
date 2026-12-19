@@ -2015,13 +2015,6 @@
     "evidence": "export const CHECKS = Object.freeze(["
   },
   {
-    "file": "server/tomorrow/quality/index.js",
-    "layer": 3,
-    "responsibility": "// L3 统一质检层出口：登记表 / 单次核对 / 每轮摘要 三个出口聚合，供 application 与离线评测共用。",
-    "evidenceLine": 10,
-    "evidence": "export {"
-  },
-  {
     "file": "server/tomorrow/quality/precheck.js",
     "layer": 3,
     "responsibility": "// L3 质检前移（F1）：把一轮 delta 先攒住，用 measureChatOutput 判「明显没做成」，命中就在发出前重写一次；重写结果再核，通过才发，失败回退 reply.js 版本（含更正）。开关 TOMORROW_QUALITY_V1 默认关。",
