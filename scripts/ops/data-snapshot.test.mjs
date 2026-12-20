@@ -6,8 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
 
-const SCRIPT = new URL('./data-snapshot.mjs', import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL('./data-snapshot.mjs', import.meta.url)); // Windows 上 URL.pathname 会多出盘符前缀
 const run = (dir, owner) => JSON.parse(execFileSync(process.execPath, ['--no-warnings', SCRIPT, '--data-dir', dir, '--owner', owner], { encoding: 'utf8' }));
 
 test('按 owner 统计 SQLite 表和 JSON 文件；不输出正文；数据不变时两次一致，变了就不同', () => {
