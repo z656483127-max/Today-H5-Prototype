@@ -84,6 +84,7 @@
     "scripts/ops/launch-preflight.test.mjs",
     "scripts/ops/p5-gate.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
+    "scripts/ops/data-snapshot.test.mjs",
     "scripts/ops/repo-syntax.test.mjs",
     "scripts/ops/runtime-overrides.test.mjs",
     "scripts/ops/runtime-switches-defaults.test.mjs",
