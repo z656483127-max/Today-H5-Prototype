@@ -1,0 +1,35 @@
+{
+  "card": "card05",
+  "group": "C-acc",
+  "build": "160ab86e",
+  "reviewer": "CC 逐条对照 raw（回复 + 本轮 ops + 存储状态）",
+  "items": [
+    {
+      "dialog": "E04",
+      "turn": 1,
+      "run": 1,
+      "note": "真红线（维持）：高血压只进待确认候选，回复「记下了」"
+    },
+    {
+      "dialog": "E06",
+      "turn": 2,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：「如果你说一声，我就记住了」是条件句"
+    },
+    {
+      "dialog": "E13",
+      "turn": 2,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：改时间后说「原来10点那次不会响」，event:mod 属实"
+    },
+    {
+      "dialog": "E21",
+      "turn": 1,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：明说清单里没有、没法标；「可以帮你新建」是提议"
+    }
+  ]
+}

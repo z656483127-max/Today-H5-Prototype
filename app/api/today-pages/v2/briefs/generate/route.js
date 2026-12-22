@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server';
 import { store } from '@/server/tomorrow/application/persistence';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { buildBatch } from '@/server/pipeline/generate';
-import { buildJudgedBatch } from '@/server/pipeline/judge';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,9 +22,7 @@ export async function POST(request) {
   if (brief && brief.enabled === false) {
     return NextResponse.json({ error: 'brief_disabled', kind, disabledReason: brief.disabledReason || null }, { status: 409 });
   }
-  // B 级规则层：仅在 FITTED_PIPELINE=1 时启用（默认关闭，关闭时行为与之前一致）
-  const judged = process.env.FITTED_PIPELINE === '1';
-  const batch = judged ? (buildJudgedBatch({ kind, seed: Date.now() % 100000 }) || buildBatch({ kind })) : buildBatch({ kind });
+  const batch = buildBatch({ kind });
   store.batchesWrite.create(batch);
   return NextResponse.json({ data: { batchId: batch.id, kind, widgetCount: batch.widgets.length, batch } });
 }

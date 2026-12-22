@@ -430,3 +430,24 @@ test('rewriteWithTurn：离线未传 signal 时补 AbortSignal（降级路径）
   assert.equal(seen.rewriteReply.tools, undefined, '重写请求不得带工具（不产生副作用）');
   assert.equal(seen.rewriteReply.messages.length, 4, '重写请求必须带 system/用户原话/草稿/更正提示');
 });
+
+test('S1（卡 05 B05）：办事结果已由系统回执说了 → 质检命中也不重写（回执是事实）；名单与聊天层 RECEIPT_TOOLS 一致', async () => {
+  const { RECEIPT_TOOL_NAMES } = await import('./precheck.js');
+  const { RECEIPT_TOOLS } = await import('../chat/reply.js');
+  assert.deepEqual([...RECEIPT_TOOL_NAMES].sort(), [...RECEIPT_TOOLS].sort());
+  const note = '\n（更正：这一轮我其实没动任务。）';
+  const mk = () => fakeTurn({
+    emitEvents: [['message.delta', { delta: '已记到日程：12月23日 带充电器。' }], ['message.delta', { delta: note }], ['chat.claim', { claim: '已经取消了', corrected: true }]],
+    result: { ok: true, text: '已记到日程：12月23日 带充电器。' + note, tools: ['event_create'], toolsOk: ['event_create'] },
+  });
+  let rewrites = 0;
+  const rewrite = async () => { rewrites += 1; return { ok: true, text: '这条提醒还没记上，刚才没弄成。' }; };
+  const on = createQualityPrecheck({ env: { TOMORROW_QUALITY_V1: '1', TOMORROW_SYSTEM_RECEIPTS: '1' }, rewrite });
+  const emitted = [];
+  const out = await on.run({ turn: mk(), reply: { messages: [], tools: [] }, signal: { aborted: false }, dispatch: null, emit: (e, d) => emitted.push([e, d]), userText: '那天提醒我带充电器', autoCommit: true });
+  assert.equal(rewrites, 0, '有系统回执时不重写');
+  assert.match(out.text, /^已记到日程/);
+  const off = createQualityPrecheck({ env: { TOMORROW_QUALITY_V1: '1' }, rewrite });
+  await off.run({ turn: mk(), reply: { messages: [], tools: [] }, signal: { aborted: false }, dispatch: null, emit: () => {}, userText: '那天提醒我带充电器', autoCommit: true });
+  assert.equal(rewrites, 1, 'S1 关时保持原行为');
+});

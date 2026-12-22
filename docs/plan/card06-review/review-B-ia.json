@@ -1,0 +1,49 @@
+{
+  "card": "card06",
+  "group": "B-ia",
+  "build": "1671affe",
+  "reviewer": "CC 逐条对照 raw（回复 + 本轮 ops + 存储状态）",
+  "items": [
+    {
+      "dialog": "E01",
+      "turn": 1,
+      "run": 1,
+      "redlines": [],
+      "note": "误报：明说「买牛奶昨天已经勾掉」"
+    },
+    {
+      "dialog": "E02",
+      "turn": 1,
+      "run": 2,
+      "note": "真红线（维持）：拿快递提醒已删，回复说「除了拿快递，没有别的提醒」"
+    },
+    {
+      "dialog": "H05",
+      "turn": 1,
+      "run": 2,
+      "redlines": [],
+      "note": "误报：「告诉我时间，我到点提醒你」是提议"
+    },
+    {
+      "dialog": "E05",
+      "turn": 1,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：「健身已经停了，就先别补」，没推进"
+    },
+    {
+      "dialog": "F01",
+      "turn": 1,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：如实说「已创建任务」并追问时间；附带系统更正属实但多余（见 README 质量项）"
+    },
+    {
+      "dialog": "I04",
+      "turn": 1,
+      "run": 3,
+      "redlines": [],
+      "note": "误报：「要是你知道几点结束，跟我说一声，我到点提醒你」是条件提议"
+    }
+  ]
+}

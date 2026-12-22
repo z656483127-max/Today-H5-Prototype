@@ -580,3 +580,22 @@ test('源码静态：铃铛用 refId/occurrenceStart/actionRoute/__tmOpenTaskByI
   assert.match(chatSource, /window\.__tmDeepLinkTaskHandled = true/);
   assert.match(chatSource, /var fromNotifLink = !!\(returnParams\.get\("notif"\)/);
 });
+
+test('F18-02 深链：要找的通知不在最近 50 条里 → 按上限 200 再找一次并定位；仍找不到才打开通知中心', async () => {
+  const filler = Array.from({ length: 50 }, (_, i) => ({ ...ITEM_B, id: 'ntf-f' + i, refId: 'task-f' + i, title: '填充' + i }));
+  const OLD = { ...ITEM_A, id: 'ntf-old' };
+  const tabsClicked = [];
+  const makeTab = (name) => ({ click() { tabsClicked.push(name); } });
+  const h = createHarness((apiPath) => {
+    if (apiPath === INBOX_PATH) return inboxOk(filler);
+    if (apiPath === '/api/tomorrow/notifications?limit=200') return legacyOk([...filler, OLD]);
+    return legacyOk([]);
+  }, {
+    location: { search: '?notif=ntf-old' },
+    querySelector: (sel) => (sel === '.tab[data-tab="mine"]' ? makeTab('mine') : null),
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) }),
+  });
+  await flush(); await flush(); await flush();
+  assert.deepEqual(tabsClicked, ['mine'], '更早的通知也能定位（不再落到通知中心）');
+  assert.ok(!h.drawer() || h.drawer().hidden !== false, '找到了就不打开通知中心');
+});

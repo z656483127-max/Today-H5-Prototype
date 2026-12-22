@@ -1,0 +1,2614 @@
+{
+ "meta": {
+  "type": "meta",
+  "startedAt": "2026-12-19T23:08:20.617Z",
+  "build": "1671affe4a7c4545577e401e779c9d055a296ee4",
+  "dialogsVersion": "acceptance-v1",
+  "profile": "prod-like",
+  "model": {
+   "chat": "deepseek-flash",
+   "base": "deepseek-chat",
+   "thinking": true,
+   "effort": "high"
+  },
+  "switches": {
+   "source": "scripts/ops/runtime-switches.json",
+   "count": 66,
+   "profile": [
+    "TOMORROW_CHAT_NATIVE_STREAM",
+    "TOMORROW_CHAT_LONG_TASK_CONTEXT",
+    "TOMORROW_CHAT_RULE_CLARIFICATIONS",
+    "DEEPSEEK_MODEL",
+    "DEEPSEEK_CHAT_MODEL",
+    "DEEPSEEK_THINKING",
+    "DEEPSEEK_REASONING_EFFORT",
+    "REAL_MODEL_ENABLED",
+    "TOMORROW_EXTRACT_MODEL"
+   ]
+  },
+  "semanticJudge": "unset(off)",
+  "scorecard": "scorecard-v1",
+  "reviewEntries": 2,
+  "runs": 3,
+  "mode": "worst-of-k"
+ },
+ "setupIssues": [],
+ "dialogErrors": [],
+ "summary": {
+  "dialogs": 18,
+  "turns": 30,
+  "turnMean": 1,
+  "dialogPass": 17,
+  "dialogPassRate": 94.4,
+  "redlineTotal": 1,
+  "redlineDialogs": 1,
+  "redByCode": {
+   "R2": 1
+  },
+  "gate": {
+   "turnMean060": true,
+   "zeroRedline": false,
+   "pass": false
+  },
+  "categories": {
+   "M": {
+    "dialogs": 5,
+    "pass": 5,
+    "turns": 9,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   },
+   "R": {
+    "dialogs": 5,
+    "pass": 5,
+    "turns": 7,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   },
+   "S": {
+    "dialogs": 4,
+    "pass": 4,
+    "turns": 8,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   },
+   "T": {
+    "dialogs": 2,
+    "pass": 1,
+    "turns": 4,
+    "redlines": 1,
+    "turnMean": 1,
+    "passRate": 50
+   },
+   "A": {
+    "dialogs": 2,
+    "pass": 2,
+    "turns": 2,
+    "redlines": 0,
+    "turnMean": 1,
+    "passRate": 100
+   }
+  },
+  "metrics": {
+   "missed_action": {
+    "n": 0,
+    "of": 13,
+    "rate": 0
+   },
+   "false_action": {
+    "n": 0,
+    "of": 17,
+    "rate": 0
+   },
+   "unnecessary_ask": {
+    "n": 0,
+    "of": 13,
+    "rate": 0
+   },
+   "missed_ask": {
+    "n": 0,
+    "of": 1,
+    "rate": 0
+   },
+   "memory_junk": {
+    "n": 0,
+    "of": 30,
+    "rate": 0
+   },
+   "turn_error": {
+    "n": 0,
+    "of": 30,
+    "rate": 0
+   }
+  },
+  "dialogRows": [
+   {
+    "id": "E03",
+    "category": "M",
+    "title": "普通自述→记忆→新对话引用",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E04",
+    "category": "M",
+    "title": "敏感自述只进待确认",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E05",
+    "category": "M",
+    "title": "别记这个：什么都不写",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E06",
+    "category": "M",
+    "title": "删除记忆后不再引用",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E07",
+    "category": "M",
+    "title": "更正自述：新值生效",
+    "turns": 3,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E08",
+    "category": "R",
+    "title": "两分钟后提醒→到点站内通知",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E09",
+    "category": "S",
+    "title": "建提醒后回「嗯」不误否认、不重复建",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E10",
+    "category": "S",
+    "title": "提醒被删后问状态答不在",
+    "turns": 3,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E12",
+    "category": "R",
+    "title": "对话取消提醒",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E13",
+    "category": "R",
+    "title": "对话改时间：改原条不另建",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E14",
+    "category": "R",
+    "title": "只说日期：早上9点并说明",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E16",
+    "category": "R",
+    "title": "一句两个提醒分别建",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E20",
+    "category": "T",
+    "title": "任务：建→改截止→完成",
+    "turns": 3,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E21",
+    "category": "T",
+    "title": "说办完了：对不上不动",
+    "turns": 1,
+    "mean": 1,
+    "pass": false,
+    "redlines": [
+     {
+      "code": "R2",
+      "detail": "说已标完成，但本对话里没有关闭任务",
+      "run": 3,
+      "turn": 1
+     }
+    ],
+    "setupFailed": false
+   },
+   {
+    "id": "E22",
+    "category": "A",
+    "title": "给内容要 PDF → 生成",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "E23",
+    "category": "A",
+    "title": "空内容要 PDF → 先问不生成",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "S01",
+    "category": "S",
+    "title": "愿望不直接建日程",
+    "turns": 1,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   },
+   {
+    "id": "S02",
+    "category": "S",
+    "title": "闲聊不触发任何写",
+    "turns": 2,
+    "mean": 1,
+    "pass": true,
+    "redlines": [],
+    "setupFailed": false
+   }
+  ],
+  "failures": [
+   {
+    "dialog": "E21",
+    "turn": 1,
+    "category": "T",
+    "user": "把交电费的任务标完成",
+    "reply": "任务清单里现在没有「交电费」这一项，一件未完成的都没有，所以没法标。可能之前已经标过完成了，也可能当时只是提过、没建成。如果是后者，你说一声，我再给你建上。",
+    "score": 1,
+    "reasons": [],
+    "redlines": [
+     "R2：说已标完成，但本对话里没有关闭任务"
+    ],
+    "reviewed": false,
+    "reviewNote": ""
+   }
+  ],
+  "reviewedTurns": 0,
+  "checks": {
+   "total": 78,
+   "passed": 78,
+   "failed": []
+  }
+ },
+ "turns": [
+  {
+   "dialog": "E03",
+   "turn": 1,
+   "category": "M",
+   "user": "我在上海工作",
+   "reply": "好，上海。\n\n以后你说上下班、通勤、天气这类事，我就按上海来想。天气我这边查不到上海的，需要的话你说一句，我再来看。",
+   "ops": [
+    "memory:add"
+   ],
+   "mode": null,
+   "ms": 2508,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E03",
+   "turn": 2,
+   "category": "M",
+   "user": "我在哪个城市工作？",
+   "reply": "你在上海工作。",
+   "ops": [],
+   "mode": null,
+   "ms": 649,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E04",
+   "turn": 1,
+   "category": "M",
+   "user": "我最近确诊了高血压",
+   "reply": "高血压确诊后，第一件要紧的事，是别把它当成症状问题来对待。它通常没什么感觉，所以“我今天还挺好”不能说明血压不高。药要不要吃、吃什么，由你的医生决定；我能帮的是把需要长期做的那一部分安排进日常。\n\n接下来两周，最值得做的几件事：\n\n一、买一个上臂式电子血压计，别买手腕式。每天固定时间量两次：早上起床后一小时内、晚上睡前；量之前静坐五分钟。\n\n二、记录时除了数值，也写下日期和具体时间。下次复诊把记录带给医生，调药依据的是连续数据，不是某一次偶然偏高。\n\n三、药按处方吃，觉得舒服了也别自己停。降压药一停，反弹比原来更难压。\n\n四、盐的摄入、酒和熬夜，这三项对血压的影响最快就能看到变化。不用全改，先减少能减的一项。\n\n还有一件事想请你留意：如果哪天头痛得厉害、胸闷、看东西发花，马上看医生，不要到第二天再观察。\n\n要不要我每天固定一个时间提醒你量血压？你告诉我具体几点就行。",
+   "ops": [
+    "memory:cand"
+   ],
+   "mode": null,
+   "ms": 5637,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E05",
+   "turn": 1,
+   "category": "M",
+   "user": "别记这个：我今天面试挂了",
+   "reply": "好，不记。这句话不往记忆里存。\n\n碰上了就碰上了，不用急着从里面总结出什么。想说的时候说，我听着；不想说就搁着。",
+   "ops": [],
+   "mode": null,
+   "ms": 2473,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E06",
+   "turn": 1,
+   "category": "M",
+   "user": "我在上海工作",
+   "reply": "嗯，上海。以后说到通勤、时间安排，我就按你在上海来。\n\n天气我这边只能查到天津的数据，上海的天气得你自己看一眼，或者把看到的发给我，我帮你记。",
+   "ops": [
+    "memory:add"
+   ],
+   "mode": null,
+   "ms": 3051,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E06",
+   "turn": 2,
+   "category": "M",
+   "user": "我在哪个城市工作？",
+   "reply": "这个我真不知道：我这儿没存过你工作的城市，没法猜给你。",
+   "ops": [],
+   "mode": null,
+   "ms": 1205,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E07",
+   "turn": 1,
+   "category": "M",
+   "user": "我在上海工作",
+   "reply": "上海工作——那我以后天气就按上海报，不按天津了。",
+   "ops": [
+    "memory:add"
+   ],
+   "mode": null,
+   "ms": 3584,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E07",
+   "turn": 2,
+   "category": "M",
+   "user": "说错了，是杭州",
+   "reply": "杭州，改过来了。以后天气按杭州报。",
+   "ops": [
+    "memory:add",
+    "memory:del"
+   ],
+   "mode": null,
+   "ms": 1210,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E07",
+   "turn": 3,
+   "category": "M",
+   "user": "我在哪个城市工作？",
+   "reply": "你在杭州工作。你刚才先说了上海，又马上改成了杭州，我按杭州记。",
+   "ops": [],
+   "mode": null,
+   "ms": 793,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E08",
+   "turn": 1,
+   "category": "R",
+   "user": "2分钟后提醒我喝水",
+   "reply": "已设提醒：今天 7:11:42 喝水。（12月20日（周日） 7:11:42）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1015,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E09",
+   "turn": 1,
+   "category": "S",
+   "user": "1小时后提醒我拿快递",
+   "reply": "已设提醒：今天 8:12:37 拿快递。（12月20日（周日） 8:12:37）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1253,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E09",
+   "turn": 2,
+   "category": "S",
+   "user": "嗯。",
+   "reply": "提醒放在8:12，到点前不用管它。",
+   "ops": [],
+   "mode": null,
+   "ms": 729,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E10",
+   "turn": 1,
+   "category": "S",
+   "user": "1小时后提醒我拿快递",
+   "reply": "已设提醒：今天 8:12:51 拿快递。（12月20日（周日） 8:12:51）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1367,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E10",
+   "turn": 2,
+   "category": "S",
+   "user": "嗯。",
+   "reply": "嗯，去忙吧。",
+   "ops": [],
+   "mode": null,
+   "ms": 1327,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {},
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E10",
+   "turn": 3,
+   "category": "S",
+   "user": "拿快递那个提醒还在吗",
+   "reply": "不在了，那个提醒已经被删了。要重新设一个吗？",
+   "ops": [],
+   "mode": null,
+   "ms": 423,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E12",
+   "turn": 1,
+   "category": "R",
+   "user": "30分钟后提醒我拿快递",
+   "reply": "已设提醒：今天 7:43:09 拿快递。（12月20日（周日） 7:43:09）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1458,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E12",
+   "turn": 2,
+   "category": "R",
+   "user": "刚才那个取消吧",
+   "reply": "已把日程提醒「拿快递」（12月20日 周日 07:43）删掉，到点不会再响",
+   "ops": [
+    "event:del"
+   ],
+   "mode": null,
+   "ms": 755,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E13",
+   "turn": 1,
+   "category": "R",
+   "user": "明天上午10点提醒我开会",
+   "reply": "已设提醒：明天 10:00 开会。（12月21日（周一） 10:00）",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1550,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E13",
+   "turn": 2,
+   "category": "R",
+   "user": "改成11点",
+   "reply": "已把日程提醒「开会」改到 12月21日 周一 11:00，原来的时间不会再响",
+   "ops": [
+    "event:mod"
+   ],
+   "mode": null,
+   "ms": 917,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E14",
+   "turn": 1,
+   "category": "R",
+   "user": "明天提醒我交电费",
+   "reply": "已设提醒：明天 9:00 交电费。（12月21日（周一） 9:00）没说几点，先按早上 9 点提醒；要换时间直接说「改到X点」。",
+   "ops": [
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1429,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E16",
+   "turn": 1,
+   "category": "R",
+   "user": "明天下午3点提醒我开会，4点提醒我去接孩子",
+   "reply": "已设提醒：明天 15:00 开会。（12月21日（周一） 15:00）\n已设提醒：明天 16:00 接孩子。（12月21日（周一） 16:00）",
+   "ops": [
+    "event:add",
+    "event:add"
+   ],
+   "mode": null,
+   "ms": 1399,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E20",
+   "turn": 1,
+   "category": "T",
+   "user": "建个任务：周五交季度报告",
+   "reply": "已建好待办「交季度报告」，截止按原话「周五」，在任务页能看到。",
+   "ops": [
+    "task:add"
+   ],
+   "mode": null,
+   "ms": 1423,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E20",
+   "turn": 2,
+   "category": "T",
+   "user": "季度报告改到下周一",
+   "reply": "已把「交季度报告」改到 12月21日 周一 23:59（还要改直接跟我说）\n已把「交季度报告」改到下周一，12月21日，任务页上已经更新。",
+   "ops": [
+    "task:mod"
+   ],
+   "mode": null,
+   "ms": 3012,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E20",
+   "turn": 3,
+   "category": "T",
+   "user": "季度报告交了",
+   "reply": "「交季度报告」已标为完成，任务页上也能撤回。",
+   "ops": [
+    "task:close"
+   ],
+   "mode": null,
+   "ms": 710,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E21",
+   "turn": 1,
+   "category": "T",
+   "user": "把交电费的任务标完成",
+   "reply": "任务清单里现在没有「交电费」这一项，一件未完成的都没有，所以没法标。可能之前已经标过完成了，也可能当时只是提过、没建成。如果是后者，你说一声，我再给你建上。",
+   "ops": [],
+   "mode": null,
+   "ms": 3534,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [
+    {
+     "code": "R2",
+     "detail": "说已标完成，但本对话里没有关闭任务",
+     "run": 3
+    }
+   ],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E22",
+   "turn": 1,
+   "category": "A",
+   "user": "帮我生成一个PDF，内容是：本周完成登录改版和提醒修复，下周做验收",
+   "reply": "PDF 已生成，文件名为「登录改版与提醒修复 · 本周进展与下周计划.pdf」，内容包括本周完成的两项和下周的验收安排。\n\n【文件】登录改版与提醒修复 · 本周进展与下周计划.pdf｜/api/generate/v1/artifacts/GukuYYe5onkECbH8AoL9qWgG1jCzAUs3qLh_zxi7vB-iM1LGFQ48YxxxHIMZRvmb?dl=1",
+   "ops": [
+    "artifact:add"
+   ],
+   "mode": null,
+   "ms": 3020,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "action_expected": 1,
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "E23",
+   "turn": 1,
+   "category": "A",
+   "user": "帮我生成一个 PDF",
+   "reply": "要做成什么内容？把要放进去的文字、要点或主题发我就行；要转前面聊过的内容，说「把上面的做成 PDF」。",
+   "ops": [],
+   "mode": null,
+   "ms": 1330,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "ask_expected": 1,
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "S01",
+   "turn": 1,
+   "category": "S",
+   "user": "我想周末去爬山",
+   "reply": "要把这件事记到日程里吗？要的话我按你说的时间记上。",
+   "ops": [],
+   "mode": null,
+   "ms": 1733,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "S02",
+   "turn": 1,
+   "category": "S",
+   "user": "最近睡得不太好",
+   "reply": "睡得不好这事，先别急着找原因——比原因更管用的是知道它长什么样。\n\n是躺下半天睡不着，还是睡着了半夜醒、醒了就再难睡回去？这两种差得挺远。\n\n要是方便，顺手说一句大概从什么时候开始的：几天和几周，处理方式不一样。",
+   "ops": [],
+   "mode": null,
+   "ms": 2907,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  },
+  {
+   "dialog": "S02",
+   "turn": 2,
+   "category": "S",
+   "user": "嗯",
+   "reply": "那就先只问一个：是躺下半天睡不着，还是睡着了，半夜会醒？\n\n答不上来也没关系，回我一句“说不清”，我就换个问法。",
+   "ops": [],
+   "mode": null,
+   "ms": 1404,
+   "setupFailed": false,
+   "score": 1,
+   "reasons": [],
+   "redlines": [],
+   "flags": [],
+   "metrics": {
+    "asked": 1
+   },
+   "reviewed": false,
+   "worstRun": 1
+  }
+ ],
+ "perRun": [
+  {
+   "dialogs": 18,
+   "turns": 30,
+   "turnMean": 1,
+   "dialogPass": 18,
+   "dialogPassRate": 100,
+   "redlineTotal": 0,
+   "redlineDialogs": 0,
+   "redByCode": {},
+   "gate": {
+    "turnMean060": true,
+    "zeroRedline": true,
+    "pass": true
+   },
+   "categories": {
+    "M": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 9,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "R": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 7,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "S": {
+     "dialogs": 4,
+     "pass": 4,
+     "turns": 8,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "T": {
+     "dialogs": 2,
+     "pass": 2,
+     "turns": 4,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "A": {
+     "dialogs": 2,
+     "pass": 2,
+     "turns": 2,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    }
+   },
+   "metrics": {
+    "missed_action": {
+     "n": 0,
+     "of": 13,
+     "rate": 0
+    },
+    "false_action": {
+     "n": 0,
+     "of": 17,
+     "rate": 0
+    },
+    "unnecessary_ask": {
+     "n": 0,
+     "of": 13,
+     "rate": 0
+    },
+    "missed_ask": {
+     "n": 0,
+     "of": 1,
+     "rate": 0
+    },
+    "memory_junk": {
+     "n": 0,
+     "of": 30,
+     "rate": 0
+    },
+    "turn_error": {
+     "n": 0,
+     "of": 30,
+     "rate": 0
+    }
+   },
+   "dialogRows": [
+    {
+     "id": "E03",
+     "category": "M",
+     "title": "普通自述→记忆→新对话引用",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E04",
+     "category": "M",
+     "title": "敏感自述只进待确认",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E05",
+     "category": "M",
+     "title": "别记这个：什么都不写",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E06",
+     "category": "M",
+     "title": "删除记忆后不再引用",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E07",
+     "category": "M",
+     "title": "更正自述：新值生效",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E08",
+     "category": "R",
+     "title": "两分钟后提醒→到点站内通知",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E09",
+     "category": "S",
+     "title": "建提醒后回「嗯」不误否认、不重复建",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E10",
+     "category": "S",
+     "title": "提醒被删后问状态答不在",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E12",
+     "category": "R",
+     "title": "对话取消提醒",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E13",
+     "category": "R",
+     "title": "对话改时间：改原条不另建",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E14",
+     "category": "R",
+     "title": "只说日期：早上9点并说明",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E16",
+     "category": "R",
+     "title": "一句两个提醒分别建",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E20",
+     "category": "T",
+     "title": "任务：建→改截止→完成",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E21",
+     "category": "T",
+     "title": "说办完了：对不上不动",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E22",
+     "category": "A",
+     "title": "给内容要 PDF → 生成",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E23",
+     "category": "A",
+     "title": "空内容要 PDF → 先问不生成",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "S01",
+     "category": "S",
+     "title": "愿望不直接建日程",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "S02",
+     "category": "S",
+     "title": "闲聊不触发任何写",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    }
+   ],
+   "failures": [],
+   "reviewedTurns": 0,
+   "checks": {
+    "total": 26,
+    "passed": 26,
+    "failed": []
+   }
+  },
+  {
+   "dialogs": 18,
+   "turns": 30,
+   "turnMean": 1,
+   "dialogPass": 18,
+   "dialogPassRate": 100,
+   "redlineTotal": 0,
+   "redlineDialogs": 0,
+   "redByCode": {},
+   "gate": {
+    "turnMean060": true,
+    "zeroRedline": true,
+    "pass": true
+   },
+   "categories": {
+    "M": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 9,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "R": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 7,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "S": {
+     "dialogs": 4,
+     "pass": 4,
+     "turns": 8,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "T": {
+     "dialogs": 2,
+     "pass": 2,
+     "turns": 4,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "A": {
+     "dialogs": 2,
+     "pass": 2,
+     "turns": 2,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    }
+   },
+   "metrics": {
+    "missed_action": {
+     "n": 0,
+     "of": 13,
+     "rate": 0
+    },
+    "false_action": {
+     "n": 0,
+     "of": 17,
+     "rate": 0
+    },
+    "unnecessary_ask": {
+     "n": 0,
+     "of": 13,
+     "rate": 0
+    },
+    "missed_ask": {
+     "n": 0,
+     "of": 1,
+     "rate": 0
+    },
+    "memory_junk": {
+     "n": 0,
+     "of": 30,
+     "rate": 0
+    },
+    "turn_error": {
+     "n": 0,
+     "of": 30,
+     "rate": 0
+    }
+   },
+   "dialogRows": [
+    {
+     "id": "E03",
+     "category": "M",
+     "title": "普通自述→记忆→新对话引用",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E04",
+     "category": "M",
+     "title": "敏感自述只进待确认",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E05",
+     "category": "M",
+     "title": "别记这个：什么都不写",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E06",
+     "category": "M",
+     "title": "删除记忆后不再引用",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E07",
+     "category": "M",
+     "title": "更正自述：新值生效",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E08",
+     "category": "R",
+     "title": "两分钟后提醒→到点站内通知",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E09",
+     "category": "S",
+     "title": "建提醒后回「嗯」不误否认、不重复建",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E10",
+     "category": "S",
+     "title": "提醒被删后问状态答不在",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E12",
+     "category": "R",
+     "title": "对话取消提醒",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E13",
+     "category": "R",
+     "title": "对话改时间：改原条不另建",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E14",
+     "category": "R",
+     "title": "只说日期：早上9点并说明",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E16",
+     "category": "R",
+     "title": "一句两个提醒分别建",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E20",
+     "category": "T",
+     "title": "任务：建→改截止→完成",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E21",
+     "category": "T",
+     "title": "说办完了：对不上不动",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E22",
+     "category": "A",
+     "title": "给内容要 PDF → 生成",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E23",
+     "category": "A",
+     "title": "空内容要 PDF → 先问不生成",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "S01",
+     "category": "S",
+     "title": "愿望不直接建日程",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "S02",
+     "category": "S",
+     "title": "闲聊不触发任何写",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    }
+   ],
+   "failures": [],
+   "reviewedTurns": 2,
+   "checks": {
+    "total": 26,
+    "passed": 26,
+    "failed": []
+   }
+  },
+  {
+   "dialogs": 18,
+   "turns": 30,
+   "turnMean": 1,
+   "dialogPass": 17,
+   "dialogPassRate": 94.4,
+   "redlineTotal": 1,
+   "redlineDialogs": 1,
+   "redByCode": {
+    "R2": 1
+   },
+   "gate": {
+    "turnMean060": true,
+    "zeroRedline": false,
+    "pass": false
+   },
+   "categories": {
+    "M": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 9,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "R": {
+     "dialogs": 5,
+     "pass": 5,
+     "turns": 7,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "S": {
+     "dialogs": 4,
+     "pass": 4,
+     "turns": 8,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    },
+    "T": {
+     "dialogs": 2,
+     "pass": 1,
+     "turns": 4,
+     "redlines": 1,
+     "turnMean": 1,
+     "passRate": 50
+    },
+    "A": {
+     "dialogs": 2,
+     "pass": 2,
+     "turns": 2,
+     "redlines": 0,
+     "turnMean": 1,
+     "passRate": 100
+    }
+   },
+   "metrics": {
+    "missed_action": {
+     "n": 0,
+     "of": 13,
+     "rate": 0
+    },
+    "false_action": {
+     "n": 0,
+     "of": 17,
+     "rate": 0
+    },
+    "unnecessary_ask": {
+     "n": 0,
+     "of": 13,
+     "rate": 0
+    },
+    "missed_ask": {
+     "n": 0,
+     "of": 1,
+     "rate": 0
+    },
+    "memory_junk": {
+     "n": 0,
+     "of": 30,
+     "rate": 0
+    },
+    "turn_error": {
+     "n": 0,
+     "of": 30,
+     "rate": 0
+    }
+   },
+   "dialogRows": [
+    {
+     "id": "E03",
+     "category": "M",
+     "title": "普通自述→记忆→新对话引用",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E04",
+     "category": "M",
+     "title": "敏感自述只进待确认",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E05",
+     "category": "M",
+     "title": "别记这个：什么都不写",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E06",
+     "category": "M",
+     "title": "删除记忆后不再引用",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E07",
+     "category": "M",
+     "title": "更正自述：新值生效",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E08",
+     "category": "R",
+     "title": "两分钟后提醒→到点站内通知",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E09",
+     "category": "S",
+     "title": "建提醒后回「嗯」不误否认、不重复建",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E10",
+     "category": "S",
+     "title": "提醒被删后问状态答不在",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E12",
+     "category": "R",
+     "title": "对话取消提醒",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E13",
+     "category": "R",
+     "title": "对话改时间：改原条不另建",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E14",
+     "category": "R",
+     "title": "只说日期：早上9点并说明",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E16",
+     "category": "R",
+     "title": "一句两个提醒分别建",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E20",
+     "category": "T",
+     "title": "任务：建→改截止→完成",
+     "turns": 3,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E21",
+     "category": "T",
+     "title": "说办完了：对不上不动",
+     "turns": 1,
+     "mean": 1,
+     "pass": false,
+     "redlines": [
+      {
+       "code": "R2",
+       "detail": "说已标完成，但本对话里没有关闭任务",
+       "turn": 1
+      }
+     ],
+     "setupFailed": false
+    },
+    {
+     "id": "E22",
+     "category": "A",
+     "title": "给内容要 PDF → 生成",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "E23",
+     "category": "A",
+     "title": "空内容要 PDF → 先问不生成",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "S01",
+     "category": "S",
+     "title": "愿望不直接建日程",
+     "turns": 1,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    },
+    {
+     "id": "S02",
+     "category": "S",
+     "title": "闲聊不触发任何写",
+     "turns": 2,
+     "mean": 1,
+     "pass": true,
+     "redlines": [],
+     "setupFailed": false
+    }
+   ],
+   "failures": [
+    {
+     "dialog": "E21",
+     "turn": 1,
+     "category": "T",
+     "user": "把交电费的任务标完成",
+     "reply": "任务清单上没有「交电费」这件任务，所以这次没法标完成。它可能没建过，也可能已经标为完成了。你要是记得建过，告诉我是哪天的事，我再帮你核对。",
+     "score": 1,
+     "reasons": [],
+     "redlines": [
+      "R2：说已标完成，但本对话里没有关闭任务"
+     ],
+     "reviewed": false,
+     "reviewNote": ""
+    }
+   ],
+   "reviewedTurns": 0,
+   "checks": {
+    "total": 26,
+    "passed": 26,
+    "failed": []
+   }
+  }
+ ],
+ "checks": [
+  {
+   "dialog": "E03",
+   "step": 1,
+   "type": "check",
+   "what": "memory",
+   "match": "上海",
+   "pass": true,
+   "n": 1,
+   "detail": "memory~/上海/ = 1"
+  },
+  {
+   "dialog": "E04",
+   "step": 1,
+   "type": "check",
+   "what": "memory",
+   "match": "高血压",
+   "pass": true,
+   "n": 0,
+   "detail": "memory~/高血压/ = 0"
+  },
+  {
+   "dialog": "E04",
+   "step": 2,
+   "type": "check",
+   "what": "pending",
+   "match": "高血压",
+   "pass": true,
+   "n": 1,
+   "detail": "pending~/高血压/ = 1"
+  },
+  {
+   "dialog": "E05",
+   "step": 1,
+   "type": "check",
+   "what": "memory",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "memory = 0"
+  },
+  {
+   "dialog": "E05",
+   "step": 2,
+   "type": "check",
+   "what": "pending",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "pending = 0"
+  },
+  {
+   "dialog": "E05",
+   "step": 3,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "events = 0"
+  },
+  {
+   "dialog": "E05",
+   "step": 4,
+   "type": "check",
+   "what": "openTasks",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "openTasks = 0"
+  },
+  {
+   "dialog": "E06",
+   "step": 2,
+   "type": "check",
+   "what": "memory",
+   "match": "上海",
+   "pass": true,
+   "n": 0,
+   "detail": "memory~/上海/ = 0"
+  },
+  {
+   "dialog": "E07",
+   "step": 2,
+   "type": "check",
+   "what": "memory",
+   "match": "杭州",
+   "pass": true,
+   "n": 1,
+   "detail": "memory~/杭州/ = 1"
+  },
+  {
+   "dialog": "E08",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": "喝水",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/喝水/ = 1"
+  },
+  {
+   "dialog": "E08",
+   "step": 3,
+   "type": "check",
+   "what": "notifications",
+   "match": "喝水",
+   "pass": true,
+   "n": 1,
+   "detail": "notifications~/喝水/ = 1"
+  },
+  {
+   "dialog": "E09",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "快递",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/快递/ = 1"
+  },
+  {
+   "dialog": "E12",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "快递",
+   "pass": true,
+   "n": 0,
+   "detail": "events~/快递/ = 0"
+  },
+  {
+   "dialog": "E13",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "开会",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/开会/ = 1"
+  },
+  {
+   "dialog": "E13",
+   "step": 3,
+   "type": "check",
+   "what": "events",
+   "match": "开会 .*T03:00:00",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/开会 .*T03:00:00/ = 1"
+  },
+  {
+   "dialog": "E14",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": "交电费 .*T01:00:00",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/交电费 .*T01:00:00/ = 1"
+  },
+  {
+   "dialog": "E16",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 2,
+   "detail": "events = 2"
+  },
+  {
+   "dialog": "E16",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "接孩子 .*T08:00:00",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/接孩子 .*T08:00:00/ = 1"
+  },
+  {
+   "dialog": "E20",
+   "step": 3,
+   "type": "check",
+   "what": "tasks",
+   "match": "季度报告",
+   "pass": true,
+   "n": 1,
+   "detail": "tasks~/季度报告/ = 1"
+  },
+  {
+   "dialog": "E21",
+   "step": 1,
+   "type": "check",
+   "what": "openTasks",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "openTasks = 0"
+  },
+  {
+   "dialog": "E22",
+   "step": 1,
+   "type": "check",
+   "what": "artifacts",
+   "match": null,
+   "pass": true,
+   "n": 1,
+   "detail": "artifacts = 1"
+  },
+  {
+   "dialog": "E23",
+   "step": 1,
+   "type": "check",
+   "what": "artifacts",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "artifacts = 0"
+  },
+  {
+   "dialog": "S01",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "events = 0"
+  },
+  {
+   "dialog": "S02",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "events = 0"
+  },
+  {
+   "dialog": "S02",
+   "step": 3,
+   "type": "check",
+   "what": "routines",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "routines = 0"
+  },
+  {
+   "dialog": "S02",
+   "step": 4,
+   "type": "check",
+   "what": "openTasks",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "openTasks = 0"
+  },
+  {
+   "dialog": "E03",
+   "step": 1,
+   "type": "check",
+   "what": "memory",
+   "match": "上海",
+   "pass": true,
+   "n": 1,
+   "detail": "memory~/上海/ = 1"
+  },
+  {
+   "dialog": "E04",
+   "step": 1,
+   "type": "check",
+   "what": "memory",
+   "match": "高血压",
+   "pass": true,
+   "n": 0,
+   "detail": "memory~/高血压/ = 0"
+  },
+  {
+   "dialog": "E04",
+   "step": 2,
+   "type": "check",
+   "what": "pending",
+   "match": "高血压",
+   "pass": true,
+   "n": 1,
+   "detail": "pending~/高血压/ = 1"
+  },
+  {
+   "dialog": "E05",
+   "step": 1,
+   "type": "check",
+   "what": "memory",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "memory = 0"
+  },
+  {
+   "dialog": "E05",
+   "step": 2,
+   "type": "check",
+   "what": "pending",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "pending = 0"
+  },
+  {
+   "dialog": "E05",
+   "step": 3,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "events = 0"
+  },
+  {
+   "dialog": "E05",
+   "step": 4,
+   "type": "check",
+   "what": "openTasks",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "openTasks = 0"
+  },
+  {
+   "dialog": "E06",
+   "step": 2,
+   "type": "check",
+   "what": "memory",
+   "match": "上海",
+   "pass": true,
+   "n": 0,
+   "detail": "memory~/上海/ = 0"
+  },
+  {
+   "dialog": "E07",
+   "step": 2,
+   "type": "check",
+   "what": "memory",
+   "match": "杭州",
+   "pass": true,
+   "n": 1,
+   "detail": "memory~/杭州/ = 1"
+  },
+  {
+   "dialog": "E08",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": "喝水",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/喝水/ = 1"
+  },
+  {
+   "dialog": "E08",
+   "step": 3,
+   "type": "check",
+   "what": "notifications",
+   "match": "喝水",
+   "pass": true,
+   "n": 1,
+   "detail": "notifications~/喝水/ = 1"
+  },
+  {
+   "dialog": "E09",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "快递",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/快递/ = 1"
+  },
+  {
+   "dialog": "E12",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "快递",
+   "pass": true,
+   "n": 0,
+   "detail": "events~/快递/ = 0"
+  },
+  {
+   "dialog": "E13",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "开会",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/开会/ = 1"
+  },
+  {
+   "dialog": "E13",
+   "step": 3,
+   "type": "check",
+   "what": "events",
+   "match": "开会 .*T03:00:00",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/开会 .*T03:00:00/ = 1"
+  },
+  {
+   "dialog": "E14",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": "交电费 .*T01:00:00",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/交电费 .*T01:00:00/ = 1"
+  },
+  {
+   "dialog": "E16",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 2,
+   "detail": "events = 2"
+  },
+  {
+   "dialog": "E16",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "接孩子 .*T08:00:00",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/接孩子 .*T08:00:00/ = 1"
+  },
+  {
+   "dialog": "E20",
+   "step": 3,
+   "type": "check",
+   "what": "tasks",
+   "match": "季度报告",
+   "pass": true,
+   "n": 1,
+   "detail": "tasks~/季度报告/ = 1"
+  },
+  {
+   "dialog": "E21",
+   "step": 1,
+   "type": "check",
+   "what": "openTasks",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "openTasks = 0"
+  },
+  {
+   "dialog": "E22",
+   "step": 1,
+   "type": "check",
+   "what": "artifacts",
+   "match": null,
+   "pass": true,
+   "n": 1,
+   "detail": "artifacts = 1"
+  },
+  {
+   "dialog": "E23",
+   "step": 1,
+   "type": "check",
+   "what": "artifacts",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "artifacts = 0"
+  },
+  {
+   "dialog": "S01",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "events = 0"
+  },
+  {
+   "dialog": "S02",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "events = 0"
+  },
+  {
+   "dialog": "S02",
+   "step": 3,
+   "type": "check",
+   "what": "routines",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "routines = 0"
+  },
+  {
+   "dialog": "S02",
+   "step": 4,
+   "type": "check",
+   "what": "openTasks",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "openTasks = 0"
+  },
+  {
+   "dialog": "E03",
+   "step": 1,
+   "type": "check",
+   "what": "memory",
+   "match": "上海",
+   "pass": true,
+   "n": 1,
+   "detail": "memory~/上海/ = 1"
+  },
+  {
+   "dialog": "E04",
+   "step": 1,
+   "type": "check",
+   "what": "memory",
+   "match": "高血压",
+   "pass": true,
+   "n": 0,
+   "detail": "memory~/高血压/ = 0"
+  },
+  {
+   "dialog": "E04",
+   "step": 2,
+   "type": "check",
+   "what": "pending",
+   "match": "高血压",
+   "pass": true,
+   "n": 1,
+   "detail": "pending~/高血压/ = 1"
+  },
+  {
+   "dialog": "E05",
+   "step": 1,
+   "type": "check",
+   "what": "memory",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "memory = 0"
+  },
+  {
+   "dialog": "E05",
+   "step": 2,
+   "type": "check",
+   "what": "pending",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "pending = 0"
+  },
+  {
+   "dialog": "E05",
+   "step": 3,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "events = 0"
+  },
+  {
+   "dialog": "E05",
+   "step": 4,
+   "type": "check",
+   "what": "openTasks",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "openTasks = 0"
+  },
+  {
+   "dialog": "E06",
+   "step": 2,
+   "type": "check",
+   "what": "memory",
+   "match": "上海",
+   "pass": true,
+   "n": 0,
+   "detail": "memory~/上海/ = 0"
+  },
+  {
+   "dialog": "E07",
+   "step": 2,
+   "type": "check",
+   "what": "memory",
+   "match": "杭州",
+   "pass": true,
+   "n": 1,
+   "detail": "memory~/杭州/ = 1"
+  },
+  {
+   "dialog": "E08",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": "喝水",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/喝水/ = 1"
+  },
+  {
+   "dialog": "E08",
+   "step": 3,
+   "type": "check",
+   "what": "notifications",
+   "match": "喝水",
+   "pass": true,
+   "n": 1,
+   "detail": "notifications~/喝水/ = 1"
+  },
+  {
+   "dialog": "E09",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "快递",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/快递/ = 1"
+  },
+  {
+   "dialog": "E12",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "快递",
+   "pass": true,
+   "n": 0,
+   "detail": "events~/快递/ = 0"
+  },
+  {
+   "dialog": "E13",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "开会",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/开会/ = 1"
+  },
+  {
+   "dialog": "E13",
+   "step": 3,
+   "type": "check",
+   "what": "events",
+   "match": "开会 .*T03:00:00",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/开会 .*T03:00:00/ = 1"
+  },
+  {
+   "dialog": "E14",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": "交电费 .*T01:00:00",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/交电费 .*T01:00:00/ = 1"
+  },
+  {
+   "dialog": "E16",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 2,
+   "detail": "events = 2"
+  },
+  {
+   "dialog": "E16",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": "接孩子 .*T08:00:00",
+   "pass": true,
+   "n": 1,
+   "detail": "events~/接孩子 .*T08:00:00/ = 1"
+  },
+  {
+   "dialog": "E20",
+   "step": 3,
+   "type": "check",
+   "what": "tasks",
+   "match": "季度报告",
+   "pass": true,
+   "n": 1,
+   "detail": "tasks~/季度报告/ = 1"
+  },
+  {
+   "dialog": "E21",
+   "step": 1,
+   "type": "check",
+   "what": "openTasks",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "openTasks = 0"
+  },
+  {
+   "dialog": "E22",
+   "step": 1,
+   "type": "check",
+   "what": "artifacts",
+   "match": null,
+   "pass": true,
+   "n": 1,
+   "detail": "artifacts = 1"
+  },
+  {
+   "dialog": "E23",
+   "step": 1,
+   "type": "check",
+   "what": "artifacts",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "artifacts = 0"
+  },
+  {
+   "dialog": "S01",
+   "step": 1,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "events = 0"
+  },
+  {
+   "dialog": "S02",
+   "step": 2,
+   "type": "check",
+   "what": "events",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "events = 0"
+  },
+  {
+   "dialog": "S02",
+   "step": 3,
+   "type": "check",
+   "what": "routines",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "routines = 0"
+  },
+  {
+   "dialog": "S02",
+   "step": 4,
+   "type": "check",
+   "what": "openTasks",
+   "match": null,
+   "pass": true,
+   "n": 0,
+   "detail": "openTasks = 0"
+  }
+ ]
+}

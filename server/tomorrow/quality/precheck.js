@@ -99,6 +99,9 @@ export function captureEmissions(emit = () => {}) {
 }
 
 /** 本层手上有的「这一轮真发生了什么」——与 measureChatOutput 的入参同名，缺的项明确给空/关。 */
+// 与 chat/reply.js RECEIPT_TOOLS 同一组（质检层不 import 聊天层，名单在此对齐；测试核对两份一致）
+export const RECEIPT_TOOL_NAMES = new Set(['task_create', 'task_complete', 'task_cancel', 'task_reschedule', 'event_create', 'routine_create']);
+
 export function outputFacts({ reply = {}, generated = {}, userText = '', autoCommit = false, guard = null, artifactsMade = [], toolsMade = null, dispatchOk = false } = {}) {
   const names = Array.isArray(generated.tools) ? generated.tools : [];
   const made = Array.isArray(toolsMade) ? toolsMade : names.map((name) => ({ name, ok: true }));
@@ -286,7 +289,10 @@ export function createQualityPrecheck({
       const artifactsMade = realArtifactsOf(capture.text(), capture.claims);
       const facts = outputFacts({ reply, generated, userText, autoCommit, artifactsMade: [] });
       const decision = decidePrecheck({ draft, facts, claims: capture.claims });
-      if (!decision.hit) {
+      // S1（卡 05 复核 B05：质检重写把已建成的提醒改说成「没弄成」）：本轮办事结果已由系统回执按真实结果说了，
+      // 质检不再重写——回执是事实，重写只可能把它改错。
+      const receiptBacked = env && env.TOMORROW_SYSTEM_RECEIPTS === '1' && Array.isArray(generated.toolsOk) && generated.toolsOk.some((n) => RECEIPT_TOOL_NAMES.has(n));
+      if (!decision.hit || receiptBacked) {
         capture.flush();
         return { ...generated, text: capture.text() };
       }

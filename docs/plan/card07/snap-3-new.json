@@ -1,0 +1,70 @@
+{
+  "owner": "988d68e3bcec",
+  "at": "2026-12-20T08:06:06.887Z",
+  "sources": {
+    "agent-task-budget.json": {
+      "actors.<owner>": {
+        "rows": 5,
+        "ids": "ed783951d5beedf6"
+      }
+    },
+    "app.sqlite": {
+      "tomorrow_events": {
+        "rows": 5,
+        "ids": "a3a29cf59be271b8"
+      },
+      "tomorrow_day_state": {
+        "rows": 1,
+        "ids": "988d68e3bcecf6e6"
+      },
+      "tomorrow_schedule_events": {
+        "rows": 1,
+        "ids": "4e4302e3b32620da"
+      },
+      "tomorrow_review_reports": {
+        "rows": 1,
+        "ids": "852a0088da95c110"
+      }
+    },
+    "judgments.json": {
+      "items": {
+        "rows": 2,
+        "ids": "1e9987e996a1c529"
+      }
+    },
+    "memory.json": {
+      "facts": {
+        "rows": 1,
+        "ids": "22106b6f8f3f206f"
+      },
+      "histories": {
+        "rows": 1,
+        "ids": "22106b6f8f3f206f"
+      }
+    },
+    "messages.json": {
+      "conversations": {
+        "rows": 1,
+        "ids": "5feceb66ffc86f38"
+      }
+    },
+    "relations.json": {
+      "edges": {
+        "rows": 1,
+        "ids": "c67e8bb3a4ba12fb"
+      }
+    },
+    "usage.json": {
+      "actors.<owner>": {
+        "rows": 1,
+        "ids": "862417b9e7c3720b"
+      }
+    },
+    "x9feed.json": {
+      "actors.<owner>": {
+        "rows": 3,
+        "ids": "9c8a84f02ab42d59"
+      }
+    }
+  }
+}

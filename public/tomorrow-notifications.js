@@ -303,8 +303,19 @@
       var want = pendingNotifId; pendingNotifId = '';
       var found = null;
       for (var i = 0; i < items.length; i++) { if (items[i] && String(items[i].id) === want) { found = items[i]; break; } }
-      if (found) { markSeen([found.id], found); }
-      else { openDrawer(); } // 已被删除/作废/不存在：不跳空页，打开通知中心看当前有效列表
+      if (found) { markSeen([found.id], found); return; }
+      /* F18-02（交接 §4）：铃铛只拉最近 50 条，更早的通知深链会落空 → 不在这 50 条里时按上限再找一次（服务端上限 200）。
+         还找不到 = 已删除/作废/不存在：不跳空页，打开通知中心看当前有效列表。 */
+      if (items.length >= 50) {
+        fetchJson('/api/tomorrow/notifications?limit=200').then(function (res) {
+          var list = res && res.ok && res.data && Array.isArray(res.data.items) ? res.data.items : [];
+          var hit = null;
+          for (var j = 0; j < list.length; j++) { if (list[j] && String(list[j].id) === want) { hit = list[j]; break; } }
+          if (hit) markSeen([hit.id], hit); else openDrawer();
+        });
+        return;
+      }
+      openDrawer(); // 已被删除/作废/不存在：不跳空页，打开通知中心看当前有效列表
       return;
     }
     var dateKey = urlParam('date');

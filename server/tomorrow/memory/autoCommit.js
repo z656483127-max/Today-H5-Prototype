@@ -110,6 +110,14 @@ export function autoCommitEligible(fact, originText = '', { allowSensitive = fal
 
 // 他这句明说别记 / 忘掉：直写模式下整轮一条都不留（连待确认也不进；12-09 交叉验证真机：「忘掉这个，我离婚了」进了待确认）
 export function noRecordTurn(originText = '') { return NO_COMMIT_TURN.test(String(originText || '')); }
+// 「别记」这句自己没带内容（「刚说的这个别记」「这条别记了」）→ 指的是上一句说的；
+// 「别记这个：我今天面试挂了」自己带了内容 → 只管这一句，不撤上一轮。
+export function noRecordRefersBack(originText = '') {
+  const t = String(originText || '');
+  if (!NO_COMMIT_TURN.test(t)) return false;
+  const rest = t.replace(new RegExp(NO_COMMIT_TURN.source, 'gu'), '').replace(/[\s，。！？,.!?：:～~、]|刚才|刚刚|刚|说的|这个|这条|这句|那个|那条|那句|上一句|上面|前面|的|了|吧|啊|呀|哦|嗯|好|也/gu, '');
+  return rest.length === 0;
+}
 
 // 按口径分两堆：commit 直写，pending 照旧进待确认
 // 「提醒我…」模板抽出的是任务，不是记忆：直写模式下既不直写也不进待确认（任务那边已经建了；12-10 演示数据抓到待确认里出现「明天下午三点给客户发方案」）

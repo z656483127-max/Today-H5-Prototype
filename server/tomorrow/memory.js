@@ -913,6 +913,18 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
             updates.push({ factId: prev.factId, op: r.op, slots: r.slots });
           }
         }
+        // S3（2026-12-19）：更正带来的「旧说法不算了」与写新值放进同一个事务——要么新值写进、旧值同时失效，要么都不动。
+        // 之前是写完新值后另起一次 supersedeByStatement，两次之间失败会留下新旧两条都生效的冲突记忆。
+        // 只动本人仍生效的全局事实（与 supersedeByStatement 同一口径）；已失效的跳过（幂等）。
+        if (!old && Array.isArray(b.supersedes) && b.supersedes.length) {
+          for (const it of b.supersedes.slice(0, 8)) {
+            const prev = it && typeof it.factId === 'string' ? s.facts.find(x => x.factId === it.factId && x.actor === actor) : null;
+            if (!prev || prev === f || !active(prev, stamp) || !isFactType(prev.type) || prev.scope !== 'global' || (prev.subject || 'self') !== 'self') continue;
+            prev.expiresAt = stamp; prev.supersededBy = 'statement';
+            prev.supersededNote = { text: String(it.text || text).slice(0, 200), at: stamp, reason: String(it.reason || '').slice(0, 200) };
+            updates.push({ factId: prev.factId, op: 'supersede', slots: [], via: 'statement' });
+          }
+        }
         return {ok:true,fact:f,...(updates.length ? {slotUpdates:updates} : {})};
       }, actor);
     },
